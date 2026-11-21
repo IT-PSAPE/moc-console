@@ -33,14 +33,32 @@ export function createMockReactModule() {
     useEffect(effect: EffectCallback, deps?: readonly unknown[]) {
       return getActiveRuntime().useEffect(effect, deps)
     },
+    useEffectEvent<Args extends unknown[], Result>(callback: (...args: Args) => Result) {
+      const ref = getActiveRuntime().useRef(callback)
+      ref.current = callback
+      return (...args: Args) => ref.current(...args)
+    },
+    useLayoutEffect(effect: EffectCallback, deps?: readonly unknown[]) {
+      return getActiveRuntime().useEffect(effect, deps)
+    },
     useMemo<T>(factory: () => T, deps: readonly unknown[] | undefined) {
       return getActiveRuntime().useMemo(factory, deps)
+    },
+    useReducer<State, Action>(reducer: (state: State, action: Action) => State, initialState: State) {
+      const runtime = getActiveRuntime()
+      const [state, setState] = runtime.useState(initialState)
+      const dispatch = runtime.useMemo(() => (action: Action) => setState(current => reducer(current, action)), [reducer])
+      return [state, dispatch] as const
     },
     useRef<T>(initialValue: T) {
       return getActiveRuntime().useRef(initialValue)
     },
     useState<T>(initialValue: T | (() => T)) {
       return getActiveRuntime().useState(initialValue)
+    },
+    useSyncExternalStore<T>(_subscribe: (notify: () => void) => () => void, getSnapshot: () => T) {
+      // This runtime renders explicitly. Each render reads the current snapshot.
+      return getSnapshot()
     },
   }
 }

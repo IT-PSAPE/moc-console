@@ -1,9 +1,11 @@
 import { BroadcastNowPlaying } from "./broadcast-now-playing"
+import { BroadcastCaptions } from "./broadcast-captions"
 import { BroadcastPlaybackProvider } from "./broadcast-playback-provider"
 import { BroadcastQueue } from "./broadcast-queue"
 import { BroadcastMain, BroadcastScreen, BroadcastStage } from "./broadcast-stage"
 
 export const BroadcastPlayer = {
+  Captions: BroadcastCaptions,
   Main: BroadcastMain,
   NowPlaying: BroadcastNowPlaying,
   Queue: BroadcastQueue,

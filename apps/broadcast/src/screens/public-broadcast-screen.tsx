@@ -4,21 +4,23 @@ import { VideoBroadcastPlayer } from "@/features/video-broadcast-player"
 import type { Broadcast } from "@moc/types/broadcast/broadcast"
 import { Decision } from "@moc/ui/components/display/decision"
 import { Button } from "@moc/ui/components/controls/button"
-import { RetryNotification } from "@moc/ui/components/feedback/retry-notification"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
-import { LoadingSpinner } from "@moc/ui/components/feedback/spinner"
+import { LoadingSpinner, Spinner } from "@moc/ui/components/feedback/spinner"
 import { Radio as Antenna } from '@phosphor-icons/react'
 import { useParams } from "react-router-dom"
 import { BroadcastLayout } from "@/features/broadcast-layout"
 
+const emptyBroadcastTitle = "Nothing is queued yet"
+
 function renderPlayer(broadcast: Broadcast) {
   if (broadcast.items.length === 0) {
     return (
-      <BroadcastLayout>
+      <BroadcastLayout mainLabel={emptyBroadcastTitle}>
         <EmptyState
+          headingLevel="h1"
           icon={<Antenna />}
-          title="Nothing is queued yet"
-          description="This player starts as soon as the broadcast owner adds media."
+          title={emptyBroadcastTitle}
+          description="When media is added, press Play to start."
         />
       </BroadcastLayout>
     )
@@ -31,21 +33,7 @@ function renderPlayer(broadcast: Broadcast) {
 
 export function PublicBroadcastScreen() {
   const { slug } = useParams()
-  const { broadcast, error, isLoading, retry } = usePublicBroadcast(slug)
-
-  if (error) {
-    return (
-      <BroadcastLayout>
-        <RetryNotification title="Could not load broadcast" description="Check your connection and try again. If the link still fails, ask the broadcast owner to check it." onRetry={retry} />
-        <EmptyState
-          icon={<Antenna />}
-          title="Broadcast unavailable"
-          description={error}
-          action={<Button type="button" variant="secondary" onClick={retry}>Try again</Button>}
-        />
-      </BroadcastLayout>
-    )
-  }
+  const { broadcast, error, isLoading, isRetrying, retry, releaseRetryFocus } = usePublicBroadcast(slug)
 
   return (
     <Decision value={broadcast} loading={isLoading}>
@@ -55,9 +43,16 @@ export function PublicBroadcastScreen() {
       <Decision.Empty>
         <BroadcastLayout>
           <EmptyState
+            headingLevel="h1"
             icon={<Antenna />}
-            title="Broadcast not found"
-            description="This link does not point to an available broadcast."
+            title={error ? "Broadcast unavailable" : "Broadcast not found"}
+            description={error ?? "This link does not point to an available broadcast."}
+            action={
+              <Button variant="secondary" className="min-w-36" onClick={retry} onBlur={releaseRetryFocus} disabled={isRetrying} focusableWhenDisabled aria-busy={isRetrying || undefined}>
+                {isRetrying ? <Spinner size="sm" aria-hidden="true" /> : null}
+                {isRetrying ? "Retrying…" : "Try again"}
+              </Button>
+            }
           />
         </BroadcastLayout>
       </Decision.Empty>

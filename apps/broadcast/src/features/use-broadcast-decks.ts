@@ -1,3 +1,4 @@
+import type { SyntheticEvent } from "react"
 import { useBroadcastPlaybackContext } from "./broadcast-playback-provider"
 
 /**
@@ -7,27 +8,28 @@ import { useBroadcastPlaybackContext } from "./broadcast-playback-provider"
  */
 export function useBroadcastDecks() {
   const { state, actions } = useBroadcastPlaybackContext()
-  const { activeDeck, deckItems } = state
-  const { handleMediaError, moveToNext, setFirstMediaElement, setSecondMediaElement } = actions
+  const { activeDeck, deckItems, firstCaptionTrack, secondCaptionTrack } = state
+  const { handleMediaEnded, handleMediaError, setFirstMediaElement, setFirstTrack, setSecondMediaElement, setSecondTrack } = actions
 
-  function handleFirstEnded() {
-    if (activeDeck === 0) moveToNext()
+  function handleFirstEnded(event: SyntheticEvent<HTMLMediaElement>): void {
+    if (activeDeck === 0) handleMediaEnded(event.currentTarget)
   }
 
-  function handleSecondEnded() {
-    if (activeDeck === 1) moveToNext()
+  function handleSecondEnded(event: SyntheticEvent<HTMLMediaElement>): void {
+    if (activeDeck === 1) handleMediaEnded(event.currentTarget)
   }
 
-  function handleFirstError() {
-    if (activeDeck === 0) handleMediaError()
+  function handleFirstError(event: SyntheticEvent<HTMLMediaElement>): void {
+    if (activeDeck === 0) handleMediaError(event.currentTarget)
   }
 
-  function handleSecondError() {
-    if (activeDeck === 1) handleMediaError()
+  function handleSecondError(event: SyntheticEvent<HTMLMediaElement>): void {
+    if (activeDeck === 1) handleMediaError(event.currentTarget)
   }
 
   return {
     firstSource: deckItems[0]?.publicUrl,
+    firstCaptionTrack,
     isFirstActive: activeDeck === 0,
     isSecondActive: activeDeck === 1,
     onFirstEnded: handleFirstEnded,
@@ -35,7 +37,10 @@ export function useBroadcastDecks() {
     onSecondEnded: handleSecondEnded,
     onSecondError: handleSecondError,
     secondSource: deckItems[1]?.publicUrl,
+    secondCaptionTrack,
     setFirstMediaElement,
+    setFirstTrack,
     setSecondMediaElement,
+    setSecondTrack,
   }
 }

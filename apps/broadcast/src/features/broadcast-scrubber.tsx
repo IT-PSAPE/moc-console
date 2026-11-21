@@ -11,7 +11,7 @@ export function BroadcastScrubber() {
   const elapsedLabel = formatElapsedTime(elapsedSeconds, durationSeconds)
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="col-span-full flex flex-col gap-1">
       <BroadcastSlider
         ariaLabel="Seek"
         ariaValueText={elapsedLabel}

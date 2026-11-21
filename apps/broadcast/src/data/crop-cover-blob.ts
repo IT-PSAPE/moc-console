@@ -4,15 +4,21 @@ import { findCoverBounds, isCropped } from "@/features/cover-crop"
  * Trims the flat bars off an embedded cover so the artwork fills its frame.
  * Covers pulled from video sources are commonly a 16:9 still padded into a
  * square, which `object-fit` cannot undo — the padding is in the image data.
- * Anything unsupported or unexpected returns the original blob untouched.
+ * Unsupported cropping returns the original blob; undecodable artwork is absent.
  */
-export async function cropCoverBlob(blob: Blob): Promise<Blob> {
-  if (typeof createImageBitmap !== "function" || typeof OffscreenCanvas !== "function") return blob
+export async function cropCoverBlob(blob: Blob): Promise<Blob | null> {
+  if (typeof createImageBitmap !== "function") return blob
 
   let bitmap: ImageBitmap | null = null
 
   try {
     bitmap = await createImageBitmap(blob)
+  } catch {
+    return null
+  }
+
+  try {
+    if (typeof OffscreenCanvas !== "function") return blob
     const source = new OffscreenCanvas(bitmap.width, bitmap.height)
     const sourceContext = source.getContext("2d")
 

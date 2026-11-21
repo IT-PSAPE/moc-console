@@ -1,13 +1,16 @@
 import type { Broadcast, BroadcastItem } from "@moc/types/broadcast/broadcast"
 import type { ChangeEvent } from "react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import {
   getMediaSourceKey,
   getNextPlaybackItem,
   getPreviousPlaybackItem,
 } from "./playback-sequence"
+import { useBroadcastFullscreen } from "./use-broadcast-fullscreen"
 
 type MediaDeck = 0 | 1
+type PlaybackAttempt = { element: HTMLMediaElement; sourceKey: string }
+type QueueAdvance = { limit: number; failedSources: Set<string> }
 
 function getOtherDeck(deck: MediaDeck): MediaDeck {
   return deck === 0 ? 1 : 0
@@ -18,16 +21,19 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
   const [activeDeck, setActiveDeck] = useState<MediaDeck>(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isMuted, setIsMuted] = useState(false)
-  const [isFullscreen, setIsFullscreen] = useState(false)
   const [volume, setVolume] = useState(1)
   const [playbackError, setPlaybackError] = useState<string | null>(null)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const [loadedDuration, setLoadedDuration] = useState(0)
   const lastAudibleVolumeRef = useRef(1)
   const mediaRefs = useRef<Array<HTMLMediaElement | null>>([null, null])
-  const playerRootRef = useRef<HTMLElement | null>(null)
+  const playAttempt = useRef<PlaybackAttempt | null>(null)
+  const queueAdvance = useRef<QueueAdvance | null>(null)
+  const fullscreen = useBroadcastFullscreen(setPlaybackError)
 
-  const resolvedActiveItem = activeItem ?? broadcast.items[0] ?? null
+  // Let a playing item finish across a queue update. A paused deck follows the latest queue.
+  const queuedItem = broadcast.items.find((item) => item.id === activeItem?.id)
+  const resolvedActiveItem = (isPlaying ? activeItem : queuedItem) ?? broadcast.items[0] ?? null
   const activeItemId = resolvedActiveItem?.id ?? ""
   const activeItemKey = resolvedActiveItem ? getMediaSourceKey(resolvedActiveItem) : ""
   const nextItem = useMemo(
@@ -35,7 +41,8 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
     [broadcast.items, resolvedActiveItem],
   )
   const nextItemKey = nextItem ? getMediaSourceKey(nextItem) : ""
-  const preloadItem = activeItemKey === nextItemKey ? null : nextItem
+  const preloadItemKey = activeItemKey === nextItemKey ? "" : nextItemKey
+  const preloadItem = preloadItemKey ? nextItem : null
   const inactiveDeck = getOtherDeck(activeDeck)
   const deckItems: [BroadcastItem | null, BroadcastItem | null] = activeDeck === 0
     ? [resolvedActiveItem, preloadItem]
@@ -44,23 +51,106 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
   // browser has any metadata for the current item.
   const durationSeconds = loadedDuration || resolvedActiveItem?.durationSeconds || 0
 
-  useEffect(() => {
-    const activeElement = mediaRefs.current[activeDeck]
-    const inactiveElement = mediaRefs.current[inactiveDeck]
+  const pausePlayback = useCallback(function pausePlayback(): void {
+    queueAdvance.current = null
+    playAttempt.current = null
+    mediaRefs.current.forEach((element) => element?.pause())
+    setIsPlaying(false)
+  }, [])
 
-    inactiveElement?.load()
+  function stopAfterPlaybackFailure(error: unknown): void {
+    pausePlayback()
+    setPlaybackError(error instanceof DOMException && error.name === "NotAllowedError"
+      ? "Playback needs a user interaction to continue."
+      : "This media could not be played.")
+  }
 
-    if (!isPlaying) {
-      activeElement?.pause()
-      inactiveElement?.pause()
-      return
+  const playMedia = useCallback(function playMedia(deck: MediaDeck, sourceKey: string, onFailure: (error: unknown) => void): void {
+    const element = mediaRefs.current[deck]
+    if (!element || !sourceKey) return
+    if (playAttempt.current?.element === element && playAttempt.current.sourceKey === sourceKey) return
+
+    const advance = queueAdvance.current
+    const attempt = { element, sourceKey }
+    playAttempt.current = attempt
+    if (element.error) {
+      // A failed preload already told us this item cannot continue the handoff.
+      if (advance) {
+        onFailure(element.error)
+        return
+      }
+
+      const resumeAt = element.currentTime
+      element.load()
+      if (resumeAt > 0) element.currentTime = resumeAt
     }
 
-    void activeElement?.play().catch(() => {
-      setIsPlaying(false)
-      setPlaybackError("Playback needs a user interaction to continue.")
-    })
-  }, [activeDeck, activeItemKey, inactiveDeck, isPlaying, nextItemKey])
+    void element.play().then(
+      () => {
+        if (playAttempt.current === attempt) queueAdvance.current = null
+      },
+      (error: unknown) => {
+        if (playAttempt.current === attempt) onFailure(error)
+      },
+    )
+  }, [])
+
+  function promoteItem(item: BroadcastItem) {
+    const activeElement = mediaRefs.current[activeDeck]
+    const isPreloaded = preloadItemKey === getMediaSourceKey(item)
+
+    playAttempt.current = null
+    activeElement?.pause()
+    setPlaybackError(null)
+
+    if (isPreloaded) {
+      // Start a manual promotion inside the gesture. Automatic promotions
+      // wait for the active deck and source to commit before handling failures.
+      if (isPlaying && !queueAdvance.current) playMedia(inactiveDeck, preloadItemKey, stopAfterPlaybackFailure)
+      setActiveDeck(inactiveDeck)
+    } else if (activeElement) {
+      activeElement.currentTime = 0
+    }
+
+    setActiveItem(item)
+  }
+
+  function handlePlaybackFailure(error: unknown): void {
+    const advance = queueAdvance.current
+    const blockedByAutoplay = error instanceof DOMException && error.name === "NotAllowedError"
+    if (advance && !blockedByAutoplay) {
+      advance.failedSources.add(activeItemKey)
+      // Keep a fixed limit for this handoff even if the playlist changes.
+      const candidate = advance.failedSources.size < advance.limit
+        ? getNextPlaybackItem(broadcast.items, activeItemId, advance.failedSources)
+        : null
+      if (candidate) {
+        promoteItem(candidate)
+        return
+      }
+    }
+
+    stopAfterPlaybackFailure(error)
+  }
+
+  const reportPlayFailure = useEffectEvent(handlePlaybackFailure)
+
+  useEffect(() => {
+    mediaRefs.current[inactiveDeck]?.load()
+  }, [inactiveDeck, preloadItemKey])
+
+  useEffect(() => {
+    function reportFailure(error: unknown): void {
+      reportPlayFailure(error)
+    }
+
+    if (isPlaying) playMedia(activeDeck, activeItemKey, reportFailure)
+  }, [activeDeck, activeItemKey, isPlaying, playMedia])
+
+  useEffect(() => () => {
+    playAttempt.current = null
+    queueAdvance.current = null
+  }, [])
 
   useEffect(() => {
     const element = mediaRefs.current[activeDeck]
@@ -103,39 +193,28 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
     })
   }, [isMuted, volume])
 
-  useEffect(() => {
-    function handleFullscreenChange() {
-      setIsFullscreen(document.fullscreenElement === playerRootRef.current)
+  const setMediaElement = useCallback(function setMediaElement(deck: MediaDeck, element: HTMLMediaElement | null): void {
+    const previous = mediaRefs.current[deck]
+    if (playAttempt.current?.element === previous && previous !== element) {
+      playAttempt.current = null
     }
-
-    document.addEventListener("fullscreenchange", handleFullscreenChange)
-    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange)
+    mediaRefs.current[deck] = element
   }, [])
 
-  function setFirstMediaElement(element: HTMLMediaElement | null) {
-    mediaRefs.current[0] = element
-  }
+  const setFirstMediaElement = useCallback(function setFirstMediaElement(element: HTMLMediaElement | null): void {
+    setMediaElement(0, element)
+  }, [setMediaElement])
 
-  function setSecondMediaElement(element: HTMLMediaElement | null) {
-    mediaRefs.current[1] = element
-  }
-
-  function setPlayerRoot(element: HTMLElement | null) {
-    playerRootRef.current = element
-  }
+  const setSecondMediaElement = useCallback(function setSecondMediaElement(element: HTMLMediaElement | null): void {
+    setMediaElement(1, element)
+  }, [setMediaElement])
 
   function startPlayback() {
+    if (!resolvedActiveItem) return
     setPlaybackError(null)
-    void mediaRefs.current[activeDeck]?.play().catch(() => {
-      setIsPlaying(false)
-      setPlaybackError("Playback needs a user interaction to continue.")
-    })
+    setActiveItem(resolvedActiveItem)
+    playMedia(activeDeck, activeItemKey, stopAfterPlaybackFailure)
     setIsPlaying(true)
-  }
-
-  function pausePlayback() {
-    mediaRefs.current.forEach((element) => element?.pause())
-    setIsPlaying(false)
   }
 
   function restartCurrentItem() {
@@ -151,65 +230,36 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
       return
     }
 
-    void activeElement.play().catch(() => {
-      setIsPlaying(false)
-      setPlaybackError("Playback needs a user interaction to continue.")
-    })
+    playAttempt.current = null
+    playMedia(activeDeck, activeItemKey, stopAfterPlaybackFailure)
   }
 
-  function promoteItem(item: BroadcastItem) {
-    const activeElement = mediaRefs.current[activeDeck]
-    const preloadedElement = mediaRefs.current[inactiveDeck]
-    const isPreloaded = nextItemKey === getMediaSourceKey(item)
-
-    activeElement?.pause()
-    setPlaybackError(null)
-
-    if (isPreloaded) {
-      if (isPlaying) {
-        void preloadedElement?.play().catch(() => {
-          setIsPlaying(false)
-          setPlaybackError("Playback needs a user interaction to continue.")
-        })
-      }
-
-      setActiveDeck(inactiveDeck)
-    } else if (activeElement) {
-      activeElement.currentTime = 0
-    }
-
-    setActiveItem(item)
-  }
-
-  function moveToNext() {
+  function advanceToNext() {
     if (!resolvedActiveItem) {
       return
     }
 
     if (!nextItem) {
       setActiveItem(null)
-      setIsPlaying(false)
+      pausePlayback()
       return
     }
 
     if (activeItemKey === nextItemKey) {
-      const activeElement = mediaRefs.current[activeDeck]
-      if (activeElement) {
-        activeElement.currentTime = 0
-        if (isPlaying) {
-          void activeElement.play().catch(() => {
-            setIsPlaying(false)
-            setPlaybackError("Playback needs a user interaction to continue.")
-          })
-        }
-      }
+      restartCurrentItem()
       return
     }
 
     promoteItem(nextItem)
   }
 
+  function moveToNext() {
+    queueAdvance.current = null
+    advanceToNext()
+  }
+
   function moveToPrevious() {
+    queueAdvance.current = null
     if (!resolvedActiveItem) {
       return
     }
@@ -228,6 +278,7 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
   }
 
   function selectItem(itemId: string) {
+    queueAdvance.current = null
     const item = broadcast.items.find((queueItem) => queueItem.id === itemId)
     if (item && getMediaSourceKey(item) !== activeItemKey) {
       promoteItem(item)
@@ -274,49 +325,49 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
     setIsMuted(nextVolume === 0)
   }
 
-  function handleMediaError() {
-    mediaRefs.current.forEach((element) => element?.pause())
-    setIsPlaying(false)
-    setPlaybackError("This media could not be played.")
+  function isCurrentMedia(element: HTMLMediaElement): boolean {
+    const attempt = playAttempt.current
+    return element === mediaRefs.current[activeDeck] && attempt?.element === element && attempt.sourceKey === activeItemKey
   }
 
-  async function toggleFullscreen() {
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen()
-      } else {
-        await playerRootRef.current?.requestFullscreen()
-      }
-    } catch {
-      setPlaybackError("Fullscreen is not available in this browser.")
+  function handleMediaEnded(element: HTMLMediaElement): void {
+    if (!element.ended || !isCurrentMedia(element)) return
+
+    if (nextItem && activeItemKey !== nextItemKey) {
+      queueAdvance.current = { limit: broadcast.items.length, failedSources: new Set() }
     }
+    advanceToNext()
+  }
+
+  function handleMediaError(element: HTMLMediaElement): void {
+    if (element.error && isCurrentMedia(element)) handlePlaybackFailure(element.error)
   }
 
   return {
     state: {
+      ...fullscreen.state,
       activeDeck,
       activeItem: resolvedActiveItem,
       activeItemId,
       deckItems,
       durationSeconds,
       elapsedSeconds,
-      isFullscreen,
       isMuted,
       isPlaying,
       playbackError,
       volume,
     },
     actions: {
+      ...fullscreen.actions,
       changeVolume,
       moveToNext,
       moveToPrevious,
       seek,
       selectItem,
       setFirstMediaElement,
+      handleMediaEnded,
       handleMediaError,
-      setPlayerRoot,
       setSecondMediaElement,
-      toggleFullscreen,
       toggleMuted,
       togglePlayback,
     },

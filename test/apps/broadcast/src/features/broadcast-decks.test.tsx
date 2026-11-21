@@ -1,5 +1,5 @@
 import type { Broadcast, BroadcastItem } from "@moc/types/broadcast/broadcast"
-import type { ReactNode } from "react"
+import type { ReactNode, SyntheticEvent } from "react"
 import { beforeEach, describe, expect, vi, test } from "vitest"
 
 let mediaErrorCalls = 0
@@ -24,7 +24,7 @@ const playbackContext = {
     handleMediaError() {
       mediaErrorCalls += 1
     },
-    moveToNext() {
+    handleMediaEnded() {
       nextCalls += 1
     },
     moveToPrevious() {
@@ -96,6 +96,8 @@ function collectElements(node: ReactNode, type: string, found: Array<{ props: Re
 }
 
 describe("broadcast media decks", () => {
+  const mediaEvent = { currentTarget: {} } as SyntheticEvent<HTMLMediaElement>
+
   beforeEach(() => {
     mediaErrorCalls = 0
     nextCalls = 0
@@ -123,11 +125,11 @@ describe("broadcast media decks", () => {
 
   test("ignores ended and error events from the deck that is not on air", () => {
     const elements = collectElements(BroadcastAudioDecks(), "audio")
-    const idleEnded = elements[1]?.props.onEnded as (() => void) | undefined
-    const idleError = elements[1]?.props.onError as (() => void) | undefined
+    const idleEnded = elements[1]?.props.onEnded as ((event: SyntheticEvent<HTMLMediaElement>) => void) | undefined
+    const idleError = elements[1]?.props.onError as ((event: SyntheticEvent<HTMLMediaElement>) => void) | undefined
 
-    idleEnded?.()
-    idleError?.()
+    idleEnded?.(mediaEvent)
+    idleError?.(mediaEvent)
 
     expect(nextCalls).toBe(0)
     expect(mediaErrorCalls).toBe(0)
@@ -135,11 +137,11 @@ describe("broadcast media decks", () => {
 
   test("advances and reports failures for the deck that is on air", () => {
     const elements = collectElements(BroadcastAudioDecks(), "audio")
-    const activeEnded = elements[0]?.props.onEnded as (() => void) | undefined
-    const activeError = elements[0]?.props.onError as (() => void) | undefined
+    const activeEnded = elements[0]?.props.onEnded as ((event: SyntheticEvent<HTMLMediaElement>) => void) | undefined
+    const activeError = elements[0]?.props.onError as ((event: SyntheticEvent<HTMLMediaElement>) => void) | undefined
 
-    activeEnded?.()
-    activeError?.()
+    activeEnded?.(mediaEvent)
+    activeError?.(mediaEvent)
 
     expect(nextCalls).toBe(1)
     expect(mediaErrorCalls).toBe(1)

@@ -5,6 +5,7 @@ const deckClassName = "absolute inset-0 size-full object-contain transition-opac
 
 export function BroadcastVideoDecks() {
   const {
+    firstCaptionTrack,
     firstSource,
     isFirstActive,
     isSecondActive,
@@ -12,13 +13,16 @@ export function BroadcastVideoDecks() {
     onFirstError,
     onSecondEnded,
     onSecondError,
+    secondCaptionTrack,
     secondSource,
     setFirstMediaElement,
+    setFirstTrack,
     setSecondMediaElement,
+    setSecondTrack,
   } = useBroadcastDecks()
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-tertiary">
+    <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-tertiary group-[:fullscreen]/video:aspect-auto group-[:fullscreen]/video:h-full group-[:fullscreen]/video:rounded-none">
       <video
         ref={setFirstMediaElement}
         aria-hidden={!isFirstActive}
@@ -28,7 +32,9 @@ export function BroadcastVideoDecks() {
         src={firstSource}
         onEnded={onFirstEnded}
         onError={onFirstError}
-      />
+      >
+        {firstCaptionTrack ? <track key={firstCaptionTrack.key} ref={setFirstTrack} kind="captions" label="Captions" src={firstCaptionTrack.src} /> : null}
+      </video>
       <video
         ref={setSecondMediaElement}
         aria-hidden={!isSecondActive}
@@ -38,7 +44,9 @@ export function BroadcastVideoDecks() {
         src={secondSource}
         onEnded={onSecondEnded}
         onError={onSecondError}
-      />
+      >
+        {secondCaptionTrack ? <track key={secondCaptionTrack.key} ref={setSecondTrack} kind="captions" label="Captions" src={secondCaptionTrack.src} /> : null}
+      </video>
     </div>
   )
 }

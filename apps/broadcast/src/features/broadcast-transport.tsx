@@ -1,21 +1,23 @@
 import { Button } from "@moc/ui/components/controls/button"
 import { ArrowsOut as Expand, ArrowsIn as Collapse, Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react'
+import type { MouseEvent, ReactNode } from "react"
 import { useBroadcastPlaybackContext } from "./broadcast-playback-provider"
 
 const stepButtonClassName = "size-11 min-w-0 rounded-full border-transparent [&_svg]:size-6"
 
-export function BroadcastTransport() {
+export function BroadcastTransport({ secondaryAction }: { secondaryAction?: ReactNode }) {
   const { state, actions } = useBroadcastPlaybackContext()
   const { isFullscreen, isPlaying } = state
   const { moveToNext, moveToPrevious, togglePlayback } = actions
 
-  function handleToggleFullscreen() {
-    void actions.toggleFullscreen()
+  function handleToggleFullscreen(event: MouseEvent<HTMLButtonElement>): void {
+    void actions.toggleFullscreen(event.currentTarget)
   }
 
   return (
     <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center">
-      <div className="col-start-2 flex items-center justify-center gap-3">
+      {secondaryAction}
+      <div className="col-start-2 flex items-center justify-center gap-3 group-[:fullscreen]/video:[@media_(orientation:landscape)_and_(width>=30rem)_and_(height<30rem)]:gap-1">
         <Button.Icon
           aria-label="Previous item"
           variant="ghost"

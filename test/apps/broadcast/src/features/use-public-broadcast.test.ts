@@ -75,4 +75,27 @@ describe("public broadcast query cache", () => {
     expect(state.error).toBeNull()
     expect(state.isLoading).toBe(false)
   })
+
+  test("keeps the contextual load failure visible and busy throughout retry", async () => {
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } })
+    const queryKey = publicBroadcastQueryKey("offline-slug")
+    await queryClient.fetchQuery({ queryKey, queryFn: async () => { throw new Error("Broadcast temporarily unavailable") } }).catch(() => undefined)
+    const failed = renderQueryHook(() => usePublicBroadcast("offline-slug"), queryClient)
+    expect(failed.error).toBe("Broadcast temporarily unavailable")
+    expect(failed.isRetrying).toBe(false)
+
+    const pending = Promise.withResolvers<Broadcast | null>()
+    const retry = queryClient.fetchQuery({ queryKey, queryFn: () => pending.promise })
+    const busy = renderQueryHook(() => usePublicBroadcast("offline-slug"), queryClient)
+    expect(busy.error).toBeTruthy()
+    expect(busy.isRetrying).toBe(true)
+    expect(busy.isLoading).toBe(false)
+
+    pending.resolve(createBroadcast("recovered", "offline-slug"))
+    await retry
+    const recovered = renderQueryHook(() => usePublicBroadcast("offline-slug"), queryClient)
+    expect(recovered.broadcast?.id).toBe("recovered")
+    expect(recovered.error).toBeNull()
+    expect(recovered.isRetrying).toBe(false)
+  })
 })

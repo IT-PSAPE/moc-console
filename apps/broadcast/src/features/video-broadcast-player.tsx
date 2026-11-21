@@ -5,12 +5,12 @@ import { BroadcastVideoDecks } from "./broadcast-video-decks"
 export function VideoBroadcastPlayer({ broadcast }: { broadcast: Broadcast }) {
   return (
     <BroadcastPlayer.Root broadcast={broadcast}>
-      <BroadcastPlayer.Stage>
+      <BroadcastPlayer.Stage className="group/video [&:fullscreen]:flex [&:fullscreen]:tablet:flex-col">
         <BroadcastPlayer.Main>
           <BroadcastPlayer.Screen>
             <BroadcastVideoDecks />
           </BroadcastPlayer.Screen>
-          <BroadcastPlayer.NowPlaying />
+          <BroadcastPlayer.NowPlaying secondaryAction={<BroadcastPlayer.Captions />} />
         </BroadcastPlayer.Main>
         <BroadcastPlayer.Queue />
       </BroadcastPlayer.Stage>
