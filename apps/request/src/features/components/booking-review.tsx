@@ -1,6 +1,6 @@
 import { MetaRow } from '@moc/ui/components/display/meta-row'
 import { Label } from '@moc/ui/components/display/text'
-import { User, Calendar, CalendarCheck, File as Page } from '@phosphor-icons/react'
+import { User, Calendar, CalendarCheck, File as Page } from '@moc/ui/icons'
 import { Divider } from '@moc/ui/components/display/divider'
 import { RequestedEquipmentSummary } from './requested-equipment-summary'
 import type { BookingFormData } from '@/types/booking'

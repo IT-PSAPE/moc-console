@@ -144,14 +144,16 @@ Use these semantic pairs instead of making a status legible through color alone.
 
 ## 6. Icons
 
-- Use named imports from `@phosphor-icons/react` for interface icons. App roots
-  use `IconContext` to set the duotone weight, 24px fallback, and hide decorative
-  icons from assistive technology; size classes below set the displayed size.
-- Set `weight="regular"` on simple open glyphs such as `Check`, `X`, `SignOut`,
-  `Plus`, `Minus`, `DotsSix`, `DotsThreeVertical`, and `List`. Their duotone
-  variants add a low-opacity panel behind the line or dots, which reads as an
-  unintended backing in compact controls. Keep duotone on icons whose secondary
-  shape is part of the glyph, such as arrows, carets, and enclosed status icons.
+- Import interface icons from `@moc/ui/icons` (inside `@moc/ui`, the relative
+  `icons` module), never from `@phosphor-icons/react` directly; lint enforces this.
+  App roots use `IconContext` to set the duotone weight, 24px fallback, and hide
+  decorative icons from assistive technology; size classes below set the size.
+- Single-stroke glyphs with no enclosed shape (`X`, `Check`, `Plus`, `Minus`,
+  dots, `FunnelSimple`, list glyphs, carets, plain arrows, text-format marks,
+  `SignOut`) default to the regular weight in `icons.ts`, because their duotone
+  variant paints an unintended backing panel. Add a glyph to that module's
+  regular list instead of passing `weight="regular"` at the call site. Enclosed
+  icons keep duotone.
 - `size-4` (16px) everywhere inside controls, badges, menus, meta rows, alerts,
   row leading icons.
 - `size-5` (20px) only in: navigation rail/sidebar items, empty-state featured

@@ -1,4 +1,4 @@
-import { Archive as Drawer } from '@phosphor-icons/react'
+import { Archive as Drawer } from '@moc/ui/icons'
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 
 export function MiniAppNoTargetView() {

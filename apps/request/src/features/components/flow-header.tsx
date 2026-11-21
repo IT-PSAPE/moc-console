@@ -1,4 +1,4 @@
-import { ArrowLeft } from '@phosphor-icons/react'
+import { ArrowLeft } from '@moc/ui/icons'
 import { Button } from '@moc/ui/components/controls/button'
 import { Paragraph, Title } from '@moc/ui/components/display/text'
 import { usePublicRouteHeading } from '@/features/hooks/use-public-route-heading'

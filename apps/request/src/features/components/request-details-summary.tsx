@@ -1,7 +1,7 @@
 import { MetaRow } from '@moc/ui/components/display/meta-row'
 import { Divider } from '@moc/ui/components/display/divider'
 import { Label, Paragraph } from '@moc/ui/components/display/text'
-import { UsersThree as Group, MapPin, Clock, Target as Archery, Lightbulb as LightBulb, Wrench, GitBranch } from '@phosphor-icons/react'
+import { UsersThree as Group, MapPin, Clock, Target as Archery, Lightbulb as LightBulb, Wrench, GitBranch } from '@moc/ui/icons'
 import type { RequestFormData } from '@/types/request'
 
 type RequestDetailsSummaryProps = Pick<RequestFormData, 'who' | 'what' | 'whenText' | 'whereText' | 'why' | 'how'> & {

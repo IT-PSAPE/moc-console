@@ -1,4 +1,4 @@
-import { Hash as Hashtag } from '@phosphor-icons/react'
+import { Hash as Hashtag } from '@moc/ui/icons'
 import { Badge } from "@moc/ui/components/display/badge"
 import { MetaRow } from "@moc/ui/components/display/meta-row"
 import { Title } from "@moc/ui/components/display/text"

@@ -1,4 +1,4 @@
-import { CaretDown, SignOut as LogOut, Gear as Settings, User } from '@phosphor-icons/react'
+import { CaretDown, SignOut as LogOut, Gear as Settings, User } from '@moc/ui/icons'
 import { Link } from 'react-router-dom'
 import { Avatar } from '@moc/ui/components/display/avatar'
 import { Label } from '@moc/ui/components/display/text'
@@ -46,7 +46,7 @@ export function WorkspaceSwitcher() {
                 <WorkspaceMenuItems />
                 <Dropdown.Separator />
                 <Dropdown.Item onSelect={navigation.actions.signOut} disabled={navigation.meta.isSigningOut}>
-                    <LogOut weight="regular" className="size-4 shrink-0 text-error" aria-hidden="true" />
+                    <LogOut className="size-4 shrink-0 text-error" aria-hidden="true" />
                     <span className="text-error">{navigation.meta.isSigningOut ? 'Logging out…' : 'Log out'}</span>
                 </Dropdown.Item>
             </Dropdown.Panel>

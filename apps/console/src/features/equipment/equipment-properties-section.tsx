@@ -11,7 +11,7 @@ import type {
   EquipmentStatus,
   EquipmentCategory,
 } from "@moc/types/equipment";
-import { Hash as Hashtag, ArrowsClockwise as Refresh, MapPin, Tag as Label, User } from '@phosphor-icons/react';
+import { Hash as Hashtag, ArrowsClockwise as Refresh, MapPin, Tag as Label, User } from '@moc/ui/icons';
 import type { ChangeEvent } from "react";
 
 const allStatuses: EquipmentStatus[] = [

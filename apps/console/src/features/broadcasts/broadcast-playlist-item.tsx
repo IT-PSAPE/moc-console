@@ -2,7 +2,7 @@ import type { BroadcastKind } from "@moc/types/broadcast/broadcast"
 import { Button } from "@moc/ui/components/controls/button"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
 import { Input } from "@moc/ui/components/form/input"
-import { ClosedCaptioning, MusicNote, Trash, Video as MediaVideo, X as Xmark } from '@phosphor-icons/react'
+import { ClosedCaptioning, MusicNote, Trash, Video as MediaVideo, X as Xmark } from '@moc/ui/icons'
 import { useRef, type ChangeEvent } from "react"
 import type { BroadcastEditorItem } from "./broadcast-editor-types"
 import { getBroadcastPlaylistCaptions, getBroadcastPlaylistItemSize, getBroadcastPlaylistItemStatus, getBroadcastPlaylistItemTitle } from "./broadcast-playlist-item-data"
@@ -71,7 +71,7 @@ export function BroadcastPlaylistItem({ isLocked, item, kind, canRemove = true, 
             {captions ? <Button.Icon aria-label={`Remove captions for ${title}`} title="Remove captions" variant="ghost" icon={<Trash />} disabled={isLocked} onClick={removeCaptions} /> : null}
           </>
         ) : null}
-        {onRemove ? <Button.Icon aria-label={`Remove ${title}`} variant="ghost" icon={<Xmark weight="regular" />} disabled={isLocked || !canRemove} onClick={handleRemove} className="opacity-0 transition-opacity group-hover/playlist-item:opacity-100 group-focus-within/playlist-item:opacity-100 [@media(hover:none)]:opacity-100" /> : null}
+        {onRemove ? <Button.Icon aria-label={`Remove ${title}`} variant="ghost" icon={<Xmark />} disabled={isLocked || !canRemove} onClick={handleRemove} className="opacity-0 transition-opacity group-hover/playlist-item:opacity-100 group-focus-within/playlist-item:opacity-100 [@media(hover:none)]:opacity-100" /> : null}
       </ListItemCard.Trailing> : null}
     </ListItemCard.Root>
   )

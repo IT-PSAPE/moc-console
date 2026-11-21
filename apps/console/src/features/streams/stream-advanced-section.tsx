@@ -6,7 +6,7 @@ import { Accordion } from "@moc/ui/components/display/accordion"
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
 import type { LatencyPreference } from "@moc/types/streams/stream"
 import { latencyPreferenceLabel, latencyPreferenceHint } from "@moc/types/streams/stream-constants"
-import { CaretDown as NavArrowDown } from '@phosphor-icons/react'
+import { CaretDown as NavArrowDown } from '@moc/ui/icons'
 
 type StreamAdvancedSectionProps = {
   latencyPreference: LatencyPreference

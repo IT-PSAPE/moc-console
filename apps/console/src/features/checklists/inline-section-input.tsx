@@ -1,4 +1,4 @@
-import { CaretDown as NavArrowDown } from '@phosphor-icons/react';
+import { CaretDown as NavArrowDown } from '@moc/ui/icons';
 import { Input } from "@moc/ui/components/form/input";
 import { useInlineChecklistInput } from "./use-inline-checklist-input";
 

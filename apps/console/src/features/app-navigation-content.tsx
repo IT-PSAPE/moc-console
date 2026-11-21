@@ -1,4 +1,4 @@
-import { SidebarSimple as SidebarCollapse } from '@phosphor-icons/react'
+import { SidebarSimple as SidebarCollapse } from '@moc/ui/icons'
 import { Sidebar } from '@moc/ui/components/navigation/sidebar'
 import { useNavigation } from './app-navigation-context'
 import { WorkspaceNavigationHeader } from './workspace-navigation-header'

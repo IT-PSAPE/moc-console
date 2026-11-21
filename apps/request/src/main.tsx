@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './lib/query-client'
 import { StrictMode } from 'react'
-import { IconContext } from '@phosphor-icons/react'
+import { IconContext } from '@moc/ui/icons'
 import { createRoot } from 'react-dom/client'
 import '@moc/ui/styles.css'
 import App from '@/App.tsx'

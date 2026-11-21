@@ -1,5 +1,5 @@
 import { cn } from "@moc/utils/cn"
-import { MusicNote } from '@phosphor-icons/react'
+import { MusicNote } from '@moc/ui/icons'
 
 type BroadcastCoverProps = {
   alt?: string

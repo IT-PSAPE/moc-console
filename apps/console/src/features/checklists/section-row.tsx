@@ -1,6 +1,6 @@
 import type { ComponentType, MouseEvent } from "react";
 import { useDroppable } from "@dnd-kit/core";
-import { CaretDown as NavArrowDown, Plus, Trash } from '@phosphor-icons/react';
+import { CaretDown as NavArrowDown, Plus, Trash } from '@moc/ui/icons';
 import { Button } from "@moc/ui/components/controls/button";
 import { Accordion } from "@moc/ui/components/display/accordion";
 import { Paragraph } from "@moc/ui/components/display/text";
@@ -53,7 +53,7 @@ export function SectionRow({ section, onToggle, onAddItem, onRenameItem, onDelet
           </Accordion.Trigger>
           <InlineEditableText value={section.name} onSave={renameSection} ariaLabel={`Section name: ${section.name}`} wrap className="label-sm min-w-0 flex-1 text-left" />
           <Paragraph.xs className="shrink-0 text-tertiary">{checkedCount}/{section.items.length}</Paragraph.xs>
-          {canCreate && <Button.Icon aria-label="Add item" variant="ghost" size="sm" icon={<Plus weight="regular" />} className="shrink-0 text-tertiary" onClick={requestAdd} />}
+          {canCreate && <Button.Icon aria-label="Add item" variant="ghost" size="sm" icon={<Plus />} className="shrink-0 text-tertiary" onClick={requestAdd} />}
           {canDelete && <Button.Icon aria-label="Delete section" variant="ghost" size="sm" icon={<Trash />} className="shrink-0 text-quaternary" onClick={openDeleteSection} />}
         </div>
 

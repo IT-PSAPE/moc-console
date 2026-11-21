@@ -7,7 +7,7 @@ import { FormField } from "@moc/ui/components/form/form-label"
 import { Button } from "@moc/ui/components/controls/button"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
 import { Accordion } from "@moc/ui/components/display/accordion"
-import { CaretDown as NavArrowDown, X as Xmark } from '@phosphor-icons/react'
+import { CaretDown as NavArrowDown, X as Xmark } from '@moc/ui/icons'
 
 type StreamOptionsSectionProps = {
   categoryId: string | null
@@ -45,7 +45,7 @@ export function StreamOptionsSection({ categoryId, tags, tagInput, playlistId, o
     return (
       <span key={tag} className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary">
         {tag}
-        <Button.Icon aria-label={`Remove ${tag}`} variant="ghost" icon={<Xmark weight="regular" className="size-3" />} data-tag={tag} onClick={handleRemoveTag} />
+        <Button.Icon aria-label={`Remove ${tag}`} variant="ghost" icon={<Xmark className="size-3" />} data-tag={tag} onClick={handleRemoveTag} />
       </span>
     )
   }

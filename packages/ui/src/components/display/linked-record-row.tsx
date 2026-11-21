@@ -1,5 +1,5 @@
 import type { ReactElement } from "react"
-import { ArrowUpRight, LinkBreak as LinkSlash } from '@phosphor-icons/react'
+import { ArrowUpRight, LinkBreak as LinkSlash } from '../../icons'
 import { Button } from "../controls/button"
 
 type LinkedRecordRowProps = {

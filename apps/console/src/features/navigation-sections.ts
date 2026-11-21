@@ -1,5 +1,5 @@
 import { routes } from '@/screens/console-routes'
-import { Package as Packages, Building, ListChecks as TaskList, SquaresFour as ViewGrid, Megaphone, Chat as Message, ChatText as ChatLines, Quotes as Quote, Broadcast as AntennaSignal, PaperPlaneRight as SendDiagonal, UsersThree as Group, Suitcase, FilmSlate as Movie } from '@phosphor-icons/react'
+import { Package as Packages, Building, ListChecks as TaskList, SquaresFour as ViewGrid, Megaphone, Chat as Message, ChatText as ChatLines, Quotes as Quote, Broadcast as AntennaSignal, PaperPlaneRight as SendDiagonal, UsersThree as Group, Suitcase, FilmSlate as Movie } from '@moc/ui/icons'
 
 export type NavigationSection = 'overview' | 'work' | 'production' | 'communications' | 'people'
 export type NavigationDestination = { title: string; route: string; icon: typeof ViewGrid }

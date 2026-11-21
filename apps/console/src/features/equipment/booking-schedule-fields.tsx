@@ -1,4 +1,4 @@
-import { Calendar, Clock } from "@phosphor-icons/react"
+import { Calendar, Clock } from "@moc/ui/icons"
 import { MetaRow } from "@moc/ui/components/display/meta-row"
 import { Paragraph } from "@moc/ui/components/display/text"
 import { DateTimeFields } from "@moc/ui/components/form/date-time-fields"

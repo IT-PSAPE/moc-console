@@ -1,4 +1,4 @@
-import { FilePlus as PagePlus, ListChecks as TaskList, Plus, MagnifyingGlass as Search } from '@phosphor-icons/react'
+import { FilePlus as PagePlus, ListChecks as TaskList, Plus, MagnifyingGlass as Search } from '@moc/ui/icons'
 import { Button } from '@moc/ui/components/controls/button'
 import { GroupedList } from '@moc/ui/components/display/grouped-list'
 import { Indicator } from '@moc/ui/components/display/indicator'
@@ -48,7 +48,7 @@ export function ChecklistsScreen() {
                 <Input aria-label="Search checklists" name="checklist-search" autoComplete="off" icon={<Search />} placeholder="Search checklists…" value={state.search} onChange={handleSearchChange} />
                 {meta.canCreate && <Dropdown placement="bottom">
                     <Dropdown.Trigger>
-                        <Button.Icon aria-label="Create checklist" variant='secondary' icon={<Plus weight="regular" />} />
+                        <Button.Icon aria-label="Create checklist" variant='secondary' icon={<Plus />} />
                     </Dropdown.Trigger>
                     <Dropdown.Panel>
                         <Dropdown.Item onSelect={actions.pickBlank}>

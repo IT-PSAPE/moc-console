@@ -1,5 +1,5 @@
 import { Button } from "@moc/ui/components/controls/button"
-import { ClosedCaptioning } from "@phosphor-icons/react"
+import { ClosedCaptioning } from "@moc/ui/icons"
 import { useBroadcastPlaybackContext } from "./broadcast-playback-provider"
 
 export function BroadcastCaptions() {

@@ -3,7 +3,7 @@ import { PublicLayout } from '@/features/components/public-layout'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { Button } from '@moc/ui/components/controls/button'
 import { routes } from '@/screens/console-routes'
-import { Question as HelpCircle } from '@phosphor-icons/react'
+import { Question as HelpCircle } from '@moc/ui/icons'
 
 export function NotFoundScreen() {
   const navigate = useNavigate()

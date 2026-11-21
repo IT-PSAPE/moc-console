@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise as Undo } from '@phosphor-icons/react'
+import { ArrowCounterClockwise as Undo } from '../../icons'
 import { Button } from '../controls/button'
 import { Dropdown } from './dropdown'
 import { useFilterMenu } from './filter-menu-context'

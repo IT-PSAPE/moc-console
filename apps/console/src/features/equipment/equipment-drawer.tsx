@@ -9,7 +9,7 @@ import { EquipmentPropertiesSection } from "./equipment-properties-section";
 import { EquipmentThumbnail } from "./equipment-thumbnail";
 import { useEquipmentEditor } from "./use-equipment-editor";
 import type { Equipment } from "@moc/types/equipment";
-import { ArrowsOut as Expand, Trash, X as Xmark } from '@phosphor-icons/react';
+import { ArrowsOut as Expand, Trash, X as Xmark } from '@moc/ui/icons';
 import { useRef, type RefObject } from "react";
 import { useDrawerClose } from "@/hooks/use-drawer-close";
 import { useDrawerEditorGuard } from "@/hooks/use-drawer-editor-guard";
@@ -68,7 +68,7 @@ export function EquipmentPanelContent({ equipment, onClose, open, isDirtyRef, re
     <>
       {/* Header */}
       <SplitPanel.Header className="flex items-center gap-1">
-        <Button.Icon ref={closeRef} aria-label="Close equipment" variant="ghost" size="sm" icon={<Xmark weight="regular" />} onClick={guard.actions.requestClose} />
+        <Button.Icon ref={closeRef} aria-label="Close equipment" variant="ghost" size="sm" icon={<Xmark />} onClick={guard.actions.requestClose} />
         <Button.Icon
           variant="ghost"
           size="sm"

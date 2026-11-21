@@ -1,7 +1,7 @@
 import { BroadcastLayout } from "@/features/broadcast-layout"
 import { Button } from "@moc/ui/components/controls/button"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
-import { Radio as Antenna } from "@phosphor-icons/react"
+import { Radio as Antenna } from "@moc/ui/icons"
 import { Link } from "react-router-dom"
 import { routes } from "./broadcast-routes"
 

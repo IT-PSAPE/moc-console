@@ -1,4 +1,4 @@
-import { MagnifyingGlass as Search } from '@phosphor-icons/react'
+import { MagnifyingGlass as Search } from '@moc/ui/icons'
 import { DividedList } from '@moc/ui/components/display/divided-list'
 import { Section } from '@moc/ui/components/display/section'
 import { Alert } from '@moc/ui/components/feedback/alert'

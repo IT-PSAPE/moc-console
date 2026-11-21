@@ -1,7 +1,7 @@
 import { Button } from '@moc/ui/components/controls/button'
 import { Spinner } from '@moc/ui/components/feedback/spinner'
 import type { Request } from '@moc/types/requests'
-import { Check, Copy, ImageSquare as MediaImagePlus, ShareNetwork as ShareAndroid } from '@phosphor-icons/react'
+import { Check, Copy, ImageSquare as MediaImagePlus, ShareNetwork as ShareAndroid } from '@moc/ui/icons'
 import {
   createContext,
   useContext,
@@ -69,7 +69,7 @@ function CopyButton({ variant = 'secondary', size }: { variant?: IconVariant; si
         state.isCopyingScreenshot
           ? <Spinner size="sm" />
           : state.hasCopiedScreenshot
-            ? <Check weight="regular" className="text-success" />
+            ? <Check className="text-success" />
             : <Copy />
       }
       onClick={actions.copyScreenshot}

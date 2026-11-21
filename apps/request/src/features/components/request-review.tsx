@@ -2,7 +2,7 @@ import { Badge } from '@moc/ui/components/display/badge'
 import { MetaRow } from '@moc/ui/components/display/meta-row'
 import { Divider } from '@moc/ui/components/display/divider'
 import { Label } from '@moc/ui/components/display/text'
-import { User, File as Page, Calendar, Tag as LabelIcon } from '@phosphor-icons/react'
+import { User, File as Page, Calendar, Tag as LabelIcon } from '@moc/ui/icons'
 import type { RequestFormData } from '@/types/request'
 import { RequestDetailsSummary } from './request-details-summary'
 

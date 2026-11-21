@@ -1,4 +1,4 @@
-import { MagnifyingGlass as Search } from '@phosphor-icons/react';
+import { MagnifyingGlass as Search } from '@moc/ui/icons';
 import type { ResolvedAssignee } from "@/data/fetch-assignees";
 import { Paragraph } from "@moc/ui/components/display/text";
 import { Spinner } from "@moc/ui/components/feedback/spinner";

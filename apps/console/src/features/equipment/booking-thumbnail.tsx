@@ -1,4 +1,4 @@
-import { Cube as Box } from '@phosphor-icons/react';
+import { Cube as Box } from '@moc/ui/icons';
 
 // Header icon tile for a booking record — shared between the booking drawer
 // and the booking detail page so the two headers render identically.

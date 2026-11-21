@@ -6,7 +6,7 @@ import { Decision } from "@moc/ui/components/display/decision"
 import { Button } from "@moc/ui/components/controls/button"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 import { LoadingSpinner, Spinner } from "@moc/ui/components/feedback/spinner"
-import { Radio as Antenna } from '@phosphor-icons/react'
+import { Radio as Antenna } from '@moc/ui/icons'
 import { useParams } from "react-router-dom"
 import { BroadcastLayout } from "@/features/broadcast-layout"
 

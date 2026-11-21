@@ -4,7 +4,7 @@ import { RequestListView } from "@/features/requests/request-list";
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control";
 import { Page } from "@moc/ui/components/layout/page";
 import { Input } from "@moc/ui/components/form/input";
-import { Calendar, Columns as ViewColumns3, Archive as DrawerIcon, List, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@phosphor-icons/react';
+import { Calendar, Columns as ViewColumns3, Archive as DrawerIcon, List, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@moc/ui/icons';
 import type { ChangeEvent } from "react";
 import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
 import { LoadingSpinner } from "@moc/ui/components/feedback/spinner";
@@ -50,7 +50,7 @@ export function RequestsScreen() {
       <CollectionToolbar>
         <CollectionToolbar.Views>
           <SegmentedControl value={activeView} onValueChange={actions.changeView} fill={isLandscape} >
-            <CollectionToolbar.ViewItem value="list" icon={<List weight="regular" />}>List</CollectionToolbar.ViewItem>
+            <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
             <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={isLandscape}>Kanban</CollectionToolbar.ViewItem>
             <CollectionToolbar.ViewItem value="calendar" icon={<Calendar />}>Calendar</CollectionToolbar.ViewItem>
           </SegmentedControl>

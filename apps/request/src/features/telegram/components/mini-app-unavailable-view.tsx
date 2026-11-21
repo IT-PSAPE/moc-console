@@ -1,4 +1,4 @@
-import { PaperPlaneRight as SendDiagonal } from '@phosphor-icons/react'
+import { PaperPlaneRight as SendDiagonal } from '@moc/ui/icons'
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 
 export function MiniAppUnavailableView() {

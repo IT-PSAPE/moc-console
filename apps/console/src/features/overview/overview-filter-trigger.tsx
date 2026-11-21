@@ -1,4 +1,4 @@
-import { FunnelSimple as FilterList } from '@phosphor-icons/react'
+import { FunnelSimple as FilterList } from '@moc/ui/icons'
 import { Button } from '@moc/ui/components/controls/button'
 import { useOverviewContext } from './overview-context'
 

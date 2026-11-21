@@ -1,6 +1,6 @@
 import type { ComponentProps, HTMLAttributes } from "react";
 import { cn } from "@moc/utils/cn";
-import { ArrowLeft } from '@phosphor-icons/react';
+import { ArrowLeft } from '../../icons';
 import { Button } from "../controls/button";
 import { Divider } from "../display/divider";
 import { Header } from "../display/header";

@@ -8,7 +8,7 @@ import type { Request } from "@moc/types/requests";
 import { UnsavedChangesDialog as UnsavedChangesModal } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog";
 import { useRequests } from "./request-provider";
-import { Archive, UploadSimple as UploadSquare, DotsThreeVertical as MoreVert, ArrowsOut as Expand, Trash, X as Xmark } from '@phosphor-icons/react';
+import { Archive, UploadSimple as UploadSquare, DotsThreeVertical as MoreVert, ArrowsOut as Expand, Trash, X as Xmark } from '@moc/ui/icons';
 import { useRef, type RefObject } from "react";
 import { RequestAssigneeList } from "./request-assignee-list";
 import { RequestFiveW } from "./request-five-w";
@@ -90,7 +90,7 @@ export function RequestPanelContent({ request, onClose, open, isDirtyRef, reques
       {/* Toolbar */}
       <RequestShareActions.Root request={store.state.draft} targetRef={shareTargetRef}>
         <SplitPanel.Header className="gap-2">
-          <Button.Icon ref={closeRef} aria-label="Close request" variant="ghost" size="sm" icon={<Xmark weight="regular" />} onClick={guard.actions.requestClose} />
+          <Button.Icon ref={closeRef} aria-label="Close request" variant="ghost" size="sm" icon={<Xmark />} onClick={guard.actions.requestClose} />
           <Button.Icon
             variant="ghost"
             size="sm"
@@ -104,7 +104,7 @@ export function RequestPanelContent({ request, onClose, open, isDirtyRef, reques
           <RequestShareActions.CopyButton size="sm" />
           {(detail.meta.canEdit || detail.meta.canDelete) && <Dropdown placement="bottom">
             <Dropdown.Trigger>
-              <Button.Icon aria-label="More request actions" variant="secondary" size="sm" icon={<MoreVert weight="regular" />} />
+              <Button.Icon aria-label="More request actions" variant="secondary" size="sm" icon={<MoreVert />} />
             </Dropdown.Trigger>
             <Dropdown.Panel>
               <Dropdown.Item disabled={!detail.meta.canEdit || store.state.isDirty} onSelect={detail.actions.handleArchiveToggle}>

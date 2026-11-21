@@ -5,7 +5,7 @@ import { Button } from "@moc/ui/components/controls/button"
 import { InteractiveSurface } from "@moc/ui/components/controls/interactive-surface"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
 import { equipmentCategoryLabel, type BookingItem } from "@moc/types/equipment"
-import { CaretRight, Cube, X } from "@phosphor-icons/react"
+import { CaretRight, Cube, X } from "@moc/ui/icons"
 
 type BookingItemRowProps = {
   item: BookingItem
@@ -37,7 +37,7 @@ export function BookingItemRow({ item, isScanned, canRemove, disabled, onRemove 
           </ListItemCard.Trailing>
         </ListItemCard.Root>
       </InteractiveSurface.CardLink>
-      {canRemove && <Button.Icon className="mr-3" aria-label={`Remove ${item.equipmentName} from booking`} icon={<X weight="regular" />} variant="ghost" onClick={remove} disabled={disabled} />}
+      {canRemove && <Button.Icon className="mr-3" aria-label={`Remove ${item.equipmentName} from booking`} icon={<X />} variant="ghost" onClick={remove} disabled={disabled} />}
     </ListItemCard.Root>
   )
 }

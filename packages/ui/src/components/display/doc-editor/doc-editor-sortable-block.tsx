@@ -1,6 +1,6 @@
 import { Button as BaseButton } from '@base-ui/react/button'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
-import { Plus, DotsSix as Drag } from '@phosphor-icons/react'
+import { Plus, DotsSix as Drag } from '../../../icons'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { cn } from '@moc/utils/cn'
@@ -203,7 +203,7 @@ export function DocEditorSortableBlock({
                     onMouseDown={handleButtonMouseDown}
                     onClick={handleAddBelow}
                 >
-                    <Plus weight="regular" className="size-4" />
+                    <Plus className="size-4" />
                 </BaseButton>
 
                 <div className="relative">
@@ -215,7 +215,7 @@ export function DocEditorSortableBlock({
                         {...listeners}
                         {...attributes}
                     >
-                        <Drag weight="regular" className="size-4" />
+                        <Drag className="size-4" />
                     </BaseButton>
                     {isMenuOpen ? <DocEditorBlockMenu anchorElement={menuTriggerElement} onAction={handleMenuAction} onClose={onMenuClose} /> : null}
                 </div>

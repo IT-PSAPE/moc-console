@@ -1,6 +1,6 @@
 import type { Checklist, ChecklistItem } from "@moc/types/checklists";
 import type { ComponentType } from "react";
-import { CheckCircle, Circle } from "@phosphor-icons/react";
+import { CheckCircle, Circle } from "@moc/ui/icons";
 import { Label, Paragraph } from "@moc/ui/components/display/text";
 import { DividedList } from "@moc/ui/components/display/divided-list";
 import { ListItemCard } from "@moc/ui/components/display/list-item-card";

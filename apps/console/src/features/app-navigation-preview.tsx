@@ -1,4 +1,4 @@
-import { Sidebar as SidebarExpand } from '@phosphor-icons/react'
+import { Sidebar as SidebarExpand } from '@moc/ui/icons'
 import { Popover } from '@moc/ui/components/overlays/popover'
 import { Sidebar } from '@moc/ui/components/navigation/sidebar'
 import { useNavigation } from './app-navigation-context'

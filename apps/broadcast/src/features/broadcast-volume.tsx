@@ -1,4 +1,4 @@
-import { SpeakerLow as SoundLow, SpeakerSlash as SoundOff } from '@phosphor-icons/react'
+import { SpeakerLow as SoundLow, SpeakerSlash as SoundOff } from '@moc/ui/icons'
 import { Button } from "@moc/ui/components/controls/button"
 import { useBroadcastPlaybackContext } from "./broadcast-playback-provider"
 import { BroadcastSlider } from "./broadcast-slider"

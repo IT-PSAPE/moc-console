@@ -5,7 +5,7 @@ import { Button } from "@moc/ui/components/controls/button";
 import { MetaRow } from "@moc/ui/components/display/meta-row";
 import { TextBlock } from "@moc/ui/components/display/text";
 import { LoadingSpinner } from "@moc/ui/components/feedback/spinner";
-import { UsersThree as Group } from '@phosphor-icons/react';
+import { UsersThree as Group } from '@moc/ui/icons';
 
 type RequestAssigneeListProps = { assignees: ResolvedAssignee[]; label: string; isLoading: boolean; onAddMember?: (userId: string) => void; onRemoveMember?: (userId: string) => void };
 

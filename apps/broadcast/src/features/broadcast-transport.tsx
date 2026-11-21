@@ -1,5 +1,5 @@
 import { Button } from "@moc/ui/components/controls/button"
-import { ArrowsOut as Expand, ArrowsIn as Collapse, Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react'
+import { ArrowsOut as Expand, ArrowsIn as Collapse, Pause, Play, SkipBack, SkipForward } from '@moc/ui/icons'
 import type { MouseEvent, ReactNode } from "react"
 import { useBroadcastPlaybackContext } from "./broadcast-playback-provider"
 

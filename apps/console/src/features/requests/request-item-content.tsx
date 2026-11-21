@@ -1,4 +1,4 @@
-import { Calendar, Tag as Label } from '@phosphor-icons/react'
+import { Calendar, Tag as Label } from '@moc/ui/icons'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import type { Request } from '@moc/types/requests'
 import { getCategoryLabel } from '@moc/types/requests'

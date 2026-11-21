@@ -6,7 +6,7 @@ import { FormField } from "@moc/ui/components/form/form-label"
 import { FileDropzone } from "@moc/ui/components/form/file-dropzone"
 import { Paragraph } from "@moc/ui/components/display/text"
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
-import { Link, X as Xmark } from '@phosphor-icons/react'
+import { Link, X as Xmark } from '@moc/ui/icons'
 import { THUMBNAIL_MAX_SIZE_BYTES } from "@moc/utils/blob-fetch"
 import type { FilePartition } from "@moc/utils/file-constraints"
 
@@ -54,7 +54,7 @@ export function StreamThumbnailField({ hasSelection, selectionName, previewUrl, 
             {status === "resolving" && (
               <Spinner size="sm" aria-hidden="true" />
             )}
-            <Button.Icon aria-label="Remove thumbnail" variant="ghost" icon={<Xmark weight="regular" className="size-3.5" />} onClick={onClear} />
+            <Button.Icon aria-label="Remove thumbnail" variant="ghost" icon={<Xmark className="size-3.5" />} onClick={onClear} />
           </div>
           {status === "resolving" && (
             <Paragraph.xs role="status" className="text-quaternary">Checking image…</Paragraph.xs>

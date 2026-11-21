@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { CaretRight as NavArrowRight } from '@phosphor-icons/react'
+import { CaretRight as NavArrowRight } from '@moc/ui/icons'
 import { Badge } from '@moc/ui/components/display/badge'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import { InteractiveSurface } from '@moc/ui/components/controls/interactive-surface'

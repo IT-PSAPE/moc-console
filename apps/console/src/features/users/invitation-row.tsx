@@ -1,7 +1,7 @@
 import { Button } from "@moc/ui/components/controls/button"
 import { Alert } from "@moc/ui/components/feedback/alert"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
-import { Envelope as Mail } from '@phosphor-icons/react'
+import { Envelope as Mail } from '@moc/ui/icons'
 
 type InvitationRowProps = {
   email: string

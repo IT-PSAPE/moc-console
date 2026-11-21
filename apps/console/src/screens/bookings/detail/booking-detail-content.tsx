@@ -24,7 +24,7 @@ import { Input } from "@moc/ui/components/form/input"
 import { DetailPage } from "@moc/ui/components/layout/detail-page"
 import { Page } from "@moc/ui/components/layout/page"
 import type { Booking } from "@moc/types/equipment"
-import { Clock, ArrowsClockwise as Refresh, FloppyDisk, QrCode as ScanQrCode, Trash, ArrowCounterClockwise as UndoAction, User } from '@phosphor-icons/react'
+import { Clock, ArrowsClockwise as Refresh, FloppyDisk, QrCode as ScanQrCode, Trash, ArrowCounterClockwise as UndoAction, User } from '@moc/ui/icons'
 
 export function BookingDetailContent({ booking }: { booking: Booking }) {
   const back = useDetailReturn(`/${routes.bookings}`, "Back to bookings")

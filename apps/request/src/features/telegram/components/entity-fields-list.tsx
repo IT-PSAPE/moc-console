@@ -1,4 +1,4 @@
-import { Info as InfoCircle } from '@phosphor-icons/react'
+import { Info as InfoCircle } from '@moc/ui/icons'
 import { MetaRow } from "@moc/ui/components/display/meta-row"
 import { Divider } from "@moc/ui/components/display/divider"
 import type { MiniAppField } from "@moc/notifications"

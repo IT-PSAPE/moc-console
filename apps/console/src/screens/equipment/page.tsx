@@ -2,7 +2,7 @@ import { Button } from "@moc/ui/components/controls/button";
 import { Input } from "@moc/ui/components/form/input";
 import { Page } from "@moc/ui/components/layout/page";
 import { Drawer } from "@moc/ui/components/overlays/drawer";
-import { Columns as ViewColumns3, List, Cube as Box, Plus, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@phosphor-icons/react';
+import { Columns as ViewColumns3, List, Cube as Box, Plus, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@moc/ui/icons';
 import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
 import { EquipmentFilterDrawer } from "@/features/equipment/equipment-filter-drawer";
 import { CreateEquipmentModal } from "@/features/equipment/create-equipment-modal";
@@ -53,7 +53,7 @@ export function EquipmentScreen() {
           {meta.canCreate && <Button.Icon
             aria-label="Add equipment"
             variant="secondary"
-            icon={<Plus weight="regular" />}
+            icon={<Plus />}
             onClick={actions.openCreate}
           />}
         </Page.Controls>
@@ -62,7 +62,7 @@ export function EquipmentScreen() {
       <CollectionToolbar className="landscape:hidden">
         <CollectionToolbar.Views>
           <SegmentedControl value={state.activeView} onValueChange={actions.changeView} fill={state.isLandscape} >
-            <CollectionToolbar.ViewItem value="list" icon={<List weight="regular" />}>List</CollectionToolbar.ViewItem>
+            <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
             <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={state.isLandscape}>Kanban</CollectionToolbar.ViewItem>
           </SegmentedControl>
         </CollectionToolbar.Views>

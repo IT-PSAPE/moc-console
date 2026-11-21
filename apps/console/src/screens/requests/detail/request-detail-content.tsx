@@ -3,7 +3,7 @@ import { useDetailReturn } from "@/hooks/use-detail-return"
 import { RequestLinkedRecords } from "@/features/request-links/request-linked-records"
 import { useRef } from "react"
 import { Link } from "react-router-dom"
-import { Archive, UploadSimple as UploadSquare, DotsThreeVertical as MoreVert, FloppyDisk, Trash, ArrowCounterClockwise as UndoAction } from '@phosphor-icons/react'
+import { Archive, UploadSimple as UploadSquare, DotsThreeVertical as MoreVert, FloppyDisk, Trash, ArrowCounterClockwise as UndoAction } from '@moc/ui/icons'
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { RequestAssigneeList } from "@/features/requests/request-assignee-list"
 import { RequestFiveW } from "@/features/requests/request-five-w"
@@ -61,7 +61,7 @@ export function RequestDetailContent({ request, syncRequest }: RequestDetailCont
             <RequestShareActions.ScreenshotButton />
             <RequestShareActions.CopyButton />
             {(detail.meta.canEdit || detail.meta.canDelete) && <Dropdown placement="bottom">
-              <Dropdown.Trigger><Button.Icon aria-label="More request actions" variant="secondary" icon={<MoreVert weight="regular" />} /></Dropdown.Trigger>
+              <Dropdown.Trigger><Button.Icon aria-label="More request actions" variant="secondary" icon={<MoreVert />} /></Dropdown.Trigger>
               <Dropdown.Panel>
                 <Dropdown.Item disabled={!detail.meta.canEdit || store.state.isDirty} onSelect={actions.handleArchiveToggle}>
                   {request.status === "archived" ? <><UploadSquare className="size-4" />Unarchive</> : <><Archive className="size-4" />Archive</>}

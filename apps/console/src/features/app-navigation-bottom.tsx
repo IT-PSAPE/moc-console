@@ -1,4 +1,4 @@
-import { DotsThree, X } from '@phosphor-icons/react'
+import { DotsThree, X } from '@moc/ui/icons'
 import { Link } from 'react-router-dom'
 import { Button } from '@moc/ui/components/controls/button'
 import { Label } from '@moc/ui/components/display/text'

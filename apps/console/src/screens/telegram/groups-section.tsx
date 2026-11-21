@@ -1,6 +1,6 @@
 import { Section } from "@moc/ui/components/display/section";
 import { EmptyState } from "@moc/ui/components/feedback/empty-state";
-import { ChatText as ChatLines } from '@phosphor-icons/react';
+import { ChatText as ChatLines } from '@moc/ui/icons';
 import { Decision } from "@moc/ui/components/display/decision";
 import type { TelegramGroup } from "@/data/fetch-telegram-groups";
 import { useTelegramContext } from "./telegram-context";

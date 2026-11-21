@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom'
 import { cn } from '@moc/utils/cn'
-import { X as Xmark } from '@phosphor-icons/react'
+import { X as Xmark } from '../../icons'
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type HTMLAttributes, type RefObject } from 'react'
 import { Button } from '../controls/button'
 import { ResizeHandle } from '../controls/resize-handle'
@@ -247,7 +247,7 @@ function SplitPanelFooter({ className, ...props }: OverlayFooterProps) {
 
 function SplitPanelClose({ 'aria-label': ariaLabel = 'Close detail panel', ...props }: Omit<ComponentProps<typeof Button.Icon>, 'icon'>) {
     const { actions } = useSplitPanel()
-    return <Button.Icon aria-label={ariaLabel} variant="ghost" icon={<Xmark weight="regular" />} {...props} onClick={actions.close} />
+    return <Button.Icon aria-label={ariaLabel} variant="ghost" icon={<Xmark />} {...props} onClick={actions.close} />
 }
 
 export const SplitPanel = Object.assign(SplitPanelRoot, {

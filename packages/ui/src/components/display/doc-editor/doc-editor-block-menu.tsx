@@ -1,5 +1,5 @@
 import { Menu } from '@base-ui/react/menu'
-import { AlignBottom as AlignBottomBox, AlignTop as AlignTopBox, Copy, Trash } from '@phosphor-icons/react'
+import { AlignBottom as AlignBottomBox, AlignTop as AlignTopBox, Copy, Trash } from '../../../icons'
 import { cn } from '@moc/utils/cn'
 import { useOverlayStack } from '@moc/ui/components/overlays/overlay-provider'
 import type { ReactNode } from 'react'

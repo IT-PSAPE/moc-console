@@ -12,6 +12,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/index.css",
+    "./icons": "./src/icons.ts",
     "./hooks/*": "./src/hooks/*.ts",
     "./components/*": [
       "./src/components/*.tsx",
