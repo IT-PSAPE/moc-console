@@ -3,11 +3,14 @@ import { cn } from "@moc/utils/cn";
 import { Paragraph } from "@moc/ui/components/display/text";
 import { FormLabel } from "./form-label";
 import { Input } from "./input";
-import { useDateTimeFields } from "./use-date-time-fields";
+import { useDateTimeFields, type DateTimeFieldsDraftValue } from "../../hooks/use-date-time-fields";
+export type { DateTimeFieldsDraftValue } from "../../hooks/use-date-time-fields";
 
 type DateTimeFieldsProps = {
     value: string
-    onChange: (value: string) => void
+    onChange?: (value: string) => void
+    draftValue?: DateTimeFieldsDraftValue
+    onDraftChange?: (value: DateTimeFieldsDraftValue) => void
     label?: string
     ariaLabel?: string
     name?: string
@@ -25,8 +28,8 @@ type DateTimeFieldsProps = {
     fieldsClassName?: string
 }
 
-export function DateTimeFields({ value, onChange, label, ariaLabel, name, dateLabel = "Date", timeLabel = "Time", required, optional, disabled, helperText, errorText, incompleteText, style = "outline", fieldLabels = "visible", className, fieldsClassName }: DateTimeFieldsProps) {
-    const { state: { date, time, isIncomplete }, actions: { handleDateChange, handleTimeChange } } = useDateTimeFields(value, onChange);
+export function DateTimeFields({ value, onChange, draftValue, onDraftChange, label, ariaLabel, name, dateLabel = "Date", timeLabel = "Time", required, optional, disabled, helperText, errorText, incompleteText, style = "outline", fieldLabels = "visible", className, fieldsClassName }: DateTimeFieldsProps) {
+    const { state: { date, time, isIncomplete }, actions: { handleDateChange, handleTimeChange } } = useDateTimeFields(value, onChange, draftValue, onDraftChange);
     const resolvedIncompleteText = incompleteText ?? (required ? "Date and time are both required." : "Choose both date and time, or clear both.");
     const accessibleLabel = ariaLabel ?? label;
     const fieldLabelClassName = fieldLabels === "hidden" ? "sr-only" : undefined;
@@ -39,9 +42,9 @@ export function DateTimeFields({ value, onChange, label, ariaLabel, name, dateLa
     const hasError = Boolean(errorText || isIncomplete);
 
     return (
-        <div className={cn("flex w-full min-w-0 flex-col gap-1.5", className)}>
-            {label && <FormLabel label={label} required={required} optional={optional} />}
-            <div className={cn("grid min-w-0 grid-cols-2 portrait:grid-cols-1 gap-3", fieldsClassName)}>
+        <div role="group" aria-label={accessibleLabel} className={cn("flex w-full min-w-0 flex-col gap-1.5", style === "ghost" && "w-[min(100%,29.25rem)] landscape:w-full", className)}>
+            {label && <FormLabel label={label} htmlFor={dateId} required={required} optional={optional} />}
+            <div className={cn("grid min-w-0 grid-cols-2 portrait:grid-cols-1 gap-5", style === "ghost" && "portrait:gap-1", fieldsClassName)}>
                 <div className="flex min-w-0 flex-col gap-1.5">
                     <FormLabel label={dateLabel} htmlFor={dateId} className={fieldLabelClassName} />
                     <Input id={dateId} aria-label={accessibleLabel ? `${accessibleLabel} date` : dateLabel} aria-describedby={feedbackText ? feedbackId : undefined} aria-invalid={hasError || undefined} name={name ? `${name}-date` : undefined} type="date" value={date} onChange={handleDateChange} required={required} disabled={disabled} style={style} />

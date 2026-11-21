@@ -11,7 +11,7 @@ function HeaderRoot({ children, className }: { children?: React.ReactNode; class
 
 function HeaderLead({ children, className }: { children?: React.ReactNode; className?: string }) {
     return (
-        <div className={cn("flex flex-col items-start flex-1", className)}>
+        <div className={cn("flex min-w-0 flex-col items-start flex-1", className)}>
             {children}
         </div>
     )

@@ -6,6 +6,7 @@ import { ScrollArea } from '@moc/ui/components/display/scroll-area'
 import { Calendar } from '@moc/ui/components/display/calendar'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { Spinner } from '@moc/ui/components/feedback/spinner'
+import { useDateSlotPickerCalendar } from './use-date-slot-picker-calendar'
 
 // A cal.com-style date + time picker: a month calendar on the left, the
 // selected day's slots in a scrollable column on the right (stacked
@@ -151,11 +152,13 @@ function DateSlotPickerRoot({ children, className, selectedDate, onSelectDate, s
 type DateSlotPickerCalendarProps = {
   className?: string
   defaultMonth?: Date
+  today?: Date
   isDateDisabled?: (date: Date) => boolean
 }
 
-function DateSlotPickerCalendar({ className, defaultMonth, isDateDisabled }: DateSlotPickerCalendarProps) {
+function DateSlotPickerCalendar({ className, defaultMonth, today, isDateDisabled }: DateSlotPickerCalendarProps) {
   const { state, actions } = useDateSlotPickerContext()
+  const { month, changeMonth } = useDateSlotPickerCalendar(state.selectedDate, defaultMonth ?? today)
 
   function renderDay({ date, isCurrentMonth, isToday }: { date: Date; isCurrentMonth: boolean; isToday: boolean }) {
     const disabled = Boolean(isDateDisabled?.(date))
@@ -185,7 +188,7 @@ function DateSlotPickerCalendar({ className, defaultMonth, isDateDisabled }: Dat
     )
   }
 
-  return <Calendar className={className} defaultMonth={defaultMonth} renderDay={renderDay} />
+  return <Calendar className={className} month={month} onMonthChange={changeMonth} today={today} renderDay={renderDay} />
 }
 
 // ─── Slots ───────────────────────────────────────────────

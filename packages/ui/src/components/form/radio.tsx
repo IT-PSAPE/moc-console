@@ -1,7 +1,7 @@
 import { Radio as BaseRadio } from "@base-ui/react/radio";
 import { RadioGroup as BaseRadioGroup } from "@base-ui/react/radio-group";
 import { cn } from "@moc/utils/cn";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Label } from "../display/text";
 
 // ─── Group ───────────────────────────────────────────────
@@ -46,7 +46,8 @@ type RadioProps = {
     "aria-label"?: string
 }
 
-export function Radio({ value, children, className, disabled, ...rest }: RadioProps) {
+export function Radio({ value, children, className, disabled, "aria-label": ariaLabel }: RadioProps) {
+    const labelId = useId()
     const showLabel = children !== null && children !== undefined && children !== false
 
     return (
@@ -54,7 +55,8 @@ export function Radio({ value, children, className, disabled, ...rest }: RadioPr
             <BaseRadio.Root
                 value={value}
                 disabled={disabled}
-                aria-label={rest["aria-label"]}
+                aria-label={ariaLabel}
+                aria-labelledby={ariaLabel ? "" : showLabel ? labelId : undefined}
                 className={cn(
                     "inline-flex size-4 shrink-0 items-center justify-center rounded-full border shadow-xs",
                     "border-primary bg-primary transition-colors",
@@ -71,7 +73,7 @@ export function Radio({ value, children, className, disabled, ...rest }: RadioPr
                     className="size-1.5 rounded-full bg-white opacity-0 transition-opacity data-[checked]:opacity-100"
                 />
             </BaseRadio.Root>
-            {showLabel ? <Label.sm className="font-medium text-secondary">{children}</Label.sm> : null}
+            {showLabel ? <Label.sm id={labelId} className="font-medium text-secondary">{children}</Label.sm> : null}
         </label>
     );
 }

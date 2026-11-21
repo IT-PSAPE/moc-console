@@ -1,5 +1,5 @@
 import { cn } from '@moc/utils/cn'
-import { type HTMLAttributes } from 'react'
+import { type HTMLAttributes, type ReactNode } from 'react'
 
 // ─── Header ──────────────────────────────────────────────────────────
 
@@ -28,12 +28,15 @@ export function OverlayContent({ children, className, ...props }: OverlayContent
 
 // ─── Footer ──────────────────────────────────────────────────────────
 
-type OverlayFooterProps = HTMLAttributes<HTMLDivElement>
+export type OverlayFooterProps = HTMLAttributes<HTMLDivElement> & { feedback?: ReactNode }
 
-export function OverlayFooter({ children, className, ...props }: OverlayFooterProps) {
+export function OverlayFooter({ children, className, feedback, ...props }: OverlayFooterProps) {
     return (
-        <div className={cn('flex shrink-0 items-center justify-end gap-2 border-t border-secondary px-5 py-3 landscape:flex-col-reverse landscape:*:w-full landscape:pb-[max(0.75rem,env(safe-area-inset-bottom))]', className)} {...props}>
-            {children}
+        <div className={cn('shrink-0 space-y-3 border-t border-secondary px-5 py-3 landscape:pb-[max(0.75rem,env(safe-area-inset-bottom))]', className)} {...props}>
+            {feedback}
+            <div className="flex items-center justify-end gap-2 landscape:flex-col-reverse landscape:*:w-full">
+                {children}
+            </div>
         </div>
     )
 }

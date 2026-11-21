@@ -11,12 +11,12 @@ import { CalendarEventContent } from './calendar-event'
 import type { CalendarEvent, CalendarRenderDayProps, CalendarRenderEvent } from './calendar-types'
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-export type CalendarMonthProps<T = unknown> = { date: Date; events?: CalendarEvent<T>[]; renderDay?: (props: CalendarRenderDayProps<T>) => React.ReactNode; renderEvent?: CalendarRenderEvent<T>; renderPreviewEvent?: CalendarRenderEvent<T>; onDateSelect?: (date: Date) => void; className?: string }
+export type CalendarMonthProps<T = unknown> = { date: Date; today?: Date; events?: CalendarEvent<T>[]; renderDay?: (props: CalendarRenderDayProps<T>) => React.ReactNode; renderEvent?: CalendarRenderEvent<T>; renderPreviewEvent?: CalendarRenderEvent<T>; onDateSelect?: (date: Date) => void; className?: string }
 
-export function CalendarMonth<T = unknown>({ date, events = [], renderDay, renderEvent, renderPreviewEvent, onDateSelect, className }: CalendarMonthProps<T>) {
+export function CalendarMonth<T = unknown>({ date, today, events = [], renderDay, renderEvent, renderPreviewEvent, onDateSelect, className }: CalendarMonthProps<T>) {
     const { state, actions } = useCalendarMonth(date, events, onDateSelect)
     const isLandscape = useIsLandscape()
-    const today = getCalendarDateKey(state.now)
+    const todayKey = getCalendarDateKey(today ?? state.now)
     function renderWeekday(day: string) {
         return <div key={day} className="flex min-h-8 min-w-0 items-center justify-center border-r border-b border-secondary px-2 py-1 label-xs text-tertiary">{day}</div>
     }
@@ -24,7 +24,7 @@ export function CalendarMonth<T = unknown>({ date, events = [], renderDay, rende
         const key = getCalendarDateKey(day)
         const dayEvents = prioritizeCalendarEvents(getCalendarDayEvents(events, day), state.now)
         const isCurrentMonth = day.getMonth() === date.getMonth()
-        const isToday = key === today
+        const isToday = key === todayKey
         if (renderDay) return <div key={key} className="min-w-0 border-r border-b border-secondary">{renderDay({ date: day, isCurrentMonth, isToday, events: dayEvents })}</div>
         return <CalendarCell key={key} date={day} events={dayEvents} now={state.now} isCurrentMonth={isCurrentMonth} isToday={isToday} isLandscape={isLandscape} isSelected={state.previewOpen && state.selectedDate !== null && key === getCalendarDateKey(state.selectedDate)} onSelect={actions.selectDate} renderEvent={renderEvent} />
     }

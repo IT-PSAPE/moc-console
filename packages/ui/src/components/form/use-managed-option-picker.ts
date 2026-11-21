@@ -1,11 +1,10 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ChangeEvent, type FocusEvent as ReactFocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
-import { useFeedback } from '../feedback/feedback-provider'
 
 type ComboboxOpenChangeDetails = { reason: string; event: Event; cancel: () => void }
 
 export type ManagedOptionPickerValue = {
-    state: { options: readonly unknown[]; value: string | null; query: string; open: boolean; highlightedOption: unknown | null; renameOption: unknown | null; renameLabel: string; busy: boolean; error: string | null; contextKey: string | null }
-    actions: { select: (option: unknown | null) => void; changeQuery: (query: string) => void; changeOpen: (open: boolean, eventDetails?: ComboboxOpenChangeDetails) => void; highlightOption: (option: unknown | undefined) => void; openKeyboardMenu: () => boolean; handleRenameInputFocus: (event: ReactFocusEvent<HTMLInputElement>) => void; handleRenameKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void; saveRenameFromButton: (event: MouseEvent) => void; cancelRenameFromButton: (event: MouseEvent) => void; restoreFieldFocus: () => void; create: () => void; openRename: (option: unknown) => void; cancelRename: () => void; changeRenameLabel: (event: ChangeEvent<HTMLInputElement>) => void; rename: () => void; changeContextKey: (key: string | null, event?: MouseEvent) => void; changeActive: (option: unknown, active: boolean) => void }
+    state: { options: readonly unknown[]; value: string | null; query: string; open: boolean; highlightedOption: unknown | null; renameOption: unknown | null; renameLabel: string; busy: boolean; error: string | null; contextKey: string | null; operationError: { title: string; description: string } | null }
+    actions: { retryOperation: () => void; select: (option: unknown | null) => void; changeQuery: (query: string) => void; changeOpen: (open: boolean, eventDetails?: ComboboxOpenChangeDetails) => void; highlightOption: (option: unknown | undefined) => void; openKeyboardMenu: () => boolean; handleRenameInputFocus: (event: ReactFocusEvent<HTMLInputElement>) => void; handleRenameKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void; saveRenameFromButton: (event: MouseEvent) => void; cancelRenameFromButton: (event: MouseEvent) => void; restoreFieldFocus: () => void; create: () => void; openRename: (option: unknown) => void; cancelRename: () => void; changeRenameLabel: (event: ChangeEvent<HTMLInputElement>) => void; rename: () => void; changeContextKey: (key: string | null, event?: MouseEvent) => void; changeActive: (option: unknown, active: boolean) => void }
     meta: { keyOf: (option: unknown) => string; labelOf: (option: unknown) => string; isActive: (option: unknown) => boolean; fieldId: string; label: string; placeholder: string; searchPlaceholder: string; createLabel: string; renameDisabled: boolean; disabled: boolean; canCreate: boolean; canRename: boolean; canChangeActive: boolean; showsActiveState: boolean }
 }
 
@@ -44,7 +43,6 @@ export function useManagedOptionPickerState<Option>({ options, value, onValueCha
     label: string
     placeholder: string
 }) {
-    const { toast } = useFeedback()
     const fieldId = useId()
     const [query, setQuery] = useState(() => {
         const selected = options.find((option) => getOptionKey(option) === value)
@@ -57,6 +55,9 @@ export function useManagedOptionPickerState<Option>({ options, value, onValueCha
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [contextKey, setContextKey] = useState<string | null>(null)
+    const [operationError, setOperationError] = useState<{ title: string; description: string } | null>(null)
+    const operation = useRef<object | null>(null)
+    const retry = useRef<(() => void) | null>(null)
     const queryEdited = useRef(false)
     const currentOptions = useRef(options)
     currentOptions.current = options
@@ -76,20 +77,43 @@ export function useManagedOptionPickerState<Option>({ options, value, onValueCha
     const searchPlaceholder = `Search ${label.toLocaleLowerCase()}`
     const canCreate = Boolean(onCreate && isManagedOptionNameAvailable(normalizedQuery, options, getOptionLabel, getOptionKey))
 
-    function showOperationError(title: string, cause: unknown): void {
-        if (mounted.current) toast({ title, description: cause instanceof Error ? cause.message : 'Try again.', variant: 'error' })
+    function clearOperationError(): void { setOperationError(null); retry.current = null }
+
+    async function runOperation(save: () => Promise<Option>, saved: (option: Option) => void, title: string): Promise<void> {
+        if (operation.current) return
+        const request = {}
+        operation.current = request
+        setBusy(true)
+        clearOperationError()
+        setError(null)
+        try {
+            const result = await save()
+            if (mounted.current && operation.current === request) saved(result)
+        } catch (cause) {
+            if (mounted.current && operation.current === request) {
+                setOperationError({ title, description: cause instanceof Error ? cause.message : 'Try again.' })
+                retry.current = retrySave
+            }
+        } finally {
+            if (mounted.current && operation.current === request) { operation.current = null; setBusy(false) }
+        }
+        function retrySave(): void { void runOperation(save, saved, title) }
     }
 
+    function retryOperation(): void { if (!disabled && !busy) retry.current?.() }
+
     function select(option: unknown | null) {
+        if (disabled || operation.current) return
         const selected = option as Option | null
         setRenameOption(null)
         setError(null)
+        clearOperationError()
         queryEdited.current = false
         setQuery(selected ? getOptionLabel(selected) : '')
         setOpen(false)
         onValueChange(selected)
     }
-    function changeQuery(nextQuery: string) { queryEdited.current = true; setQuery(nextQuery); setError(null) }
+    function changeQuery(nextQuery: string) { if (operation.current) return; queryEdited.current = true; setQuery(nextQuery); setError(null); clearOperationError() }
     function highlightOption(option: unknown | undefined) { setHighlightedOption(option === undefined ? null : option as Option) }
     function openKeyboardMenu() {
         const currentHighlight = highlightedOption ? options.find((candidate) => getOptionKey(candidate) === getOptionKey(highlightedOption)) : null
@@ -99,24 +123,22 @@ export function useManagedOptionPickerState<Option>({ options, value, onValueCha
         return true
     }
     async function create() {
-        if (!onCreate || !canCreate || busy) return
+        if (!onCreate || !canCreate || busy || disabled) return
         const optionsAtStart = options
-        setBusy(true); setError(null)
-        try {
-            const created = await onCreate(normalizedQuery)
-            if (!mounted.current) return
+        function save(): Promise<Option> { return onCreate!(normalizedQuery) }
+        function saved(created: Option): void {
             const selectedCreated = resolveManagedOptionCreateResult(optionsAtStart, currentOptions.current, created, getOptionKey)
-            if (selectedCreated) {
-                onValueChange(selectedCreated)
-                setQuery(getOptionLabel(selectedCreated))
-                queryEdited.current = false
-                setOpen(false)
-            }
-        } catch (cause) {
-            showOperationError('Could not create option', cause)
-        } finally { if (mounted.current) setBusy(false) }
+            if (!selectedCreated) return
+            onValueChange(selectedCreated)
+            setQuery(getOptionLabel(selectedCreated))
+            queryEdited.current = false
+            setOpen(false)
+        }
+        await runOperation(save, saved, 'Could not create option')
     }
     function openRename(option: unknown) {
+        if (disabled || operation.current) return
+        clearOperationError()
         setRenameOption(option as Option)
         setRenameLabel(getOptionLabel(option as Option))
         setContextKey(null)
@@ -138,38 +160,31 @@ export function useManagedOptionPickerState<Option>({ options, value, onValueCha
         if (busy) return
         setRenameOption(null)
         setError(null)
+        clearOperationError()
     }
-    function changeRenameLabel(event: ChangeEvent<HTMLInputElement>) { setRenameLabel(event.currentTarget.value); setError(null) }
+    function changeRenameLabel(event: ChangeEvent<HTMLInputElement>) { setRenameLabel(event.currentTarget.value); setError(null); clearOperationError() }
     async function rename() {
-        if (!onRename || !renameOption || busy) return
+        if (!onRename || !renameOption || busy || disabled) return
         const nextLabel = normalizeManagedOptionLabel(renameLabel)
         if (!nextLabel) { setError('Enter a name.'); return }
         if (!isManagedOptionNameAvailable(nextLabel, options, getOptionLabel, getOptionKey, getOptionKey(renameOption))) { setError('An option with this name already exists.'); return }
-        setBusy(true); setError(null)
-        try {
-            const renamed = await onRename(renameOption, nextLabel)
-            if (!mounted.current) return
-            if (value === getOptionKey(renameOption)) {
+        function save(): Promise<Option> { return onRename!(renameOption!, nextLabel) }
+        function saved(renamed: Option): void {
+            if (value === getOptionKey(renameOption!)) {
                 onValueChange(renamed)
                 setQuery(getOptionLabel(renamed))
                 queryEdited.current = false
             }
             setRenameOption(null)
             restoreFieldFocus()
-        } catch (cause) {
-            showOperationError('Could not rename option', cause)
-        } finally { if (mounted.current) setBusy(false) }
+        }
+        await runOperation(save, saved, 'Could not rename option')
     }
     async function changeActive(option: unknown, active: boolean) {
-        if (!onActiveChange || busy) return
-        setBusy(true); setError(null)
-        try {
-            const updated = await onActiveChange(option as Option, active)
-            if (!mounted.current) return
-            if (value === getOptionKey(option as Option)) onValueChange(updated)
-        } catch (cause) {
-            showOperationError('Could not update option', cause)
-        } finally { if (mounted.current) setBusy(false) }
+        if (!onActiveChange || busy || disabled) return
+        function save(): Promise<Option> { return onActiveChange!(option as Option, active) }
+        function saved(updated: Option): void { if (value === getOptionKey(option as Option)) onValueChange(updated) }
+        await runOperation(save, saved, 'Could not update option')
     }
     function changeContextKey(key: string | null, event?: MouseEvent) { event?.preventDefault(); event?.stopPropagation(); setContextKey(key) }
     function changeOpen(nextOpen: boolean, eventDetails?: ComboboxOpenChangeDetails) {
@@ -190,6 +205,9 @@ export function useManagedOptionPickerState<Option>({ options, value, onValueCha
             queryEdited.current = false
             return
         }
+        operation.current = null
+        setBusy(false)
+        clearOperationError()
         setRenameOption(null)
         setError(null)
         setContextKey(null)
@@ -199,8 +217,8 @@ export function useManagedOptionPickerState<Option>({ options, value, onValueCha
     }
     const selected = options.find((option) => getOptionKey(option) === value) ?? null
     const contextValue: ManagedOptionPickerValue = {
-        state: { options, value, query, open, highlightedOption, renameOption, renameLabel, busy, error, contextKey },
-        actions: { select, changeQuery, changeOpen, highlightOption, openKeyboardMenu, handleRenameInputFocus, handleRenameKeyDown, saveRenameFromButton, cancelRenameFromButton, restoreFieldFocus, create, openRename, cancelRename, changeRenameLabel, rename, changeContextKey, changeActive },
+        state: { options, value, query, open, highlightedOption, renameOption, renameLabel, busy, error, contextKey, operationError },
+        actions: { retryOperation, select, changeQuery, changeOpen, highlightOption, openKeyboardMenu, handleRenameInputFocus, handleRenameKeyDown, saveRenameFromButton, cancelRenameFromButton, restoreFieldFocus, create, openRename, cancelRename, changeRenameLabel, rename, changeContextKey, changeActive },
         meta: { keyOf: getOptionKey as (option: unknown) => string, labelOf: getOptionLabel as (option: unknown) => string, isActive: (option: unknown) => getOptionActive?.(option as Option) ?? true, fieldId, label, placeholder, searchPlaceholder, createLabel: normalizedQuery, renameDisabled: busy || !normalizeManagedOptionLabel(renameLabel), disabled, canCreate: canCreate && !disabled, canRename: Boolean(onRename) && !disabled, canChangeActive: Boolean(onActiveChange && getOptionActive) && !disabled, showsActiveState: Boolean(getOptionActive) },
     }
     function equals(left: Option, right: Option) { return getOptionKey(left) === getOptionKey(right) }

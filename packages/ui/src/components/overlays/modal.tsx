@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type HTMLAtt
 import { useIsLandscape } from '../../hooks/use-is-landscape'
 import { MobileSheetHandle, mobileDrawerStackContentClassName, mobileDrawerStackPopupClassName } from './mobile-sheet'
 import { useOverlayStack } from './overlay-provider'
-import { overlayHeaderClassName, OverlayContent, OverlayFooter } from './overlay-primitives'
+import { overlayHeaderClassName, OverlayContent, OverlayFooter, type OverlayFooterProps } from './overlay-primitives'
 
 // ─── Context ─────────────────────────────────────────────────────────
 //
@@ -167,8 +167,9 @@ function ModalPositioner({ children, className, ...props }: HTMLAttributes<HTMLD
 // ─── Panel ───────────────────────────────────────────────────────────
 
 type ModalPanelMode = 'compact' | 'full-screen'
+type ModalPanelProps = HTMLAttributes<HTMLDivElement> & Pick<BaseDrawer.Popup.Props, 'initialFocus' | 'finalFocus'>
 
-function ModalPanelSurface({ children, className, mode, ...props }: HTMLAttributes<HTMLDivElement> & { mode: ModalPanelMode }) {
+function ModalPanelSurface({ children, className, mode, ...props }: ModalPanelProps & { mode: ModalPanelMode }) {
     const isLandscape = useIsLandscape()
     return (
         <BaseDrawer.Popup
@@ -194,11 +195,11 @@ function ModalPanelSurface({ children, className, mode, ...props }: HTMLAttribut
     )
 }
 
-function ModalPanel(props: HTMLAttributes<HTMLDivElement>) {
+function ModalPanel(props: ModalPanelProps) {
     return <ModalPanelSurface mode="compact" {...props} />
 }
 
-function ModalFullScreenPanel(props: HTMLAttributes<HTMLDivElement>) {
+function ModalFullScreenPanel(props: ModalPanelProps) {
     return <ModalPanelSurface mode="full-screen" {...props} />
 }
 
@@ -212,7 +213,7 @@ function ModalContent(props: HTMLAttributes<HTMLDivElement>) {
     return <OverlayContent {...props} />
 }
 
-function ModalFooter(props: HTMLAttributes<HTMLDivElement>) {
+function ModalFooter(props: OverlayFooterProps) {
     return <OverlayFooter {...props} />
 }
 

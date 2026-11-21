@@ -1,7 +1,8 @@
 import { useState } from 'react'
 
-export function useCalendarNavigation(defaultMonth: Date | undefined, onMonthChange?: (date: Date) => void) {
-    const [date, setDate] = useState(() => defaultMonth ?? new Date())
+export function useCalendarNavigation(defaultMonth: Date | undefined, onMonthChange?: (date: Date) => void, month?: Date, todayDate?: Date) {
+    const [internalDate, setDate] = useState(() => defaultMonth ?? new Date())
+    const date = month ?? internalDate
     function navigate(offset: number) {
         const next = new Date(date.getFullYear(), date.getMonth() + offset, 1)
         setDate(next)
@@ -10,7 +11,7 @@ export function useCalendarNavigation(defaultMonth: Date | undefined, onMonthCha
     function previous() { navigate(-1) }
     function next() { navigate(1) }
     function today() {
-        const nextDate = new Date()
+        const nextDate = todayDate ?? new Date()
         setDate(nextDate)
         onMonthChange?.(nextDate)
     }

@@ -23,7 +23,7 @@ const variantIcons: Record<FeedbackVariant, ReactNode> = {
 // ─── Variants ───────────────────────────────────────────────────────
 
 const alertVariants = cv({
-    base: ['flex items-start gap-3 rounded-lg p-3'],
+    base: ['flex flex-wrap items-start gap-3 rounded-lg p-3'],
     variants: {
         variant: {
             error: [''],
@@ -88,13 +88,13 @@ export function Alert({ title, description, action, variant = 'info', style = 'f
             {...props}
         >
             <span className="shrink-0 mt-0.5">{icon ?? variantIcons[variant]}</span>
-            <div className="flex-1 min-w-0">
+            <div className="min-w-40 max-w-full flex-1 break-words [overflow-wrap:anywhere]">
                 <Label.sm className="text-inherit">{title}</Label.sm>
                 {description && (
                     <Paragraph.sm className="text-inherit/80 mt-0.5">{description}</Paragraph.sm>
                 )}
             </div>
-            {action && <span className="shrink-0">{action}</span>}
+            {action && <span className="max-w-full shrink-0">{action}</span>}
             {dismissible && onDismiss && (
                 <Button.Icon
                     aria-label="Dismiss"

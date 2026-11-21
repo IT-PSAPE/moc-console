@@ -130,8 +130,8 @@ const fieldShellStyle: Record<FieldStyle, string> = {
 }
 
 const fieldShellSize: Record<FieldSize, string> = {
-    md: 'min-h-control landscape:min-h-control-lg',
-    sm: 'min-h-control-sm px-2.5 py-1 landscape:min-h-control-lg',
+    md: 'min-h-control landscape:min-h-control-lg [--ui-property-control-inset:13px]',
+    sm: 'min-h-control-sm px-2.5 py-1 landscape:min-h-control-lg [--ui-property-control-inset:11px]',
 }
 
 function fieldShellClass(style: FieldStyle = 'outline', size: FieldSize = 'md') {
@@ -154,7 +154,7 @@ function ComboboxField({ className, size, style, ...props }: Styled<Omit<React.C
 
     if (isLandscape) {
         return (
-            <BaseCombobox.Trigger id={props.id} className={cn(shell, 'flex-nowrap text-left', className)} disabled={props.disabled} aria-label={props['aria-label'] ?? props.placeholder} aria-keyshortcuts={props['aria-keyshortcuts']} onKeyDown={handleLandscapeKeyDown}>
+            <BaseCombobox.Trigger id={props.id} data-ui-property-control={style === 'ghost' ? 'choice' : undefined} className={cn(shell, 'flex-nowrap text-left', className)} disabled={props.disabled} aria-label={props['aria-label'] ?? props.placeholder} {...(props['aria-label'] ? { 'aria-labelledby': props['aria-labelledby'] } : {})} aria-keyshortcuts={props['aria-keyshortcuts']} onKeyDown={handleLandscapeKeyDown}>
                 <span className="min-w-0 flex-1 truncate paragraph-sm text-primary">
                     <BaseCombobox.Value>
                         {(selected: unknown) => {
@@ -173,10 +173,11 @@ function ComboboxField({ className, size, style, ...props }: Styled<Omit<React.C
     }
 
     return (
-        <BaseCombobox.InputGroup className={cn(shell, 'flex-nowrap', className)}>
+        <BaseCombobox.InputGroup data-ui-property-control={style === 'ghost' ? 'choice' : undefined} className={cn(shell, 'flex-nowrap', className)}>
             <BaseCombobox.Input
                 className="w-full min-w-0 flex-1 bg-transparent paragraph-sm !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary disabled:cursor-not-allowed"
                 {...props}
+                {...(props['aria-label'] ? { 'aria-labelledby': props['aria-labelledby'] } : {})}
             />
             <BaseCombobox.Icon className="shrink-0 text-quaternary">
                 <NavArrowDown className="size-4" />
@@ -202,7 +203,7 @@ function ComboboxChipsField<Value>({ chipLabel, chipKey, placeholder, className,
 
     if (isLandscape) {
         return (
-            <BaseCombobox.Trigger className={cn(shell, 'flex-nowrap text-left', className)} aria-label={placeholder}>
+            <BaseCombobox.Trigger data-ui-property-control={style === 'ghost' ? '' : undefined} className={cn(shell, 'flex-nowrap text-left', className)} aria-label={placeholder}>
                 <span className="min-w-0 flex-1 truncate paragraph-sm text-primary">
                     <BaseCombobox.Value placeholder={placeholder}>
                         {(selected: Value[]) => {
@@ -219,7 +220,7 @@ function ComboboxChipsField<Value>({ chipLabel, chipKey, placeholder, className,
     }
 
     return (
-        <BaseCombobox.InputGroup className={cn(shell, className)}>
+        <BaseCombobox.InputGroup data-ui-property-control={style === 'ghost' ? '' : undefined} className={cn(shell, className)}>
             <BaseCombobox.Chips className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
                 <BaseCombobox.Value>
                     {(selected: Value[]) => (

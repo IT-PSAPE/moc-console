@@ -1,10 +1,12 @@
+import { createPortal } from 'react-dom'
 import { cn } from '@moc/utils/cn'
 import { X as Xmark } from '@phosphor-icons/react'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type HTMLAttributes, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type HTMLAttributes, type RefObject } from 'react'
 import { Button } from '../controls/button'
 import { ResizeHandle } from '../controls/resize-handle'
-import { OverlayContent, OverlayFooter, OverlayHeader } from '../overlays/overlay-primitives'
+import { OverlayContent, OverlayFooter, OverlayHeader, type OverlayFooterProps } from '../overlays/overlay-primitives'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
+import { useSplitPanelSize } from '../../hooks/use-split-panel-size'
 import { Drawer } from '../overlays/drawer'
 
 type SplitPanelContextValue = {
@@ -13,6 +15,7 @@ type SplitPanelContextValue = {
         isLandscape: boolean
         isOpen: boolean
         isResizing: boolean
+        isSplit: boolean
         maximumRatio: number
         minimumRatio: number
         primaryRatio: number
@@ -82,11 +85,6 @@ function writeStoredRatio(key: string | null, ratio: number): void {
     try { window.localStorage.setItem(key, String(ratio)) } catch { /* storage unavailable */ }
 }
 
-function getPixelConstraint(value: string, fallback: number) {
-    const parsed = Number.parseFloat(value)
-    return Number.isFinite(parsed) ? parsed : fallback
-}
-
 function SplitPanelRoot({ children, className, defaultRatio = DEFAULT_RATIO, detailLabel, onRatioChange, onOpenChange, open, ratio, storageKey, ...props }: SplitPanelRootProps) {
     const resolvedStorageKey = storageKey === undefined ? storageKeyFor(detailLabel) : storageKey
     const isLandscape = useIsLandscape()
@@ -97,68 +95,30 @@ function SplitPanelRoot({ children, className, defaultRatio = DEFAULT_RATIO, det
     const detailRef = useRef<HTMLDivElement | null>(null)
     const [uncontrolledRatio, setUncontrolledRatio] = useState(() => readStoredRatio(resolvedStorageKey, defaultRatio))
     const [isResizing, setResizing] = useState(false)
-    const [ratioBounds, setRatioBounds] = useState({ minimum: 0, maximum: 1 })
-    const primaryRatio = ratio ?? uncontrolledRatio
-
-    const getRatioBounds = useCallback(() => {
-        const rootWidth = rootRef.current?.getBoundingClientRect().width ?? 0
-        const primary = primaryRef.current
-        const detail = detailRef.current
-
-        if (rootWidth <= 0 || !primary || !detail) return { minimum: 0, maximum: 1 }
-
-        const primaryStyle = window.getComputedStyle(primary)
-        const detailStyle = window.getComputedStyle(detail)
-        const primaryMin = getPixelConstraint(primaryStyle.minWidth, 0)
-        const primaryMax = getPixelConstraint(primaryStyle.maxWidth, rootWidth)
-        const detailMin = getPixelConstraint(detailStyle.minWidth, 0)
-        const detailMax = getPixelConstraint(detailStyle.maxWidth, rootWidth)
-
-        return {
-            minimum: Math.max(0, primaryMin / rootWidth, 1 - detailMax / rootWidth),
-            maximum: Math.min(1, primaryMax / rootWidth, 1 - detailMin / rootWidth),
-        }
-    }, [])
+    const { canSplit, clampRatio, maximumRatio, minimumRatio, paneWidth, primaryRatio } = useSplitPanelSize({ rootRef, isLandscape, preferredRatio: ratio ?? uncontrolledRatio })
+    const isSplit = isDesktopOpen && canSplit
 
     const updateRatio = useCallback((nextRatio: number) => {
-        const bounds = getRatioBounds()
-        const clampedRatio = Math.min(bounds.maximum, Math.max(bounds.minimum, nextRatio))
+        const clampedRatio = clampRatio(nextRatio)
         if (ratio === undefined) setUncontrolledRatio(clampedRatio)
         writeStoredRatio(resolvedStorageKey, clampedRatio)
         onRatioChange?.(clampedRatio)
-    }, [getRatioBounds, onRatioChange, ratio, resolvedStorageKey])
+    }, [clampRatio, onRatioChange, ratio, resolvedStorageKey])
 
     const resizeAt = useCallback((clientX: number) => {
         const rootBounds = rootRef.current?.getBoundingClientRect()
-        if (!rootBounds || rootBounds.width <= 0) return
-        updateRatio((clientX - rootBounds.left) / rootBounds.width)
-    }, [updateRatio])
+        if (!rootBounds || !paneWidth) return
+        updateRatio((clientX - rootBounds.left) / paneWidth)
+    }, [paneWidth, updateRatio])
 
     const resizeBy = useCallback((amount: number) => updateRatio(primaryRatio + amount), [primaryRatio, updateRatio])
-    const resizeToBoundary = useCallback((boundary: 'minimum' | 'maximum') => updateRatio(getRatioBounds()[boundary]), [getRatioBounds, updateRatio])
+    const resizeToBoundary = useCallback((boundary: 'minimum' | 'maximum') => updateRatio(boundary === 'minimum' ? minimumRatio : maximumRatio), [maximumRatio, minimumRatio, updateRatio])
     const resetRatio = useCallback(() => updateRatio(defaultRatio), [defaultRatio, updateRatio])
     const close = useCallback(() => onOpenChange(false), [onOpenChange])
     const openPanel = useCallback(() => onOpenChange(true), [onOpenChange])
 
-    useEffect(() => {
-        if (!isDesktopOpen || !rootRef.current) return
-
-        function syncRatioBounds() {
-            setRatioBounds(getRatioBounds())
-        }
-
-        const frame = window.requestAnimationFrame(syncRatioBounds)
-        const observer = new ResizeObserver(syncRatioBounds)
-        observer.observe(rootRef.current)
-
-        return () => {
-            window.cancelAnimationFrame(frame)
-            observer.disconnect()
-        }
-    }, [getRatioBounds, isDesktopOpen])
-
     const value = useMemo<SplitPanelContextValue>(() => ({
-        state: { isDesktopOpen, isLandscape, isOpen, isResizing, maximumRatio: ratioBounds.maximum, minimumRatio: ratioBounds.minimum, primaryRatio },
+        state: { isDesktopOpen, isLandscape, isOpen, isResizing, isSplit, maximumRatio, minimumRatio, primaryRatio },
         actions: {
             close,
             open: openPanel,
@@ -170,88 +130,95 @@ function SplitPanelRoot({ children, className, defaultRatio = DEFAULT_RATIO, det
             setOpen: onOpenChange,
         },
         meta: { detailLabel, detailRef, primaryRef, rootRef },
-    }), [close, detailLabel, isDesktopOpen, isLandscape, isOpen, isResizing, onOpenChange, openPanel, primaryRatio, ratioBounds.maximum, ratioBounds.minimum, resetRatio, resizeAt, resizeBy, resizeToBoundary])
+    }), [close, detailLabel, isDesktopOpen, isLandscape, isOpen, isResizing, isSplit, maximumRatio, minimumRatio, onOpenChange, openPanel, primaryRatio, resetRatio, resizeAt, resizeBy, resizeToBoundary])
 
     return (
         <SplitPanelContext.Provider value={value}>
-            <div ref={rootRef} className={cn('flex h-full min-h-0 min-w-0 overflow-hidden', isResizing && 'cursor-col-resize select-none', className)} {...props}>
+            <div ref={rootRef} className={cn('flex h-full min-h-0 min-w-0 overflow-hidden', isSplit && isResizing && 'cursor-col-resize select-none', className)} {...props}>
                 {children}
             </div>
         </SplitPanelContext.Provider>
     )
 }
 
-type SplitPanelPaneProps = HTMLAttributes<HTMLDivElement> & {
-    maxWidth?: CSSProperties['maxWidth']
-    minWidth?: CSSProperties['minWidth']
-}
-
-function getPaneStyle({ maxWidth, minWidth, ratio }: Pick<SplitPanelPaneProps, 'maxWidth' | 'minWidth'> & { ratio: number }): CSSProperties {
-    return {
-        flexBasis: 0,
-        flexGrow: ratio,
-        flexShrink: 1,
-        maxWidth,
-        minWidth,
-    }
-}
-
-function SplitPanelPrimary({ children, className, maxWidth = '44rem', minWidth = '18rem', style, ...props }: SplitPanelPaneProps) {
+function SplitPanelPrimary({ children, className, style, ...props }: HTMLAttributes<HTMLDivElement>) {
     const { state, meta: { primaryRef } } = useSplitPanel()
-    const paneStyle = state.isDesktopOpen ? getPaneStyle({ maxWidth, minWidth, ratio: state.primaryRatio }) : undefined
+    const paneStyle = state.isSplit ? { flex: `${state.primaryRatio} 1 0px`, ...style } : style
 
     return (
-        <div ref={primaryRef} className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto', state.isDesktopOpen && 'tablet:hidden', className)} style={{ ...paneStyle, ...style }} {...props}>
+        <div ref={primaryRef} className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto', state.isDesktopOpen && !state.isSplit && 'hidden', className)} style={paneStyle} {...props}>
             {children}
         </div>
     )
 }
 
-function SplitPanelDetail({ children, className, maxWidth, minWidth = '28rem', style, ...props }: SplitPanelPaneProps) {
-    const { state, actions, meta: { detailLabel, detailRef } } = useSplitPanel()
+function SplitPanelDetail({ children, className, style, ...props }: HTMLAttributes<HTMLDivElement>) {
+    const { state, actions, meta: { detailLabel, detailRef, primaryRef } } = useSplitPanel()
+    const paneStyle = state.isSplit ? { flex: `${1 - state.primaryRatio} 1 0px`, ...style } : style
+    const [contentHost] = useState(() => {
+        if (typeof document === 'undefined') return null
+        const host = document.createElement('div')
+        host.className = 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
+        return host
+    })
+    const attachContent = useCallback((element: HTMLDivElement | null) => {
+        if (element && contentHost) element.appendChild(contentHost)
+    }, [contentHost])
 
-    useEffect(() => {
-        if (state.isDesktopOpen) detailRef.current?.focus()
-    }, [detailRef, state.isDesktopOpen])
+    useLayoutEffect(() => {
+        const detail = detailRef.current
+        if (!state.isDesktopOpen || !detail) return
+        const ownerDocument = detail.ownerDocument
+        const previousFocus = ownerDocument.activeElement
+        const opener = previousFocus instanceof HTMLElement && primaryRef.current?.contains(previousFocus) ? previousFocus : null
+        detail.focus()
+
+        return () => {
+            const activeElement = ownerDocument.activeElement
+            const focusWasInDetail = activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement || detail.contains(activeElement)
+            if (opener?.isConnected && focusWasInDetail) opener.focus({ preventScroll: true })
+        }
+    }, [detailRef, primaryRef, state.isDesktopOpen])
 
     if (!state.isOpen) return null
 
-    if (state.isLandscape) {
-        return (
-            <Drawer open={state.isOpen} onOpenChange={actions.setOpen} mobileSide="bottom" defaultSnapPoint={1}>
-                <Drawer.Portal>
-                    <Drawer.Backdrop />
-                    <Drawer.Panel aria-label={detailLabel}>{children}</Drawer.Panel>
-                </Drawer.Portal>
-            </Drawer>
-        )
-    }
-
     return (
-        <div
-            ref={detailRef}
-            aria-label={detailLabel}
-            className={cn('flex min-h-0 min-w-0 flex-col overflow-hidden bg-primary outline-none tablet:!min-w-0 tablet:!max-w-none tablet:!flex-1', className)}
-            role="region"
-            style={{ ...getPaneStyle({ maxWidth, minWidth, ratio: 1 - state.primaryRatio }), ...style }}
-            tabIndex={-1}
-            {...props}
-        >
-            {children}
-        </div>
+        <>
+            {contentHost && createPortal(children, contentHost)}
+            {state.isLandscape ? (
+                <Drawer open={state.isOpen} onOpenChange={actions.setOpen} mobileSide="bottom" defaultSnapPoint={1}>
+                    <Drawer.Portal>
+                        <Drawer.Backdrop />
+                        <Drawer.Panel aria-label={detailLabel}><div ref={attachContent} className="flex min-h-0 flex-1 flex-col">{!contentHost && children}</div></Drawer.Panel>
+                    </Drawer.Portal>
+                </Drawer>
+            ) : (
+                <div
+                    ref={detailRef}
+                    aria-label={detailLabel}
+                    className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-primary outline-none', className)}
+                    role="region"
+                    style={paneStyle}
+                    tabIndex={-1}
+                    {...props}
+                >
+                    <div ref={attachContent} className="flex min-h-0 flex-1 flex-col">{!contentHost && children}</div>
+                </div>
+            )}
+        </>
     )
 }
 
 function SplitPanelResizeHandle({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
     const { state, actions } = useSplitPanel()
 
-    if (!state.isDesktopOpen) return null
+    if (!state.isSplit) return null
 
     return (
         <ResizeHandle
             {...props}
             aria-label="Resize list and detail panels"
-            className={cn('tablet:hidden', className)}
+            className={className}
             isResizing={state.isResizing}
             maximum={state.maximumRatio * 100}
             minimum={state.minimumRatio * 100}
@@ -274,7 +241,7 @@ function SplitPanelContent({ className, ...props }: HTMLAttributes<HTMLDivElemen
     return <OverlayContent className={className} {...props} />
 }
 
-function SplitPanelFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+function SplitPanelFooter({ className, ...props }: OverlayFooterProps) {
     return <OverlayFooter className={className} {...props} />
 }
 

@@ -2,7 +2,6 @@ import { formatCalendarDate, isCalendarEventPast } from '@moc/utils/calendar-pre
 import { cn } from '@moc/utils/cn'
 import { InteractiveSurface } from '../controls/interactive-surface'
 import { CalendarEventContent } from './calendar-event'
-import { calendarPastEventClasses } from './calendar-event-colors'
 import type { CalendarEvent, CalendarRenderEvent } from './calendar-types'
 
 const eventDotColorMap: Record<NonNullable<CalendarEvent['color']>, string> = {
@@ -24,7 +23,7 @@ export function CalendarCell<T = unknown>({ date, events, isCurrentMonth, isLand
     function selectDate() { onSelect?.(date) }
     function renderItem(event: CalendarEvent<T>, index: number) {
         const isPast = isCalendarEventPast(event, now)
-        return <div key={event.id ?? index} data-calendar-past={isPast || undefined} className={cn('min-w-0', calendarPastEventClasses)}>{renderEvent ? renderEvent(event, index) : <CalendarEventContent color={event.color} title={event.label}>{event.label}</CalendarEventContent>}</div>
+        return <div key={event.id ?? index} data-calendar-past={isPast || undefined} className="min-w-0">{renderEvent ? renderEvent(event, index) : <CalendarEventContent color={event.color} title={event.label}>{event.label}</CalendarEventContent>}</div>
     }
     function renderDot(event: CalendarEvent<T>, index: number) {
         return <span key={event.id ?? index} className={cn('size-1 shrink-0 rounded-full', eventDotColorMap[event.color ?? 'gray'], isCalendarEventPast(event, now) && 'opacity-50')} />

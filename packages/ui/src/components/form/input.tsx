@@ -42,9 +42,9 @@ const inputVariants = cv({
 
 export function Input({ className, icon, style = 'outline', state, ...props }: InputProps) {
     return (
-        <div data-ui-control className={cn(inputVariants({ state: state, style: style }), className)}>
+        <div data-ui-control data-ui-property-control={style === 'ghost' ? '' : undefined} className={cn('[--ui-property-control-inset:13px]', inputVariants({ state: state, style: style }), className)}>
             {icon && <span className='*:size-4 text-quaternary'>{icon}</span>}
-            <BaseInput className="w-full min-w-0 !p-0 bg-transparent text-primary focus:!outline-none focus-visible:!outline-0 !focus:ring-0 paragraph-sm !leading-none placeholder:text-quaternary disabled:text-quaternary" {...props} />
+            <BaseInput className="h-full w-full min-w-0 !p-0 bg-transparent text-primary focus:!outline-none focus-visible:!outline-0 !focus:ring-0 paragraph-sm !leading-none placeholder:text-quaternary disabled:text-quaternary" {...props} aria-labelledby={props['aria-labelledby']} />
         </div>
     )
 }

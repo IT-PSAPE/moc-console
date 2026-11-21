@@ -1,6 +1,6 @@
 import { cn } from "@moc/utils/cn"
 import type { HTMLAttributes, ReactNode } from "react"
-import { Label, Paragraph } from "./text"
+import { Paragraph } from "./text"
 
 // No default padding — consumers stack sections with their own `gap-8`.
 function SectionRoot({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -16,6 +16,7 @@ type SectionHeaderProps = {
     description?: ReactNode
     className?: string
     actions?: ReactNode
+    headingLevel?: "h2" | "h3"
     /**
      * `md` (default) for page-level sections (Settings "General", Members
      * "Directory"); `sm` for a section inside a card, drawer, modal or detail
@@ -24,13 +25,14 @@ type SectionHeaderProps = {
     size?: "md" | "sm"
 }
 
-function SectionHeader({ title, description, className, actions, size = "md" }: SectionHeaderProps) {
-    const Title = size === "sm" ? Label.sm : Label.md
+function SectionHeader({ title, description, className, actions, headingLevel, size = "md" }: SectionHeaderProps) {
+    const Title = headingLevel ?? "span"
+    const titleStyle = size === "sm" ? "label-sm" : "label-md"
     const Description = size === "sm" ? Paragraph.xs : Paragraph.sm
     return (
         <div className={cn("flex flex-col gap-1 pb-3", className)}>
             <div className="flex items-center justify-between gap-3">
-                <Title className="block text-primary">{title}</Title>
+                <Title className={cn("block text-primary", titleStyle)}>{title}</Title>
                 {actions}
             </div>
             {description && (

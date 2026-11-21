@@ -70,6 +70,7 @@ function readSelectionState({ editor }: { editor: Editor | null }): { activeComm
 
 export function useRichTextEditor({ value, onChange, disabled = false, dateTimeTimeZone }: { value: string; onChange: (html: string) => void; disabled?: boolean; dateTimeTimeZone?: string }) {
     const lastEmitted = useRef(value)
+    const [contentLabel, setContentLabel] = useState<string | undefined>(undefined)
     const [linkUrl, setLinkUrl] = useState('')
     const [linkOpen, setLinkOpen] = useState(false)
     const extensions = useMemo(() => richTextExtensions(dateTimeTimeZone), [dateTimeTimeZone])
@@ -78,7 +79,7 @@ export function useRichTextEditor({ value, onChange, disabled = false, dateTimeT
         content: value,
         parseOptions: { preserveWhitespace: true },
         editable: !disabled,
-        editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Rich text editor', class: 'min-h-72 p-4 outline-none' } },
+        editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': contentLabel?.trim() || 'Rich text editor', class: 'min-h-72 p-4 outline-none' } },
         onUpdate({ editor: current }) {
             lastEmitted.current = current.getHTML()
             onChange(lastEmitted.current)
@@ -125,7 +126,7 @@ export function useRichTextEditor({ value, onChange, disabled = false, dateTimeT
     }
     return {
         state: { editor, selection, disabled, linkOpen, linkUrl, linkValid: Boolean(linkUrl.trim() && editor?.can().setLink({ href: linkUrl.trim() })) },
-        actions: { command, insertVariable, preserveSelection, openLink, closeLink, applyLink, setLinkUrl },
+        actions: { setContentLabel, command, insertVariable, preserveSelection, openLink, closeLink, applyLink, setLinkUrl },
         meta: { lastEmitted, dateTimeTimeZone },
     }
 }

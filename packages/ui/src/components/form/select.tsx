@@ -2,7 +2,7 @@ import { Select as BaseSelect } from "@base-ui/react/select";
 import { cn } from "@moc/utils/cn";
 import { cv } from "@moc/utils/cv";
 import { Check, CaretDown as NavArrowDown } from '@phosphor-icons/react';
-import { createContext, useContext, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { useIsLandscape } from "../../hooks/use-is-landscape";
 import { Drawer } from "../overlays/drawer";
 import { mobileSheetPositionerClassName } from "../overlays/mobile-sheet";
@@ -12,21 +12,37 @@ type SelectRootProps<Value> = Omit<BaseSelect.Root.Props<Value, false>, "onOpenC
     onOpenChange?: (nextOpen: boolean, eventDetails?: BaseSelect.Root.ChangeEventDetails) => void;
 };
 type Styled<Props> = Omit<Props, "className"> & { className?: string };
-const SelectContext = createContext({ isLandscape: false });
+type SelectContextValue = {
+    state: { isLandscape: boolean; isOpen: boolean; fieldLabel: string };
+    actions: Record<string, never>;
+    meta: { openedByKeyboard: RefObject<boolean> };
+};
+const SelectContext = createContext<SelectContextValue | null>(null);
 
 function SelectRoot<Value>({ defaultOpen, onOpenChange, open, ...props }: SelectRootProps<Value>) {
     const isLandscape = useIsLandscape();
     const triggerRef = useRef<HTMLElement | null>(null);
+    const openedByKeyboard = useRef(false);
+    const [fieldLabel, setFieldLabel] = useState('Select an option');
     const isControlled = open !== undefined;
     const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen ?? false);
     const isOpen = isControlled ? open : uncontrolledOpen;
     function handleOpenChange(nextOpen: boolean, eventDetails: BaseSelect.Root.ChangeEventDetails) {
-        if (nextOpen) triggerRef.current = eventDetails.trigger instanceof HTMLElement ? eventDetails.trigger : null;
+        if (nextOpen) {
+            const trigger = eventDetails.trigger instanceof HTMLElement ? eventDetails.trigger : null;
+            triggerRef.current = trigger;
+            openedByKeyboard.current = eventDetails.event.type.startsWith('key');
+            const labelId = trigger?.getAttribute('aria-labelledby');
+            const label = trigger?.getAttribute('aria-label') ?? labelId?.split(' ').map(getLabelText).filter(Boolean).join(' ');
+            setFieldLabel(label || 'Select an option');
+        }
         if (!isControlled) {
             setUncontrolledOpen(nextOpen);
         }
         onOpenChange?.(nextOpen, eventDetails);
     }
+
+    function getLabelText(id: string): string | undefined { return document.getElementById(id)?.textContent?.trim(); }
 
     function handleDrawerOpenChange(nextOpen: boolean) {
         if (nextOpen === isOpen) return;
@@ -37,7 +53,7 @@ function SelectRoot<Value>({ defaultOpen, onOpenChange, open, ...props }: Select
     }
 
     const select = (
-        <SelectContext.Provider value={{ isLandscape }}>
+        <SelectContext.Provider value={{ state: { isLandscape, isOpen, fieldLabel }, actions: {}, meta: { openedByKeyboard } }}>
             <BaseSelect.Root {...props} modal={isLandscape ? false : props.modal} open={isOpen} onOpenChange={handleOpenChange} />
         </SelectContext.Provider>
     );
@@ -79,8 +95,8 @@ const triggerVariants = cv({
             ],
         },
         size: {
-            sm: ["h-control-sm px-2.5 landscape:h-control-lg"],
-            md: ["h-control px-3 landscape:h-control-lg"],
+            sm: ["h-control-sm px-2.5 landscape:h-control-lg [--ui-property-control-inset:11px]"],
+            md: ["h-control px-3 landscape:h-control-lg [--ui-property-control-inset:13px]"],
         },
     },
     defaultVariants: {
@@ -92,7 +108,7 @@ const triggerVariants = cv({
 
 function SelectTrigger({ children, className, placeholder, size, state, style = "outline", ...props }: SelectTriggerProps) {
     return (
-        <BaseSelect.Trigger data-ui-control className={cn(triggerVariants({ size, state, style }), className)} {...props}>
+        <BaseSelect.Trigger data-ui-control data-ui-property-control={style === 'ghost' ? 'choice' : undefined} className={cn(triggerVariants({ size, state, style }), className)} {...props} {...(props['aria-label'] ? { 'aria-labelledby': props['aria-labelledby'] } : {})}>
             {children ?? (
                 <>
                     <BaseSelect.Value className="min-w-0 flex-1 truncate" placeholder={placeholder} />
@@ -106,8 +122,17 @@ function SelectTrigger({ children, className, placeholder, size, state, style = 
 }
 
 function SelectContent({ children, className, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy }: { children: ReactNode; className?: string; 'aria-label'?: string; 'aria-labelledby'?: string }) {
-    const { isLandscape } = useContext(SelectContext);
+    const context = useContext(SelectContext);
+    if (!context) throw new Error('Select.Content must be used within Select.Root');
+    const { state: { isLandscape, fieldLabel }, meta: { openedByKeyboard } } = context;
     const { state: overlayState } = useOverlayStack();
+    const listRef = useRef<HTMLDivElement | null>(null);
+
+    function getInitialFocus(): boolean | HTMLElement {
+        if (!openedByKeyboard.current) return true;
+        const list = listRef.current;
+        return list?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]:not([data-disabled])') ?? list?.querySelector<HTMLElement>('[role="option"]:not([data-disabled])') ?? true;
+    }
 
     return (
         isLandscape ? (
@@ -115,10 +140,10 @@ function SelectContent({ children, className, 'aria-label': ariaLabel, 'aria-lab
                 <Drawer.Backdrop />
                 <BaseSelect.Portal container={overlayState.rootElement ?? undefined}>
                     <BaseSelect.Positioner alignItemWithTrigger={false} className={mobileSheetPositionerClassName}>
-                        <Drawer.Panel aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : 'Select an option')} aria-labelledby={ariaLabelledBy}>
+                        <Drawer.Panel initialFocus={getInitialFocus} aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : fieldLabel)} aria-labelledby={ariaLabelledBy} className="[--select-visible-content-height:calc(94dvh_-_var(--drawer-snap-point-offset,0px)_-_4rem)]">
                             <Drawer.Content className="overflow-hidden !pb-0">
-                                <BaseSelect.Popup className="flex min-h-0 flex-1 flex-col outline-none">
-                                    <BaseSelect.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
+                                <BaseSelect.Popup className="flex min-h-0 max-h-[var(--select-visible-content-height)] flex-1 flex-col outline-none">
+                                    <BaseSelect.List ref={listRef} aria-label={ariaLabel ?? fieldLabel} aria-labelledby={ariaLabelledBy} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
                                         {children}
                                     </BaseSelect.List>
                                 </BaseSelect.Popup>

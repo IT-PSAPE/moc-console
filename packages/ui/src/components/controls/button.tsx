@@ -10,6 +10,7 @@ type ButtonSize = "md" | "sm";
 // React 19 passes `ref` as an ordinary prop, so it rides along in `...props`
 // onto the underlying element — it only has to be declared to be typed.
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+    focusableWhenDisabled?: ComponentProps<typeof BaseButton>["focusableWhenDisabled"]
     icon?: ReactNode
     iconPosition?: "leading" | "trailing"
     variant?: ButtonVariant
@@ -39,6 +40,7 @@ const buttonVariants = cv({
         "touch-manipulation transition-colors motion-reduce:transition-none",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand",
         "disabled:opacity-50 disabled:cursor-not-allowed",
+        "aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:focus-visible:opacity-100",
     ],
     variants: {
         size: {
@@ -97,7 +99,7 @@ function ButtonRoot({ children, className, disabled, icon, iconPosition = "leadi
             {...props}
         >
             {showIcon && !trailing ? <IconSpan icon={icon} /> : null}
-            {showLabel ? <Label.sm className="inline-flex items-center justify-center gap-2 text-[inherit]">{children}</Label.sm> : null}
+            {showLabel ? <Label.sm className="inline-flex min-w-0 max-w-full items-center justify-center gap-2 text-[inherit]">{children}</Label.sm> : null}
             {showIcon && trailing ? <IconSpan icon={icon} /> : null}
         </BaseButton>
     );
@@ -131,7 +133,7 @@ function LinkButton({ children, className, disabled, icon, iconPosition = 'leadi
     return (
         <BaseButton nativeButton={false} role="link" render={render} disabled={disabled} className={cn(buttonVariants({ variant, size: textSizeKey(variant, size) }), className)} {...props}>
             {showIcon && !trailing ? <IconSpan icon={icon} /> : null}
-            <Label.sm className="inline-flex items-center justify-center gap-2 text-[inherit]">{children}</Label.sm>
+            <Label.sm className="inline-flex min-w-0 max-w-full items-center justify-center gap-2 text-[inherit]">{children}</Label.sm>
             {showIcon && trailing ? <IconSpan icon={icon} /> : null}
         </BaseButton>
     )

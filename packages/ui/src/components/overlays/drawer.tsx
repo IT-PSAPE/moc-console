@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useIsLandscape } from '../../hooks/use-is-landscape'
 import { MobileSheetHandle, mobileDrawerStackContentClassName, mobileDrawerStackPopupClassName } from './mobile-sheet'
 import { useOverlayStack } from './overlay-provider'
-import { overlayHeaderClassName, OverlayFooter } from './overlay-primitives'
+import { overlayHeaderClassName, OverlayFooter, type OverlayFooterProps } from './overlay-primitives'
 import { isOpeningTriggerPress } from './external-trigger-press'
 
 // ─── Context ─────────────────────────────────────────────────────────
@@ -129,6 +129,7 @@ function DrawerRoot({ children, closeOnBackdropClick = true, closeOnEscape = tru
                 swipeDirection={swipeDirectionBySide[effectiveSide]}
                 snapPoints={isLandscapeSheet ? MOBILE_SNAP_POINTS : undefined}
                 snapPoint={isLandscapeSheet ? snapPoint : null}
+                defaultSnapPoint={defaultSnapPoint}
                 snapToSequentialPoints={isLandscapeSheet}
                 onOpenChange={handleOpenChange}
                 onSnapPointChange={setSnapPoint}
@@ -203,7 +204,7 @@ const slideBySide: Record<Side, string> = {
     bottom: '[transform:translateY(var(--drawer-swipe-movement-y))] data-[starting-style]:[transform:translateY(100%)] data-[ending-style]:[transform:translateY(100%)]',
 }
 
-function DrawerPanel({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
+function DrawerPanel({ children, className, ...props }: HTMLAttributes<HTMLDivElement> & { initialFocus?: BaseDrawer.Popup.Props['initialFocus'] }) {
     const { state } = useDrawer()
 
     return (
@@ -238,7 +239,7 @@ function DrawerContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) 
     return <BaseDrawer.Content className={cn('min-h-0 flex flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4 landscape:pb-[max(1rem,env(safe-area-inset-bottom))]', className)} {...props} />
 }
 
-function DrawerFooter(props: HTMLAttributes<HTMLDivElement>) {
+function DrawerFooter(props: OverlayFooterProps) {
     return <OverlayFooter {...props} />
 }
 

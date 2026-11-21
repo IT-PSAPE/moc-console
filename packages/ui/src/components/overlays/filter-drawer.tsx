@@ -25,8 +25,8 @@ function FilterDrawerRoot({ children, hasActiveFilters = false, onReset, title =
                 </Drawer.Header>
                 <Drawer.Content>{children}</Drawer.Content>
                 <Drawer.Footer>
-                    {hasActiveFilters && onReset && (
-                        <Button variant="secondary" icon={<Undo />} onClick={onReset}>
+                    {onReset && (
+                        <Button variant="secondary" icon={<Undo />} onClick={onReset} disabled={!hasActiveFilters}>
                             Reset
                         </Button>
                     )}

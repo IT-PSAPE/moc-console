@@ -1,52 +1,83 @@
 import { Input as BaseInput } from '@base-ui/react/input'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { cn } from '@moc/utils/cn'
-import { useInlineEditableText } from '../../hooks/use-inline-editable-text'
+import { useInlineEditableText, type InlineEditSaveResult } from '../../hooks/use-inline-editable-text'
+import { useId, type ReactNode } from 'react'
+import { Button } from '../controls/button'
+import { EditConflictFeedback } from '../feedback/edit-conflict-feedback'
 
 type InlineEditableTextProps = {
     value: string
-    onSave: (value: string) => void
+    onSave: (value: string, observedValue: string) => InlineEditSaveResult | Promise<InlineEditSaveResult>
+    renderField?: (field: ReactNode) => ReactNode
     className?: string
     placeholder?: string
     autoEdit?: boolean
     allowEmpty?: boolean
     disabled?: boolean
+    ariaLabel?: string
     'aria-label'?: string
+    wrap?: boolean
 }
 
-export function InlineEditableText({ value, onSave, className, placeholder = 'Untitled', autoEdit, allowEmpty, disabled, 'aria-label': ariaLabel }: InlineEditableTextProps) {
-    const { state, actions, meta: { inputRef } } = useInlineEditableText({ value, onSave, autoEdit, allowEmpty, disabled })
+export function InlineEditableText({ value, onSave, renderField, className, placeholder = 'Untitled', autoEdit, allowEmpty, disabled, ariaLabel, 'aria-label': accessibleLabel, wrap = false }: InlineEditableTextProps) {
+    const { state, actions, meta: { inputRef, triggerRef, editorRef } } = useInlineEditableText({ value, onSave, autoEdit, allowEmpty, disabled })
+    const errorId = useId()
+    const label = ariaLabel?.trim() || accessibleLabel?.trim()
 
     if (state.isEditing) {
-        return (
-            <BaseInput
+        const editor = (
+            <span ref={editorRef} className={cn('block min-w-0 max-w-full', className)}>
+              <BaseInput
                 ref={inputRef}
                 type="text"
                 value={state.draft}
-                aria-label={ariaLabel}
-                disabled={disabled}
+                aria-label={label || 'Text'}
+                disabled={disabled && !state.isSaving}
+                readOnly={state.isSaving || Boolean(state.conflict)}
+                aria-busy={state.isSaving || undefined}
+                aria-invalid={Boolean(state.error || state.conflict) || undefined}
+                aria-describedby={state.error || state.conflict ? errorId : undefined}
                 onChange={actions.handleChange}
-                onBlur={actions.commit}
+                onBlur={actions.handleBlur}
                 onKeyDown={actions.handleKeyDown}
                 className={cn(
-                    'bg-transparent border-none outline-none p-0 m-0 w-full',
+                    'bg-transparent border-none outline-none p-0 m-0 w-full min-w-0 max-w-full',
                     'font-[inherit] text-[inherit] leading-[inherit]',
                     className,
                 )}
                 placeholder={placeholder}
             />
+              {state.error ? <><span id={errorId} role="alert" className="mt-1 block whitespace-normal break-words paragraph-xs text-error [overflow-wrap:anywhere]">{state.error}</span><span className="mt-2 flex gap-2"><Button variant="secondary" size="sm" onPointerDown={actions.handleActionPointerDown} onClick={actions.retry}>Retry</Button><Button variant="ghost" size="sm" onPointerDown={actions.handleActionPointerDown} onClick={actions.cancel}>Cancel</Button></span></> : null}
+            </span>
+        )
+        return (
+            <>
+                {renderField ? renderField(editor) : editor}
+                {state.conflict ? (
+                    <div id={errorId}>
+                        <EditConflictFeedback
+                            conflicts={[{ id: errorId, label: label || 'Text', mine: state.draft.trim() || 'Empty', latest: state.conflict.latest || 'Empty' }]}
+                            onResolve={actions.resolveConflict}
+                            disabled={disabled}
+                        />
+                    </div>
+                ) : null}
+            </>
         )
     }
 
-    return (
+    const trigger = (
         <BaseButton
+            ref={triggerRef}
             type="button"
-            aria-label={`Edit ${ariaLabel || value || placeholder}`}
+            aria-label={`Edit ${label || value || placeholder}`}
             disabled={disabled}
-            className={cn('block max-w-full cursor-text select-none truncate text-left', className)}
+            className={cn('block max-w-full cursor-text select-none text-left', wrap ? 'whitespace-normal break-words [overflow-wrap:anywhere]' : 'truncate', className)}
             onClick={actions.startEditing}
         >
             {value || placeholder}
         </BaseButton>
     )
+    return renderField ? renderField(trigger) : trigger
 }
