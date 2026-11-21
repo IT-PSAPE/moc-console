@@ -252,7 +252,8 @@ Use these semantic pairs instead of making a status legible through color alone.
 - Label `Label.sm text-primary`, description `Paragraph.xs text-tertiary`. Control column `flex justify-end` with `max-w-sm` controls.
 
 ### MetaRow (detail label/value)
-- `grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-3 min-h-control`; label `flex items-center gap-2 Paragraph.xs text-tertiary` with icon `size-4`; value `Paragraph.sm text-primary` or a `style="ghost"` control filling the column.
+- Use a fluid label column capped at `9rem`. Align the start of plain text and ghost control values on the same axis, and let multiline values determine row height.
+- In the value column, direct ghost Select and Combobox controls share a desktop width of up to `16rem` measured from the text axis. They fill the available width below `768px`. Ghost date and time pairs use consistent widths on desktop and a compact stack at phone widths.
 
 ### EmptyState
 - `flex flex-col items-center text-center gap-2 py-12 max-w-sm mx-auto`.

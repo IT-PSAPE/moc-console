@@ -37,14 +37,22 @@ the hosted database.
 
 ## Browser regression gate
 
-The approved development dependency pins `@playwright/cli`. The same smoke gate
-runs locally and in CI against the production build, with the real deployment
-headers and intercepted SDK responses. It never forwards requests to live APIs.
+The development dependency pins `@playwright/cli`. The same smoke checks run
+locally and in CI against production builds, with the deployment headers and
+intercepted SDK responses. The preview server rejects unhandled API requests.
 
 ```sh
 npm run build:console
 npx --no-install playwright-cli install-browser chrome --with-deps
 npm run test:browser
+
+VITE_WORKSPACE_ID=00000000-0000-4000-8000-000000000001 npm run build:request
+npm run test:browser -- request
+
+npm run build:broadcast
+npm run test:browser -- broadcast
+
+npm run test:browser -- property-controls
 ```
 
 The isolated server uses loopback port 5188 and stops on exit. If that port is
@@ -61,3 +69,29 @@ listeners, document, QR image and inherited policy execute normally. External
 HTTPS image fetch policy is checked with an intercepted image host; CORS still
 applies to real hosts. Real camera hardware and provider effects remain separate
 verification boundaries.
+
+Request checks cover validation focus, touch retry after a submission failure,
+and draft identity across a retry and a reopened form. Broadcast checks play
+local fixture audio and exercise pause and skip while a media source buffers.
+
+The Console gate also runs the focused creation, editor navigation, workspace
+switch, permission, cache recovery, filter accessibility, settings, authentication,
+form and Broadcast recovery, and scheduled-message browser regressions. Recovery
+checks use ordinary pointer and emulated touch actions, retained failure drafts,
+and held replies to exercise pending input and uncertain creation outcomes.
+Request runs its protocol, view and Telegram checklist concurrency checks
+alongside the submission and tracking gate. Shared controls have a
+production fixture matrix at 1440, 1024, 768, 481, 390 and 320 pixels in both
+themes. The property-controls command builds its isolated fixture automatically.
+
+Use UTF8 when initializing disposable PostgreSQL databases, for example
+`initdb -E UTF8 --locale=C`. Unicode payload limits are verified against the
+same character semantics as the application database.
+
+The legacy notification destination rehearsal requires its own disposable local
+database. Bootstrap it with `neon/database/build-fresh-database.sh`, set
+`MOC_NOTIFICATION_LEGACY_TEST_DATABASE_URL` to that database, and run
+`npm test -- test/apps/api/server/notifications/destination-review.legacy.integration.test.ts`.
+The fixture reinstates the old foreign key, seeds historical deliveries, and
+reapplies the current migration. Its database is separate from the regular test
+database because the fixture changes the schema.

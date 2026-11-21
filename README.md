@@ -25,19 +25,22 @@ The UI is built with React, TypeScript, Vite, and Tailwind CSS v4.
 ## Feature Areas
 
 Navigation uses a primary rail for Overview, Work, Production, Communications,
-and People & resources, with a contextual secondary panel for each group. On
-phones, both appear in the navigation drawer. The account menu contains profile,
-workspace switching, settings and sign-out. Overview is the signed-in landing page.
+and People & resources. Production, Communications, and People & resources use
+a contextual secondary panel. On phones, the bottom bar opens Overview, Work,
+and Checklists. More lists the remaining destinations available to the current
+role. The avatar in the phone header opens the account menu for profile, workspace
+switching, settings and sign-out. Overview is the signed-in landing page.
 
 ### Overview and Work
 
-- a personal overview agenda with persistent item preferences
-- a shared schedule across requests, bookings, venues, streams and checklists
+- a personal Overview agenda with persistent item preferences, deadlines and upcoming streams and meetings
+- a shared Work calendar for requests, equipment bookings and venue bookings
+- a Collections menu in the Work header that opens the three corresponding collections
 - URL-backed views, filters and links back from related records
 
 ### Requests
 
-- all submitted requests
+- all submitted requests with an Archived status filter
 - request detail view
 - request assignees and request duty roles
 
@@ -74,8 +77,9 @@ workspace switching, settings and sign-out. Overview is the signed-in landing pa
 
 The apps use `@moc/sdk` through same-origin `/api/*` rewrites. The API validates
 host-only HttpOnly sessions backed by Better Auth running in a Neon Function.
-User UUIDs and bcrypt password hashes are preserved during import; existing
-sessions must sign in again. Signup still creates a pending workspace request.
+Import preserves user UUIDs and bcrypt password hashes. Members sign in again
+through Google after migration. Console sign-in requires a verified Google
+email with an active invitation or workspace membership.
 
 Configure each app from its `.env.example`; browser bundles have no database,
 auth-provider or storage credentials. See [migration runbook](docs/vercel-neon-migration.md)
@@ -252,8 +256,8 @@ for the isolated PostgreSQL role, rotation, override, and preference checks.
 
 Two documentation files describe the current codebase schema and expected values:
 
-- [docs/schema-reference.md](/Users/Craig/Developer/Projects/moc-console/docs/schema-reference.md)
-- [docs/value-guide.md](/Users/Craig/Developer/Projects/moc-console/docs/value-guide.md)
+- [Schema reference](docs/schema-reference.md)
+- [Value guide](docs/value-guide.md)
 
 Use them together:
 
@@ -288,11 +292,9 @@ Main app sections:
 - `/streams/stream/:id`
 - `/streams/meeting/:id`
 
-Auth routes:
+Console sign-in:
 
-- `/login`
-- `/signup`
-- `/reset-password`
+- `/login` for invitation and member sign-in through Google
 
 ## Notes For Contributors
 
@@ -305,5 +307,6 @@ Auth routes:
 
 The workspace build typechecks all shared UI sources, and workspace lint includes
 `@moc/ui`. Run `npm run build`, `npm run lint` and `npm test` before delivery.
-For isolated browser and PostgreSQL verification commands, coverage and current
-limitations, see the [quality audit](docs/quality-audit.md) and [test guide](test/README.md).
+Current findings, repair status, and verification limits are recorded in the
+[quality findings catalog](docs/quality-findings.md). See the [test guide](test/README.md)
+for browser and PostgreSQL verification commands.

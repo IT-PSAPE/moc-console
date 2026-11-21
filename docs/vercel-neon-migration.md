@@ -186,15 +186,14 @@ roll back the transaction. Keep background workers stopped through database and
 file registration. Recheck source fingerprints before applying so source changes
 are not omitted from the export.
 
-After import and parity verification, install the shared discussion schema before
-starting the updated API and apps:
+After import and parity verification, apply the ordered current schema before
+starting the updated API and apps.
 
 ```sh
-psql "$NEON_DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f neon/database/item-discussion.sql
-psql "$NEON_DATABASE_URL" -v ON_ERROR_STOP=1 -f neon/database/verify-item-discussion.sql
+psql "$NEON_DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f neon/database/current-contract.sql
 ```
 
-This migration preserves request history and moves saved request notes/content,
+The discussion migration preserves request history and moves saved request notes/content,
 equipment notes, booking notes and venue-booking notes into comments before
 removing their old fields and tables. Imported note comments use the migration
 time and an unknown author because the source fields have no authorship history.
@@ -275,3 +274,7 @@ Keep leases, unique claims and retry rules intact. Preserve an independent backu
 and rollback plan. After new writes are admitted, stop writers and reconcile the
 delta before reverting any deployment or database; blind rollback loses records
 or duplicates deliveries.
+
+### Zoom meeting grants
+
+The Zoom Marketplace app must enable the granular scopes requested by Console: `meeting:read:list_meetings`, `meeting:read:meeting`, `meeting:write:meeting`, `meeting:update:meeting`, `meeting:delete:meeting`, and `user:read:user`. Meeting reconciliation uses both list and individual meeting reads. After adding a missing scope, reconnect Zoom in Settings to approve a new grant; refreshing an existing token does not add permissions. A provider-confirmed missing scope marks the connection as requiring reconnection and never counts as a deleted meeting.

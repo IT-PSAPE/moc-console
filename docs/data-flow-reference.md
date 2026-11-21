@@ -29,7 +29,7 @@ The MOC API derives the authenticated user from a verified session and verifies 
 
 ## Public request categories
 
-`request_categories` is workspace-scoped. The public form can read active categories, while tracking an older request returns its stored category and joined current label even if the category is inactive. Settings can add, rename, deactivate, or delete unused categories; categories referenced by requests cannot be deleted.
+`request_categories` is workspace-scoped. The public form lists active categories, while tracking an older request returns its stored category and current label even if the category is inactive. Console members with `can_read` can list categories. Workspace role managers can add, rename, and change a type's active status in Requests. Deletion requires the same management permission and is only available for categories without linked requests.
 
 ## Mapping conventions
 
