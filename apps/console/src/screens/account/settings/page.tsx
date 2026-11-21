@@ -31,7 +31,7 @@ function SettingsScreenContent({ canManage }: { canManage: boolean }) {
             {canManage ? <>
               <DateTimeSection />
               <Section>
-                <Section.Header title="Daily quotes" description="Manage the quotes and background images shown on Overview." actions={<Button.Link variant="secondary" size="sm" render={<Link to={`/${routes.dailyQuotes}`} />}>Manage quotes</Button.Link>} />
+                <Section.Header title="Daily quotes" actions={<Button.Link variant="secondary" size="sm" render={<Link to={`/${routes.dailyQuotes}`} />}>Manage quotes</Button.Link>} />
               </Section>
               <IntegrationsSection />
               <MessageTemplates />

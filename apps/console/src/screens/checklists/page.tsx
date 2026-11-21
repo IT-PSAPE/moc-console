@@ -71,7 +71,6 @@ export function ChecklistsScreen() {
                         <EmptyState
                             icon={<TaskList />}
                             title={state.search.trim() ? "No checklist runs match your search" : "No checklist runs"}
-                            description={state.search.trim() ? "Try a different search term." : "Create a checklist run to see it here."}
                         />
                     </Decision.Empty>
                     <Decision.Data>

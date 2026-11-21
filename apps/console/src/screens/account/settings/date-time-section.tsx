@@ -3,8 +3,7 @@ import { DividedList } from '@moc/ui/components/display/divided-list'
 import { SettingsRow } from '@moc/ui/components/display/settings-row'
 import { Select } from '@moc/ui/components/form/select'
 import { LoadingSpinner } from '@moc/ui/components/feedback/spinner'
-import { Alert } from '@moc/ui/components/feedback/alert'
-import { Button } from '@moc/ui/components/controls/button'
+import { SaveStatus } from '@moc/ui/components/feedback/save-status'
 import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 import type { DateFormatPreset } from '@moc/notifications'
 import { useMessageFormat } from './use-message-format'
@@ -19,9 +18,8 @@ export function DateTimeSection() {
     }
     return (
         <Section>
-            <Section.Header title="Date and time" description="Choose the time zone and date format for messages." />
+            <Section.Header title="Date and time" actions={<SaveStatus status={state.saveStatus} onRetry={actions.retrySave} />} />
             <Section.Body>
-                {state.saveError && <Alert variant="error" title="Couldn't update message format" description={state.saveError.message} action={<Button variant="ghost" onClick={actions.retrySave} disabled={state.isSaving}>Retry</Button>} />}
                 {state.loadError ? <ResourceLoadError title="Date and time settings couldn't be loaded" error={state.loadError} onRetry={actions.retryLoad} /> : state.isLoading ? <LoadingSpinner className="py-8" /> : (
                     <DividedList>
                         <SettingsRow label="Time zone">

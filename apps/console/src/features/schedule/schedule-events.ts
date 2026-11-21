@@ -7,6 +7,7 @@ import { getBrowserTimeZone } from "@moc/utils/browser-date-time";
 import { formatTime } from "@moc/utils/date-format";
 import { formatTimeRange } from "@moc/utils/date-format-range";
 import { parseDateTimeInputToUtcIso } from "@moc/utils/zoned-date-time";
+import { getBookingAttention, getRequestAttention, getVenueApprovalAttention, type WorkAttention } from "./work-attention";
 import type { ScheduleData } from "./schedule-types";
 import { scheduleEventColors, type ScheduleEvent, type ScheduleEventType } from "./schedule-types";
 
@@ -25,43 +26,54 @@ function createEvent(type: ScheduleEventType, kind: ScheduleEvent["kind"], id: s
   if (Number.isNaN(eventDate.getTime())) return null;
   const endDate = timing.endDate === undefined ? undefined : parseScheduleDate(timing.endDate, timezone);
   const data: ScheduleEvent = { type, kind, title, id, href, ...extra };
-  return { id: `${kind}:${id}:${eventDate.toISOString()}`, date: eventDate, label: `${label} · ${title}`, color: scheduleEventColors[type], data, allDay: timing.allDay ?? (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)), ...(endDate && !Number.isNaN(endDate.getTime()) ? { endDate } : {}) };
+  const overdue = data.attention?.overdue === true;
+  return { id: `${kind}:${id}:${eventDate.toISOString()}`, date: eventDate, label: `${label} · ${title}`, color: overdue ? "red" : scheduleEventColors[type], ...(overdue ? { overdue } : {}), data, allDay: timing.allDay ?? (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)), ...(endDate && !Number.isNaN(endDate.getTime()) ? { endDate } : {}) };
 }
 
 function isBeforeToday(date: Date, today: Date): boolean {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() < new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
 }
 
-function addRequest(events: CalendarEvent<ScheduleEvent>[], request: Request, timezone: string) {
+function toSearchText(...values: (string | null | undefined)[]): string {
+  return values.filter(Boolean).join(" ").toLocaleLowerCase();
+}
+
+function addRequest(events: CalendarEvent<ScheduleEvent>[], request: Request, timezone: string, now: Date) {
   if (request.status === "archived") return;
-  const event = createEvent("request", "request", request.id, request.title, request.dueDate, `/${routes.requests}/${request.id}`, timezone, "Request", { category: request.category, unfinished: request.status !== "completed" }, { allDay: typeof request.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(request.dueDate) });
+  const attention = getRequestAttention(request, now, timezone) ?? undefined;
+  const searchText = toSearchText(request.requestedBy, request.who, request.what, request.categoryName, request.category);
+  const event = createEvent("request", "request", request.id, request.title, request.dueDate, `/${routes.requests}/${request.id}`, timezone, "Request", { category: request.category, attention, searchText }, { allDay: typeof request.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(request.dueDate) });
   if (event) events.push(event);
 }
 
-function addEquipment(events: CalendarEvent<ScheduleEvent>[], booking: Booking, timezone: string) {
+function addEquipment(events: CalendarEvent<ScheduleEvent>[], booking: Booking, timezone: string, now: Date) {
   if (booking.status === "archived") return;
   const href = `/${routes.bookings}/${booking.id}`;
-  const checkout = createEvent("equipment", "equipment-checkout", booking.id, booking.title, booking.checkedOutDate, href, timezone, "Equipment collection");
-  const isOutstanding = booking.status !== "returned" && booking.returnedDate === null;
+  const attention = getBookingAttention(booking, now) ?? undefined;
+  const searchText = toSearchText(booking.bookedBy, booking.trackingCode, ...booking.items.map((item) => item.equipmentName), ...(booking.requestedEquipment ?? []));
+  const checkout = createEvent("equipment", "equipment-checkout", booking.id, booking.title, booking.checkedOutDate, href, timezone, "Equipment collection", { searchText, attention: attention?.kind === "equipment-not-collected" ? attention : undefined });
   const returnedDate = booking.returnedDate ?? booking.expectedReturnAt;
-  const returnEvent = createEvent("equipment", "equipment-return", booking.id, booking.title, returnedDate, href, timezone, "Equipment return", { outstanding: isOutstanding });
+  const returnEvent = createEvent("equipment", "equipment-return", booking.id, booking.title, returnedDate, href, timezone, "Equipment return", { searchText, attention: attention?.kind === "equipment-not-returned" ? attention : undefined });
   if (checkout) events.push(checkout);
   if (returnEvent) events.push(returnEvent);
 }
 
-function addVenue(events: CalendarEvent<ScheduleEvent>[], booking: VenueBooking, timezone: string) {
+function addVenue(events: CalendarEvent<ScheduleEvent>[], booking: VenueBooking, timezone: string, now: Date) {
   if (booking.status === "cancelled" || booking.status === "rejected") return;
+  const approval = getVenueApprovalAttention(booking, now) ?? undefined;
+  const searchText = toSearchText(booking.requestedBy, booking.venueName, booking.eventName, booking.eventOther, booking.trackingCode);
   for (const occurrence of booking.occurrences) {
-    const event = createEvent("venue", "venue", `${booking.id}:${occurrence.index}`, booking.title, occurrence.startsAt, `/${routes.venues}/${booking.id}`, timezone, "Venue booking", { venueId: booking.venueId, eventId: booking.eventId ?? (booking.eventOther ? "other" : undefined) }, { endDate: occurrence.endsAt });
+    const attention: WorkAttention | undefined = approval && new Date(occurrence.startsAt).getTime() === approval.at.getTime() ? approval : undefined;
+    const event = createEvent("venue", "venue", `${booking.id}:${occurrence.index}`, booking.title, occurrence.startsAt, `/${routes.venues}/${booking.id}`, timezone, "Venue booking", { venueId: booking.venueId, eventId: booking.eventId ?? (booking.eventOther ? "other" : undefined), attention, searchText }, { endDate: occurrence.endsAt });
     if (event) events.push(event);
   }
 }
 
-export function getScheduleEvents(data: Pick<ScheduleData, "requests" | "bookings" | "venueBookings">, timezone = getBrowserTimeZone()): CalendarEvent<ScheduleEvent>[] {
+export function getScheduleEvents(data: Pick<ScheduleData, "requests" | "bookings" | "venueBookings">, timezone = getBrowserTimeZone(), now = new Date()): CalendarEvent<ScheduleEvent>[] {
   const events: CalendarEvent<ScheduleEvent>[] = [];
-  data.requests.forEach((request) => addRequest(events, request, timezone));
-  data.bookings.forEach((booking) => addEquipment(events, booking, timezone));
-  data.venueBookings.forEach((booking) => addVenue(events, booking, timezone));
+  data.requests.forEach((request) => addRequest(events, request, timezone, now));
+  data.bookings.forEach((booking) => addEquipment(events, booking, timezone, now));
+  data.venueBookings.forEach((booking) => addVenue(events, booking, timezone, now));
   return events.sort((left, right) => left.date.getTime() - right.date.getTime());
 }
 
@@ -72,7 +84,7 @@ export function getAgendaEvents(events: CalendarEvent<ScheduleEvent>[], today = 
     if (!isBeforeToday(event.date, today)) return true;
     const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     if (event.endDate && event.endDate > todayStart) return true;
-    return (data.kind === "request" && data.unfinished === true) || (data.kind === "equipment-return" && data.outstanding === true);
+    return data.attention?.overdue === true;
   });
 }
 
@@ -97,7 +109,7 @@ export function matchesScheduleFilters(event: CalendarEvent<ScheduleEvent>, filt
   const item = event.data;
   if (!item) return false;
   const search = filters.search?.trim().toLocaleLowerCase();
-  if (search && !event.label.toLocaleLowerCase().includes(search)) return false;
+  if (search && !event.label.toLocaleLowerCase().includes(search) && !item.searchText?.includes(search)) return false;
   if (filters.types.length && !filters.types.includes(item.type)) return false;
   if (item.type === "request" && filters.categories.length && !filters.categories.includes(item.category ?? "")) return false;
   if (item.type === "venue" && filters.venueEvents.length && !filters.venueEvents.includes(item.eventId ?? "other")) return false;

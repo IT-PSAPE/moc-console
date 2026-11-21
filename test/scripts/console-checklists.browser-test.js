@@ -18,7 +18,7 @@ async (page) => {
   let listFailures = 0;
   let readFailures = 0;
   let nextWrite = null;
-  const empty = new Set(['equipment.list','bookings.list','requests.list','requests.listArchived','requests.listAssignedIds','requests.listCategories','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
+  const empty = new Set(['equipment.list','bookings.list','requests.list','requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','requests.listCategories','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
   page.removeAllListeners('pageerror');
   page.on('pageerror', error => errors.push(error.message));
   await page.unroute('**/api/**');

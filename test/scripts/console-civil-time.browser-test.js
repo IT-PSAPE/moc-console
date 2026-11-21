@@ -16,7 +16,7 @@ async (initialPage) => {
   const writes = [];
   const missing = new Set();
   const pageErrors = [];
-  const empty = new Set(['requests.listArchived', 'requests.listAssignedIds', 'users.all', 'users.requestAssignees', 'users.withRoles', 'users.memberTypes', 'equipment.list', 'checklists.list', 'venues.list', 'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages']);
+  const empty = new Set(['requests.listArchived', 'requests.listAssignedIds', 'requests.listAssignees', 'users.all', 'users.requestAssignees', 'users.withRoles', 'users.memberTypes', 'equipment.list', 'checklists.list', 'venues.list', 'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages']);
   page.on('pageerror', error => pageErrors.push(error.message));
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   await page.route('**/api/**', async route => {

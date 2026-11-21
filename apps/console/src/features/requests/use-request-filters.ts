@@ -3,6 +3,7 @@ import { statusLabel, type Request } from "@moc/types/requests";
 import type { Status } from "@moc/types/requests/status";
 import { isWithinCalendarDateRange } from "@moc/utils/calendar-date-range";
 import { areSetsEqual } from "@/utils/sets";
+import { compareDueDates } from "./request-due-sort";
 import { readFilterDateRange, readFilterSet, readFilterSort, toggleFilterValue, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 import { useWorkspace } from "@/lib/workspace-context";
 
@@ -25,8 +26,8 @@ const defaultFilters: RequestFilters = {
     category: null,
     statuses: new Set<Status>(["not_started", "in_progress"]),
     dateRange: { start: "", end: "" },
-    sortField: "createdAt",
-    sortDirection: "desc",
+    sortField: "dueDate",
+    sortDirection: "asc",
 };
 
 const statuses = Object.keys(statusLabel) as Status[];
@@ -78,11 +79,8 @@ export function useRequestFilters(requests: Request[]) {
             switch (filters.sortField) {
                 case "title":
                     return dir * a.title.localeCompare(b.title);
-                case "dueDate": {
-                    const da = new Date(a.dueDate).getTime();
-                    const db = new Date(b.dueDate).getTime();
-                    return dir * (da - db);
-                }
+                case "dueDate":
+                    return compareDueDates(a.dueDate, b.dueDate, dir);
                 case "createdAt":
                     return dir * (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
                 case "category":
@@ -115,11 +113,13 @@ export function useRequestFilters(requests: Request[]) {
         update({ q: null, workView: null, category: null, status: null, start: null, end: null, sort: null });
     }
 
-    const hasActiveFilters =
-        filters.category !== null ||
-        !areSetsEqual(filters.statuses, defaultFilters.statuses) ||
-        filters.dateRange.start !== "" ||
-        filters.dateRange.end !== "";
+    // Each filter group counts once; search and sort have their own controls.
+    const activeFilterCount = [
+        filters.category !== null,
+        !areSetsEqual(filters.statuses, defaultFilters.statuses),
+        filters.dateRange.start !== "" || filters.dateRange.end !== "",
+    ].filter(Boolean).length;
+    const hasActiveFilters = activeFilterCount > 0;
 
     // True when the current view includes archived requests, so callers know
     // they must have loaded them.
@@ -129,6 +129,7 @@ export function useRequestFilters(requests: Request[]) {
         filters,
         filtered,
         hasActiveFilters,
+        activeFilterCount,
         includesArchived,
         setSearch,
         setCategory,

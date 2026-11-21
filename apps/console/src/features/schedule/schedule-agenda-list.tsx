@@ -16,7 +16,7 @@ export function ScheduleAgendaList({ groups, returnTo, emptyTitle = 'No work ite
     return <GroupedList.Group key={group.key} aria-label={group.label}>
       <GroupedList.Header className="gap-2 px-2">
         {group.relativeLabel && <Label.xs className="text-brand">{group.relativeLabel}</Label.xs>}
-        <h2><Label.xs className={group.key === 'overdue' ? 'text-error' : undefined}>{group.label}</Label.xs></h2>
+        <h2><Label.xs className={group.tone === 'error' ? 'text-error' : undefined}>{group.label}</Label.xs></h2>
       </GroupedList.Header>
       <GroupedList.Content className="gap-2 overflow-visible rounded-none border-0 bg-transparent shadow-none divide-y-0">{group.items.map(renderItem)}</GroupedList.Content>
     </GroupedList.Group>

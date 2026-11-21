@@ -1,7 +1,7 @@
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { useDetailLinkState } from "@/hooks/use-detail-return"
 import { RequestLinkField } from "@/features/request-links/request-link-field"
-import { Prohibit as Prohibition, Check, DotsThreeVertical as MoreVert, ArrowsOut as Expand, ArrowCounterClockwise as Undo, X as Xmark } from '@moc/ui/icons';
+import { Prohibit as Prohibition, DotsThreeVertical as MoreVert, ArrowsOut as Expand, ArrowCounterClockwise as Undo, X as Xmark } from '@moc/ui/icons';
 import { Link } from "react-router-dom";
 import { Drawer, useDrawer } from "@moc/ui/components/overlays/drawer";
 import { Dropdown } from "@moc/ui/components/overlays/dropdown";
@@ -13,6 +13,7 @@ import type { VenueBooking } from "@moc/types/venues";
 import { routes } from "@/screens/console-routes";
 import { useDrawerClose } from "@/hooks/use-drawer-close";
 import { VenueBookingMetaFields } from "./venue-booking-meta-fields";
+import { VenueBookingDecisionButtons } from "./venue-booking-decision-buttons";
 import { VenueBookingCancellationAudit } from "./venue-booking-cancellation-audit";
 import { VenueBookingCancelModal } from "./venue-booking-cancel-modal";
 import { VenueBookingRejectModal } from "./venue-booking-reject-modal";
@@ -88,6 +89,7 @@ export function VenueBookingPanelContent({ booking, open, onClose }: VenueBookin
         <Button.Icon aria-label="Close booking" variant="ghost" size="sm" icon={<Xmark />} onClick={onClose} />
         <Button.IconLink aria-label="Open full page" variant="ghost" size="sm" icon={<Expand />} render={<Link state={linkState} to={`/${routes.venues}/${booking.id}`} />} />
         <div className="flex-1" />
+        {canApprove && <VenueBookingDecisionButtons size="sm" onApprove={handleApprove} onReject={handleOpenReject} disabled={decision.state.isSubmitting} />}
         {canManageBooking && <Dropdown placement="bottom">
           <Dropdown.Trigger>
             <Button.Icon aria-label="More booking actions" variant="secondary" size="sm" icon={<MoreVert />} />
@@ -100,13 +102,7 @@ export function VenueBookingPanelContent({ booking, open, onClose }: VenueBookin
               </Dropdown.Item>
             ) : (
               <>
-                {canApprove && (
-                  <Dropdown.Item onSelect={handleApprove}>
-                    <Check className="size-4 text-success" />
-                    <span className="text-success">Approve booking</span>
-                  </Dropdown.Item>
-                )}
-                {canReject && (
+                {canReject && !canApprove && (
                   <Dropdown.Item onSelect={handleOpenReject}>
                     <Xmark className="size-4 text-error" />
                     <span className="text-error">Reject booking</span>

@@ -1,14 +1,14 @@
-import type { ResolvedAssignee } from "@/data/fetch-assignees";
+import type { RequestAssigneeSummary } from "@moc/types/requests/assignee";
 import { AvatarGroup, type AvatarGroupItem } from "@moc/ui/components/display/avatar-group";
 
 type AssigneeAvatarsProps = {
-    assignees: ResolvedAssignee[];
+    assignees: RequestAssigneeSummary[];
     max?: number;
     size?: '2xs' | 'xs' | 'sm';
     className?: string;
 };
 
-function toAvatarGroupItems(assignees: ResolvedAssignee[]): AvatarGroupItem[] {
+function toAvatarGroupItems(assignees: RequestAssigneeSummary[]): AvatarGroupItem[] {
     return assignees.map((a) => ({
         key: a.id,
         initials: `${a.name[0]}${a.surname[0]}`,

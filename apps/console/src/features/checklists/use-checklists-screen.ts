@@ -9,6 +9,7 @@ import { useListDetailSelection } from '@/hooks/use-list-detail-selection'
 import { useQueryText } from '@/hooks/use-query-text'
 import { useChecklistPermissions } from './use-checklist-permissions'
 import { CreatedRecordReviewError } from '@/utils/created-record-review-error'
+import { useIsLandscape } from '@moc/ui/hooks/use-is-landscape'
 
 function matchesSearch(checklist: Checklist, query: string) {
     if (!query) return true
@@ -20,6 +21,7 @@ export function useChecklistsScreen() {
     const { loadChecklists, retryChecklists, createChecklistInstance, createBlankChecklist } = checklistActions
     const permissions = useChecklistPermissions()
     const navigate = useNavigate()
+    const isPhone = useIsLandscape()
     const [modalOpen, setModalOpen] = useState(false)
     const [modalTemplate, setModalTemplate] = useState<Checklist | null>(null)
     const [search, setSearch] = useQueryText()
@@ -53,7 +55,9 @@ export function useChecklistsScreen() {
         if (saved.name !== input.name || saved.description !== input.description) {
             throw new CreatedRecordReviewError("The earlier checklist run was created with different details. Review it before starting a new form.", `/checklists/${saved.id}`)
         }
-    }, [createBlankChecklist, createChecklistInstance, permissions.canCreate])
+        if (isPhone) navigate(`/${routes.checklists}/${saved.id}`)
+        else selectChecklist(saved)
+    }, [createBlankChecklist, createChecklistInstance, isPhone, navigate, permissions.canCreate, selectChecklist])
 
     const openTemplates = useCallback(() => navigate(`/${routes.checklistTemplates}`), [navigate])
 

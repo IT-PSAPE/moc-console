@@ -6,6 +6,7 @@ import type { NotificationSettings } from '@/data/notification-settings'
 import { useWorkspaceResource } from '@/hooks/use-workspace-resource'
 import { useSettingsResourceLoading } from './settings-loading-context'
 import { useSettingsAutosave } from './use-settings-autosave'
+import { useSaveStatus } from '@/hooks/use-save-status'
 
 type FormatFields = { timezone: string; dateFormat: DateFormatPreset }
 const COMMON_TIMEZONES = ['Africa/Harare', 'Africa/Johannesburg', 'Africa/Lagos', 'Africa/Nairobi', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Asia/Dubai', 'Asia/Shanghai', 'Asia/Tokyo', 'Australia/Sydney', 'UTC']
@@ -31,6 +32,7 @@ export function useMessageFormat() {
   const { state: autosave, actions } = useSettingsAutosave<FormatFields>({ scope: currentWorkspaceId ?? '', saved: { timezone: resource.data?.timezone ?? DEFAULT_TIMEZONE, dateFormat: resource.data?.dateFormat ?? DEFAULT_DATE_FORMAT }, persist, onSaved, invalidate: resource.invalidate })
   const { setField, saveField } = actions
   const { timezone, dateFormat } = autosave.values
+  const saveStatus = useSaveStatus(autosave.isSaving, autosave.saveError !== null)
   const changeTimezone = useCallback((next: string | null): void => {
     if (next !== null && setField('timezone', next)) void saveField('timezone')
   }, [saveField, setField])
@@ -40,5 +42,5 @@ export function useMessageFormat() {
   const retryLoad = useCallback(() => loadResource(true), [loadResource])
   const timezoneItems = useMemo(() => (COMMON_TIMEZONES.includes(timezone) ? COMMON_TIMEZONES : [timezone, ...COMMON_TIMEZONES]).map(value => ({ label: value, value })), [timezone])
   const dateFormatItems = useMemo(() => DATE_FORMAT_OPTIONS.map(option => ({ label: formatInstant(EXAMPLE_INSTANT, timezone, option.value), value: option.value })), [timezone])
-  return { state: { timezone, dateFormat, saveError: autosave.saveError, isSaving: autosave.isSaving, isLoading: resource.isLoading, loadError: resource.error, timezoneItems, dateFormatItems }, actions: { changeTimezone, changeDateFormat, retrySave: actions.retrySave, retryLoad } }
+  return { state: { timezone, dateFormat, saveStatus, isLoading: resource.isLoading, loadError: resource.error, timezoneItems, dateFormatItems }, actions: { changeTimezone, changeDateFormat, retrySave: actions.retrySave, retryLoad } }
 }

@@ -1,5 +1,5 @@
 import { useCurrentTime } from "@moc/ui/hooks/use-current-time";
-import { getScheduleAgendaGroups, getScheduleEventItem } from "./schedule-agenda";
+import { getScheduleAgendaGroups, getScheduleEventItem, getScheduleSearchGroups } from "./schedule-agenda";
 import { useCallback, useEffect, useId, useMemo, useState, type MouseEvent } from "react";
 import { getAgendaEvents, getScheduleEvents, matchesScheduleFilters } from "@/features/schedule/schedule-events";
 import { useWorkspace } from "@/lib/workspace-context";
@@ -25,6 +25,7 @@ type ScheduleSourceFailure = { key: string; label: string; description: string; 
 
 export function useSchedule() {
   const today = useCurrentTime("day");
+  const now = useCurrentTime();
   const [currentTimeScrollRequest, setCurrentTimeScrollRequest] = useState(0);
   const { state: preferences } = useUserPreferences();
   const { currentWorkspaceId } = useWorkspace();
@@ -69,8 +70,11 @@ export function useSchedule() {
     void loadBookings();
     void loadVenueBookings();
   }, [loadActiveRequests, loadBookings, loadVenueBookings]);
-  const allEvents = useMemo(() => getScheduleEvents(data, displayTimezone), [data, displayTimezone]);
+  const allEvents = useMemo(() => getScheduleEvents(data, displayTimezone, now), [data, displayTimezone, now]);
+  const isSearching = search.trim() !== "";
   const viewEvents = useMemo(() => {
+    // Search looks across every loaded event so hits outside the visible period stay reachable.
+    if (isSearching) return allEvents;
     if (view === "agenda") return getAgendaEvents(allEvents, today);
     if (view === "month") {
       const days = getCalendarMonthDays(month);
@@ -78,7 +82,7 @@ export function useSchedule() {
     }
     const days = getCalendarDateRange(selectedDate, view === "week" ? 7 : 1);
     return allEvents.filter(event => days.some(day => getCalendarDayEvents([event], day).length > 0));
-  }, [allEvents, month, selectedDate, today, view]);
+  }, [allEvents, isSearching, month, selectedDate, today, view]);
   const events = useMemo(() => viewEvents.filter(event => matchesScheduleFilters(event, { types: itemType === "all" ? [] : [itemType], search, categories: selectedCategories, venueEvents: selectedVenueEvents, venues: selectedVenues })), [viewEvents, itemType, search, selectedCategories, selectedVenueEvents, selectedVenues]);
   const filterSelections = useMemo(() => ({ categories: selectedCategories, venueEvents: selectedVenueEvents, venues: selectedVenues }), [selectedCategories, selectedVenueEvents, selectedVenues]);
   const filterOptions = useMemo(() => ({
@@ -89,11 +93,11 @@ export function useSchedule() {
     ],
     venues: managedVenues.options.map(({ id, name, active }) => ({ value: id, label: name, active })),
   }), [data.venueBookings, managedVenueEvents.options, managedVenues.options, requestState.requestCategories]);
-  const agendaGroups = useMemo(() => getScheduleAgendaGroups(events, filterOptions, today), [events, filterOptions, today]);
+  const agendaGroups = useMemo(() => isSearching ? getScheduleSearchGroups(events, filterOptions, now) : getScheduleAgendaGroups(events, filterOptions, now), [events, filterOptions, isSearching, now]);
   const eventDetails = useMemo(() => new Map(events.flatMap(event => {
-    const item = getScheduleEventItem(event, filterOptions);
+    const item = getScheduleEventItem(event, filterOptions, { now, timezone: displayTimezone });
     return item && event.id ? [[event.id, item] as const] : [];
-  })), [events, filterOptions]);
+  })), [displayTimezone, events, filterOptions, now]);
   const hasActiveFilters = Object.values(filterSelections).some(values => values.length > 0);
 
   const setParamList = useCallback((key: string, values: string[]) => {
@@ -202,7 +206,7 @@ export function useSchedule() {
   }
 
   return {
-    state: { events, agendaGroups, eventDetails, failures, recoveryMessage: recovery?.workspaceId === currentWorkspaceId ? recovery.message : '', hasIncompleteEvents: eventFailures.length > 0, isInitialLoading, isLoadingDefaultView, month, date: selectedDate, view, itemType, search, selectedCategories, selectedVenueEvents, selectedVenues, hasActiveFilters, currentTimeScrollRequest },
+    state: { events, agendaGroups, isSearching, eventDetails, failures, recoveryMessage: recovery?.workspaceId === currentWorkspaceId ? recovery.message : '', hasIncompleteEvents: eventFailures.length > 0, isInitialLoading, isLoadingDefaultView, month, date: selectedDate, view, itemType, search, selectedCategories, selectedVenueEvents, selectedVenues, hasActiveFilters, currentTimeScrollRequest },
     actions: {
       changeView, changeItemType, changeSearch, changePeriod, selectDate, goToToday, resetFilters,
       toggleFilter,

@@ -9,9 +9,10 @@ import { routes } from '@/screens/console-routes'
 import { getScheduleEvents } from '../schedule/schedule-events'
 import { getScheduleEventItem, type ScheduleAgendaItem, type ScheduleAgendaOptions } from '../schedule/schedule-agenda'
 import type { ScheduleData } from '../schedule/schedule-types'
+import type { WorkAttention } from '../schedule/work-attention'
 import { getOverviewMeetingOccurrences } from './overview-meeting-occurrences'
 
-export type OverviewAgendaEntry = CalendarEvent & { item: ScheduleAgendaItem; kind: OverviewItemKind; ongoing?: boolean }
+export type OverviewAgendaEntry = CalendarEvent & { item: ScheduleAgendaItem; kind: OverviewItemKind; ongoing?: boolean; attention?: WorkAttention }
 
 export function overviewDateKey(date: Date, timezone: string): string {
   return formatUtcIsoForDateTimeInput(date.toISOString(), timezone).slice(0, 10)
@@ -23,16 +24,16 @@ function allDayEnd(date: Date, timezone: string): Date {
   return new Date(parseDateTimeInputToUtcIso(`${next.toISOString().slice(0, 10)}T00:00`, timezone))
 }
 
-export function getOverviewWorkEntries(work: ScheduleData, options: ScheduleAgendaOptions, timezone: string): OverviewAgendaEntry[] {
+export function getOverviewWorkEntries(work: ScheduleData, options: ScheduleAgendaOptions, timezone: string, now: Date): OverviewAgendaEntry[] {
   const data = {
     requests: work.requests.filter((request) => request.status !== 'completed'),
     bookings: work.bookings.filter((booking) => booking.status !== 'returned'),
     venueBookings: work.venueBookings,
   }
-  return getScheduleEvents(data, timezone).flatMap((event) => {
-    const item = getScheduleEventItem(event, options)
+  return getScheduleEvents(data, timezone, now).flatMap((event) => {
+    const item = getScheduleEventItem(event, options, { now, timezone })
     if (!item || !event.data) return []
-    return [{ ...event, item, kind: event.data.type, ...(event.allDay ? { endDate: allDayEnd(event.date, timezone) } : {}) }]
+    return [{ ...event, item, kind: event.data.type, attention: event.data.attention, ...(event.allDay ? { endDate: allDayEnd(event.date, timezone) } : {}) }]
   })
 }
 

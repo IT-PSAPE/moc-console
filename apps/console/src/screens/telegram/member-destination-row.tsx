@@ -20,7 +20,7 @@ export function MemberDestinationRow({ user, onOpenConnect }: MemberDestinationR
         <ListItemCard.Subtitle>{user.email}</ListItemCard.Subtitle>
       </ListItemCard.Content>
       <ListItemCard.Trailing>
-        <TelegramLinkedBadge linked />
+        <TelegramLinkedBadge />
         <Button.Icon size="sm" variant="ghost" icon={<Link />} onClick={handleOpenConnect} aria-label={`Connect events to ${user.name} ${user.surname}`} />
       </ListItemCard.Trailing>
     </ListItemCard.Root>

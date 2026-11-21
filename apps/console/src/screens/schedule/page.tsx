@@ -42,7 +42,9 @@ export function SchedulePage() {
     if (!scheduleEvent) return null;
     const Icon = scheduleItemIcons[scheduleEvent.kind];
     const time = getEventTime(event, state.view === "day" || state.view === "week");
-    return <InteractiveSurface.Link key={event.id} render={<Link to={scheduleEvent.href} state={{ returnTo }} />} className="block h-full w-full min-w-0" aria-label={event.label}><Calendar.Event color={event.color} title={event.label} time={time} icon={<Icon />}>{getVisibleEventTitle(scheduleEvent)}</Calendar.Event></InteractiveSurface.Link>;
+    const reason = event.id ? state.eventDetails.get(event.id)?.attention : undefined;
+    const label = reason ? `${event.label}, ${reason}` : event.label;
+    return <InteractiveSurface.Link key={event.id} render={<Link to={scheduleEvent.href} state={{ returnTo }} />} className="block h-full w-full min-w-0" aria-label={label}><Calendar.Event color={event.color} title={label} time={time} icon={<Icon />}>{getVisibleEventTitle(scheduleEvent)}</Calendar.Event></InteractiveSurface.Link>;
   }
   function renderPreviewEvent(event: CalendarEvent<ScheduleEvent>) {
     const item = event.id ? state.eventDetails.get(event.id) : undefined;
@@ -57,6 +59,7 @@ export function SchedulePage() {
     />;
   }
   function renderCalendar() {
+    if (state.isSearching) return <ScheduleAgendaList groups={state.agendaGroups} returnTo={returnTo} emptyTitle="No matching work items" />;
     switch (state.view) {
       case "month": return <Calendar.Month className="flex min-h-0 flex-1 flex-col" onDateSelect={actions.selectDate} date={state.month} events={state.events} renderEvent={renderEvent} renderPreviewEvent={renderPreviewEvent} />;
       case "day": return <Calendar.Day date={state.date} events={state.events} renderEvent={renderEvent} currentTimeScrollRequest={state.currentTimeScrollRequest} />;

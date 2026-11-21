@@ -1,4 +1,4 @@
-import { Pulse as Activity, DotsThreeVertical as MoreVert, ArrowCounterClockwise as Undo, PaperPlaneRight as SendDiagonal, Trash } from '@moc/ui/icons'
+import { Pulse as Activity, Copy, DotsThreeVertical as MoreVert, ArrowCounterClockwise as Undo, PaperPlaneRight as SendDiagonal, Trash } from '@moc/ui/icons'
 import { Button } from '@moc/ui/components/controls/button'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import { DividedList } from '@moc/ui/components/display/divided-list'
@@ -36,6 +36,7 @@ export function ScheduledOccurrenceList() {
         function openActivity() { actions.viewHistory(occurrence.id) }
         function sendMessage() { actions.requestSend(occurrence.id) }
         function resendMessage() { actions.requestResend(occurrence.id) }
+        function duplicateMessage() { actions.duplicateMessage(occurrence.id) }
         function deleteMessage() { actions.requestDelete(occurrence.id) }
 
         return <ListItemCard.Root key={occurrence.id} className="flex-wrap">
@@ -53,6 +54,7 @@ export function ScheduledOccurrenceList() {
                         <Dropdown.Item onSelect={openActivity}><Activity className="size-4" aria-hidden="true" />Activity</Dropdown.Item>
                         {occurrence.canSend ? <Dropdown.Item onSelect={sendMessage}><SendDiagonal className="size-4" aria-hidden="true" />Send now</Dropdown.Item> : null}
                         {occurrence.canResend ? <Dropdown.Item onSelect={resendMessage}><Undo className="size-4" aria-hidden="true" />Resend</Dropdown.Item> : null}
+                        {occurrence.canDuplicate ? <Dropdown.Item onSelect={duplicateMessage}><Copy className="size-4" aria-hidden="true" />Duplicate</Dropdown.Item> : null}
                         <Dropdown.Separator />
                         <Dropdown.Item onSelect={deleteMessage} disabled={state.busy || !occurrence.canDelete}><Trash className="size-4 text-error" aria-hidden="true" /><span className="text-error">Delete</span></Dropdown.Item>
                     </Dropdown.Panel>
@@ -64,9 +66,8 @@ export function ScheduledOccurrenceList() {
     if (meta.occurrenceLoading) return <LoadingSpinner />
     const isHistory = state.tab === 'history'
     const title = isHistory ? 'No message history' : 'No upcoming messages'
-    const description = isHistory ? 'Sent, cancelled and delivery-unknown messages appear here.' : 'Messages waiting to be sent appear here.'
     return <Decision value={meta.occurrences}>
-        <Decision.Empty><EmptyState icon={<Activity />} title={title} description={description} action={isHistory ? undefined : <Button.Link render={<Link to={`/${routes.scheduledMessageNew}`} />}>New message</Button.Link>} /></Decision.Empty>
+        <Decision.Empty><EmptyState icon={<Activity />} title={title} action={isHistory ? undefined : <Button.Link render={<Link to={`/${routes.scheduledMessageNew}`} />}>New message</Button.Link>} /></Decision.Empty>
         <Decision.Data>
             <DividedList>{meta.occurrences.map(renderOccurrence)}</DividedList>
             {state.historyPageError ? <RetryNotification title="Could not load older messages" description={state.historyPageError} onRetry={actions.loadMoreHistory} isRetrying={state.historyLoadingMore} /> : null}

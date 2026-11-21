@@ -22,9 +22,9 @@ export type EquipmentFilters = {
 const defaultFilters: EquipmentFilters = {
   search: "",
   categories: new Set(),
-  statuses: new Set<EquipmentStatus>(["available", "booked"]),
-  sortField: "lastActiveDate",
-  sortDirection: "desc",
+  statuses: new Set<EquipmentStatus>(["available", "booked", "booked_out", "maintenance"]),
+  sortField: "name",
+  sortDirection: "asc",
 };
 const categories = Object.keys(equipmentCategoryLabel) as EquipmentCategory[];
 const statuses = Object.keys(equipmentStatusLabel) as EquipmentStatus[];
@@ -98,13 +98,16 @@ export function useEquipmentFilters(equipment: Equipment[]) {
     update({ q: null, category: null, status: null, sort: null });
   }
 
-  const hasResultFilters = Boolean(filters.search.trim()) || filters.categories.size > 0 || !areSetsEqual(filters.statuses, defaultFilters.statuses);
+  // Each filter group counts once; search and sort have their own controls.
+  const activeFilterCount = [filters.categories.size > 0, !areSetsEqual(filters.statuses, defaultFilters.statuses)].filter(Boolean).length;
+  const hasResultFilters = Boolean(filters.search.trim()) || activeFilterCount > 0;
   const hasActiveFilters = hasResultFilters || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection;
 
   return {
     filters,
     filtered,
     hasActiveFilters,
+    activeFilterCount,
     hasResultFilters,
     setSearch,
     toggleCategory,

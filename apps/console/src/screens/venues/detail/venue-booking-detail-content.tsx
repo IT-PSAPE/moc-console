@@ -1,8 +1,9 @@
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { useDetailReturn } from "@/hooks/use-detail-return"
 import { RequestLinkField } from "@/features/request-links/request-link-field"
-import { Prohibit as Prohibition, Check, DotsThreeVertical as MoreVert, ArrowCounterClockwise as Undo, X as Xmark } from '@moc/ui/icons'
+import { Prohibit as Prohibition, DotsThreeVertical as MoreVert, ArrowCounterClockwise as Undo, X as Xmark } from '@moc/ui/icons'
 import { Link } from "react-router-dom"
+import { VenueBookingDecisionButtons } from "@/features/venues/venue-booking-decision-buttons"
 import { VenueBookingMetaFields } from "@/features/venues/venue-booking-meta-fields"
 import { VenueBookingCancellationAudit } from "@/features/venues/venue-booking-cancellation-audit"
 import { VenueBookingCancelModal } from "@/features/venues/venue-booking-cancel-modal"
@@ -65,6 +66,7 @@ export function VenueBookingDetailContent({ booking }: VenueBookingDetailContent
       <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
 
       <TopBarActions>
+        {canApprove && <VenueBookingDecisionButtons onApprove={handleApprove} onReject={handleOpenReject} disabled={decision.state.isSubmitting} />}
         {canManageBooking && <Dropdown placement="bottom">
           <Dropdown.Trigger><Button.Icon aria-label="More booking actions" variant="secondary" icon={<MoreVert />} /></Dropdown.Trigger>
           <Dropdown.Panel>
@@ -72,8 +74,7 @@ export function VenueBookingDetailContent({ booking }: VenueBookingDetailContent
               <Dropdown.Item onSelect={handleRestore}><Undo className="size-4" />Restore booking</Dropdown.Item>
             ) : (
               <>
-                {canApprove && <Dropdown.Item onSelect={handleApprove}><Check className="size-4 text-success" /><span className="text-success">Approve booking</span></Dropdown.Item>}
-                {canReject && <Dropdown.Item onSelect={handleOpenReject}><Xmark className="size-4 text-error" /><span className="text-error">Reject booking</span></Dropdown.Item>}
+                {canReject && !canApprove && <Dropdown.Item onSelect={handleOpenReject}><Xmark className="size-4 text-error" /><span className="text-error">Reject booking</span></Dropdown.Item>}
                 {canCancel && <Dropdown.Item onSelect={handleOpenCancel}><Prohibition className="size-4 text-error" /><span className="text-error">Cancel booking</span></Dropdown.Item>}
               </>
             )}

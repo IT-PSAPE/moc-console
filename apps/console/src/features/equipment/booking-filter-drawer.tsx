@@ -63,6 +63,16 @@ export function BookingFilterDrawer({ filters }: BookingFilterDrawerProps) {
                   value={sortValue}
                   onValueChange={handleSortChange}
                 >
+                <FilterDrawer.Group label="Next due">
+                  <FilterDrawer.Options>
+                    <Radio value="nextTime-asc">
+                      Soonest first
+                    </Radio>
+                    <Radio value="nextTime-desc">
+                      Latest first
+                    </Radio>
+                  </FilterDrawer.Options>
+                </FilterDrawer.Group>
                 <FilterDrawer.Group label="Planned checkout">
                   <FilterDrawer.Options>
                     <Radio value="checkedOutDate-desc">

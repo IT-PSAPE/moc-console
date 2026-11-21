@@ -47,6 +47,7 @@ export async function addRequestAssignee(requestId: string, userId: string, duty
   const changed = await moc.requests.addAssignee(requestId, userId, duty, workspaceId);
   invalidateWorkspaceScope(scope, `requests:assigned:${userId}`);
   invalidateWorkspaceScope(scope, `request-assignees:${requestId}`);
+  invalidateWorkspaceScope(scope, "requests:assignees");
   if (changed) notifyRequestAssignment(requestId, userId, duty);
 }
 
@@ -56,4 +57,5 @@ export async function removeRequestAssignee(requestId: string, userId: string): 
   await moc.requests.removeAssignee(requestId, userId, workspaceId);
   invalidateWorkspaceScope(scope, `requests:assigned:${userId}`);
   invalidateWorkspaceScope(scope, `request-assignees:${requestId}`);
+  invalidateWorkspaceScope(scope, "requests:assignees");
 }

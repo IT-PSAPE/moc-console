@@ -53,7 +53,7 @@ async (page) => {
   // A trailing EBML Void element brings the file over the importer's 4 KiB size floor.
   const videoFile = { name: 'recovery.webm', mimeType: 'video/webm', buffer: Buffer.concat([webm, Buffer.from([0xec,0x4f,0xff]), Buffer.alloc(4095)]) };
   const captionsFile = { name: 'recovery.vtt', mimeType: 'text/vtt', buffer: Buffer.from('WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nCaption\n') };
-  const empty=new Set(['requests.list','requests.listArchived','requests.listAssignedIds','requests.listCategories','checklists.list','bookings.list','equipment.list','venues.listEvents','overview.scheduledMessages','users.all','users.requestAssignees','users.invitations','users.memberTypes','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
+  const empty=new Set(['requests.list','requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','requests.listCategories','checklists.list','bookings.list','equipment.list','venues.listEvents','overview.scheduledMessages','users.all','users.requestAssignees','users.invitations','users.memberTypes','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
   function canonicalPath(raw){const url=new URL(raw);return url.pathname.endsWith('/_proxy')?url.pathname.slice(0,-7)+'/'+(url.searchParams.get('providerPath')||'').split('?')[0].replace(/^\//,''):url.pathname;}
   function routeKey(route){const path=canonicalPath(route.request().url());return path.startsWith('/api/platform/')?path.split('/').pop()+'.'+route.request().postDataJSON().operation:path+' '+route.request().method();}
   await page.route('**/api/**',async route=>{

@@ -36,6 +36,27 @@ export type StreamFormData = {
   createAttempt?: ProviderCreateAttempt;
 };
 
+export type StreamFormFields = {
+  title: string;
+  description: string;
+  privacyStatus: StreamPrivacy;
+  isForKids: boolean;
+  scheduledStartTime: string;
+  notifyDestinations: NotifyDestination[];
+  thumbnailUrlInput: string;
+  thumbnailMode: "file" | "url";
+  categoryId: string | null;
+  tagInput: string;
+  playlistId: string | null;
+  latencyPreference: LatencyPreference;
+  enableDvr: boolean;
+  enableEmbed: boolean;
+  enableAutoStart: boolean;
+  enableAutoStop: boolean;
+};
+
+export type UpdateStreamField = <Key extends keyof StreamFormFields>(field: Key, value: StreamFormFields[Key]) => void;
+
 type ThumbSelection =
   | { kind: "file"; file: File }
   | { kind: "url"; url: string }
@@ -112,8 +133,6 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
 
   const creation = useProviderCreateDraft(`${currentWorkspaceId}:${user?.id}:youtube:${stream?.id ?? "create"}`, feedback.state.cause, feedback.actions.clear);
   const canSubmit = validSubmit && !creation.meta.blocksSubmit && !creation.state.isReviewing;
-
-
 
   async function persistSubmit(params: StreamFormData): Promise<void> { await onSubmit(params); }
 
@@ -230,22 +249,18 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
     setDiscardChangesOpen(false);
   }
 
-  function updateTitle(value: string) { if (submittingRef.current) return; setTitle(value); setIsDirty(true); }
-  function updateDescription(value: string) { if (submittingRef.current) return; setDescription(value); setIsDirty(true); }
-  function updatePrivacyStatus(value: StreamPrivacy) { if (submittingRef.current) return; setPrivacyStatus(value); setIsDirty(true); }
-  function updateIsForKids(value: boolean) { if (submittingRef.current) return; setIsForKids(value); setIsDirty(true); }
-  function updateScheduledStartTime(value: string) { if (submittingRef.current) return; setScheduledStartTime(value); setIsDirty(true); }
-  function updateNotifyDestinations(value: NotifyDestination[]) { if (submittingRef.current) return; setNotifyDestinations(value); setIsDirty(true); }
-  function updateThumbnailUrlInput(value: string) { if (submittingRef.current) return; setThumbnailUrlInput(value); setIsDirty(true); }
-  function updateThumbnailMode(value: "file" | "url") { if (submittingRef.current) return; setThumbnailMode(value); setIsDirty(true); }
-  function updateCategoryId(value: string | null) { if (submittingRef.current) return; setCategoryId(value); setIsDirty(true); }
-  function updateTagInput(value: string) { if (submittingRef.current) return; setTagInput(value); setIsDirty(true); }
-  function updatePlaylistId(value: string | null) { if (submittingRef.current) return; setPlaylistId(value); setIsDirty(true); }
-  function updateLatencyPreference(value: LatencyPreference) { if (submittingRef.current) return; setLatencyPreference(value); setIsDirty(true); }
-  function updateEnableDvr(value: boolean) { if (submittingRef.current) return; setEnableDvr(value); setIsDirty(true); }
-  function updateEnableEmbed(value: boolean) { if (submittingRef.current) return; setEnableEmbed(value); setIsDirty(true); }
-  function updateEnableAutoStart(value: boolean) { if (submittingRef.current) return; setEnableAutoStart(value); setIsDirty(true); }
-  function updateEnableAutoStop(value: boolean) { if (submittingRef.current) return; setEnableAutoStop(value); setIsDirty(true); }
+  const setters: { [Key in keyof StreamFormFields]: (value: StreamFormFields[Key]) => void } = {
+    title: setTitle, description: setDescription, privacyStatus: setPrivacyStatus, isForKids: setIsForKids, scheduledStartTime: setScheduledStartTime,
+    notifyDestinations: setNotifyDestinations, thumbnailUrlInput: setThumbnailUrlInput, thumbnailMode: setThumbnailMode, categoryId: setCategoryId,
+    tagInput: setTagInput, playlistId: setPlaylistId, latencyPreference: setLatencyPreference, enableDvr: setEnableDvr, enableEmbed: setEnableEmbed,
+    enableAutoStart: setEnableAutoStart, enableAutoStop: setEnableAutoStop,
+  };
+
+  function update<Key extends keyof StreamFormFields>(field: Key, value: StreamFormFields[Key]): void {
+    if (submittingRef.current) return;
+    setters[field](value);
+    setIsDirty(true);
+  }
 
   function handleFileSelect(file: File | null) {
     if (submittingRef.current) return;
@@ -373,9 +388,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
       enableAutoStop, options, isSubmitting, discardChangesOpen, saveError: feedback.state.error ?? creation.state.reviewError, creation: { ...creation.state, ...creation.meta },
     },
     actions: {
-      updateTitle, updateDescription, updatePrivacyStatus, updateIsForKids, updateScheduledStartTime, updateNotifyDestinations,
-      updateThumbnailUrlInput, updateThumbnailMode, updateCategoryId, updateTagInput, updatePlaylistId, updateLatencyPreference,
-      updateEnableDvr, updateEnableEmbed, updateEnableAutoStart, updateEnableAutoStop, requestClose, discardChanges: feedback.actions.discard, cancelDiscardChanges, handleFileSelect,
+      update, requestClose, discardChanges: feedback.actions.discard, cancelDiscardChanges, handleFileSelect,
       handleThumbnailUrlConfirm, handleThumbnailFilesChange, clearThumbnail, handleRemoveTag, handleTagInputBlur, handleTagKeyDown,
       handleSavePresetChange, handleSubmit, resetAfterReview: creation.actions.resetAfterReview,
     },

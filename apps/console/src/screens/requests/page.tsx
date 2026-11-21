@@ -10,6 +10,8 @@ import { CollectionEmptyState } from "@/components/feedback/collection-empty-sta
 import { LoadingSpinner } from "@moc/ui/components/feedback/spinner";
 import { Drawer } from "@moc/ui/components/overlays/drawer";
 import { RequestFilterDrawer } from "@/features/requests/request-filter-drawer";
+import { RequestAssigneeIndexContext } from "@/features/requests/request-assignee-index-context";
+import { requestWorkViewOptions } from "@/features/requests/request-work-view";
 import { useRequestsScreen } from "./use-requests-screen";
 import { SplitPanel } from "@moc/ui/components/layout/split-panel";
 import { RequestPanelContent } from "@/features/requests/request-drawer";
@@ -27,7 +29,12 @@ export function RequestsScreen() {
     filters.setSearch(event.target.value)
   }
 
+  function renderScope(option: (typeof requestWorkViewOptions)[number]) {
+    return <SegmentedControl.Item key={option.value} value={option.value}>{option.label}</SegmentedControl.Item>
+  }
+
   return (
+    <RequestAssigneeIndexContext.Provider value={meta.assigneeIndex}>
     <SplitPanel open={state.detailOpen} onOpenChange={actions.closeDetail} detailLabel="Request details">
       <SplitPanel.Primary>
       <Page>
@@ -39,19 +46,24 @@ export function RequestsScreen() {
           <Input aria-label="Search requests" name="request-search" autoComplete="off" icon={<Search />} placeholder="Search requests…" value={filters.filters.search} onChange={handleSearch} />
           <Drawer mobileSide="bottom" defaultSnapPoint={1}>
             <Drawer.Trigger>
-              <CollectionToolbar.ActionButton icon={<FilterList />} variant="secondary" aria-label="Filter requests">Filter</CollectionToolbar.ActionButton>
+              <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter requests">Filter</CollectionToolbar.FilterButton>
             </Drawer.Trigger>
-            <RequestFilterDrawer filters={filters} workView={meta.workView} onWorkViewChange={actions.changeWorkView} onReset={actions.resetFilters} />
+            <RequestFilterDrawer filters={filters} workView={meta.workView} onReset={actions.resetFilters} />
           </Drawer>
         </Page.Controls>
       </Page.Header>
 
-      <CollectionToolbar>
+      <CollectionToolbar className="flex-wrap">
         <CollectionToolbar.Views>
           <SegmentedControl value={activeView} onValueChange={actions.changeView} fill={isLandscape} >
             <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
             <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={isLandscape}>Kanban</CollectionToolbar.ViewItem>
             <CollectionToolbar.ViewItem value="calendar" icon={<Calendar />}>Calendar</CollectionToolbar.ViewItem>
+          </SegmentedControl>
+        </CollectionToolbar.Views>
+        <CollectionToolbar.Views className="ml-auto">
+          <SegmentedControl aria-label="Request scope" value={meta.workView} onValueChange={actions.changeWorkView} fill={isLandscape} className="portrait:[&>button]:px-2">
+            {requestWorkViewOptions.map(renderScope)}
           </SegmentedControl>
         </CollectionToolbar.Views>
       </CollectionToolbar>
@@ -63,7 +75,7 @@ export function RequestsScreen() {
         {meta.isLoadingArchived && <LoadingSpinner className="py-8" />}
         {!meta.isLoadingArchived && visibleRequests.length === 0 && <CollectionEmptyState
           icon={<DrawerIcon />}
-          title="No requests found"
+          title={meta.emptyTitle}
           description="Requests submitted to this workspace appear here."
           filteredTitle="No requests match your filters"
           isFiltered={meta.isFiltered}
@@ -81,5 +93,6 @@ export function RequestsScreen() {
         {state.selectedRequest ? <RequestPanelContent request={state.selectedRequest} open={state.detailOpen} onClose={actions.closeDetail} /> : <SplitPanel.Pending aria-label="Close request" />}
       </SplitPanel.Detail>
     </SplitPanel>
+    </RequestAssigneeIndexContext.Provider>
   );
 }

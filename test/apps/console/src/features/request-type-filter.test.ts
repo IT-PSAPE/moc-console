@@ -40,8 +40,8 @@ describe("request type filtering", () => {
       category: null,
       statuses: new Set(["not_started", "in_progress"]),
       dateRange: { start: "", end: "" },
-      sortField: "createdAt",
-      sortDirection: "desc",
+      sortField: "dueDate",
+      sortDirection: "asc",
     };
 
     expect(hasRequestResettableState({ ...defaults, search: "budget" }, false, "all")).toBe(true);

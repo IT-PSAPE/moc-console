@@ -10,11 +10,12 @@ type Options<Fields> = {
   persist: (patch: Partial<Fields>) => Promise<Partial<Fields>>
   onSaved: (patch: Partial<Fields>) => void
   invalidate?: () => void
-  isValid?: (value: Fields[keyof Fields]) => boolean
+  validate?: (key: keyof Fields, value: Fields[keyof Fields]) => string | null
 }
+type FieldErrors<Fields> = Partial<Record<keyof Fields, string>>
 
-/** Field patches are ordered; responses only clear the exact draft they saved. */
-export function useSettingsAutosave<Fields extends object>({ scope: workspaceScope, saved, persist, onSaved, invalidate, isValid }: Options<Fields>) {
+/** Field patches are ordered; responses only clear the exact draft they saved. Invalid drafts stay in place with a field error. */
+export function useSettingsAutosave<Fields extends object>({ scope: workspaceScope, saved, persist, onSaved, invalidate, validate }: Options<Fields>) {
   const { session } = useWorkspaceCacheLifecycle()
   const scope = `${workspaceScope}:${session}`
   const { start, finish } = useTaskLifetime(scope)
@@ -24,6 +25,7 @@ export function useSettingsAutosave<Fields extends object>({ scope: workspaceSco
   const [draft, setDraft] = useState(draftRef.current)
   const [saveError, setSaveError] = useState<Error | null>(null)
   const [pendingCount, setPendingCount] = useState(0)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors<Fields>>({})
 
   useEffect(() => {
     draftRef.current = { scope, values: {}, versions: {} }
@@ -32,6 +34,7 @@ export function useSettingsAutosave<Fields extends object>({ scope: workspaceSco
     failedKeys.current.clear()
     setSaveError(null)
     setPendingCount(0)
+    setFieldErrors({})
   }, [scope])
 
   const setField = useCallback(<Key extends keyof Fields>(key: Key, value: Fields[Key]): boolean => {
@@ -40,6 +43,7 @@ export function useSettingsAutosave<Fields extends object>({ scope: workspaceSco
     const next = { scope, values: { ...current.values, [key]: value }, versions: { ...current.versions, [key]: (current.versions[key] ?? 0) + 1 } }
     draftRef.current = next
     setDraft(next)
+    setFieldErrors(errors => errors[key] === undefined ? errors : { ...errors, [key]: undefined })
     return true
   }, [saved, scope])
 
@@ -48,26 +52,21 @@ export function useSettingsAutosave<Fields extends object>({ scope: workspaceSco
     if (!workspaceScope || current.scope !== scope) return Promise.resolve()
     const patch: Partial<Fields> = {}
     const patchKeys: (keyof Fields)[] = []
-    const invalidKeys: (keyof Fields)[] = []
+    const errors: FieldErrors<Fields> = {}
     for (const key of keys) {
       const value = current.values[key]
       if (value === undefined) continue
-      if (isValid && !isValid(value)) {
-        invalidKeys.push(key)
+      const message = validate ? validate(key, value) : null
+      if (message) {
+        errors[key] = message
+        failedKeys.current.delete(key)
         continue
       }
       patch[key] = value
       patchKeys.push(key)
     }
-    if (invalidKeys.length > 0) {
-      const values = { ...current.values }
-      for (const key of invalidKeys) {
-        delete values[key]
-        failedKeys.current.delete(key)
-      }
-      const next = { ...current, values }
-      draftRef.current = next
-      setDraft(next)
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(previous => ({ ...previous, ...errors }))
       if (failedKeys.current.size === 0) setSaveError(null)
     }
     if (patchKeys.length === 0) return Promise.resolve()
@@ -103,10 +102,10 @@ export function useSettingsAutosave<Fields extends object>({ scope: workspaceSco
     const operation = queueRef.current.then(save)
     queueRef.current = operation
     return operation
-  }, [finish, invalidate, isValid, onSaved, persist, scope, session, start, workspaceScope])
+  }, [finish, invalidate, validate, onSaved, persist, scope, session, start, workspaceScope])
 
   const saveField = useCallback((key: keyof Fields): Promise<void> => saveFields([key]), [saveFields])
   const retrySave = useCallback((): Promise<void> => saveFields([...failedKeys.current]), [saveFields])
   const values = { ...saved, ...(draft.scope === scope ? draft.values : {}) }
-  return { state: { values, saveError: draft.scope === scope ? saveError : null, isSaving: draft.scope === scope && pendingCount > 0 }, actions: { setField, saveField, retrySave } }
+  return { state: { values, fieldErrors, saveError: draft.scope === scope ? saveError : null, isSaving: draft.scope === scope && pendingCount > 0 }, actions: { setField, saveField, retrySave } }
 }

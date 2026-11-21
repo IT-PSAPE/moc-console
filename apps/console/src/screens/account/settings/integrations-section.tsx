@@ -12,7 +12,7 @@ export function IntegrationsSection() {
 
   return (
     <Section>
-      <Section.Header title="Integrations" description="Manage YouTube and Zoom connections." />
+      <Section.Header title="Integrations" />
       <Section.Body>
         {state.youtubeConnectionError ? <RetryNotification title="YouTube connection couldn't be loaded" description={state.youtubeConnectionError.message} onRetry={actions.retryYouTubeConnection} /> : null}
         {state.zoomConnectionError ? <RetryNotification title="Zoom connection couldn't be loaded" description={state.zoomConnectionError.message} onRetry={actions.retryZoomConnection} /> : null}

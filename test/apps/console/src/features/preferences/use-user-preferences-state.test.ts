@@ -10,7 +10,6 @@ let serverPreferences: UserPreferences
 let generation = 1
 let cachePresent = true
 const save = vi.fn()
-const toast = vi.fn()
 const invalidateQueries = vi.fn()
 const setQueryData = vi.fn((_key: readonly unknown[], updater: (current: UserPreferences | undefined) => UserPreferences | undefined) => { preferences = updater(preferences) })
 const fetchLatest = vi.fn(async () => serverPreferences)
@@ -23,7 +22,6 @@ vi.doMock('@tanstack/react-query', () => ({
 vi.doMock('../../../../../../apps/console/src/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'user' } }) }))
 vi.doMock('../../../../../../apps/console/src/data/current-workspace', () => ({ getCurrentWorkspaceGeneration: () => generation }))
 vi.doMock('../../../../../../apps/console/src/data/user-preferences', () => ({ fetchUserPreferences: fetchLatest, saveUserPreferences: save }))
-vi.doMock('@moc/ui/components/feedback/feedback-provider', () => ({ useFeedback: () => ({ toast }) }))
 const { useUserPreferencesState } = await import('../../../../../../apps/console/src/features/preferences/use-user-preferences-state')
 
 beforeEach(() => {
@@ -36,20 +34,22 @@ beforeEach(() => {
   fetchQuery.mockClear()
   setQueryData.mockClear()
   invalidateQueries.mockReset()
-  toast.mockReset()
 })
 
-test('overview changes are a draft until saved and preserve the default calendar view', async () => {
+test('overview changes autosave immediately and preserve the default calendar view', async () => {
   const runtime = new HookRuntime(useUserPreferencesState)
-  runtime.render().actions.changeOverviewItemKinds(['stream', 'equipment'])
-  let result = runtime.rerender()
-  expect(save).not.toHaveBeenCalled()
-  expect(result.state.overviewItemKinds).toEqual(['request', 'venue'])
-  await result.actions.saveOverviewItemKinds()
-  result = runtime.rerender()
+  await runtime.render().actions.changeOverviewItemKinds(['stream', 'equipment'])
+  const result = runtime.rerender()
   expect(save).toHaveBeenCalledWith({ overviewItemKinds: ['equipment', 'stream'] })
   expect(preferences).toEqual({ defaultCalendarView: 'week', overviewItemKinds: ['equipment', 'stream'] })
-  expect(result.state.hasOverviewChanges).toBe(false)
+  expect(result.state.overviewItemKinds).toEqual(['equipment', 'stream'])
+  runtime.unmount()
+})
+
+test('choosing the stored overview items again does not save', async () => {
+  const runtime = new HookRuntime(useUserPreferencesState)
+  await runtime.render().actions.changeOverviewItemKinds(['venue', 'request'])
+  expect(save).not.toHaveBeenCalled()
   runtime.unmount()
 })
 
@@ -63,21 +63,38 @@ test('saving the calendar default preserves the stored overview choices', async 
 
 test('an empty overview preference is saved explicitly and survives a new consumer', async () => {
   const runtime = new HookRuntime(useUserPreferencesState)
-  runtime.render().actions.changeOverviewItemKinds([])
-  await runtime.rerender().actions.saveOverviewItemKinds()
+  await runtime.render().actions.changeOverviewItemKinds([])
   runtime.unmount()
   const returning = new HookRuntime(useUserPreferencesState)
   expect(returning.render().state.overviewItemKinds).toEqual([])
   returning.unmount()
 })
 
-test('a failed save keeps the draft available for retry', async () => {
+test('a failed save keeps the unsaved choice visible and retry saves it', async () => {
   save.mockRejectedValueOnce(new Error('Offline'))
   const runtime = new HookRuntime(useUserPreferencesState)
-  runtime.render().actions.changeOverviewItemKinds(['equipment'])
-  await runtime.rerender().actions.saveOverviewItemKinds()
-  expect(runtime.rerender().state.draftOverviewItemKinds).toEqual(['equipment'])
+  await runtime.render().actions.changeOverviewItemKinds(['equipment'])
+  expect(runtime.rerender().state).toMatchObject({ overviewItemKinds: ['equipment'], saveStatus: 'error' })
   expect(preferences?.overviewItemKinds).toEqual(['request', 'venue'])
+  await runtime.rerender().actions.retrySave()
+  expect(save).toHaveBeenLastCalledWith({ overviewItemKinds: ['equipment'] })
+  expect(preferences?.overviewItemKinds).toEqual(['equipment'])
+  expect(runtime.rerender().state.saveStatus).not.toBe('error')
+  runtime.unmount()
+})
+
+test('a second change while saving is queued and both values persist', async () => {
+  const pending = deferred<void>()
+  save.mockReturnValueOnce(pending.promise)
+  const runtime = new HookRuntime(useUserPreferencesState)
+  const first = runtime.render().actions.changeDefaultCalendarView('day')
+  const second = runtime.rerender().actions.changeOverviewItemKinds(['stream'])
+  expect(runtime.rerender().state).toMatchObject({ defaultCalendarView: 'day', overviewItemKinds: ['stream'], isSaving: true })
+  pending.resolve()
+  await first
+  await second
+  expect(preferences).toEqual({ defaultCalendarView: 'day', overviewItemKinds: ['stream'] })
+  expect(runtime.rerender().state.isSaving).toBe(false)
   runtime.unmount()
 })
 
@@ -85,8 +102,7 @@ test('a completed save across a workspace switch refreshes the mounted user pref
   const pending = deferred<void>()
   save.mockReturnValueOnce(pending.promise)
   const runtime = new HookRuntime(useUserPreferencesState)
-  runtime.render().actions.changeOverviewItemKinds(['equipment'])
-  const saving = runtime.rerender().actions.saveOverviewItemKinds()
+  const saving = runtime.render().actions.changeOverviewItemKinds(['equipment'])
   generation += 1
   pending.resolve()
   await saving
@@ -99,8 +115,7 @@ test('a completed save cannot recreate preferences after sign-out clears the cac
   const pending = deferred<void>()
   save.mockReturnValueOnce(pending.promise)
   const runtime = new HookRuntime(useUserPreferencesState)
-  runtime.render().actions.changeOverviewItemKinds(['equipment'])
-  const saving = runtime.rerender().actions.saveOverviewItemKinds()
+  const saving = runtime.render().actions.changeOverviewItemKinds(['equipment'])
   generation += 1
   cachePresent = false
   advanceWorkspaceCacheSession()

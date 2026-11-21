@@ -2,6 +2,7 @@ import { ProviderCreateRecovery } from "./provider-create-recovery"
 import { Button } from "@moc/ui/components/controls/button"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
+import { ToggleGroup } from "@moc/ui/components/controls/toggle-group"
 import { Checkbox } from "@moc/ui/components/form/checkbox"
 import { DateTimeFields } from "@moc/ui/components/form/date-time-fields"
 import { FormField } from "@moc/ui/components/form/form-field"
@@ -11,13 +12,14 @@ import { TextArea } from "@moc/ui/components/form/text-area"
 import { Alert } from "@moc/ui/components/feedback/alert"
 import { Fieldset } from "@moc/ui/components/form/fieldset"
 import { Modal } from "@moc/ui/components/overlays/modal"
-import { useModalCloseGuard } from "@moc/ui/components/overlays/use-modal-close-guard"
 import { UnsavedChangesDialog } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import type { ZoomMeeting, ZoomRecurrenceType } from "@moc/types/streams/zoom"
 import { zoomRecurrenceLabel } from "@moc/types/streams/zoom-constants"
 import type { CreateMeetingParams } from "@/data/mutate-zoom"
+import { useStreamFormCloseGuard } from "./create-stream-drafts-context"
 import { NotifyDestinationField } from "./notify-destination-field"
 import { MEETING_TIMEZONES, useMeetingForm } from "./use-meeting-form"
+import { ZOOM_WEEKDAYS } from "./zoom-weekdays"
 
 type MeetingFormProps = {
   initialTitle?: string
@@ -33,7 +35,7 @@ const TIMEZONE_ITEMS = MEETING_TIMEZONES.map((value) => ({ label: value, value }
 export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitle, initialScheduledAt }: MeetingFormProps) {
   const { state, actions, meta } = useMeetingForm({ meeting, onOpenChange, onSubmit, open, initialTitle, initialScheduledAt })
 
-  useModalCloseGuard(actions.requestClose)
+  useStreamFormCloseGuard("zoom", meta.isDirty, actions.requestClose)
 
   function renderTimezone(timezone: string) {
     return <Select.Item key={timezone} value={timezone}>{timezone}</Select.Item>
@@ -41,6 +43,10 @@ export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitl
 
   function renderRecurrence(recurrence: ZoomRecurrenceType) {
     return <SegmentedControl.Item key={recurrence} value={recurrence}>{zoomRecurrenceLabel[recurrence]}</SegmentedControl.Item>
+  }
+
+  function renderWeekday(day: (typeof ZOOM_WEEKDAYS)[number]) {
+    return <ToggleGroup.Item key={day.value} value={day.value} aria-label={day.name}>{day.label}</ToggleGroup.Item>
   }
 
   const recurrenceTypes = Object.keys(zoomRecurrenceLabel) as ZoomRecurrenceType[]
@@ -83,8 +89,11 @@ export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitl
         </FormField>
 
         {state.recurrenceType === "weekly" ? (
-          <FormField label="Day of week (1=Sun, 2=Mon, …, 7=Sat)" htmlFor="weekly-recurrence-day">
-            <Input id="weekly-recurrence-day" aria-label="Weekly recurrence day" name="weekly-recurrence-day" value={state.recurrenceDays} onChange={actions.changeRecurrenceDays} placeholder="e.g. 4 for Wednesday" />
+          <FormField label="Repeat on">
+            <ToggleGroup aria-label="Repeat on" value={state.recurrenceWeekdays} onValueChange={actions.changeRecurrenceWeekdays}>
+              {ZOOM_WEEKDAYS.map(renderWeekday)}
+            </ToggleGroup>
+            {state.recurrenceDaysError ? <FormField.Error>{state.recurrenceDaysError}</FormField.Error> : null}
           </FormField>
         ) : null}
 

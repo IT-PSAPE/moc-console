@@ -6,12 +6,12 @@ import { TelegramTopicRow } from './telegram-topic-row'
 
 type TelegramGroupCardProps = {
     group: TelegramGroup
-    pendingChatId: string | null
+    isPending: boolean
     onOpenConnect: (group: TelegramGroup, threadId: number | null, topicName: string | null) => void
     onToggleGroup: (chatId: string, active: boolean) => void
 }
 
-export function TelegramGroupCard({ group, pendingChatId, onOpenConnect, onToggleGroup }: TelegramGroupCardProps) {
+export function TelegramGroupCard({ group, isPending, onOpenConnect, onToggleGroup }: TelegramGroupCardProps) {
     function handleToggleGroup(active: boolean) {
         onToggleGroup(group.chatId, active)
     }
@@ -27,7 +27,7 @@ export function TelegramGroupCard({ group, pendingChatId, onOpenConnect, onToggl
                     <Label.sm>{group.title || '(untitled)'}</Label.sm>
                     <Paragraph.xs className="text-tertiary">chat id {group.chatId}</Paragraph.xs>
                 </div>
-                <Toggle size="sm" aria-label={`${group.active ? 'Disable' : 'Enable'} notifications for ${group.title || 'this group'}`} checked={group.active} disabled={pendingChatId !== null} onChange={handleToggleGroup} />
+                <Toggle size="sm" aria-label={`${group.active ? 'Disable' : 'Enable'} notifications for ${group.title || 'this group'}`} checked={group.active} disabled={isPending} onChange={handleToggleGroup} />
             </Card.Header>
             {group.topics.length > 0 && <Card.Content className="divide-y divide-secondary">{group.topics.map(renderTopic)}</Card.Content>}
         </Card>

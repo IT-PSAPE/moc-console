@@ -10,9 +10,9 @@ const baseData: ScheduleData = {
     { id: "archived", title: "Archived request", dueDate: "2030-01-01", status: "archived", category: "crew" } as ScheduleData["requests"][number],
   ],
   bookings: [
-    { id: "open", title: "Outstanding", checkedOutDate: "2020-01-01", expectedReturnAt: "2020-01-02", returnedDate: null, status: "checked_out" } as ScheduleData["bookings"][number],
-    { id: "archived-booking", title: "Archived booking", checkedOutDate: "2030-01-01", expectedReturnAt: "2030-01-02", returnedDate: null, status: "archived" } as ScheduleData["bookings"][number],
-    { id: "returned", title: "Returned", checkedOutDate: "2020-01-01", expectedReturnAt: "2020-01-02", returnedDate: "2020-01-03", status: "returned" } as ScheduleData["bookings"][number],
+    { id: "open", title: "Outstanding", checkedOutDate: "2020-01-01", expectedReturnAt: "2020-01-02", returnedDate: null, status: "checked_out", items: [] } as ScheduleData["bookings"][number],
+    { id: "archived-booking", title: "Archived booking", checkedOutDate: "2030-01-01", expectedReturnAt: "2030-01-02", returnedDate: null, status: "archived", items: [] } as ScheduleData["bookings"][number],
+    { id: "returned", title: "Returned", checkedOutDate: "2020-01-01", expectedReturnAt: "2020-01-02", returnedDate: "2020-01-03", status: "returned", items: [] } as ScheduleData["bookings"][number],
   ],
   venueBookings: [
     { id: "past-venue", title: "Past venue", venueId: "room-a", eventId: "event-a", status: "approved", occurrences: [{ index: 0, startsAt: "2020-01-01T10:00:00.000Z", endsAt: "2020-01-01T11:00:00.000Z" }] } as ScheduleData["venueBookings"][number],
@@ -33,7 +33,7 @@ describe("Work agenda events", () => {
     expect(groups[0].events.map(event => event.label)).toEqual(["Late today", "Early today"]);
     expect(groups[1].events.map(event => event.label)).toEqual(["Tomorrow"]);
   });
-  test("keeps future work, overdue unfinished requests and outstanding returns", () => {
+  test("keeps future work, overdue unfinished requests and unreturned equipment", () => {
     const events = getScheduleEvents(baseData, "UTC");
     const agenda = getAgendaEvents(events, new Date("2025-01-01T12:00:00.000Z"));
     expect(agenda.map(event => event.data?.id)).toEqual(expect.arrayContaining(["future", "future-venue:0", "open"]));
@@ -80,6 +80,42 @@ describe("Work agenda events", () => {
     expect(events.filter(event => matchesScheduleFilters(event, { ...filters, types: ["venue"] })).map(event => event.data?.id)).toEqual(["future-venue:0"]);
     expect(events.filter(event => matchesScheduleFilters(event, { ...filters, search: "nothing matches" }))).toEqual([]);
     expect(events.filter(event => matchesScheduleFilters(event, { ...filters, search: "  " }))).toHaveLength(events.length);
+  });
+
+  test("marks overdue and awaiting-approval work with attention and an error tone only when overdue", () => {
+    const now = new Date("2026-10-16T12:00:00.000Z");
+    const data: ScheduleData = {
+      requests: [{ ...baseData.requests[0], id: "late", dueDate: "2026-10-15" }, { ...baseData.requests[0], id: "due-today", dueDate: "2026-10-16" }],
+      bookings: [
+        { ...baseData.bookings[0], id: "unreturned", status: "checked_out", checkedOutDate: "2026-10-14T09:00:00.000Z", expectedReturnAt: "2026-10-16T07:00:00.000Z" },
+        { ...baseData.bookings[0], id: "uncollected", status: "booked", checkedOutDate: "2026-10-16T08:00:00.000Z", expectedReturnAt: "2026-10-17T08:00:00.000Z" },
+      ],
+      venueBookings: [{ ...baseData.venueBookings[3], id: "pending", status: "auto", startsAt: "2026-10-18T09:00:00.000Z", occurrences: [{ index: 0, startsAt: "2026-10-18T09:00:00.000Z", endsAt: "2026-10-18T10:00:00.000Z" }] }],
+    };
+    const events = getScheduleEvents(data, "UTC", now);
+    const find = (id: string, kind: string) => events.find(event => event.data?.id === id && event.data.kind === kind);
+    expect(find("late", "request")).toMatchObject({ color: "red", overdue: true, data: { attention: { label: "Overdue" } } });
+    expect(find("due-today", "request")?.data?.attention).toBeUndefined();
+    expect(find("unreturned", "equipment-return")).toMatchObject({ color: "red", overdue: true, data: { attention: { label: "Not returned" } } });
+    expect(find("unreturned", "equipment-checkout")?.data?.attention).toBeUndefined();
+    expect(find("uncollected", "equipment-checkout")).toMatchObject({ color: "red", overdue: true, data: { attention: { label: "Not collected" } } });
+    expect(find("pending:0", "venue")).toMatchObject({ color: "purple", data: { attention: { label: "Needs approval", overdue: false } } });
+    expect(find("pending:0", "venue")?.overdue).toBeUndefined();
+  });
+
+  test("searches requester, equipment names, venue and tracking code beyond the label", () => {
+    const data: ScheduleData = {
+      requests: [{ ...baseData.requests[2], id: "sound", title: "Chapel", requestedBy: "Thandi Mokoena" }],
+      bookings: [{ ...baseData.bookings[0], id: "kit", title: "Weekend kit", bookedBy: "Sipho", trackingCode: "EQ-77", status: "booked", items: [{ id: "item", equipmentId: "cam", equipmentName: "Sony FX3" }] } as ScheduleData["bookings"][number]],
+      venueBookings: [{ ...baseData.venueBookings[3], id: "hall", title: "Rehearsal", venueName: "Main Hall", requestedBy: "Lerato", trackingCode: "VN-12" }],
+    };
+    const events = getScheduleEvents(data, "UTC");
+    const search = (value: string) => events.filter(event => matchesScheduleFilters(event, { types: [], categories: [], venueEvents: [], venues: [], search: value })).map(event => event.data?.id);
+    expect(search("thandi")).toEqual(["sound"]);
+    expect(search("sony fx3")).toEqual(["kit", "kit"]);
+    expect(search("eq-77")).toEqual(["kit", "kit"]);
+    expect(search("main hall")).toEqual(["hall:0"]);
+    expect(search("lerato")).toEqual(["hall:0"]);
   });
 
   test("keeps date-only request dates on the selected browser timezone day", () => {

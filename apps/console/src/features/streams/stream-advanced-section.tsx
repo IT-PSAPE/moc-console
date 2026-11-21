@@ -7,6 +7,7 @@ import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
 import type { LatencyPreference } from "@moc/types/streams/stream"
 import { latencyPreferenceLabel, latencyPreferenceHint } from "@moc/types/streams/stream-constants"
 import { CaretDown as NavArrowDown } from '@moc/ui/icons'
+import type { UpdateStreamField } from "./use-stream-form"
 
 type StreamAdvancedSectionProps = {
   latencyPreference: LatencyPreference
@@ -14,11 +15,7 @@ type StreamAdvancedSectionProps = {
   enableEmbed: boolean
   enableAutoStart: boolean
   enableAutoStop: boolean
-  onLatencyChange: (value: LatencyPreference) => void
-  onDvrChange: (value: boolean) => void
-  onEmbedChange: (value: boolean) => void
-  onAutoStartChange: (value: boolean) => void
-  onAutoStopChange: (value: boolean) => void
+  onUpdate: UpdateStreamField
 }
 
 export function StreamAdvancedSection({
@@ -27,30 +24,26 @@ export function StreamAdvancedSection({
   enableEmbed,
   enableAutoStart,
   enableAutoStop,
-  onLatencyChange,
-  onDvrChange,
-  onEmbedChange,
-  onAutoStartChange,
-  onAutoStopChange,
+  onUpdate,
 }: StreamAdvancedSectionProps) {
   function handleLatencyChange(value: string) {
-    onLatencyChange(value as LatencyPreference)
+    onUpdate('latencyPreference', value as LatencyPreference)
   }
 
   function handleDvrChange(event: ChangeEvent<HTMLInputElement>) {
-    onDvrChange(event.target.checked)
+    onUpdate('enableDvr', event.target.checked)
   }
 
   function handleEmbedChange(event: ChangeEvent<HTMLInputElement>) {
-    onEmbedChange(event.target.checked)
+    onUpdate('enableEmbed', event.target.checked)
   }
 
   function handleAutoStartChange(event: ChangeEvent<HTMLInputElement>) {
-    onAutoStartChange(event.target.checked)
+    onUpdate('enableAutoStart', event.target.checked)
   }
 
   function handleAutoStopChange(event: ChangeEvent<HTMLInputElement>) {
-    onAutoStopChange(event.target.checked)
+    onUpdate('enableAutoStop', event.target.checked)
   }
 
   return (
@@ -102,9 +95,6 @@ export function StreamAdvancedSection({
           >
             <div className="flex flex-col">
               <Paragraph.sm>Allow embedding</Paragraph.sm>
-              <Paragraph.xs className="text-quaternary">
-                Let others embed this stream on their websites.
-              </Paragraph.xs>
             </div>
           </Checkbox>
 
@@ -115,9 +105,6 @@ export function StreamAdvancedSection({
           >
             <div className="flex flex-col">
               <Paragraph.sm>Auto-start</Paragraph.sm>
-              <Paragraph.xs className="text-quaternary">
-                Automatically start the broadcast when the encoder begins streaming.
-              </Paragraph.xs>
             </div>
           </Checkbox>
 
@@ -128,9 +115,6 @@ export function StreamAdvancedSection({
           >
             <div className="flex flex-col">
               <Paragraph.sm>Auto-stop</Paragraph.sm>
-              <Paragraph.xs className="text-quaternary">
-                Automatically end the broadcast when the encoder stops streaming.
-              </Paragraph.xs>
             </div>
           </Checkbox>
         </div>

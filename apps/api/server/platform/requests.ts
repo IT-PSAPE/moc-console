@@ -1,5 +1,6 @@
 import { deleteObservedRecord } from "./observed-delete.js"
 import type { Request, RequestCategoryDefinition, Status } from "@moc/types/requests"
+import type { RequestAssigneeSummary } from "@moc/types/requests/assignee"
 import { getCategoryLabel } from "@moc/types/requests"
 import type { PlatformOperation } from "./context.js"
 import { objectInput, optionalStringField, PlatformInputError, stringField, timestampField, uuidField } from "./input.js"
@@ -102,6 +103,17 @@ export const operations: Record<string, PlatformOperation> = {
       WHERE requests.workspace_id = $1 AND assignment.user_id = $2 AND requests.status <> 'archived'
       ORDER BY assignment.request_id`, [workspaceId, userId])
     return result.rows.map((row) => row.id)
+  } },
+  listAssignees: { permission: "can_read", run: async ({ db, workspaceId }) => {
+    const result = await db.query<{ request_id: string; id: string; name: string; surname: string; avatar_url: string | null }>(`SELECT assignment.request_id, member.id, member.name, member.surname, member.avatar_url
+      FROM request_assignees AS assignment
+      JOIN requests ON requests.id = assignment.request_id
+      JOIN public.users AS member ON member.id = assignment.user_id
+      WHERE requests.workspace_id = $1
+      ORDER BY assignment.request_id, lower(member.name), lower(member.surname)`, [workspaceId])
+    const byRequest: Record<string, RequestAssigneeSummary[]> = {}
+    for (const row of result.rows) (byRequest[row.request_id] ??= []).push({ id: row.id, name: row.name, surname: row.surname, avatarUrl: row.avatar_url })
+    return byRequest
   } },
   save: { permission: "can_update", run: async ({ db, workspaceId }, value) => {
     const input = objectInput(value, ["request"])

@@ -227,6 +227,12 @@ changes and Telegram's override. The broadcast app is dark-only and ships
 - `sm`: track `h-4 w-7` thumb `size-3`; `md` (default): track `h-5 w-9` thumb `size-4`. Off track `bg-quaternary` with an inset `ring-1 ring-border-primary` (3:1 against white and dark surfaces), on `bg-brand_solid` with a transparent ring. Label `Label.sm font-medium text-secondary gap-2`.
 - Focus: `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand`. Pointer target is at least 24x24 on desktop and 44x44 on phones (an `after:` pseudo-element widens it without changing the track).
 
+### ToggleGroup (multi-select)
+- `controls/toggle-group.tsx`: `ToggleGroup` / `ToggleGroup.Item` over Base UI, for several independent on/off choices (weekdays). Item `h-control min-w-control px-2.5 rounded-lg border border-primary Label.sm`; pressed `border-brand bg-brand text-brand`. Give abbreviated items a full `aria-label`. Use `SegmentedControl` when exactly one option must stay selected.
+
+### SaveStatus (autosave)
+- `feedback/save-status.tsx`: compact `Paragraph.xs` status for an autosaving section, `Saving…` then `Saved`, or `Couldn't save` with a `link` Retry. It lives in `Section.Header` `actions`. `useSaveStatus(isSaving, hasError)` (console hooks) derives it and keeps `Saved` visible for two seconds.
+
 ### Badge
 - `inline-flex items-center gap-1 h-[22px] px-1.5 rounded-md border text-xs font-medium leading-4 whitespace-nowrap`.
 - Filled colours: `bg-{tone} text-{tone} border-{tone}/15` using existing tone tokens (gray, green/success, red/error, blue, yellow, purple, orange/warning). Outline: `bg-primary border-secondary text-tertiary`.
@@ -259,6 +265,9 @@ changes and Telegram's override. The broadcast app is dark-only and ships
 - Content: `Title` `Label.sm truncate`, `Subtitle` `Paragraph.sm text-tertiary truncate`. Two lines maximum.
 - Meta items (`Paragraph.xs text-tertiary`, icon `size-3.5`, `gap-1`) live in `Trailing` on desktop (`flex items-center gap-3`), and wrap under the title only on phones (`landscape:`).
 - Trailing controls use `size="sm"` (32px). Row hover `hover:bg-secondary` when clickable.
+
+### ListColumnHeaders
+- `display/list-column-headers.tsx`: a `h-9 bg-secondary` header row (`Label.xs text-quaternary`) placed first inside a `DividedList` when rows align trailing controls in fixed-width columns (Members: Name, Role, Member type). Rows then carry no per-control labels. It is decorative (`aria-hidden`) and hidden on phones, so controls keep their own accessible names.
 
 ### Table
 - Wrap in Card. `thead` `h-9 bg-secondary`; `th` `px-4 Label.xs text-quaternary text-left font-semibold whitespace-nowrap`.
@@ -339,7 +348,7 @@ changes and Telegram's override. The broadcast app is dark-only and ships
 - Actions live in the top bar / header right (`Page.Actions`) as `secondary` and `ghost` icon buttons, overflow in a Dropdown.
 
 ### Settings-style pages (Settings, Telegram, Members)
-- `Page.Content width="standard"`; sections stacked with `gap-8`; each section: `Label.md` title + `Paragraph.sm text-tertiary` description, `gap-1`, then `pt-3` → Card of `SettingsRow`s or list rows. Section-level save button right-aligned under the card with `pt-3`.
+- `Page.Content width="standard"`; sections stacked with `gap-8`; each section: `Label.md` title (no description that restates it), then `pt-3` → Card of `SettingsRow`s or list rows. Settings has one save model: every setting autosaves (selects, checkboxes and toggles on change, text on blur or Enter) and the section shows `SaveStatus` in its header. Invalid text shows `FormField.Error` and stays in the field; it is never silently reverted. There are no section Save buttons.
 
 ### Auth and public pages
 - Card `max-w-sm w-full rounded-xl border border-secondary bg-primary shadow-xs p-6 flex flex-col gap-5`; title `title-h5`; fields `gap-4`; submit full width `h-control`.

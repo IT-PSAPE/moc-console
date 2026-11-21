@@ -38,7 +38,7 @@ export function VenueBookingsScreen() {
           <Input aria-label="Search venue bookings" name="venue-booking-search" autoComplete="off" icon={<Search />} placeholder="Search bookings…" value={filters.filters.search} onChange={handleSearch} />
           <Drawer mobileSide="bottom" defaultSnapPoint={1}>
             <Drawer.Trigger>
-              <CollectionToolbar.ActionButton icon={<FilterList />} variant="secondary" aria-label="Filter venue bookings">Filter</CollectionToolbar.ActionButton>
+              <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter venue bookings">Filter</CollectionToolbar.FilterButton>
             </Drawer.Trigger>
             <VenueBookingFilterDrawer filters={filters} />
           </Drawer>

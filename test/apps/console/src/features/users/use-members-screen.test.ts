@@ -4,15 +4,21 @@ import { HookRuntime, createMockReactModule } from "../../../../broadcast/src/fe
 
 const toast = vi.fn()
 const invite = vi.fn()
+const revokeInvitation = vi.fn()
+const changeRole = vi.fn()
+const admin = { id: "admin", name: "Admin", can_read: true, can_create: true, can_update: true, can_delete: true, can_manage_roles: true }
+const viewer = { id: "viewer", name: "Viewer", can_read: true, can_create: false, can_update: false, can_delete: false, can_manage_roles: false }
+const people = [{ id: "me", role: admin }, { id: "other", role: admin }]
 let invitations: Array<{ id: string; email: string; createdAt: string; expiresAt: string }> = []
 vi.doMock("react", () => ({ ...React, ...createMockReactModule() }))
 vi.doMock("../../../../../../apps/console/src/features/users/users-provider", () => ({
   useUsers: () => ({
-    state: { users: [], invitations, roles: [], isLoading: false, isInitialLoading: false, error: null },
-    actions: { loadUsers: vi.fn(), retryUsers: vi.fn(), changeRole: vi.fn(), invite, resendInvitation: vi.fn(), revokeInvitation: vi.fn() },
+    state: { users: people, invitations, roles: [admin, viewer], isLoading: false, isInitialLoading: false, error: null },
+    actions: { loadUsers: vi.fn(), retryUsers: vi.fn(), changeRole, invite, resendInvitation: vi.fn(), revokeInvitation },
   }),
 }))
 vi.doMock("../../../../../../apps/console/src/lib/workspace-context", () => ({ useWorkspace: () => ({ role: { can_manage_roles: true }, currentWorkspaceId: "workspace-a" }) }))
+vi.doMock("../../../../../../apps/console/src/lib/auth-context", () => ({ useAuth: () => ({ user: { id: "me" } }) }))
 vi.doMock("@moc/ui/components/feedback/feedback-provider", () => ({ useFeedback: () => ({ toast }) }))
 vi.doMock("../../../../../../apps/console/src/hooks/use-query-text", () => ({ useQueryText: () => ["", vi.fn()] }))
 vi.doMock("../../../../../../apps/console/src/features/scheduled-messages/services/scheduled-message-service", () => ({ mutateScheduledMessage: vi.fn() }))
@@ -22,6 +28,8 @@ const { useMembersScreen } = await import("../../../../../../apps/console/src/fe
 beforeEach(() => {
   invitations = []
   toast.mockReset()
+  revokeInvitation.mockReset().mockResolvedValue(undefined)
+  changeRole.mockReset().mockResolvedValue(undefined)
   invite.mockReset().mockResolvedValue({ invitation: { id: "invite-1", email: "person@example.com", createdAt: "2026-10-24T00:00:00Z", expiresAt: "2026-10-31T00:00:00Z" }, emailSent: true })
 })
 
@@ -77,5 +85,45 @@ test("pending invitation email is locked even through stale programmatic handler
   release({ emailSent: true })
   await pending
   expect(invite).toHaveBeenCalledExactlyOnceWith("first@example.test")
+  runtime.unmount()
+})
+
+test("revoking an invitation asks first and only revokes once confirmed", async () => {
+  invitations = [{ id: "invite-1", email: "person@example.com", createdAt: "2026-10-24T00:00:00Z", expiresAt: "2099-10-31T00:00:00Z" }]
+  const runtime = new HookRuntime(useMembersScreen)
+  runtime.render().meta.invitations[0].onRevoke()
+  expect(revokeInvitation).not.toHaveBeenCalled()
+  expect(runtime.rerender().state.revokeTarget).toEqual({ id: "invite-1", email: "person@example.com" })
+  runtime.rerender().actions.changeRevokeOpen(false)
+  expect(runtime.rerender().state.revokeTarget).toBeNull()
+  runtime.rerender().meta.invitations[0].onRevoke()
+  runtime.rerender().actions.confirmRevoke()
+  await vi.waitFor(() => expect(revokeInvitation).toHaveBeenCalledExactlyOnceWith("invite-1"))
+  expect(runtime.rerender().state.revokeTarget).toBeNull()
+  runtime.unmount()
+})
+
+test("demoting your own role asks first; other changes apply at once", async () => {
+  const runtime = new HookRuntime(useMembersScreen)
+  runtime.render().actions.updateRole("other", "viewer")
+  await vi.waitFor(() => expect(changeRole).toHaveBeenCalledWith("other", "viewer"))
+  changeRole.mockClear()
+  runtime.rerender().actions.updateRole("me", "viewer")
+  expect(changeRole).not.toHaveBeenCalled()
+  expect(runtime.rerender().state.pendingRoleChange).toEqual({ userId: "me", roleId: "viewer", roleName: "Viewer" })
+  runtime.rerender().actions.changeRoleConfirmOpen(false)
+  expect(runtime.rerender().state.pendingRoleChange).toBeNull()
+  expect(changeRole).not.toHaveBeenCalled()
+  runtime.rerender().actions.updateRole("me", "viewer")
+  runtime.rerender().actions.confirmRoleChange()
+  await vi.waitFor(() => expect(changeRole).toHaveBeenCalledExactlyOnceWith("me", "viewer"))
+  runtime.unmount()
+})
+
+test("promoting yourself or keeping the same permissions needs no confirmation", async () => {
+  const runtime = new HookRuntime(useMembersScreen)
+  runtime.render().actions.updateRole("me", "admin")
+  expect(runtime.rerender().state.pendingRoleChange).toBeNull()
+  await vi.waitFor(() => expect(changeRole).toHaveBeenCalledWith("me", "admin"))
   runtime.unmount()
 })

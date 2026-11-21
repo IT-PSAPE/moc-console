@@ -24,3 +24,6 @@ export type RequestAssignee = {
   userId: string;
   duty: string;
 };
+
+/** The part of an assignee a collection row needs to show who is on a request. */
+export type RequestAssigneeSummary = Pick<User, "id" | "name" | "surname" | "avatarUrl">;

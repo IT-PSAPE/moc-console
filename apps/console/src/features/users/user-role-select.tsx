@@ -21,7 +21,7 @@ export function UserRoleSelect({ userId, role, roles, onChange }: UserRoleSelect
 
   return (
     <Select.Root name={`role-${userId}`} items={items} value={role?.id ?? null} onValueChange={handleChange}>
-      <Select.Trigger size="sm" aria-label="Member role" className="w-28 capitalize" />
+      <Select.Trigger size="sm" aria-label="Member role" className="w-full capitalize" />
       <Select.Content>{roles.map(renderRole)}</Select.Content>
     </Select.Root>
   )

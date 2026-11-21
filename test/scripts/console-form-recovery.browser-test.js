@@ -14,7 +14,7 @@ async (page) => {
   const meeting={id:'rec-meeting',workspaceId,zoomMeetingId:12345,topic:'Recovery meeting',description:'Existing meeting description',meetingType:'scheduled',startTime:'2030-12-18T10:00:00Z',duration:60,timezone:'Africa/Johannesburg',joinUrl:'https://example.test/join',password:'123',recurrenceType:'none',recurrenceInterval:null,recurrenceDays:null,waitingRoom:true,muteOnEntry:true,continuousChat:false,createdBy:user.id,createdAt:'2026-11-18T00:00:00Z',updatedAt:'2026-11-18T00:00:00.123456Z'};
   const venue={id:'rec-venue',name:'Main Hall',description:null,active:true};
   const venueBooking={id:'rec-venue-booking',workspaceId,venueId:venue.id,venueName:venue.name,venueDescription:null,eventId:null,eventName:null,eventOther:'Recovery event',trackingCode:'REC123',title:'Recovery venue booking',requestedBy:'Production team',status:'auto',startsAt:'2030-12-18T10:00:00Z',endsAt:'2030-12-18T12:00:00Z',recurrence:null,occurrences:[],cancelledAt:null,cancelledBy:null,cancelReason:null,approvedAt:null,approvedBy:null,rejectedAt:null,rejectedBy:null,createdAt:'2026-11-18T00:00:00Z',updatedAt:'2026-11-18T00:00:00Z'};
-  const empty=new Set(['requests.list','requests.listArchived','requests.listAssignedIds','requests.listCategories','checklists.list','bookings.list','equipment.list','venues.listEvents','overview.scheduledMessages','users.all','users.requestAssignees','users.invitations','users.memberTypes','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
+  const empty=new Set(['requests.list','requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','requests.listCategories','checklists.list','bookings.list','equipment.list','venues.listEvents','overview.scheduledMessages','users.all','users.requestAssignees','users.invitations','users.memberTypes','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
   function canonicalPath(raw){const url=new URL(raw);return url.pathname.endsWith('/_proxy')?url.pathname.slice(0,-7)+'/'+(url.searchParams.get('providerPath')||'').split('?')[0].replace(/^\//,''):url.pathname;}
   function routeKey(route){const path=canonicalPath(route.request().url());return path.startsWith('/api/platform/')?path.split('/').pop()+'.'+route.request().postDataJSON().operation:path+' '+route.request().method();}
   await page.route('**/api/**',async route=>{
@@ -68,7 +68,7 @@ async (page) => {
   }
   const errorTitles = { 'venue-create': 'Could not add venue', 'venue-rename': 'Could not update venue', 'venue-cancel': 'Failed to cancel booking', 'venue-reject': "Couldn't complete action", 'profile-text': 'Could not update profile', 'profile-photo': 'Could not upload photo', 'stream-edit': 'Failed to update stream', 'meeting-edit': 'Failed to update meeting', 'template-save': "Couldn't save template", 'invitation-create': 'Could not send invitation', 'invitation-resend': 'Could not update invitation', 'invitation-revoke': 'Could not update invitation' };
   async function settle() { await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))); }
-  async function probe(name, key, button, field) {
+  async function probe(name, key, button, field, confirm) {
     let release, captured;
     let attempts = 0;
     const started = new Promise(resolve => { captured = resolve; });
@@ -84,6 +84,7 @@ async (page) => {
       const retained = field ? await field.inputValue() : null;
       const failed = page.waitForResponse(response => routeKey({ request: () => response.request() }) === key && response.status() === 503);
       await button.click();
+      if (confirm) await confirm.click();
       await Promise.race([started, new Promise((_, reject) => setTimeout(() => reject(Error(name + ' mutation was not reached')), 8000))]);
       if (field && !(await field.isDisabled())) throw Error(name + ' accepts new input while its request is pending');
       release();
@@ -92,6 +93,7 @@ async (page) => {
       if (field && await field.inputValue() !== retained) throw Error(name + ' discarded its failed draft');
       const retry = page.waitForResponse(response => routeKey({ request: () => response.request() }) === key && response.status() === 503);
       await button.click();
+      if (confirm) await confirm.click();
       await retry;
       await page.locator('[role=alert][aria-live=assertive]').filter({ hasText: errorTitles[name] }).first().waitFor();
       await button.and(page.locator('button:enabled')).waitFor();
@@ -109,6 +111,7 @@ async (page) => {
       const touchRetry = page.waitForResponse(response => routeKey({ request: () => response.request() }) === key && response.status() === 503);
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }] });
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      if (confirm) await confirm.click();
       await touchRetry;
       await settle();
       await button.scrollIntoViewIfNeeded();
@@ -134,8 +137,12 @@ async (page) => {
       await probe('venue-rename', 'venues.update', page.getByRole('button', { name: 'Save venue name', exact: true }), venueName);
       for (const kind of ['cancel', 'reject']) {
         await page.goto(origin + '/venues/rec-venue-booking');
-        await page.getByRole('button', { name: 'More booking actions', exact: true }).click();
-        await page.getByRole('menuitem', { name: kind === 'cancel' ? 'Cancel booking' : 'Reject booking', exact: true }).click();
+        if (kind === 'cancel') {
+          await page.getByRole('button', { name: 'More booking actions', exact: true }).click();
+          await page.getByRole('menuitem', { name: 'Cancel booking', exact: true }).click();
+        } else {
+          await page.getByRole('button', { name: 'Reject', exact: true }).click();
+        }
         const reason = kind === 'cancel' ? page.getByRole('textbox', { name: 'Cancellation reason', exact: true }) : null;
         if (reason) await reason.fill('Retained cancellation reason');
         await probe('venue-' + kind, 'venueBookings.' + kind, page.getByRole('button', { name: kind === 'cancel' ? 'Cancel booking' : 'Reject booking', exact: true }), reason);
@@ -170,7 +177,8 @@ async (page) => {
       await probe('invitation-create', 'users.invite', page.getByRole('button', { name: 'Invite', exact: true }), email);
       for (const [action, label] of [['resendInvitation', 'Resend'], ['revokeInvitation', 'Revoke']]) {
         await page.goto(origin + '/members');
-        await probe('invitation-' + label.toLowerCase(), 'users.' + action, page.getByRole('button', { name: label, exact: true }));
+        const confirmRevoke = label === 'Revoke' ? page.getByRole('alertdialog', { name: 'Revoke invitation?', exact: true }).getByRole('button', { name: 'Revoke', exact: true }) : undefined;
+        await probe('invitation-' + label.toLowerCase(), 'users.' + action, page.getByRole('button', { name: label, exact: true }), undefined, confirmRevoke);
       }
     }
     for (const provider of ['youtube', 'zoom']) {

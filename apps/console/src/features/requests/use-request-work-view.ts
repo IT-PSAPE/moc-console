@@ -1,14 +1,15 @@
 import { useCurrentTime } from "@moc/ui/hooks/use-current-time";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { fetchAssignedRequestIds } from "@/data/fetch-assigned-request-ids";
 import { useWorkspaceResource } from "@/hooks/use-workspace-resource";
 import { useViewQuery } from "@/hooks/use-view-query";
 import { useAuth } from "@/lib/auth-context";
 import { useWorkspace } from "@/lib/workspace-context";
 import { filterRequestsForWorkView, getRequestWorkViewLoadingState, type RequestWorkView } from "./request-work-view";
+import { useRequestAssigneeIndex } from "./use-request-assignee-index";
 import type { Request } from "@moc/types/requests";
 
-const workViews = ["all", "assigned", "due-soon", "attention"] as const;
+const workViews = ["all", "assigned", "unassigned", "due-soon", "attention"] as const;
 const emptyIds: string[] = [];
 
 export function useRequestWorkView(requests: Request[]) {
@@ -25,20 +26,25 @@ export function useRequestWorkView(requests: Request[]) {
     workspaceId: currentWorkspaceId,
   });
 
+  const assignees = useRequestAssigneeIndex();
+  const { retry: retryAssignees } = assignees.actions;
+
   useEffect(() => {
     void load();
   }, [load]);
 
   const retry = useCallback(async () => {
-    await load(true);
-  }, [load]);
+    await Promise.all([load(true), retryAssignees()]);
+  }, [load, retryAssignees]);
 
-  const visibleRequests = filterRequestsForWorkView(requests, view, new Set(assignedIds), today);
-  const loadingState = getRequestWorkViewLoadingState(view, isLoading, isInitialLoading);
+  const assignment = useMemo(() => ({ mine: new Set(assignedIds), anyone: new Set(Object.keys(assignees.state.index)) }), [assignedIds, assignees.state.index]);
+  const visibleRequests = filterRequestsForWorkView(requests, view, assignment, today);
+  const loadingState = getRequestWorkViewLoadingState(view, view === "unassigned" ? assignees.state.isLoading : isLoading, isInitialLoading);
+  const viewError = view === "assigned" ? error : view === "unassigned" ? assignees.state.error : null;
 
   return {
-    state: { visibleRequests },
+    state: { visibleRequests, assigneeIndex: assignees.state.index },
     actions: { changeView: setView, retry },
-    meta: { view, error: view === "assigned" ? error : null, ...loadingState },
+    meta: { view, error: viewError, ...loadingState },
   };
 }

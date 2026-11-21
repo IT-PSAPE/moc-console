@@ -22,11 +22,11 @@ export type CalendarCellProps<T = unknown> = {
 export function CalendarCell<T = unknown>({ date, events, isCurrentMonth, isLandscape = false, isSelected = false, isToday, now = new Date(), onSelect, renderEvent }: CalendarCellProps<T>) {
     function selectDate() { onSelect?.(date) }
     function renderItem(event: CalendarEvent<T>, index: number) {
-        const isPast = isCalendarEventPast(event, now)
+        const isPast = isCalendarEventPast(event, now) && !event.overdue
         return <div key={event.id ?? index} data-calendar-past={isPast || undefined} className="min-w-0">{renderEvent ? renderEvent(event, index) : <CalendarEventContent color={event.color} title={event.label}>{event.label}</CalendarEventContent>}</div>
     }
     function renderDot(event: CalendarEvent<T>, index: number) {
-        return <span key={event.id ?? index} className={cn('size-1 shrink-0 rounded-full', eventDotColorMap[event.color ?? 'gray'], isCalendarEventPast(event, now) && 'opacity-50')} />
+        return <span key={event.id ?? index} className={cn('size-1 shrink-0 rounded-full', eventDotColorMap[event.color ?? 'gray'], isCalendarEventPast(event, now) && !event.overdue && 'opacity-50')} />
     }
     const dayLabel = `${formatCalendarDate(date)}, ${events.length} item${events.length === 1 ? '' : 's'}`
     const dateClass = cn('inline-flex size-6 shrink-0 items-center justify-center rounded-full paragraph-xs', isToday ? 'bg-brand_solid text-on-brand' : isCurrentMonth ? 'text-secondary' : 'text-quaternary')

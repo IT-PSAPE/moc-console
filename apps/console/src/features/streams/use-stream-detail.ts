@@ -8,7 +8,11 @@ import { useCopyFeedback } from "@/hooks/use-copy-feedback";
 import { useWorkspace } from "@/lib/workspace-context";
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider";
 import { getErrorMessage } from "@moc/utils/get-error-message";
+import type { ThumbnailSource } from "@/data/mutate-streams";
+import type { StreamEdit } from "@/data/stream-edit";
+import type { Stream } from "@moc/types/streams/stream";
 import type { StreamFormData } from "./use-stream-form";
+import { useStreamScheduleEdit } from "./use-stream-schedule-edit";
 import { useStreams } from "./streams-provider";
 
 export function useStreamDetail(id: string | undefined) {
@@ -32,13 +36,11 @@ export function useStreamDetail(id: string | undefined) {
       || (stream.scheduledStartTime && new Date(stream.scheduledStartTime).getTime() < Date.now())),
   );
 
-  const update = useCallback(async (params: StreamFormData) => {
-    if (!stream) return;
-    const controller = startTask(params.signal);
+  const applyUpdate = useCallback(async (original: Stream, fields: Partial<StreamEdit>, thumbnail: ThumbnailSource | undefined, signal?: AbortSignal) => {
+    const controller = startTask(signal);
     if (controller.signal.aborted) return;
     try {
-      const { thumbnail, originalStream, ...fields } = params;
-      const { stream: updated, thumbnailError, reconciliationWarning } = await updateStream(originalStream ?? stream, fields, thumbnail);
+      const { stream: updated, thumbnailError, reconciliationWarning } = await updateStream(original, fields, thumbnail);
       syncStream(updated);
       if (controller.signal.aborted) return;
       if (reconciliationWarning) {
@@ -53,7 +55,22 @@ export function useStreamDetail(id: string | undefined) {
       const message = getErrorMessage(error, "The stream could not be updated.");
       throw new Error(message);
     } finally { finishTask(controller); }
-  }, [startTask, finishTask, stream, syncStream, toast]);
+  }, [startTask, finishTask, syncStream, toast]);
+
+  const update = useCallback(async (params: StreamFormData) => {
+    if (!stream) return;
+    const { thumbnail, originalStream, ...fields } = params;
+    await applyUpdate(originalStream ?? stream, fields, thumbnail, params.signal);
+  }, [applyUpdate, stream]);
+
+  const updateTitle = useCallback(async (title: string) => {
+    if (stream) await applyUpdate(stream, { title }, undefined);
+  }, [applyUpdate, stream]);
+
+  const saveSchedule = useCallback(async (scheduledStartTime: string | null) => {
+    if (stream) await applyUpdate(stream, { scheduledStartTime }, undefined);
+  }, [applyUpdate, stream]);
+  const schedule = useStreamScheduleEdit({ stream, save: saveSchedule });
 
   const remove = useCallback(async () => {
     if (!stream) return;
@@ -113,11 +130,13 @@ export function useStreamDetail(id: string | undefined) {
 
   return {
     state,
+    schedule,
     actions: {
       setEditOpen,
       setDeleteOpen,
       setLocalDeleteOpen,
       update,
+      updateTitle,
       remove,
       removeLocal,
       retry: detail.retry,

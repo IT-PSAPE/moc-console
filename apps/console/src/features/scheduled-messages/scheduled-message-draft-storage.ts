@@ -8,6 +8,11 @@ export function saveScheduledMessageAttempt(owner: string, draft: ScheduledMessa
     catch { throw new Error('Allow session storage before sending. Your message is kept in this form.') }
 }
 
+/** Keeps an in-progress draft for this browser session; storage failures only cost the restore. */
+export function persistScheduledMessageDraft(owner: string, draft: ScheduledMessageDraft): void {
+    try { window.sessionStorage.setItem(storageKey(owner), JSON.stringify(draft)) } catch { /* The draft stays in memory. */ }
+}
+
 export function readScheduledMessageAttempt(owner: string): ScheduledMessageDraft | null {
     try {
         const raw = window.sessionStorage.getItem(storageKey(owner))

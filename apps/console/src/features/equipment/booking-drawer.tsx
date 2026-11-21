@@ -74,6 +74,7 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
       <SplitPanel.Header className="flex items-center gap-1">
         <Button.Icon ref={closeRef} aria-label="Close booking" variant="ghost" size="sm" icon={<Xmark />} onClick={guard.actions.requestClose} />
         <div className="flex-1" />
+        {editor.quickAction.isVisible && editor.meta.canUpdate && <Button size="sm" onClick={editor.quickAction.run} disabled={editor.quickAction.isDisabled}>{editor.quickAction.label}</Button>}
         <Button.Icon
           variant="secondary"
           size="sm"
@@ -170,6 +171,7 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
         scannedCount={collection.state.scannedCount}
         totalCount={collection.state.totalCount}
         manualCode={collection.state.manualCode}
+        checkOut={editor.scanCheckOut}
         onClose={collection.actions.closeScanner}
         onManualCodeChange={collection.actions.setManualCode}
         onManualCodeSubmit={collection.actions.submitManualCode}

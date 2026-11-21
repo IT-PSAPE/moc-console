@@ -20,7 +20,7 @@ export function MessageTemplates() {
 
     return (
         <Section>
-            <Section.Header title="Notifications" description="Customize Telegram notification templates." />
+            <Section.Header title="Notifications" />
             {state.isLoading ? <div className="flex justify-center py-6"><LoadingSpinner size="lg" /></div> : state.loadError ? <ResourceLoadError title="Couldn't load message templates" error={state.loadError} onRetry={actions.retryLoad} isRetrying={state.isRetrying} /> : (
                 <Section.Body className="gap-4">
                     <DividedList>{MESSAGE_TYPES.map(renderTemplate)}</DividedList>

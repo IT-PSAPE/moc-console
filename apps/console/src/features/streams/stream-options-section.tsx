@@ -5,9 +5,10 @@ import type { useStreamOptions } from "./use-stream-options"
 import { Input } from "@moc/ui/components/form/input"
 import { FormField } from "@moc/ui/components/form/form-field"
 import { Button } from "@moc/ui/components/controls/button"
-import { Label, Paragraph } from "@moc/ui/components/display/text"
+import { Label } from "@moc/ui/components/display/text"
 import { Accordion } from "@moc/ui/components/display/accordion"
 import { CaretDown as NavArrowDown, X as Xmark } from '@moc/ui/icons'
+import type { UpdateStreamField } from "./use-stream-form"
 
 type StreamOptionsSectionProps = {
   categoryId: string | null
@@ -15,25 +16,23 @@ type StreamOptionsSectionProps = {
   tagInput: string
   playlistId: string | null
   options: ReturnType<typeof useStreamOptions>
-  onCategoryChange: (categoryId: string | null) => void
-  onTagInputChange: (value: string) => void
+  onUpdate: UpdateStreamField
   onTagKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void
   onTagBlur: () => void
   onRemoveTag: (tag: string) => void
-  onPlaylistChange: (playlistId: string | null) => void
 }
 
-export function StreamOptionsSection({ categoryId, tags, tagInput, playlistId, options, onCategoryChange, onTagInputChange, onTagKeyDown, onTagBlur, onRemoveTag, onPlaylistChange }: StreamOptionsSectionProps) {
+export function StreamOptionsSection({ categoryId, tags, tagInput, playlistId, options, onUpdate, onTagKeyDown, onTagBlur, onRemoveTag }: StreamOptionsSectionProps) {
   function handleCategoryChange(value: string | null) {
-    onCategoryChange(value || null)
+    onUpdate('categoryId', value || null)
   }
 
   function handlePlaylistChange(value: string | null) {
-    onPlaylistChange(value || null)
+    onUpdate('playlistId', value || null)
   }
 
   function handleTagInputChange(event: ChangeEvent<HTMLInputElement>) {
-    onTagInputChange(event.target.value)
+    onUpdate('tagInput', event.target.value)
   }
 
   function handleRemoveTag(event: MouseEvent<HTMLButtonElement>) {
@@ -81,9 +80,6 @@ export function StreamOptionsSection({ categoryId, tags, tagInput, playlistId, o
                 className="min-w-[80px] flex-1 bg-transparent text-sm text-primary placeholder:text-quaternary outline-none"
               />
             </div>
-            <Paragraph.xs className="text-quaternary">
-              Press Enter or comma to add. Max 500 characters total.
-            </Paragraph.xs>
           </FormField>
 
           {/* Playlist */}

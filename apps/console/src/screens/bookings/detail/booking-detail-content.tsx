@@ -41,6 +41,7 @@ export function BookingDetailContent({ booking }: { booking: Booking }) {
     <DetailPage>
         <DetailPage.Back render={<Link ref={backRef} to={back.href} />}>{back.label}</DetailPage.Back>
         <TopBarActions>
+          {editor.quickAction.isVisible && editor.meta.canUpdate && <Button onClick={editor.quickAction.run} disabled={editor.quickAction.isDisabled}>{editor.quickAction.label}</Button>}
           <Button variant="secondary" icon={<ScanQrCode />} onClick={collection.actions.openScanner} disabled={!collection.state.canScan || editor.allocation.state.isSaving}>
             {collection.state.isComplete ? "All scanned" : "Scan"}
           </Button>
@@ -92,6 +93,7 @@ export function BookingDetailContent({ booking }: { booking: Booking }) {
           scannedCount={collection.state.scannedCount}
           totalCount={collection.state.totalCount}
           manualCode={collection.state.manualCode}
+          checkOut={editor.scanCheckOut}
           onClose={collection.actions.closeScanner}
           onManualCodeChange={collection.actions.setManualCode}
           onManualCodeSubmit={collection.actions.submitManualCode}

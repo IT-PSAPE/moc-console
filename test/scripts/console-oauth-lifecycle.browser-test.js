@@ -15,7 +15,7 @@ async (page) => {
   let sessionId = 'alice-session';
   let leaseBusy = false;
   const leaseMessage = 'Disconnect is still finishing. Try connecting again shortly.';
-  const empty = new Set(['requests.list','requests.listArchived','requests.listAssignedIds','venues.list','venues.listEvents','venueBookings.list','equipment.list','bookings.list','checklists.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups','requests.listCategories']);
+  const empty = new Set(['requests.list','requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','venues.list','venues.listEvents','venueBookings.list','equipment.list','bookings.list','checklists.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups','requests.listCategories']);
   function recordError(error) { errors.push(error.message); }
   page.on('pageerror', recordError);
   await page.route('https://accounts.google.com/**', route => { missing.add('unexpected Google provider navigation'); return route.abort(); });

@@ -23,7 +23,7 @@ async (page) => {
   let acceptOnSessionRead = false;
   function recordError(error) { pageErrors.push(error.message); }
   page.on('pageerror', recordError);
-  const empty = new Set(['requests.list', 'requests.listArchived', 'requests.listAssignedIds', 'equipment.list', 'bookings.list', 'checklists.list', 'venues.list', 'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages', 'users.all', 'users.requestAssignees', 'users.withRoles', 'users.invitations', 'users.memberTypes', 'broadcasts.list', 'telegram.listGroups', 'requests.listCategories']);
+  const empty = new Set(['requests.list', 'requests.listArchived', 'requests.listAssignedIds', 'requests.listAssignees', 'equipment.list', 'bookings.list', 'checklists.list', 'venues.list', 'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages', 'users.all', 'users.requestAssignees', 'users.withRoles', 'users.invitations', 'users.memberTypes', 'broadcasts.list', 'telegram.listGroups', 'requests.listCategories']);
   await page.unroute('**/api/**');
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;

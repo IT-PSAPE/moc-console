@@ -9,6 +9,7 @@ import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
 import { Link, X as Xmark } from '@moc/ui/icons'
 import { THUMBNAIL_MAX_SIZE_BYTES } from "@moc/utils/blob-fetch"
 import type { FilePartition } from "@moc/utils/file-constraints"
+import type { UpdateStreamField } from "./use-stream-form"
 
 type ThumbnailMode = "file" | "url"
 export type ThumbnailStatus = "idle" | "resolving" | "ready" | "error"
@@ -25,21 +26,20 @@ type StreamThumbnailFieldProps = {
   errorMessage: string | null
   thumbnailUrlInput: string
   thumbnailMode: ThumbnailMode
-  onModeChange: (mode: ThumbnailMode) => void
+  onUpdate: UpdateStreamField
   onFileSelect: (file: File | null) => void
   onFilesChange: (batch: FilePartition) => void
-  onUrlInputChange: (value: string) => void
   onUrlConfirm: () => void
   onClear: () => void
 }
 
-export function StreamThumbnailField({ hasSelection, selectionName, previewUrl, status, errorMessage, thumbnailUrlInput, thumbnailMode, onModeChange, onFileSelect, onFilesChange, onUrlInputChange, onUrlConfirm, onClear }: StreamThumbnailFieldProps) {
+export function StreamThumbnailField({ hasSelection, selectionName, previewUrl, status, errorMessage, thumbnailUrlInput, thumbnailMode, onUpdate, onFileSelect, onFilesChange, onUrlConfirm, onClear }: StreamThumbnailFieldProps) {
   function handleModeChange(value: string) {
-    onModeChange(value as ThumbnailMode)
+    onUpdate('thumbnailMode', value as ThumbnailMode)
   }
 
   function handleUrlInputChange(event: ChangeEvent<HTMLInputElement>) {
-    onUrlInputChange(event.target.value)
+    onUpdate('thumbnailUrlInput', event.target.value)
   }
 
   return (

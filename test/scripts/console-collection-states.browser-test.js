@@ -27,7 +27,7 @@ async (previousPage) => {
     'requests.listArchived': [archivedRequest], 'venueBookings.list': [venue], 'broadcasts.list': [broadcast],
     'users.withRoles': [{ ...user, role, memberTypeId: null }], 'notification-settings.telegramGroups': [group],
   };
-  const emptyOperations = new Set(['checklists.list', 'overview.scheduledMessages', 'requests.listAssignedIds', 'streams.list', 'streams.listZoomMeetings', 'telegram.listGroups', 'users.all', 'users.checklistAssignees', 'users.invitations', 'users.memberTypes', 'users.requestAssignees', 'venues.list', 'venues.listEvents', 'notification-settings.templates']);
+  const emptyOperations = new Set(['checklists.list', 'overview.scheduledMessages', 'requests.listAssignedIds', 'requests.listAssignees', 'streams.list', 'streams.listZoomMeetings', 'telegram.listGroups', 'users.all', 'users.checklistAssignees', 'users.invitations', 'users.memberTypes', 'users.requestAssignees', 'venues.list', 'venues.listEvents', 'notification-settings.templates']);
   const missing = new Set();
   const pageErrors = [];
   const results = [];
@@ -221,7 +221,7 @@ async (previousPage) => {
       await capture(`return-${test.path.slice(1)}-${width}`);
       await button(test.trigger).click();
       for (const name of test.statuses) {
-        const checked = name === test.statuses.at(-1);
+        const checked = (test.checked ?? [test.statuses.at(-1)]).includes(name);
         const control = page.getByRole('dialog').getByRole('checkbox', { name, exact: true });
         await control.and(page.locator(`[aria-checked="${checked}"]`)).waitFor();
       }
@@ -308,7 +308,7 @@ async (previousPage) => {
 
     includeDetailFixtures = true;
     const detailCases = [
-      { path: '/equipment', trigger: 'Filter equipment', statuses: ['Available', 'Booked', 'Maintenance'], unfiltered: equipment.name, title: maintenance.name, panel: 'Equipment details' },
+      { path: '/equipment', trigger: 'Filter equipment', statuses: ['Available', 'Booked', 'Booked Out'], checked: [], unfiltered: equipment.name, title: maintenance.name, panel: 'Equipment details' },
       { path: '/requests', trigger: 'Filter requests', statuses: ['Not Started', 'In Progress', 'Completed'], unfiltered: request.title, title: completed.title, panel: 'Request details' },
       { path: '/bookings', trigger: 'Filter bookings', statuses: ['Booked', 'Checked Out', 'Returned'], unfiltered: booking.title, title: returned.title, panel: 'Booking details' },
       { path: '/venues', trigger: 'Filter venue bookings', statuses: ['Booked', 'In Progress', 'Rejected'], unfiltered: venue.title, title: rejected.title, panel: 'Booking details' },
@@ -343,7 +343,7 @@ async (previousPage) => {
 
     await navigate('/equipment');
     await record(equipment.name).waitFor();
-    await changeFilters('Filter equipment', ['Available', 'Booked']);
+    await changeFilters('Filter equipment', ['Available', 'Booked', 'Booked Out', 'Maintenance']);
     await heading('No equipment matches your filters').waitFor();
     await page.reload({ waitUntil: 'commit' });
     await heading('No equipment matches your filters').waitFor();

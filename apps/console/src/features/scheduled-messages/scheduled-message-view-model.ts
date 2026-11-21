@@ -12,6 +12,7 @@ export type ScheduledMessageOccurrenceView = ScheduledOccurrence & {
     canDelete: boolean
     canSend: boolean
     canResend: boolean
+    canDuplicate: boolean
 }
 
 export type ScheduledMessageEditField = 'body' | 'attendanceGroups' | 'sendOn' | 'followUpMinutes'
@@ -41,6 +42,7 @@ function toOccurrenceView(occurrence: ScheduledOccurrence, snapshot: ScheduledSn
         canDelete: occurrence.state !== 'sending',
         canSend: canSendScheduledOccurrence(occurrence),
         canResend: occurrence.state === 'sent' && !occurrence.legacy_closed,
+        canDuplicate: occurrence.post_role === 'primary',
     }
 }
 
@@ -73,6 +75,7 @@ export function createScheduledMessageViewModel(snapshot: ScheduledSnapshot, dra
     const editedGroups = editing ? (edit.field === 'attendanceGroups' ? parseGroups(edit.value) : editing.attendance_groups) : []
     const editPreview = editing ? scheduledMessagePreview({ id: editing.id, messageType: editing.message_type, body: editedBody, postRole: editing.post_role, attendanceGroups: editedGroups, timezone: snapshot.workspaceTimezone }, snapshot.members, editing.attendee_ids) : null
     const activeSchedule = snapshot.schedules.find(item => item.id === editing?.schedule_id)
+    const deletingSchedule = snapshot.schedules.find(item => item.id === deleting?.schedule_id)
     const occurrences = snapshot.occurrences.map(occurrence => toOccurrenceView(occurrence, snapshot))
     const members = composerSnapshot.members.map(member => {
         const index = draft.attendeeIds.indexOf(member.id)
@@ -98,6 +101,8 @@ export function createScheduledMessageViewModel(snapshot: ScheduledSnapshot, dra
         selectedAttendeeCount: draft.attendeeIds.length,
         hasMatchingMembers: members.some(member => member.matchesSearch),
         showScope: Boolean(activeSchedule && activeSchedule.frequency !== 'once' && edit.field !== 'sendOn'),
+        showDeleteScope: Boolean(deletingSchedule && deletingSchedule.frequency !== 'once'),
+        editTimezone: activeSchedule?.timezone ?? snapshot.workspaceTimezone,
         frequencyItems,
         scopeItems,
         typeItems,

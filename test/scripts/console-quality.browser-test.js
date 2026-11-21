@@ -27,7 +27,7 @@ async (page) => {
   let holdChecklistSave = false;
   let releaseChecklistSave;
   const checklistWrites = [];
-  const empty = new Set(['requests.listArchived','requests.listAssignedIds','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
+  const empty = new Set(['requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
   await page.unroute('**/api/**');
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;

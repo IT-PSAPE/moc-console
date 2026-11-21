@@ -6,9 +6,10 @@ import { Checkbox } from "@moc/ui/components/form/checkbox"
 import { Alert } from "@moc/ui/components/feedback/alert"
 import { Fieldset } from "@moc/ui/components/form/fieldset"
 import { Modal } from "@moc/ui/components/overlays/modal"
-import { useModalCloseGuard } from "@moc/ui/components/overlays/use-modal-close-guard"
 import { UnsavedChangesDialog } from "@moc/ui/components/overlays/unsaved-changes-dialog"
+import type { NotifyDestination } from "@moc/types/streams"
 import type { Stream, StreamPreset } from "@moc/types/streams/stream"
+import { useStreamFormCloseGuard } from "./create-stream-drafts-context"
 import { NotifyDestinationField } from "./notify-destination-field"
 import { StreamAdvancedSection } from "./stream-advanced-section"
 import { StreamBasicFields } from "./stream-basic-fields"
@@ -32,7 +33,11 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
     ? meta.isEditing ? "Updating…" : "Creating…"
     : meta.isEditing ? "Update stream" : "Create stream"
 
-  useModalCloseGuard(actions.requestClose)
+  useStreamFormCloseGuard("youtube", meta.isDirty, actions.requestClose)
+
+  function handleNotifyChange(destinations: NotifyDestination[]) {
+    actions.update("notifyDestinations", destinations)
+  }
 
   const feedback = <ProviderCreateRecovery error={state.saveError} resetError={state.creation.error} reviewHref={state.creation.reviewHref} canReset={state.creation.canReset} isReviewing={state.creation.isReviewing} onReset={actions.resetAfterReview} />
 
@@ -50,11 +55,7 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
           startTimeError={state.startTimeError}
           privacyStatus={state.privacyStatus}
           isForKids={state.isForKids}
-          onTitleChange={actions.updateTitle}
-          onDescriptionChange={actions.updateDescription}
-          onScheduledStartChange={actions.updateScheduledStartTime}
-          onPrivacyChange={actions.updatePrivacyStatus}
-          onIsForKidsChange={actions.updateIsForKids}
+          onUpdate={actions.update}
         />
 
         <StreamThumbnailField
@@ -65,22 +66,18 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
           errorMessage={state.thumbError}
           thumbnailUrlInput={state.thumbnailUrlInput}
           thumbnailMode={state.thumbnailMode}
-          onModeChange={actions.updateThumbnailMode}
+          onUpdate={actions.update}
           onFileSelect={actions.handleFileSelect}
           onFilesChange={actions.handleThumbnailFilesChange}
-          onUrlInputChange={actions.updateThumbnailUrlInput}
           onUrlConfirm={actions.handleThumbnailUrlConfirm}
           onClear={actions.clearThumbnail}
         />
 
-        {!meta.isEditing ? <NotifyDestinationField value={state.notifyDestinations} onChange={actions.updateNotifyDestinations} /> : null}
+        {!meta.isEditing ? <NotifyDestinationField value={state.notifyDestinations} onChange={handleNotifyChange} /> : null}
 
         {!meta.isEditing ? (
           <Checkbox checked={state.savePreset} onChange={actions.handleSavePresetChange}>
-            <div className="flex flex-col">
-              <Paragraph.sm>Remember these settings</Paragraph.sm>
-              <Paragraph.xs className="text-quaternary">Use these values as defaults for the next stream.</Paragraph.xs>
-            </div>
+            <Paragraph.sm>Remember these settings</Paragraph.sm>
           </Checkbox>
         ) : null}
 
@@ -91,12 +88,10 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
             tagInput={state.tagInput}
             playlistId={state.playlistId}
             options={state.options}
-            onCategoryChange={actions.updateCategoryId}
-            onTagInputChange={actions.updateTagInput}
+            onUpdate={actions.update}
             onTagKeyDown={actions.handleTagKeyDown}
             onTagBlur={actions.handleTagInputBlur}
             onRemoveTag={actions.handleRemoveTag}
-            onPlaylistChange={actions.updatePlaylistId}
           />
           <StreamAdvancedSection
             latencyPreference={state.latencyPreference}
@@ -104,11 +99,7 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
             enableEmbed={state.enableEmbed}
             enableAutoStart={state.enableAutoStart}
             enableAutoStop={state.enableAutoStop}
-            onLatencyChange={actions.updateLatencyPreference}
-            onDvrChange={actions.updateEnableDvr}
-            onEmbedChange={actions.updateEnableEmbed}
-            onAutoStartChange={actions.updateEnableAutoStart}
-            onAutoStopChange={actions.updateEnableAutoStop}
+            onUpdate={actions.update}
           />
         </Accordion>
         </Fieldset>

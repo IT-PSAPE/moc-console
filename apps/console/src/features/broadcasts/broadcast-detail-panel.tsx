@@ -81,14 +81,14 @@ export function BroadcastDetailPanel({ broadcast, canDelete, onDelete }: Broadca
         <div className="flex flex-col gap-3">
           <MetaRow icon={<Playlist />} label="Playlist"><Paragraph.sm>{meta.playlistLabel}</Paragraph.sm></MetaRow>
           <MetaRow icon={<Clock />} label="Last updated"><Paragraph.sm>{meta.updatedAt}</Paragraph.sm></MetaRow>
-          <MetaRow icon={<Link />} label="Public link">
-            {meta.publicUrl ? (
+          {meta.publicUrl ? (
+            <MetaRow icon={<Link />} label="Public link">
               <div className="flex min-w-0 flex-1 items-center gap-1.5">
                 <Paragraph.sm className="min-w-0 flex-1 truncate">{meta.publicUrl}</Paragraph.sm>
                 <Button.Icon aria-label="Copy public link" variant="ghost" size="sm" icon={state.copiedField === "link" ? <Check className="text-success" /> : <Copy />} onClick={handleCopy} />
               </div>
-            ) : <Paragraph.sm className="text-quaternary">Set VITE_BROADCAST_APP_URL to build player links.</Paragraph.sm>}
-          </MetaRow>
+            </MetaRow>
+          ) : null}
         </div>
 
         <Section>

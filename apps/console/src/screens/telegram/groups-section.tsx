@@ -2,6 +2,7 @@ import { Section } from "@moc/ui/components/display/section";
 import { EmptyState } from "@moc/ui/components/feedback/empty-state";
 import { ChatText as ChatLines } from '@moc/ui/icons';
 import { Decision } from "@moc/ui/components/display/decision";
+import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog";
 import type { TelegramGroup } from "@/data/fetch-telegram-groups";
 import { useTelegramContext } from "./telegram-context";
 import { TelegramGroupCard } from "./telegram-group-card";
@@ -15,7 +16,7 @@ export function TelegramGroupsSection() {
             <TelegramGroupCard
                 key={group.chatId}
                 group={group}
-                pendingChatId={state.pendingChatId}
+                isPending={state.pendingChatIds.includes(group.chatId)}
                 onOpenConnect={actions.openGroupConnect}
                 onToggleGroup={actions.toggleGroup}
             />
@@ -24,7 +25,7 @@ export function TelegramGroupsSection() {
 
     return (
         <Section>
-            <Section.Header title="Telegram groups" description="Choose which events reach each group or topic. Newly registered groups start paused." />
+            <Section.Header title="Telegram groups" />
 
             <Section.Body className="gap-4">
                 {state.groupsError ? (
@@ -35,7 +36,6 @@ export function TelegramGroupsSection() {
                             <EmptyState
                                 icon={<ChatLines />}
                                 title="No groups yet"
-                                description="Groups connected in Telegram appear here."
                             />
                         </Decision.Empty>
                         <Decision.Data>
@@ -44,6 +44,7 @@ export function TelegramGroupsSection() {
                     </Decision>
                 )}
             </Section.Body>
+            <ConfirmationDialog open={state.disableTarget !== null} title={`Disable notifications for ${state.disableTarget?.title ?? 'this group'}?`} description={state.disableTarget?.description ?? ''} confirmLabel="Disable" onConfirm={actions.confirmDisable} onOpenChange={actions.changeDisableOpen} />
         </Section>
     );
 }

@@ -6,6 +6,8 @@ import {
     type Announcements,
     type ScreenReaderInstructions,
 } from '@dnd-kit/core'
+import { Plus } from '@moc/ui/icons'
+import { Button } from '@moc/ui/components/controls/button'
 import { Accordion } from '@moc/ui/components/display/accordion'
 import type { Checklist, ChecklistItem } from '@moc/types/checklists'
 import { cn } from '@moc/utils/cn'
@@ -94,6 +96,9 @@ export function ChecklistContent({ checklist, onUpdate, addRequest = null, onAdd
                             onSubmit={actions.addTopItem}
                             onDismiss={actions.dismissAdd}
                         />
+                    )}
+                    {meta.isEmpty && meta.canAddInline && !state.currentAdd && (
+                        <Button variant="ghost" size="sm" icon={<Plus />} className="my-1 self-start" onClick={actions.requestAddTop}>Add item</Button>
                     )}
                 </DroppableZone>
 

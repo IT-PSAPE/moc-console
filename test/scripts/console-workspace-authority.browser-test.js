@@ -13,7 +13,7 @@ async (page) => {
     requestedBy: 'Production team', who: 'Source workspace requester', what: 'Source workspace description', when: '', where: '', why: '', how: '',
   };
   const emptyOperations = new Set([
-    'requests.listArchived', 'requests.listAssignedIds', 'equipment.list', 'bookings.list', 'checklists.list', 'venues.list',
+    'requests.listArchived', 'requests.listAssignedIds', 'requests.listAssignees', 'equipment.list', 'bookings.list', 'checklists.list', 'venues.list',
     'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages',
     'users.all', 'users.requestAssignees', 'users.withRoles', 'users.invitations', 'users.memberTypes', 'broadcasts.list', 'telegram.listGroups',
   ]);

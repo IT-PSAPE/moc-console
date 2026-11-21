@@ -37,7 +37,7 @@ export function BookingsScreen() {
           <Input aria-label="Search bookings" name="booking-search" autoComplete="off" icon={<Search />} placeholder="Search bookings…" value={filters.filters.search} onChange={handleSearch} />
           <Drawer mobileSide="bottom" defaultSnapPoint={1}>
             <Drawer.Trigger>
-              <CollectionToolbar.ActionButton icon={<FilterList />} variant="secondary" aria-label="Filter bookings">Filter</CollectionToolbar.ActionButton>
+              <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter bookings">Filter</CollectionToolbar.FilterButton>
             </Drawer.Trigger>
             <BookingFilterDrawer filters={filters} />
           </Drawer>
@@ -59,7 +59,7 @@ export function BookingsScreen() {
           {visibleBookings.length === 0 && <CollectionEmptyState
             icon={<TaskList />}
             title="No bookings yet"
-            description="Bookings appear here when equipment is checked out."
+            description="Bookings appear here when requesters submit them."
             filteredTitle="No bookings match your filters"
             isFiltered={meta.isFiltered}
             onReset={filters.hasResultFilters ? filters.reset : undefined}

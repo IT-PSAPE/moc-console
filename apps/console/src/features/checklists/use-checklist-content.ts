@@ -3,9 +3,11 @@ import { KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import type { Checklist, ChecklistItem, ChecklistSection } from "@moc/types/checklists";
 import { randomId } from "@moc/utils/random-id";
-import { findItem, removeItemFrom } from "./checklist-helpers";
+import { useUndoNotification } from "@/hooks/use-undo-notification";
+import { findItem, findItemPosition, removeItemFrom, restoreItemAt } from "./checklist-helpers";
 import { moveChecklistContent } from "./checklist-movement";
 import type { ChecklistAddRequest, ChecklistUpdate } from "./checklist-types";
+import { useChecklistPermissions } from "./use-checklist-permissions";
 
 export function useChecklistContent(checklist: Checklist, onUpdate: (update: ChecklistUpdate) => void, addRequest: ChecklistAddRequest, onAddRequestDismiss?: () => void) {
   const sensors = useSensors(
@@ -17,6 +19,8 @@ export function useChecklistContent(checklist: Checklist, onUpdate: (update: Che
   const [localAdd, setLocalAdd] = useState<ChecklistAddRequest>(null);
   const [expandedSections, setExpandedSections] = useState<string[]>(() => checklist.sections.map(section => section.id));
   const currentAdd = addRequest ?? localAdd;
+  const notifyUndo = useUndoNotification();
+  const { canCreate, canEdit } = useChecklistPermissions();
 
   const dismissAdd = useCallback(() => {
     setLocalAdd(null);
@@ -55,7 +59,13 @@ export function useChecklistContent(checklist: Checklist, onUpdate: (update: Che
     }));
   }
 
-  function deleteItem(itemId: string) { onUpdate(current => removeItemFrom(current, itemId)); }
+  function deleteItem(itemId: string) {
+    const item = findItem(checklist, itemId);
+    const position = findItemPosition(checklist, itemId);
+    onUpdate(current => removeItemFrom(current, itemId));
+    if (!item || !position) return;
+    notifyUndo("Item deleted", () => onUpdate(current => restoreItemAt(current, position.containerId, item, position.index)));
+  }
   function renameSection(sectionId: string, name: string) { onUpdate(current => ({ ...current, sections: current.sections.map(section => section.id === sectionId ? { ...section, name } : section) })); }
   function deleteSection(sectionId: string) {
     onUpdate(current => {
@@ -63,6 +73,7 @@ export function useChecklistContent(checklist: Checklist, onUpdate: (update: Che
       return section ? { ...current, items: [...current.items, ...section.items], sections: current.sections.filter(entry => entry.id !== sectionId) } : current;
     });
   }
+  function requestAddTop() { setLocalAdd({ type: "item", target: "top" }); }
   function requestAddInSection(sectionId: string) {
     setExpandedSections(current => current.includes(sectionId) ? current : [...current, sectionId]);
     setLocalAdd({ type: "item", target: sectionId });
@@ -89,7 +100,7 @@ export function useChecklistContent(checklist: Checklist, onUpdate: (update: Che
 
   return {
     state: { activeId, currentAdd, expandedSections, overId },
-    actions: { addSection, addSectionItem, addTopItem, cancelDrag, deleteItem, deleteSection, dismissAdd, dragOver, endDrag, renameItem, renameSection, requestAddInSection, setExpandedSections, startDrag, toggle },
-    meta: { activeItem, activeSection, hasSections: checklist.sections.length > 0, sensors, topActiveIndex },
+    actions: { addSection, addSectionItem, addTopItem, cancelDrag, deleteItem, deleteSection, dismissAdd, dragOver, endDrag, renameItem, renameSection, requestAddInSection, requestAddTop, setExpandedSections, startDrag, toggle },
+    meta: { activeItem, activeSection, canAddInline: canCreate && canEdit, hasSections: checklist.sections.length > 0, isEmpty: checklist.items.length === 0 && checklist.sections.length === 0, sensors, topActiveIndex },
   };
 }

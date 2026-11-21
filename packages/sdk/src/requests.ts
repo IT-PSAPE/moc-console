@@ -3,6 +3,7 @@ import type {
   RequestCategoryDefinition,
   Status,
 } from "@moc/types/requests"
+import type { RequestAssigneeSummary } from "@moc/types/requests/assignee"
 import type { MocTransport } from "./transport"
 
 export type RequestCategoryDraft = { name: string; description: string | null }
@@ -15,6 +16,8 @@ type RequestsClient = {
   getById(id: string, workspaceId?: string): Promise<Request | undefined>
   listArchived(workspaceId?: string): Promise<Request[]>
   listAssignedIds(workspaceId: string): Promise<string[]>
+  /** Assignees of every request in the workspace, keyed by request id. */
+  listAssignees(workspaceId: string): Promise<Record<string, RequestAssigneeSummary[]>>
   save(request: Request, workspaceId: string): Promise<Request>
   setStatus(id: string, status: Status, expectedUpdatedAt: string, workspaceId: string): Promise<Request>
   delete(id: string, expectedUpdatedAt: string, workspaceId: string): Promise<void>
@@ -42,6 +45,7 @@ export function createRequestsClient(transport: MocTransport): RequestsClient {
     getById: (id, workspaceId) => call<Request | undefined>("getById", { id, workspaceId }, workspaceId),
     listArchived: (workspaceId) => call<Request[]>("listArchived", { workspaceId }, workspaceId),
     listAssignedIds: (workspaceId) => call<string[]>("listAssignedIds", {}, workspaceId),
+    listAssignees: (workspaceId) => call<Record<string, RequestAssigneeSummary[]>>("listAssignees", {}, workspaceId),
     save: (request, workspaceId) => call<Request>("save", { request }, workspaceId),
     setStatus: (id, status, expectedUpdatedAt, workspaceId) => call<Request>("setStatus", { id, status, expectedUpdatedAt }, workspaceId),
     delete: (id, expectedUpdatedAt, workspaceId) => callVoid("delete", { id, expectedUpdatedAt }, workspaceId),

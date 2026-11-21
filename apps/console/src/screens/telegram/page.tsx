@@ -40,7 +40,7 @@ function TelegramPageContent() {
           <TelegramGroupsSection />
           <NotificationDestinationReviews />
           <Section>
-            <Section.Header title="Individual members" description="Choose which events are sent to each linked member in Telegram." />
+            <Section.Header title="Individual members" />
             <Section.Body>
               {state.membersError ? (
                 <ResourceLoadError title="Members couldn't be loaded" error={state.membersError} onRetry={actions.loadMembers} />

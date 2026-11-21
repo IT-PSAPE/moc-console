@@ -5,11 +5,13 @@ import type { NotificationSettings } from '@/data/notification-settings'
 import { useWorkspaceResource } from '@/hooks/use-workspace-resource'
 import { useSettingsResourceLoading } from './settings-loading-context'
 import { useSettingsAutosave } from './use-settings-autosave'
+import { useSaveStatus } from '@/hooks/use-save-status'
 
 type ArchiveFields = { requestDaysInput: string; bookingDaysInput: string }
-function isPositiveInteger(value: string): boolean {
+const INVALID_DAYS_MESSAGE = 'Enter a whole number of days, 1 or more.'
+function validateDays(_key: keyof ArchiveFields, value: string): string | null {
   const days = Number(value)
-  return Number.isInteger(days) && days > 0
+  return value.trim() !== '' && Number.isInteger(days) && days > 0 ? null : INVALID_DAYS_MESSAGE
 }
 
 export function useArchiveAutomations() {
@@ -38,13 +40,14 @@ export function useArchiveAutomations() {
       ...(patch.bookingDaysInput !== undefined ? { autoArchiveReturnedBookingsDays: Number(patch.bookingDaysInput) } : {}),
     } : current)
   }, [updateResource])
-  const { state: autosave, actions } = useSettingsAutosave<ArchiveFields>({ scope: currentWorkspaceId ?? '', saved: { requestDaysInput: String(savedRequestDays), bookingDaysInput: String(savedBookingDays) }, persist, onSaved, invalidate: resource.invalidate, isValid: isPositiveInteger })
+  const { state: autosave, actions } = useSettingsAutosave<ArchiveFields>({ scope: currentWorkspaceId ?? '', saved: { requestDaysInput: String(savedRequestDays), bookingDaysInput: String(savedBookingDays) }, persist, onSaved, invalidate: resource.invalidate, validate: validateDays })
   const { requestDaysInput, bookingDaysInput } = autosave.values
+  const saveStatus = useSaveStatus(autosave.isSaving, autosave.saveError !== null)
 
   function changeRequestDays(event: ChangeEvent<HTMLInputElement>): void { actions.setField('requestDaysInput', event.target.value) }
   function changeBookingDays(event: ChangeEvent<HTMLInputElement>): void { actions.setField('bookingDaysInput', event.target.value) }
   function saveRequestDays(): Promise<void> { return actions.saveField('requestDaysInput') }
   function saveBookingDays(): Promise<void> { return actions.saveField('bookingDaysInput') }
   const retryLoad = useCallback(() => loadResource(true), [loadResource])
-  return { state: { requestDaysInput, bookingDaysInput, saveError: autosave.saveError, isSaving: autosave.isSaving, isLoading: resource.isLoading, loadError: resource.error }, actions: { changeRequestDays, changeBookingDays, saveRequestDays, saveBookingDays, retrySave: actions.retrySave, retryLoad } }
+  return { state: { requestDaysInput, bookingDaysInput, requestDaysError: autosave.fieldErrors.requestDaysInput ?? null, bookingDaysError: autosave.fieldErrors.bookingDaysInput ?? null, saveStatus, isLoading: resource.isLoading, loadError: resource.error }, actions: { changeRequestDays, changeBookingDays, saveRequestDays, saveBookingDays, retrySave: actions.retrySave, retryLoad } }
 }

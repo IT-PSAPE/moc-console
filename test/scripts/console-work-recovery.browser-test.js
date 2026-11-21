@@ -28,6 +28,7 @@ async (page) => {
     'venues.list': [{ id: venue.venueId, name: 'Hall', active: true }],
     'venues.listEvents': [{ id: venue.eventId, name: 'Choir', active: true }],
     'requests.listAssignedIds': [],
+    'requests.listAssignees': {},
     'streams.list': [],
     'streams.listZoomMeetings': [],
     'streams.getYouTubeConnection': null,
@@ -296,8 +297,11 @@ async (page) => {
       await verifyRevealed(todayDate);
       await verifyPinnedGutters();
       await calendar.evaluate(element => { element.scrollLeft = 0; });
-      await page.getByRole('textbox', { name: 'Search work', exact: true }).fill('choir');
-      if (await calendar.evaluate(element => element.scrollLeft) !== 0) throw new Error('Filtering moved the manually scrolled calendar');
+      const workSearchInput = page.getByRole('textbox', { name: 'Search work', exact: true });
+      await workSearchInput.fill('choir');
+      await page.getByRole('region', { name: 'Agenda', exact: true }).waitFor();
+      await workSearchInput.fill('');
+      await calendar.waitFor();
       await today.focus();
       await today.press('Enter');
       await verifyRevealed(todayDate);
@@ -319,7 +323,7 @@ async (page) => {
       if (await day.evaluate(element => element.scrollLeft || element.scrollWidth - element.clientWidth > 1)) throw new Error('Day view began scrolling horizontally');
       await today.click();
       await page.waitForURL(url => url.searchParams.get('date') === todayDate.replace('-10-', '-11-'));
-      results.push({ timezoneId, width, colorScheme, result: 'Initial, Today and date navigation reveal the selected day clear of the pinned hour gutter. Dates and hour labels stay visible while scrolling. Search preserves manual scrolling. Day view remains within its viewport.' });
+      results.push({ timezoneId, width, colorScheme, result: 'Initial, Today and date navigation reveal the selected day clear of the pinned hour gutter. Dates and hour labels stay visible while scrolling. Searching lists matches in agenda form and clearing it returns to the calendar. Day view remains within its viewport.' });
     }
   } finally {
     unblockRequests();

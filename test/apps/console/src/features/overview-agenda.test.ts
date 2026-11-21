@@ -16,7 +16,7 @@ function request(id: string, dueDate: string, status: Request['status'] = 'not_s
   return { id, title: id, dueDate, status, category: 'crew' } as Request
 }
 function booking(id: string, checkedOutDate: string, expectedReturnAt: string, status: Booking['status'] = 'booked'): Booking {
-  return { id, title: id, checkedOutDate, expectedReturnAt, status, returnedDate: null } as Booking
+  return { id, title: id, checkedOutDate, expectedReturnAt, status, returnedDate: null, items: [] } as Booking
 }
 function venue(id: string, startsAt: string, endsAt: string, status: VenueBooking['status'] = 'approved'): VenueBooking {
   return { id, title: id, status, occurrences: [{ index: 0, startsAt, endsAt }] } as VenueBooking
@@ -56,15 +56,45 @@ describe('Overview upcoming agenda', () => {
       },
       streams: [stream('complete', '2026-10-30T12:00:00Z', { streamStatus: 'complete' }), stream('live', '2026-10-28T12:00:00Z', { streamStatus: 'live' })],
     })
-    expect(groups.map((group) => group.label)).toEqual(['Today'])
-    expect(groups[0].items.map((item) => item.title)).toEqual(['live', 'ongoing'])
-    expect(groups[0].items[0].timeLabel).toBe('Live now')
+    expect(groups.map((group) => group.label)).toEqual(['Needs attention', 'Today'])
+    expect(groups[0].items.map((item) => item.title)).toEqual(['overdue'])
+    expect(groups[1].items.map((item) => item.title)).toEqual(['live', 'ongoing'])
+    expect(groups[1].items[0].timeLabel).toBe('Live now')
   })
 
   test('retains date-only today items until midnight in the display timezone', () => {
     const work = { requests: [request('all-day', '2026-10-29')], bookings: [], venueBookings: [] }
     expect(agenda({ work, now: new Date('2026-10-29T20:59:00Z'), timezone: 'Africa/Nairobi' })[0].items[0].timeLabel).toBe('All day')
-    expect(agenda({ work, now: new Date('2026-10-29T21:00:00Z'), timezone: 'Africa/Nairobi' })).toEqual([])
+    const overdue = agenda({ work, now: new Date('2026-10-29T21:00:00Z'), timezone: 'Africa/Nairobi' })
+    expect(overdue.map((group) => group.key)).toEqual(['attention'])
+    expect(overdue[0].items[0].attention).toBe('Overdue · due Thu 29 Oct')
+  })
+
+  test('puts overdue requests, unreturned equipment, uncollected pickups and soon-pending venues in Needs attention first', () => {
+    const groups = agenda({
+      work: {
+        requests: [request('late-request', '2026-10-27'), request('today-request', '2026-10-29'), request('done-late', '2026-10-27', 'completed')],
+        bookings: [booking('unreturned', '2026-10-28T09:00:00Z', '2026-10-29T07:00:00Z', 'checked_out'), booking('uncollected', '2026-10-29T08:00:00Z', '2026-10-30T08:00:00Z', 'booked'), booking('upcoming', '2026-10-29T15:00:00Z', '2026-10-30T08:00:00Z', 'booked')],
+        venueBookings: [venue('pending-soon', '2026-11-02T09:00:00Z', '2026-11-02T10:00:00Z', 'auto'), venue('pending-later', '2026-11-12T09:00:00Z', '2026-11-12T10:00:00Z', 'auto'), venue('approved-soon', '2026-11-02T09:00:00Z', '2026-11-02T10:00:00Z', 'approved')],
+      },
+    })
+    expect(groups[0]).toMatchObject({ key: 'attention', label: 'Needs attention', tone: 'error' })
+    expect(groups[0].items.map((item) => [item.title, item.attention])).toEqual([
+      ['late-request', 'Overdue · due Tue 27 Oct'],
+      ['unreturned', 'Not returned · due 07:00'],
+      ['uncollected', 'Not collected · due 08:00'],
+      ['pending-soon', 'Needs approval · starts Mon 2 Nov, 09:00'],
+    ])
+    expect(groups[0].items.every((item) => item.href.length > 0)).toBe(true)
+    const rest = groups.slice(1).flatMap((group) => group.items.map((item) => item.title))
+    expect(rest).toEqual(expect.arrayContaining(['today-request', 'upcoming', 'approved-soon', 'pending-later']))
+    expect(rest).not.toContain('late-request')
+    expect(rest).not.toContain('pending-soon')
+  })
+
+  test('hides overdue work of kinds the member filtered out', () => {
+    const work = { requests: [request('late-request', '2026-10-27')], bookings: [booking('unreturned', '2026-10-28T09:00:00Z', '2026-10-29T07:00:00Z', 'checked_out')], venueBookings: [] }
+    expect(agenda({ work, kinds: ['equipment'] })[0].items.map((item) => item.title)).toEqual(['unreturned'])
   })
 
   test('applies an explicit empty filter and groups Zoom with the stream filter', () => {

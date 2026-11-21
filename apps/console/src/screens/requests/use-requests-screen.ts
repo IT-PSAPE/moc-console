@@ -42,7 +42,7 @@ export function useRequestsScreen() {
   }, [activeView, closeDetail])
 
   useEffect(() => {
-    if (previousSelectedId.current && !detail.state.selectedId && workViewType === "assigned") {
+    if (previousSelectedId.current && !detail.state.selectedId && (workViewType === "assigned" || workViewType === "unassigned")) {
       void refreshAssigned()
     }
     previousSelectedId.current = detail.state.selectedId
@@ -53,7 +53,7 @@ export function useRequestsScreen() {
   }
 
   async function retryCollection() {
-    if (workViewType === "assigned" && workView.meta.error) {
+    if ((workViewType === "assigned" || workViewType === "unassigned") && workView.meta.error) {
       await refreshAssigned()
       return
     }
@@ -69,12 +69,14 @@ export function useRequestsScreen() {
       filters,
       workView: workViewType,
       workViewRequests: workView.state.visibleRequests,
-      isFiltered: canResetResultFilters || allRequests.length > 0,
+      isFiltered: canResetResultFilters,
+      emptyTitle: allRequests.length > 0 ? "No open requests" : "No requests found",
+      assigneeIndex: workView.state.assigneeIndex,
       canResetResultFilters,
       activeView,
       isLandscape,
-      collectionError: workViewType === "assigned" ? workView.meta.error ?? activeError ?? (loadsArchived ? archivedError : null) : activeError ?? (loadsArchived ? archivedError : null),
-      collectionErrorTitle: workViewType === "assigned" && workView.meta.error ? "Couldn't load your assigned requests" : "Couldn't load requests",
+      collectionError: workView.meta.error ?? activeError ?? (loadsArchived ? archivedError : null),
+      collectionErrorTitle: workView.meta.error ? (workViewType === "assigned" ? "Couldn't load your assigned requests" : "Couldn't load request assignments") : "Couldn't load requests",
       categoriesError,
       isLoading: isLoadingActive || isLoadingCategories || (loadsArchived && isLoadingArchived) || workView.meta.isLoading,
       isLoadingArchived: loadsArchived && isInitialLoadingArchived,

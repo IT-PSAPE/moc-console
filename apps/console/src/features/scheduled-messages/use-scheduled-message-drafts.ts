@@ -1,8 +1,8 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@/lib/auth-context'
-import { clearScheduledMessageAttempt, readScheduledMessageAttempt, saveScheduledMessageAttempt } from './scheduled-message-draft-storage'
+import { clearScheduledMessageAttempt, persistScheduledMessageDraft, readScheduledMessageAttempt, saveScheduledMessageAttempt } from './scheduled-message-draft-storage'
 import { DEFAULT_TIMEZONE } from '@moc/notifications'
-import { createScheduledMessageDraft, initializeScheduledMessageDraft, resetScheduledMessageDraft, selectScheduledMessageDraft, updateScheduledMessageDraft, type ScheduledMessageDraft, type ScheduledMessageDraftCache } from './scheduled-message-drafts'
+import { createScheduledMessageDraft, initializeScheduledMessageDraft, resetScheduledMessageDraft, scheduledMessageDraftHasContent, selectScheduledMessageDraft, updateScheduledMessageDraft, type ScheduledMessageDraft, type ScheduledMessageDraftCache } from './scheduled-message-drafts'
 
 export function useScheduledMessageDrafts(workspaceId: string | null) {
     const { user } = useAuth()
@@ -10,6 +10,14 @@ export function useScheduledMessageDrafts(workspaceId: string | null) {
     const [cache, setCache] = useState<ScheduledMessageDraftCache>(() => new Map())
     const [fallbackDraft] = useState(() => createScheduledMessageDraft(DEFAULT_TIMEZONE))
     const draft = selectScheduledMessageDraft(cache, owner, fallbackDraft)
+    const isInitialized = Boolean(owner && cache.has(owner))
+    const hasContent = scheduledMessageDraftHasContent(draft)
+
+    useEffect(() => {
+        if (!owner || !isInitialized) return
+        if (hasContent) persistScheduledMessageDraft(owner, draft)
+        else clearScheduledMessageAttempt(owner)
+    }, [draft, hasContent, isInitialized, owner])
 
     const initialize = useCallback((timezone: string): void => {
         if (!owner) return
@@ -31,6 +39,11 @@ export function useScheduledMessageDrafts(workspaceId: string | null) {
         setCache(current => resetScheduledMessageDraft(current, owner, fallbackDraft, timezone))
     }, [fallbackDraft, owner])
 
+    const replace = useCallback((next: ScheduledMessageDraft): void => {
+        if (!owner) return
+        setCache(current => new Map(current).set(owner, next))
+    }, [owner])
+
     function persist(): void {
         if (!owner) throw new Error('Select a workspace before sending')
         saveScheduledMessageAttempt(owner, draft)
@@ -38,7 +51,8 @@ export function useScheduledMessageDrafts(workspaceId: string | null) {
 
     return {
         draft,
-        isInitialized: Boolean(owner && cache.has(owner)),
-        actions: { initialize, update: updateDraft, reset: resetDraft, persist },
+        hasContent,
+        isInitialized,
+        actions: { initialize, update: updateDraft, replace, reset: resetDraft, persist },
     }
 }

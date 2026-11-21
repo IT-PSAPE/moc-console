@@ -7,6 +7,7 @@ import { FormField } from "@moc/ui/components/form/form-field"
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
 import type { StreamPrivacy } from "@moc/types/streams/stream"
 import { streamPrivacyLabel } from "@moc/types/streams/stream-constants"
+import type { UpdateStreamField } from "./use-stream-form"
 
 type StreamBasicFieldsProps = {
   title: string
@@ -16,36 +17,32 @@ type StreamBasicFieldsProps = {
   startTimeError?: string
   privacyStatus: StreamPrivacy
   isForKids: boolean
-  onTitleChange: (value: string) => void
-  onDescriptionChange: (value: string) => void
-  onScheduledStartChange: (value: string) => void
-  onPrivacyChange: (value: StreamPrivacy) => void
-  onIsForKidsChange: (value: boolean) => void
+  onUpdate: UpdateStreamField
 }
 
-export function StreamBasicFields({ title, titleError, description, scheduledStartTime, startTimeError, privacyStatus, isForKids, onTitleChange, onDescriptionChange, onScheduledStartChange, onPrivacyChange, onIsForKidsChange }: StreamBasicFieldsProps) {
+export function StreamBasicFields({ title, titleError, description, scheduledStartTime, startTimeError, privacyStatus, isForKids, onUpdate }: StreamBasicFieldsProps) {
   const fieldId = useId()
   const titleId = `${fieldId}-title`
   const descriptionId = `${fieldId}-description`
 
   function handleTitleChange(event: ChangeEvent<HTMLInputElement>) {
-    onTitleChange(event.target.value)
+    onUpdate('title', event.target.value)
   }
 
   function handleDescriptionChange(event: ChangeEvent<HTMLTextAreaElement>) {
-    onDescriptionChange(event.target.value)
+    onUpdate('description', event.target.value)
   }
 
   function handleScheduledStartChange(value: string) {
-    onScheduledStartChange(value)
+    onUpdate('scheduledStartTime', value)
   }
 
   function handlePrivacyChange(value: string) {
-    onPrivacyChange(value as StreamPrivacy)
+    onUpdate('privacyStatus', value as StreamPrivacy)
   }
 
   function handleIsForKidsChange(value: string) {
-    onIsForKidsChange(value === "yes")
+    onUpdate('isForKids', value === "yes")
   }
 
   return (

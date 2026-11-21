@@ -59,7 +59,7 @@ export function MeetingDetailScreen() {
   if (!meeting) {
     return (
       <Page><Page.Content width="standard">
-        <EmptyState headingLevel="h1" icon={<VideoCamera />} title="Meeting not found" description="The meeting you're looking for doesn't exist." />
+        <EmptyState headingLevel="h1" icon={<VideoCamera />} title="Meeting not found" />
       </Page.Content></Page>
     )
   }

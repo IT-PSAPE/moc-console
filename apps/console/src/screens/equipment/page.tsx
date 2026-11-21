@@ -45,7 +45,7 @@ export function EquipmentScreen() {
           />
           <Drawer mobileSide="bottom" defaultSnapPoint={1}>
             <Drawer.Trigger>
-              <CollectionToolbar.ActionButton icon={<FilterList />} variant="secondary" aria-label="Filter equipment">Filter</CollectionToolbar.ActionButton>
+              <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter equipment">Filter</CollectionToolbar.FilterButton>
             </Drawer.Trigger>
             <EquipmentFilterDrawer filters={filters} />
           </Drawer>

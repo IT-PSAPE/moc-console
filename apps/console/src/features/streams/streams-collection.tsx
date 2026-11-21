@@ -132,7 +132,6 @@ export function StreamsCollection() {
                 <EmptyState
                   icon={<Antenna />}
                   title={filtered ? "No streams match your filters" : "No streams scheduled"}
-                  description={filtered ? "Try a different search term or clear the provider filters." : "Create a YouTube stream or Zoom meeting to get started."}
                 />
               )
             ) : (

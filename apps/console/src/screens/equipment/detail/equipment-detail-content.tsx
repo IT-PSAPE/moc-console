@@ -3,6 +3,7 @@ import { useDetailReturn } from "@/hooks/use-detail-return"
 import { useCallback, useRef } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
+import { EquipmentBookingsSection } from "@/features/equipment/equipment-bookings-section"
 import { EquipmentPropertiesSection } from "@/features/equipment/equipment-properties-section"
 import { EquipmentQrSection } from "@/features/equipment/equipment-qr-section"
 import { EquipmentThumbnail } from "@/features/equipment/equipment-thumbnail"
@@ -59,6 +60,8 @@ export function EquipmentDetailContent({ equipment }: { equipment: Equipment }) 
         {editor.state.saveError && <Alert {...editor.state.saveError} variant="error" className="mx-page-gutter" />}
 
         <DetailPage.Section><EquipmentPropertiesSection draft={draft} onUpdateField={store.actions.updateField} disabled={!editor.meta.canEdit} /></DetailPage.Section>
+        <DetailPage.Divider />
+        <DetailPage.Section><EquipmentBookingsSection equipmentId={equipment.id} /></DetailPage.Section>
         <DetailPage.Divider />
         <DetailPage.Section><EquipmentQrSection equipment={draft} /></DetailPage.Section>
         <DetailPage.Divider />

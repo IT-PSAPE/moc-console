@@ -76,6 +76,33 @@ describe("request platform operations", () => {
     expect(operations.listAssignedIds.permission).toBe("can_read")
   })
 
+  test("lists every assignee of the verified workspace's requests in one query, keyed by request", async () => {
+    let sql = ""
+    let values: readonly unknown[] = []
+    const context = makeContext(async (text, params) => {
+      sql = text
+      values = params ?? []
+      return { rows: [
+        { request_id: "request-1", id: "user-1", name: "Thandi", surname: "Mokoena", avatar_url: null },
+        { request_id: "request-1", id: "user-2", name: "Zola", surname: "Dlamini", avatar_url: "https://example.test/zola.png" },
+        { request_id: "request-2", id: "user-2", name: "Zola", surname: "Dlamini", avatar_url: "https://example.test/zola.png" },
+      ] }
+    })
+
+    const assignees = await operations.listAssignees.run(context, { workspaceId: "forged-workspace" })
+
+    expect(sql).toContain("requests.workspace_id = $1")
+    expect(values).toEqual(["verified-workspace"])
+    expect(assignees).toEqual({
+      "request-1": [
+        { id: "user-1", name: "Thandi", surname: "Mokoena", avatarUrl: null },
+        { id: "user-2", name: "Zola", surname: "Dlamini", avatarUrl: "https://example.test/zola.png" },
+      ],
+      "request-2": [{ id: "user-2", name: "Zola", surname: "Dlamini", avatarUrl: "https://example.test/zola.png" }],
+    })
+    expect(operations.listAssignees.permission).toBe("can_read")
+  })
+
   test("normalizes PostgreSQL timestamp values to ISO strings", async () => {
     const createdAt = new Date("2026-10-04T10:15:30.000Z")
     const updatedAt = new Date("2026-10-04T10:20:30.000Z")

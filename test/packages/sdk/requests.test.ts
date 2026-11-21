@@ -24,6 +24,20 @@ describe("requests SDK", () => {
     ])
   })
 
+  test("reads every request's assignees in one workspace-scoped call", async () => {
+    const calls: Array<{ operation: string; input: unknown; workspaceId?: string }> = []
+    const assignees = { "request-1": [{ id: "user-1", name: "Thandi", surname: "Mokoena", avatarUrl: null }] }
+    const transport = {
+      call: async <T>(_capability: string, operation: string, input?: unknown, workspaceId?: string) => {
+        calls.push({ operation, input, workspaceId })
+        return assignees as T
+      },
+    } as MocTransport
+
+    await expect(createRequestsClient(transport).listAssignees("workspace-1")).resolves.toEqual(assignees)
+    expect(calls).toEqual([{ operation: "listAssignees", input: {}, workspaceId: "workspace-1" }])
+  })
+
   test("sends only the new name when renaming a request type", async () => {
     const transport = {
       call: async (_capability: string, operation: string, input?: unknown, workspaceId?: string) => {

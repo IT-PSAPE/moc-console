@@ -42,9 +42,13 @@ export function followUpMinutes(amount: string, unit: 'hours' | 'days'): number 
     return minutes
 }
 
+export function messageBodyHasText(body: string): boolean {
+    return body.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;|\u00a0/gi, ' ').trim().length > 0
+}
+
 export function createScheduledMessagePayload(draft: NewMessageDraft, timezone: string, members?: ScheduledMember[]): ScheduledMessageCreatePayload {
     validateScheduledBody(draft.messageType, draft.body)
-    if (!draft.body.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;|\u00a0/gi, ' ').trim()) throw new Error('Add message content')
+    if (!messageBodyHasText(draft.body)) throw new Error('Add message content')
     const attendance = draft.messageType === 'attendance'
     const attendanceGroups = validateScheduledAttendanceGroups(draft.messageType, attendance ? draft.attendanceGroups : [])
     const attendeeIds = attendance ? [...draft.attendeeIds] : []

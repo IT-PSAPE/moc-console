@@ -22,7 +22,7 @@ const { useStreamForm } = await import('../../../../../../apps/console/src/featu
 function form(): HookRuntime<boolean, ReturnType<typeof useStreamForm>> {
   const runtime = new HookRuntime((open: boolean) => useStreamForm({ open, onOpenChange: vi.fn(), onSubmit: vi.fn() }))
   runtime.render(true)
-  runtime.rerender().actions.updateThumbnailUrlInput('https://images.example.test/thumbnail.png')
+  runtime.rerender().actions.update('thumbnailUrlInput', 'https://images.example.test/thumbnail.png')
   runtime.rerender().actions.handleThumbnailUrlConfirm()
   runtime.rerender()
   return runtime
@@ -77,13 +77,13 @@ test('a late submit result cannot reset or close a reopened stream form', async 
   const onSubmit = vi.fn(async (params: { signal?: AbortSignal }) => { signal = params.signal; await pending })
   const runtime = new HookRuntime((open: boolean) => useStreamForm({ open, onOpenChange, onSubmit }))
   runtime.render(true)
-  runtime.rerender().actions.updateTitle('First stream')
+  runtime.rerender().actions.update('title', 'First stream')
   const submitting = runtime.rerender().actions.handleSubmit()
   expect(signal).toHaveProperty('aborted', false)
   runtime.render(false)
   runtime.render(true)
   expect(signal).toHaveProperty('aborted', true)
-  runtime.rerender().actions.updateTitle('New stream draft')
+  runtime.rerender().actions.update('title', 'New stream draft')
   resolve()
   await submitting
   expect(runtime.rerender().state.title).toBe('New stream draft')
@@ -95,7 +95,7 @@ test('a late submit result cannot reset or close a reopened stream form', async 
 test('an insecure thumbnail link shows actionable validation without starting a download', () => {
   const runtime = new HookRuntime((open: boolean) => useStreamForm({ open, onOpenChange: vi.fn(), onSubmit: vi.fn() }))
   runtime.render(true)
-  runtime.rerender().actions.updateThumbnailUrlInput('http://images.example.test/thumbnail.png')
+  runtime.rerender().actions.update('thumbnailUrlInput', 'http://images.example.test/thumbnail.png')
   runtime.rerender().actions.handleThumbnailUrlConfirm()
   expect(runtime.rerender().state).toMatchObject({ thumbSelection: null, thumbStatus: 'error', thumbError: 'Use an HTTPS image link, or upload the image file directly.' })
   expect(fetchImageBlob).not.toHaveBeenCalled()
@@ -136,7 +136,7 @@ test('an edit submits its opening snapshot across refresh and preserves the exac
   const onSubmit = vi.fn()
   const runtime = new HookRuntime((stream: Stream) => useStreamForm({ stream, open: true, onOpenChange: vi.fn(), onSubmit }))
   runtime.render(original)
-  runtime.rerender().actions.updateTitle('Local title edit')
+  runtime.rerender().actions.update('title', 'Local title edit')
   runtime.render({ ...original, privacyStatus: 'private', updatedAt: '2026-01-02T00:00:00Z' })
   expect(runtime.rerender().state.title).toBe('Local title edit')
   await runtime.rerender().actions.handleSubmit()

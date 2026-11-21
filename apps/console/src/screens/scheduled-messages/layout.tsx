@@ -26,6 +26,7 @@ export function ScheduledMessagesLayout() {
             </SplitPanel>
             <ScheduledMessages.Editor />
             <ScheduledMessages.Activity />
+            <ScheduledMessages.DraftGuard />
         </ScheduledMessages.Root>
     )
 }

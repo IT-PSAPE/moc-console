@@ -8,6 +8,7 @@ import { Button } from '@moc/ui/components/controls/button'
 import { Label, Paragraph } from '@moc/ui/components/display/text'
 import { Page } from '@moc/ui/components/layout/page'
 import { RetryNotification } from '@moc/ui/components/feedback/retry-notification'
+import { ConfirmationDialog } from '@moc/ui/components/overlays/confirmation-dialog'
 import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 import { useMembersScreen } from './use-members-screen'
 import { UsersList } from './users-list'
@@ -30,7 +31,7 @@ export function MembersContent() {
         <Page.Content width="standard" className="flex min-w-0 flex-col gap-8">
               {meta.isInitialLoading ? <Page.ContentLoading /> : <>
               <Section>
-                <Section.Header title="Directory" description={`${meta.totalUsers} people have access to this workspace.`} />
+                <Section.Header title="Directory" />
                 <Section.Body>
                   {state.loadError && (meta.totalUsers > 0 ? <RetryNotification title="Couldn't load members" description={state.loadError.message} onRetry={actions.retryLoad} isRetrying={meta.isLoading} /> : <ResourceLoadError title="Couldn't load members" error={state.loadError} onRetry={actions.retryLoad} />)}
                   {meta.totalUsers > 0 || !state.loadError ? meta.isLoading && meta.totalUsers === 0
@@ -39,7 +40,7 @@ export function MembersContent() {
                 </Section.Body>
               </Section>
               {meta.canManage && <Section>
-                <Section.Header title="Invitations" description="Invite people by email. Invitations expire after seven days." />
+                <Section.Header title="Invitations" />
                 <Section.Body className="gap-4">
                   <form onSubmit={actions.submitInvitation} className="flex flex-col gap-2">
                     <Label.sm>Email address</Label.sm>
@@ -57,6 +58,8 @@ export function MembersContent() {
               </>}
         </Page.Content>
       </Page>
+      <ConfirmationDialog open={state.revokeTarget !== null} title="Revoke invitation?" description={`${state.revokeTarget?.email ?? 'This person'} will no longer be able to join with this invitation.`} confirmLabel="Revoke" onConfirm={actions.confirmRevoke} onOpenChange={actions.changeRevokeOpen} />
+      <ConfirmationDialog open={state.pendingRoleChange !== null} title="Change your own role?" description={`You will become ${state.pendingRoleChange?.roleName ?? 'a different role'} and lose some of your current permissions.`} confirmLabel="Change role" onConfirm={actions.confirmRoleChange} onOpenChange={actions.changeRoleConfirmOpen} />
     </>
   )
 

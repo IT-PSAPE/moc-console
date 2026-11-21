@@ -2,11 +2,22 @@ import type { Request } from "@moc/types/requests";
 import { getBrowserTimeZone } from "@moc/utils/browser-date-time";
 import { parseDateTimeInputToUtcIso } from "@moc/utils/zoned-date-time";
 
-export type RequestWorkView = "all" | "assigned" | "due-soon" | "attention";
+export type RequestWorkView = "all" | "assigned" | "unassigned" | "due-soon" | "attention";
+
+export const requestWorkViewOptions: { value: RequestWorkView; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "assigned", label: "Mine" },
+  { value: "unassigned", label: "Unassigned" },
+  { value: "due-soon", label: "Due soon" },
+  { value: "attention", label: "Overdue" },
+];
+
+/** Request ids by assignment: the signed-in member's, and anyone's. */
+export type RequestAssignment = { mine: ReadonlySet<string>; anyone: ReadonlySet<string> };
 
 export function getRequestWorkViewLoadingState(view: RequestWorkView, isLoading: boolean, isInitialLoading: boolean) {
   return {
-    isLoading: view === "assigned" && isLoading,
+    isLoading: (view === "assigned" || view === "unassigned") && isLoading,
     // Assignment data is part of the Requests page's initial readiness, even
     // when another view is selected. Once loaded, switching views is instant.
     isInitialLoading,
@@ -43,7 +54,7 @@ function isOpenRequest(request: Request): boolean {
   return request.status !== "completed" && request.status !== "archived";
 }
 
-export function filterRequestsForWorkView(requests: Request[], view: RequestWorkView, assignedIds: ReadonlySet<string>, now = new Date(), timezone = getBrowserTimeZone()): Request[] {
+export function filterRequestsForWorkView(requests: Request[], view: RequestWorkView, assignment: RequestAssignment, now = new Date(), timezone = getBrowserTimeZone()): Request[] {
   if (view === "all") return requests;
 
   const today = calendarDay(now, timezone);
@@ -52,7 +63,8 @@ export function filterRequestsForWorkView(requests: Request[], view: RequestWork
 
   return requests.filter((request) => {
     if (!isOpenRequest(request)) return false;
-    if (view === "assigned") return assignedIds.has(request.id);
+    if (view === "assigned") return assignment.mine.has(request.id);
+    if (view === "unassigned") return !assignment.anyone.has(request.id);
 
     const dueDay = calendarDay(request.dueDate, timezone);
     if (dueDay === null) return false;

@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { updateWorkspace } from "@/data/mutate-workspace"
 import { useWorkspace } from "@/lib/workspace-context"
-import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
 import { useTaskLifetime } from "@/hooks/use-task-lifetime"
+import { useSaveStatus } from "@/hooks/use-save-status"
 
 type NameDraft = { workspaceId: string; value: string }
 type SavedName = NameDraft & { previousName: string }
 
 export function useWorkspaceSettings() {
   const { workspaces, currentWorkspaceId, refresh, role } = useWorkspace()
-  const { toast } = useFeedback()
   const workspace = useMemo(() => workspaces.find(item => item.id === currentWorkspaceId) ?? null, [currentWorkspaceId, workspaces])
   const [draft, setDraft] = useState<NameDraft | null>(null)
   const draftRef = useRef<NameDraft | null>(null)
   const [confirmedName, setConfirmedName] = useState<SavedName | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<Error | null>(null)
+  const [validationError, setValidationError] = useState<string | null>(null)
   const saveRef = useRef<AbortController | null>(null)
   const tasks = useTaskLifetime(currentWorkspaceId ?? '')
   const savedName = confirmedName?.workspaceId === currentWorkspaceId && workspace?.name === confirmedName.previousName ? confirmedName.value : workspace?.name ?? ''
@@ -25,6 +25,7 @@ export function useWorkspaceSettings() {
   useEffect(() => {
     setIsSaving(false)
     setSaveError(null)
+    setValidationError(null)
     saveRef.current = null
   }, [currentWorkspaceId])
 
@@ -34,16 +35,17 @@ export function useWorkspaceSettings() {
     draftRef.current = nextDraft
     setDraft(nextDraft)
     setSaveError(null)
+    setValidationError(null)
   }, [currentWorkspaceId])
   const trimmedName = name.trim()
   const hasChanges = workspace ? trimmedName !== savedName : false
-  const canSave = Boolean(canManage && hasChanges && trimmedName && !isSaving)
+  const saveStatus = useSaveStatus(isSaving, saveError !== null)
 
   async function save(): Promise<boolean> {
     if (!workspace || !canManage || saveRef.current) return false
     if (!hasChanges) return true
     if (!trimmedName) {
-      setSaveError(new Error("Enter a workspace name."))
+      setValidationError("Enter a workspace name.")
       return false
     }
     const controller = tasks.start()
@@ -63,7 +65,6 @@ export function useWorkspaceSettings() {
         draftRef.current = null
         setDraft(null)
       }
-      toast({ title: "Workspace updated", variant: "success" })
       return savedCurrentDraft || latestDraft?.workspaceId !== workspace.id || latestDraft.value.trim() === updated.name
     } catch (error) {
       if (!controller.signal.aborted) setSaveError(error instanceof Error ? error : new Error('Please try again.'))
@@ -81,11 +82,12 @@ export function useWorkspaceSettings() {
     draftRef.current = null
     setDraft(null)
     setSaveError(null)
+    setValidationError(null)
   }
 
   return {
-    state: { name, isSaving, saveError: saveError && { title: "Could not update workspace", description: saveError.message } },
+    state: { name, isSaving, saveStatus, validationError, saveError: saveError && { title: "Could not update workspace", description: saveError.message } },
     actions: { setName, save, discard },
-    meta: { workspace, canManage, hasChanges, canSave },
+    meta: { workspace, canManage, hasChanges },
   }
 }

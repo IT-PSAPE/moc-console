@@ -10,7 +10,9 @@ import { Section } from "@moc/ui/components/display/section"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 import { useBreadcrumbOverride } from "@moc/ui/components/navigation/breadcrumb"
 import { TopBarActions } from "@/features/topbar"
+import { InlineEditableText } from "@moc/ui/components/form/inline-editable-text"
 import { StreamModal } from "@/features/streams/stream-modal"
+import { StreamScheduleField } from "@/features/streams/stream-schedule-field"
 import { useStreamDetail } from "@/features/streams/use-stream-detail"
 import { streamStatusColor, streamStatusLabel, streamPrivacyLabel, latencyPreferenceLabel } from "@moc/types/streams/stream-constants"
 import { formatDateTime } from "@moc/utils/date-format"
@@ -24,7 +26,7 @@ import { Calendar, Check, Code, Copy, ArrowSquareOut as OpenNewWindow, Eye, Gaug
 export function StreamDetailScreen() {
   const back = useDetailReturn(`/${routes.streams}`, "Back to streams")
   const { id } = useParams<{ id: string }>()
-  const { state, actions, meta } = useStreamDetail(id)
+  const { state, schedule, actions, meta } = useStreamDetail(id)
   const { stream, error, isLoading, editOpen, deleteOpen, isDeleting, localDeleteOpen, isRemovingLocal, copiedField } = state
 
   useBreadcrumbOverride(id ?? "", stream?.title)
@@ -51,7 +53,7 @@ export function StreamDetailScreen() {
   if (!stream) {
     return (
       <Page><Page.Content width="standard">
-        <EmptyState headingLevel="h1" icon={<AntennaSignal />} title="Stream not found" description="The stream you're looking for doesn't exist." />
+        <EmptyState headingLevel="h1" icon={<AntennaSignal />} title="Stream not found" />
       </Page.Content></Page>
     )
   }
@@ -85,10 +87,9 @@ export function StreamDetailScreen() {
             />
           )}
           <div className="flex min-w-0 flex-col gap-1.5">
-            <Page.Title className="truncate">{stream.title}</Page.Title>
+            <Page.Title aria-label={stream.title} className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere]">{meta.canEdit ? <InlineEditableText value={stream.title} onSave={actions.updateTitle} aria-label="Stream title" wrap className="title-h6 w-full" /> : stream.title}</Page.Title>
             <Badge dot label={streamStatusLabel[stream.streamStatus]} color={streamStatusColor[stream.streamStatus]} />
             <Paragraph.sm className="text-tertiary">{streamPrivacyLabel[stream.privacyStatus]}</Paragraph.sm>
-            <Paragraph.sm className="text-tertiary">{formatDateTime(stream.scheduledStartTime)}</Paragraph.sm>
           </div>
         </div>
       </DetailPage.Header>
@@ -100,7 +101,7 @@ export function StreamDetailScreen() {
         <Section.Header title="Details" size="sm" />
         <div className="space-y-3">
           <MetaRow icon={<Calendar />} label="Scheduled">
-            <Paragraph.sm>{formatDateTime(stream.scheduledStartTime)}</Paragraph.sm>
+            {meta.canEdit ? <StreamScheduleField schedule={schedule} /> : <Paragraph.sm>{formatDateTime(stream.scheduledStartTime)}</Paragraph.sm>}
           </MetaRow>
 
           {stream.actualStartTime && (

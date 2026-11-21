@@ -18,7 +18,7 @@ async (page) => {
   function nextVersion() { serverVersion += 1000; return new Date(serverVersion).toISOString(); }
   let currentScenario;
   let holdChecklist;
-  const empty = new Set(['requests.listArchived', 'requests.listAssignedIds', 'venues.list', 'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages', 'users.all', 'users.requestAssignees', 'users.withRoles', 'users.invitations', 'users.memberTypes', 'broadcasts.list', 'telegram.listGroups', 'notification-settings.templates', 'notification-settings.telegramGroups']);
+  const empty = new Set(['requests.listArchived', 'requests.listAssignedIds', 'requests.listAssignees', 'venues.list', 'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages', 'users.all', 'users.requestAssignees', 'users.withRoles', 'users.invitations', 'users.memberTypes', 'broadcasts.list', 'telegram.listGroups', 'notification-settings.templates', 'notification-settings.telegramGroups']);
   function recordError(error) { pageErrors.push(error.message); }
   page.on('pageerror', recordError);
   await page.unroute('**/api/**');

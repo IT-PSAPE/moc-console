@@ -3,6 +3,7 @@ import type { CalendarView } from "@moc/sdk/users";
 import type { Booking } from "@moc/types/equipment/booking";
 import type { Request } from "@moc/types/requests";
 import type { VenueBooking } from "@moc/types/venues";
+import type { WorkAttention } from "./work-attention";
 
 export type ScheduleData = {
   bookings: Booking[];
@@ -24,8 +25,10 @@ export type ScheduleEvent = {
   category?: string;
   venueId?: string;
   eventId?: string;
-  unfinished?: boolean;
-  outstanding?: boolean;
+  /** Set when the work is overdue or a venue booking is awaiting approval. */
+  attention?: WorkAttention;
+  /** Lower-cased text the Work search matches beyond the label. */
+  searchText?: string;
 };
 
 export const scheduleEventColors: Record<ScheduleEventType, NonNullable<CalendarEvent["color"]>> = {

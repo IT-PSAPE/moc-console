@@ -4,7 +4,6 @@ import { FormField } from "@moc/ui/components/form/form-field";
 import { Input } from "@moc/ui/components/form/input";
 import { ManagedOptionPicker } from "@moc/ui/components/form/managed-option-picker";
 import { Radio, RadioGroup } from "@moc/ui/components/form/radio";
-import { Select } from "@moc/ui/components/form/select";
 import { Tabs } from "@moc/ui/components/layout/tabs";
 import { FilterDrawer } from "@moc/ui/components/overlays/filter-drawer";
 import { statusLabel, type RequestCategoryDefinition } from "@moc/types/requests";
@@ -16,17 +15,9 @@ import { useRequests } from "./request-provider";
 import { useWorkspace } from "@/lib/workspace-context";
 import type { RequestWorkView } from "./request-work-view";
 
-const requestWorkViews: { value: RequestWorkView; label: string }[] = [
-    { value: "all", label: "All requests" },
-    { value: "assigned", label: "Assigned to me" },
-    { value: "due-soon", label: "Due soon" },
-    { value: "attention", label: "Needs attention" },
-];
-
 type RequestFilterDrawerProps = {
     filters: ReturnType<typeof useRequestFilters>;
     workView: RequestWorkView;
-    onWorkViewChange: (value: string) => void;
     onReset: () => void;
 };
 
@@ -34,7 +25,7 @@ function getRequestTypeKey(category: RequestCategoryDefinition): string { return
 function getRequestTypeLabel(category: RequestCategoryDefinition): string { return category.name; }
 function getRequestTypeActive(category: RequestCategoryDefinition): boolean { return category.active; }
 
-export function RequestFilterDrawer({ filters, workView, onWorkViewChange, onReset }: RequestFilterDrawerProps) {
+export function RequestFilterDrawer({ filters, workView, onReset }: RequestFilterDrawerProps) {
     const { filters: state, toggleStatus, setDateRange, setSort, hasActiveFilters } = filters;
     const { role, currentWorkspaceId } = useWorkspace();
     const { state: requestState, actions: requestActions } = useRequests();
@@ -48,10 +39,6 @@ export function RequestFilterDrawer({ filters, workView, onWorkViewChange, onRes
 
     function handleTypeChange(category: RequestCategoryDefinition | null) {
         filters.setCategory(category?.key ?? null);
-    }
-
-    function handleWorkViewChange(value: string | null) {
-        if (value && requestWorkViews.some((option) => option.value === value)) onWorkViewChange(value);
     }
 
     function handleSortChange(value: string) {
@@ -71,10 +58,6 @@ export function RequestFilterDrawer({ filters, workView, onWorkViewChange, onRes
         setDateRange(state.dateRange.start, event.target.value);
     }
 
-    function renderWorkView(option: (typeof requestWorkViews)[number]) {
-        return <Select.Item key={option.value} value={option.value}>{option.label}</Select.Item>;
-    }
-
     return (
         <FilterDrawer hasActiveFilters={drawerHasActiveFilters} onReset={onReset}>
                 <Tabs defaultTab="filters">
@@ -89,12 +72,6 @@ export function RequestFilterDrawer({ filters, workView, onWorkViewChange, onRes
                     <Tabs.Panels>
                         {/* ── Filters ── */}
                         <Tabs.Panel value="filters">
-                            <FilterDrawer.Group label="View">
-                                <Select.Root items={requestWorkViews} value={workView} onValueChange={handleWorkViewChange}>
-                                    <Select.Trigger aria-label="Request work view" className="w-full" />
-                                    <Select.Content>{requestWorkViews.map(renderWorkView)}</Select.Content>
-                                </Select.Root>
-                            </FilterDrawer.Group>
                             <FilterDrawer.Group label="Type">
                                 <ManagedOptionPicker.Root key={currentWorkspaceId ?? "none"} options={requestState.requestCategories} value={state.category} onValueChange={handleTypeChange} getOptionKey={getRequestTypeKey} getOptionLabel={getRequestTypeLabel} getOptionActive={getRequestTypeActive} onCreate={onCreateType} onRename={onRenameType} onActiveChange={onTypeActiveChange} label="Type" placeholder="Filter by type">
                                     <ManagedOptionPicker.Field className="w-full" />

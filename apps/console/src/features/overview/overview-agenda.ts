@@ -22,11 +22,13 @@ export type OverviewAgendaInput = {
 
 export function getOverviewAgendaGroups({ work, streams, meetings, messages, kinds, options, now, timezone = getBrowserTimeZone() }: OverviewAgendaInput): ScheduleAgendaGroup[] {
   const today = overviewDateKey(now, timezone)
-  const entries = [
-    ...getOverviewWorkEntries(work, options, timezone),
+  const all = [
+    ...getOverviewWorkEntries(work, options, timezone, now),
     ...getOverviewStreamEntries(streams, meetings, now, timezone),
     ...getOverviewMessageEntries(messages, timezone),
-  ].filter((entry) => kinds.includes(entry.kind) && (entry.ongoing || !isCalendarEventPast(entry, now)))
+  ].filter((entry) => kinds.includes(entry.kind))
+  const attention = all.filter((entry) => entry.attention).sort((left, right) => left.date.getTime() - right.date.getTime())
+  const entries = all.filter((entry) => !entry.attention && (entry.ongoing || !isCalendarEventPast(entry, now)))
     .sort((left, right) => left.date.getTime() - right.date.getTime())
   const groups = new Map<string, ScheduleAgendaGroup>()
   for (const entry of entries) {
@@ -41,5 +43,6 @@ export function getOverviewAgendaGroups({ work, streams, meetings, messages, kin
     }
     group.items.push(entry.item)
   }
-  return [...groups.values()]
+  const attentionGroup: ScheduleAgendaGroup[] = attention.length ? [{ key: 'attention', label: 'Needs attention', tone: 'error', items: attention.map((entry) => entry.item) }] : []
+  return [...attentionGroup, ...groups.values()]
 }

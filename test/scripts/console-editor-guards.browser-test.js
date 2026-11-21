@@ -38,7 +38,7 @@ async (page) => {
   const workspaceWrites = [];
   let rejectWorkspaceUpdate = false;
   let workspaceUpdatePause;
-  const empty = new Set(['requests.listArchived','requests.listAssignedIds','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
+  const empty = new Set(['requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
   await page.unrouteAll({behavior:'wait'});
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
@@ -222,73 +222,39 @@ async (page) => {
   await page.getByRole('textbox',{name:'Workspace name',exact:true}).waitFor();
   const workspaceName = page.locator('input[name="workspace-name"]');
   const workLink = page.getByRole('link',{name:'Work',exact:true});
-  const saveChanges = prompt.getByRole('button',{name:'Save changes',exact:true});
   const cancelChanges = prompt.getByRole('button',{name:'Cancel',exact:true});
   const discardChanges = prompt.getByRole('button',{name:'Discard',exact:true});
-  await workspaceName.fill('Unsaved settings name');
-  await workLink.click();
-  await cancelChanges.click();
-  await prompt.waitFor({state:'hidden'});
-  check((await workspaceName.inputValue())==='Unsaved settings name','Work navigation lost the settings draft');
-  await page.evaluate(()=>window.history.back());
-  await cancelChanges.click();
-  await prompt.waitFor({state:'hidden'});
-  check(new URL(page.url()).pathname==='/account/settings' && (await workspaceName.inputValue())==='Unsaved settings name','Browser Back bypassed the settings guard');
-
+  const workspaceStatus = page.getByRole('status').filter({hasText:/^(Saving…|Saved|Couldn.t save)/});
   await workspaceName.fill('  ');
+  await workspaceName.press('Tab');
+  await page.getByRole('alert').filter({hasText:'Enter a workspace name.'}).waitFor();
+  check(workspaceWrites.length===0,'A blank workspace name was sent to the server');
   await workLink.click();
-  await saveChanges.click();
-  await prompt.getByRole('alert').filter({hasText:'Enter a workspace name.'}).waitFor();
   await cancelChanges.click();
   await prompt.waitFor({state:'hidden'});
-  check((await workspaceName.inputValue())==='  ' && workspaceWrites.length===0,'Invalid draft was lost or sent to the server');
+  check((await workspaceName.inputValue())==='  ' && new URL(page.url()).pathname==='/account/settings','Invalid draft was lost when navigation was cancelled');
   await page.evaluate(()=>window.history.back());
   await discardChanges.click();
   await page.waitForURL(url=>url.pathname==='/work');
   await openSettings();
   check((await workspaceName.inputValue())==='Media team' && workspaceWrites.length===0,'Discarding the draft changed the saved name');
 
-  await workspaceName.fill('Updated on Back');
-  await page.evaluate(()=>window.history.back());
-  await saveChanges.click();
-  await page.waitForURL(url=>url.pathname==='/work');
-  await openSettings();
-  check((await workspaceName.inputValue())==='Updated on Back' && workspaceWrites.length===1,'Browser Back did not await the workspace name save');
+  await workspaceName.fill('Updated on Enter');
+  await workspaceName.press('Enter');
+  await workspaceStatus.filter({hasText:'Saved'}).waitFor();
+  check(sourceWorkspace.name==='Updated on Enter' && workspaceWrites.length===1,'Enter did not autosave the workspace name');
+  check(!(await page.getByRole('button',{name:'Save changes',exact:true}).count()),'Settings still offer an explicit Save changes button');
 
-  await workspaceName.fill('Renamed media team');
-  await selectSecondWorkspace();
   rejectWorkspaceUpdate = true;
-  await saveChanges.click();
-  await prompt.getByRole('alert').filter({hasText:'Retry updating the workspace name.'}).waitFor();
-  check(!(await switchSuccess.isVisible()) && (await workspaceName.inputValue())==='Renamed media team','Failed save approved a switch or lost the settings draft');
-  check((await page.evaluate(()=>localStorage.getItem('currentWorkspaceId')))==='audit-workspace','Failed save changed workspace');
+  await workspaceName.fill('Renamed media team');
+  await workspaceName.press('Tab');
+  await workspaceStatus.filter({hasText:'Couldn'}).waitFor();
+  check(workspaceWrites.length===2 && (await workspaceName.inputValue())==='Renamed media team','Failed autosave lost the settings draft');
   await page.screenshot({path:'output/playwright/console-workspace-name-save-failure.png',animations:'disabled'});
-
   rejectWorkspaceUpdate = false;
-  let releaseWorkspaceUpdate;
-  let workspaceUpdated;
-  workspaceUpdatePause = new Promise(resolve=>{releaseWorkspaceUpdate=resolve;});
-  try {
-    await saveChanges.click();
-    await prompt.getByRole('button',{name:'Saving…',exact:true}).waitFor();
-    check(await discardChanges.isDisabled(),'Pending save allowed discard');
-    check(!(await switchSuccess.isVisible()),'Pending save announced workspace switch');
-    await cancelChanges.click();
-    await prompt.waitFor({state:'hidden'});
-    check((await workspaceName.inputValue())==='Renamed media team','Cancel during a pending save lost the settings draft');
-    workspaceUpdated = page.getByRole('button',{name:'Save changes',exact:true}).waitFor();
-  } finally {
-    releaseWorkspaceUpdate();
-    workspaceUpdatePause = null;
-  }
-  await workspaceUpdated;
-  check(new URL(page.url()).pathname==='/account/settings' && !(await switchSuccess.isVisible()),'Cancelled pending save approved a workspace switch when it completed');
-  check((await page.evaluate(()=>localStorage.getItem('currentWorkspaceId')))==='audit-workspace','Cancelled pending save changed workspace');
-
-  await workspaceName.fill('Saved before switching');
-  await selectSecondWorkspace();
-  await approveWorkspaceSwitch(saveChanges);
-  check(sourceWorkspace.name==='Saved before switching' && workspaceWrites.length===4,'Guard did not save the exact workspace name before switching');
+  await page.getByRole('button',{name:'Retry',exact:true}).click();
+  await workspaceStatus.filter({hasText:'Saved'}).waitFor();
+  check(sourceWorkspace.name==='Renamed media team' && workspaceWrites.length===3,'Retry did not save the retained workspace name');
   results.push({id:'Q250-workspace-name-navigation',pass:true,url:page.url(),writes:workspaceWrites.length});
 
   await page.evaluate(()=>localStorage.setItem('currentWorkspaceId','audit-workspace'));

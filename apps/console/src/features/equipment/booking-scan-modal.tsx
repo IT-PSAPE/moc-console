@@ -16,6 +16,8 @@ type BookingScanModalProps = {
   scannedCount: number;
   totalCount: number;
   manualCode: string;
+  /** Offered in the footer once every item is scanned. */
+  checkOut?: { label: string; onClick: () => void; disabled: boolean };
   onClose: () => void;
   onManualCodeChange: (value: string) => void;
   onManualCodeSubmit: () => void;
@@ -30,6 +32,7 @@ export function BookingScanModal({
   scannedCount,
   totalCount,
   manualCode,
+  checkOut,
   onClose,
   onManualCodeChange,
   onManualCodeSubmit,
@@ -109,6 +112,7 @@ export function BookingScanModal({
             </Modal.Content>
 
             <Modal.Footer>
+              {checkOut && <Button onClick={checkOut.onClick} disabled={checkOut.disabled}>{checkOut.label}</Button>}
               <Button variant="secondary" onClick={onClose} icon={isSupported ? <ScanQrCode /> : <Camera />}>
                 Close
               </Button>

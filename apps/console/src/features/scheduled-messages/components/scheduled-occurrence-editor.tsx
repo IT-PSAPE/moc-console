@@ -22,10 +22,9 @@ export function ScheduledOccurrenceEditor() {
             <ScheduledMessageBody.Editor />
         </ScheduledMessageBody.Root>
         if (state.edit.field === 'attendanceGroups') return <FormField label="Group choices"><ScheduledAttendanceGroupFields groups={meta.editGroups} disabled={state.busy} onChange={actions.setEditGroup} onAdd={actions.addEditGroup} onEnable={actions.enableEditGroups} onClear={actions.clearEditGroups} onRemove={actions.removeEditGroup} /></FormField>
-        if (state.edit.field === 'sendOn') return <DateTimeFields ariaLabel="Send date and time" value={state.edit.value} onChange={actions.setEditTimestamp} required />
+        if (state.edit.field === 'sendOn') return <DateTimeFields label={meta.editSendTimeLabel} ariaLabel="Send date and time" value={state.edit.value} onChange={actions.setEditTimestamp} required />
         if (state.edit.field === 'followUpMinutes') return <FormField label="Delay in minutes">
             <Input type="number" aria-label="Follow-up delay in minutes" min={1} max={525600} step={1} value={state.edit.value} onChange={actions.changeEditValue} />
-            <Paragraph.xs className="text-tertiary">This enables a separate Attendance post, anchored to the primary send time. If that time has passed, it waits for the primary to be sent.</Paragraph.xs>
         </FormField>
         return null
     }
@@ -34,27 +33,29 @@ export function ScheduledOccurrenceEditor() {
         <Modal open={occurrence !== null} onOpenChange={actions.changeEditorOpen}>
             <Modal.Portal><Modal.Backdrop /><Modal.Positioner><Modal.FullScreenPanel className="max-w-xl landscape:!max-w-none">
                 <Modal.Header><Label.md>Manage {meta.editingLabel}</Label.md></Modal.Header>
-                <Modal.Form onSubmit={actions.requestEdit}>
+                <Modal.Form onSubmit={actions.applyEdit}>
                 <Modal.Content>
                     <FormField label="Change"><SelectField name="edit-field" label="Change" items={meta.editFieldItems} value={state.edit.field} onValueChange={actions.changeEditField} /></FormField>
-                    <div className="mt-4">{renderEditField()}</div>
+                    {renderEditField()}
                     {meta.showScope ? <FormField label="Apply to"><SelectField name="edit-scope" label="Apply to" items={meta.scopeItems} value={state.edit.scope} onValueChange={actions.changeScope} /></FormField> : null}
                     {state.error ? <Alert variant="error" title="Couldn't apply change" description={state.error} /> : null}
                 </Modal.Content>
-                <Modal.Footer><Modal.Close><Button variant="secondary" disabled={state.busy}>Cancel</Button></Modal.Close><Button type="submit" disabled={state.busy}>Review change</Button></Modal.Footer>
+                <Modal.Footer><Modal.Close><Button variant="secondary" disabled={state.busy}>Cancel</Button></Modal.Close><Button type="submit" disabled={state.busy}>{state.busy ? 'Applying…' : 'Apply change'}</Button></Modal.Footer>
                 </Modal.Form>
             </Modal.FullScreenPanel></Modal.Positioner></Modal.Portal>
         </Modal>
         {state.deleting ? <Modal open onOpenChange={actions.changeDeleteOpen}>
             <Modal.Portal><Modal.Backdrop /><Modal.Positioner><Modal.FullScreenPanel className="max-w-lg landscape:!max-w-none">
                 <Modal.Header><Label.md>Delete {meta.deletingLabel || 'message'}</Label.md></Modal.Header>
+                <Modal.Form onSubmit={actions.deleteOccurrence}>
                 <Modal.Content>
-                    <FormField label="Delete"><SelectField name="delete-scope" label="Delete scope" items={meta.scopeItems} value={state.deleteScope} onValueChange={actions.changeDeleteScope} /></FormField>
-                    <Paragraph.sm>Scheduled sends will be cancelled and Telegram cleanup will be attempted. Existing responses and discussion remain in Console history.</Paragraph.sm>
+                    {meta.showDeleteScope ? <FormField label="Delete"><SelectField name="delete-scope" label="Delete scope" items={meta.scopeItems} value={state.deleteScope} onValueChange={actions.changeDeleteScope} /></FormField> : null}
+                    <Paragraph.sm className="text-tertiary">Scheduled sends are cancelled. Responses and discussion stay in Console history.</Paragraph.sm>
                 </Modal.Content>
-                <Modal.Footer><Modal.Close><Button variant="secondary" disabled={state.busy}>Cancel</Button></Modal.Close><Button variant="danger" onClick={actions.reviewDelete} disabled={state.busy}>Review deletion</Button></Modal.Footer>
+                <Modal.Footer><Modal.Close><Button variant="secondary" disabled={state.busy}>Cancel</Button></Modal.Close><Button type="submit" variant="danger" disabled={state.busy}>{state.busy ? 'Deleting…' : 'Delete'}</Button></Modal.Footer>
+                </Modal.Form>
             </Modal.FullScreenPanel></Modal.Positioner></Modal.Portal>
         </Modal> : null}
-        <ConfirmationDialog open={state.confirmation !== null} title={state.confirmation?.title ?? 'Confirm change'} description={state.confirmation?.description ?? ''} errorText={state.error} confirmLabel={state.confirmation?.label ?? 'Apply'} onConfirm={actions.confirm} onOpenChange={actions.changeConfirmationOpen} isConfirming={state.busy} />
+        <ConfirmationDialog open={state.confirmation !== null} title={state.confirmation?.title ?? 'Confirm change'} description={state.confirmation?.description ?? ''} errorText={state.error} confirmLabel={state.confirmation?.label ?? 'Apply'} confirmVariant={state.confirmation?.op === 'draft.replace' ? 'secondary' : 'danger'} onConfirm={actions.confirm} onOpenChange={actions.changeConfirmationOpen} isConfirming={state.busy} />
     </>
 }

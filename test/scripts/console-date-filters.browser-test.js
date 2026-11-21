@@ -8,7 +8,7 @@ async (page) => {
   const missing = new Set();
   const pageErrors = [];
   let requests = [];
-  const empty = new Set(['requests.listArchived', 'requests.listAssignedIds', 'checklists.list', 'bookings.list', 'equipment.list', 'venues.list', 'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages', 'users.all', 'users.requestAssignees', 'users.withRoles', 'users.invitations', 'users.memberTypes', 'broadcasts.list', 'telegram.listGroups', 'notification-settings.templates', 'notification-settings.telegramGroups']);
+  const empty = new Set(['requests.listArchived', 'requests.listAssignedIds', 'requests.listAssignees', 'checklists.list', 'bookings.list', 'equipment.list', 'venues.list', 'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages', 'users.all', 'users.requestAssignees', 'users.withRoles', 'users.invitations', 'users.memberTypes', 'broadcasts.list', 'telegram.listGroups', 'notification-settings.templates', 'notification-settings.telegramGroups']);
   function recordError(error) { pageErrors.push(error.message); }
   page.on('pageerror', recordError);
   await page.unroute('**/api/**');

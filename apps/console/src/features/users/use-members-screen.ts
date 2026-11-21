@@ -7,9 +7,10 @@ import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { useTaskLifetime } from "@/hooks/use-task-lifetime"
 import { useQueryText } from "@/hooks/use-query-text"
-import { mutateScheduledMessage } from "@/features/scheduled-messages/services/scheduled-message-service"
+import { useRoleChange } from "./use-role-change"
 
 type InvitationRow = WorkspaceInvitation & { formattedExpiry: string; busyAction: "resend" | "revoke" | null; disabled: boolean; error: { title: string; description: string } | null; onResend: () => void; onRevoke: () => void }
+type RevokeTarget = { id: string; email: string }
 
 function formatExpiry(expiresAt: string): string {
   const date = new Date(expiresAt)
@@ -32,6 +33,8 @@ export function useMembersScreen() {
   const pending = useRef<AbortController | null>(null)
   const tasks = useTaskLifetime(`${currentWorkspaceId}`)
   const [invitationTarget, setInvitationTarget] = useState<string | null>(null)
+  const [revokeTarget, setRevokeTarget] = useState<RevokeTarget | null>(null)
+  const roleChange = useRoleChange({ users, roles, changeRole })
   const inviteFeedback = useSaveFeedback({ save: persistInvitation, discard: clearInvitation, scope: `${currentWorkspaceId}`, errorTitle: "Could not send invitation", errorMessage: "Please try again." })
   const rowFeedback = useSaveFeedback({ save: persistInvitationAction, discard: clearInvitationAction, scope: `${currentWorkspaceId}`, errorTitle: "Could not update invitation", errorMessage: "Please try again." })
   useEffect(() => { pending.current = null; setIsInviting(false); setWorkingInvitation(null); setEmail("") }, [currentWorkspaceId])
@@ -101,19 +104,6 @@ export function useMembersScreen() {
     finally { finishInvitation(controller) }
   }
 
-  async function updateRole(userId: string, roleId: string): Promise<void> {
-    try {
-      await changeRole(userId, roleId)
-      toast({ title: "Role updated", variant: "success" })
-      if (currentWorkspaceId) {
-        try { await mutateScheduledMessage(currentWorkspaceId, "commands.sync", {}) }
-        catch { toast({ title: "Telegram command menus will refresh on the daily run", variant: "error" }) }
-      }
-    } catch (cause) {
-      toast({ title: "Could not update role", description: cause instanceof Error ? cause.message : "Please try again.", variant: "error" })
-    }
-  }
-
   async function changeInvitation(id: string, action: "resend" | "revoke"): Promise<void> {
     const controller = startInvitation()
     if (!controller) return
@@ -123,6 +113,17 @@ export function useMembersScreen() {
     finally { finishInvitation(controller) }
   }
 
+  function confirmRevoke(): void {
+    if (!revokeTarget) return
+    const { id } = revokeTarget
+    setRevokeTarget(null)
+    void changeInvitation(id, "revoke")
+  }
+
+  function changeRevokeOpen(open: boolean): void {
+    if (!open) setRevokeTarget(null)
+  }
+
   const invitationRows: InvitationRow[] = invitations.map((invitation) => ({
     ...invitation,
     formattedExpiry: formatExpiry(invitation.expiresAt),
@@ -130,12 +131,12 @@ export function useMembersScreen() {
     disabled: workingInvitation !== null || isInviting,
     error: invitationTarget === invitation.id ? rowFeedback.state.error : null,
     onResend: () => { void changeInvitation(invitation.id, "resend") },
-    onRevoke: () => { void changeInvitation(invitation.id, "revoke") },
+    onRevoke: () => { setRevokeTarget({ id: invitation.id, email: invitation.email }) },
   }))
 
   return {
-    actions: { changeSearch, changeEmail, retryLoad, submitInvitation, updateRole: (userId: string, roleId: string) => { void updateRole(userId, roleId) } },
-    state: { search, email, isInviting, isBusy: isInviting || workingInvitation !== null, invitationError: inviteFeedback.state.error, loadError: error },
+    actions: { changeSearch, changeEmail, retryLoad, submitInvitation, updateRole: roleChange.actions.requestRoleChange, confirmRoleChange: roleChange.actions.confirmRoleChange, changeRoleConfirmOpen: roleChange.actions.changeConfirmOpen, confirmRevoke, changeRevokeOpen },
+    state: { search, email, isInviting, pendingRoleChange: roleChange.state.pending, revokeTarget, isBusy: isInviting || workingInvitation !== null, invitationError: inviteFeedback.state.error, loadError: error },
     meta: { isFiltered: normalizedSearch.length > 0, users: visibleUsers, totalUsers: users.length, roles, invitations: invitationRows, isLoading, canManage, isInitialLoading: isInitialLoading && !error },
   }
 }

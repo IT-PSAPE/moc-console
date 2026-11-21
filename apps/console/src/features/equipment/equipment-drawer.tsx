@@ -5,6 +5,7 @@ import { Button } from "@moc/ui/components/controls/button";
 import { Label, Paragraph } from "@moc/ui/components/display/text";
 import { UnsavedChangesDialog as UnsavedChangesModal } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog";
+import { EquipmentBookingsSection } from "./equipment-bookings-section";
 import { EquipmentPropertiesSection } from "./equipment-properties-section";
 import { EquipmentThumbnail } from "./equipment-thumbnail";
 import { useEquipmentEditor } from "./use-equipment-editor";
@@ -104,6 +105,9 @@ export function EquipmentPanelContent({ equipment, onClose, open, isDirtyRef, re
           draft={draft}
           onUpdateField={store.actions.updateField} disabled={!editor.meta.canEdit}
         />
+
+        <Divider className="my-0" />
+        <EquipmentBookingsSection equipmentId={equipment.id} />
 
         <Divider className="my-0" />
         <ItemDiscussionPanel kind="equipment" itemId={equipment.id} enabled={open} />

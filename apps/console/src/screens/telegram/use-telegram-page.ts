@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { fetchNotificationRoutes } from '@/data/notification-routes'
 import { useFeedback } from '@moc/ui/components/feedback/feedback-provider'
 import { fetchTelegramGroups, setTelegramGroupActive, type TelegramGroup } from '@/data/fetch-telegram-groups'
 import { useWorkspaceResource } from '@/hooks/use-workspace-resource'
@@ -12,6 +13,12 @@ import { invalidateWorkspaceScope } from '@/data/workspace-entity-cache'
 import { queueWorkspaceMutation } from '@/data/workspace-mutation-queue'
 import { useTaskLifetime } from '@/hooks/use-task-lifetime'
 import { useNotificationDestinationReviews } from './use-notification-destination-reviews'
+import { countActiveGroupRoutes, disableGroupDescription } from './telegram-group-routes'
+
+type PendingGroups = { scope: string; chatIds: string[] }
+type DisableTarget = { chatId: string; title: string; description: string }
+
+const EMPTY_CHAT_IDS: string[] = []
 
 export function useTelegramPage() {
   const { toast } = useFeedback()
@@ -24,22 +31,33 @@ export function useTelegramPage() {
   const { cacheScope } = groupResource
   const scopeKey = `${currentWorkspaceId}:${cacheScope?.session}`
   const { start, finish } = useTaskLifetime(scopeKey)
-  const [pending, setPending] = useState<{ scope: string; chatId: string } | null>(null)
-  const pendingChatId = pending?.scope === scopeKey ? pending.chatId : null
+  const [pending, setPending] = useState<PendingGroups | null>(null)
+  const pendingChatIds = pending?.scope === scopeKey ? pending.chatIds : EMPTY_CHAT_IDS
   const [connectTarget, setConnectTarget] = useState<ConnectEventsTarget | null>(null)
-  const pendingTask = useRef<AbortController | null>(null)
+  const [disableTarget, setDisableTarget] = useState<DisableTarget | null>(null)
+  const groupTasks = useRef(new Map<string, AbortController>())
+  const checkingChatIds = useRef(new Set<string>())
 
   const reloadGroups = useCallback(() => loadGroupsResource(true), [loadGroupsResource])
 
   const loadMembers = useCallback(() => retryUsers(), [retryUsers])
 
-  const toggleGroup = useCallback(async (chatId: string, active: boolean) => {
-    if (!cacheScope || (pendingTask.current && !pendingTask.current.signal.aborted)) return
+  const setGroupPending = useCallback((chatId: string, isPending: boolean) => {
+    setPending(current => {
+      const ids = current?.scope === scopeKey ? current.chatIds.filter(id => id !== chatId) : []
+      const next = isPending ? [...ids, chatId] : ids
+      return next.length > 0 ? { scope: scopeKey, chatIds: next } : null
+    })
+  }, [scopeKey])
+
+  const applyGroupActive = useCallback(async (chatId: string, active: boolean) => {
+    const running = groupTasks.current.get(chatId)
+    if (!cacheScope || (running && !running.signal.aborted)) return
     const task = start()
     if (task.signal.aborted) return
     const scope = cacheScope
-    pendingTask.current = task
-    setPending({ scope: scopeKey, chatId })
+    groupTasks.current.set(chatId, task)
+    setGroupPending(chatId, true)
     try {
       await queueWorkspaceMutation(scope, `telegram-group:${chatId}`, async () => {
         const previous = getWorkspaceResourceState<TelegramGroup[]>(scope.workspaceId, 'telegram-groups').data?.find(group => group.chatId === chatId)?.active
@@ -56,12 +74,43 @@ export function useTelegramPage() {
       }
     } finally {
       finish(task)
-      if (pendingTask.current === task) {
-        pendingTask.current = null
-        if (!task.signal.aborted) setPending(null)
+      if (groupTasks.current.get(chatId) === task) {
+        groupTasks.current.delete(chatId)
+        if (!task.signal.aborted) setGroupPending(chatId, false)
       }
     }
-  }, [cacheScope, finish, scopeKey, start, toast, updateGroupsResource])
+  }, [cacheScope, finish, setGroupPending, start, toast, updateGroupsResource])
+
+  /** Enabling applies at once; disabling a group with active routes asks first. */
+  const toggleGroup = useCallback(async (chatId: string, active: boolean) => {
+    if (active || !cacheScope) { await applyGroupActive(chatId, active); return }
+    const running = groupTasks.current.get(chatId)
+    if ((running && !running.signal.aborted) || checkingChatIds.current.has(chatId)) return
+    const scope = cacheScope
+    checkingChatIds.current.add(chatId)
+    setGroupPending(chatId, true)
+    let routeCount: number | null = null
+    try { routeCount = countActiveGroupRoutes(await fetchNotificationRoutes(scope.workspaceId), chatId) }
+    catch { routeCount = null }
+    finally {
+      checkingChatIds.current.delete(chatId)
+      setGroupPending(chatId, false)
+    }
+    if (!isCurrentWorkspaceCacheScope(scope)) return
+    if (routeCount === 0) { await applyGroupActive(chatId, false); return }
+    const title = groupResource.data.find(group => group.chatId === chatId)?.title || 'this group'
+    setDisableTarget({ chatId, title, description: disableGroupDescription(routeCount) })
+  }, [applyGroupActive, cacheScope, groupResource.data, setGroupPending])
+
+  const confirmDisable = useCallback(() => {
+    if (!disableTarget) return
+    setDisableTarget(null)
+    void applyGroupActive(disableTarget.chatId, false)
+  }, [applyGroupActive, disableTarget])
+
+  const changeDisableOpen = useCallback((open: boolean) => {
+    if (!open) setDisableTarget(null)
+  }, [])
 
   const openGroupConnect = useCallback((group: TelegramGroup, threadId: number | null, topicName: string | null) => {
     if (!currentWorkspaceId) return
@@ -87,11 +136,12 @@ export function useTelegramPage() {
       isInitialLoading,
       groupsError: groupResource.error,
       membersError: usersState.error,
-      pendingChatId,
+      pendingChatIds,
+      disableTarget,
       connectTarget,
       destinationReviews: destinationReviews.state,
     },
-    actions: { closeConnect, loadGroups: reloadGroups, loadMembers, openGroupConnect, openMemberConnect, toggleGroup, destinationReviews: destinationReviews.actions },
+    actions: { closeConnect, loadGroups: reloadGroups, loadMembers, openGroupConnect, openMemberConnect, toggleGroup, confirmDisable, changeDisableOpen, destinationReviews: destinationReviews.actions },
     meta: {
       canManage: role?.can_manage_roles === true,
       destinationReviews: destinationReviews.meta,

@@ -3,6 +3,7 @@ import { ScheduledMessageComposer } from './components/scheduled-message-compose
 import { ScheduledOccurrenceList } from './components/scheduled-occurrence-list'
 import { ScheduledOccurrenceEditor } from './components/scheduled-occurrence-editor'
 import { ScheduledOccurrenceHistory } from './components/scheduled-occurrence-history'
+import { ScheduledDraftGuard } from './components/scheduled-draft-guard'
 
 export const ScheduledMessages = {
     Root: ScheduledMessagesRoot,
@@ -10,4 +11,5 @@ export const ScheduledMessages = {
     List: ScheduledOccurrenceList,
     Editor: ScheduledOccurrenceEditor,
     Activity: ScheduledOccurrenceHistory,
+    DraftGuard: ScheduledDraftGuard,
 }

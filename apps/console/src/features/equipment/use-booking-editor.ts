@@ -12,6 +12,7 @@ import { useBookingStore } from './use-booking-store'
 import { useEquipment } from './equipment-provider'
 import { useWorkspace } from '@/lib/workspace-context'
 import { useBookingAllocation } from './use-booking-allocation'
+import { useBookingQuickAction } from './use-booking-quick-action'
 import { useExclusiveTask } from '@/hooks/use-exclusive-task'
 import { useObservedDelete } from '@/hooks/use-observed-delete'
 import { useSaveFeedback } from '@/hooks/use-save-feedback'
@@ -56,8 +57,12 @@ export function useBookingEditor(booking: Booking, onDeleted?: () => void) {
     const canEdit = canUpdate && !allocation.state.isSaving && !operation.state.isPending
     const canDelete = Boolean(currentWorkspaceId && role?.can_delete === true && !allocation.state.isSaving && !isDirty)
 
+    const quickAction = useBookingQuickAction({ booking: store.state.original, disabled: !canEdit || isDirty, operation })
+    const canCheckOutFromScan = quickAction.state.action?.status === 'checked_out' && quickAction.meta.canRun
+
     const collection = useBookingCollection({
         booking: store.state.draft,
+        closeWhenComplete: !canCheckOutFromScan,
         onItemCollected: (item) => toast({ title: 'Item collected', description: item.equipmentName, variant: 'success' }),
         onItemAlreadyCollected: (item) => toast({ title: 'Already collected', description: `${item.equipmentName} was already scanned.`, variant: 'error' }),
         onUnknownCode: () => toast({ title: 'Item not in booking', description: 'That QR code does not match any equipment in this booking.', variant: 'error' }),
@@ -133,6 +138,10 @@ export function useBookingEditor(booking: Booking, onDeleted?: () => void) {
 
     function openDelete() { deletion.open(store.state.original) }
 
+    async function checkOutFromScan(): Promise<void> {
+        if (await quickAction.actions.run()) collection.actions.closeScanner()
+    }
+
     function selectStatus(status: BookingStatus) {
         if (!canEdit) return
         store.actions.updateField('status', status)
@@ -169,6 +178,8 @@ export function useBookingEditor(booking: Booking, onDeleted?: () => void) {
         deleteDialog: deletion.dialog,
         state: { saveError: store.state.hasConflicts ? null : saveWithFeedback.state.error, conflictFeedback, schedule },
         meta: { canEdit, canUpdate, canDelete: canDelete && !operation.state.isPending },
+        quickAction: { label: quickAction.state.action?.label ?? '', isVisible: quickAction.state.action !== null, isDisabled: !quickAction.meta.canRun || allocation.state.isSaving, run: quickAction.actions.run },
+        scanCheckOut: canCheckOutFromScan && collection.state.isComplete ? { label: 'Check out', onClick: checkOutFromScan, disabled: quickAction.state.isPending } : undefined,
         actions: { save, discard: saveWithFeedback.actions.discard, openDelete, selectStatus, changeBookedBy },
     }
 }

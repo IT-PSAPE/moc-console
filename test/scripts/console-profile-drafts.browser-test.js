@@ -12,7 +12,7 @@ async (page) => {
   let phase = 'fixture setup';
   const missing = new Set();
   const pageErrors = [];
-  const empty = new Set(['requests.list', 'requests.listArchived', 'requests.listAssignedIds', 'checklists.list', 'bookings.list', 'equipment.list', 'venues.list', 'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages', 'users.all', 'users.requestAssignees', 'users.withRoles', 'users.invitations', 'users.memberTypes', 'broadcasts.list', 'telegram.listGroups']);
+  const empty = new Set(['requests.list', 'requests.listArchived', 'requests.listAssignedIds', 'requests.listAssignees', 'checklists.list', 'bookings.list', 'equipment.list', 'venues.list', 'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages', 'users.all', 'users.requestAssignees', 'users.withRoles', 'users.invitations', 'users.memberTypes', 'broadcasts.list', 'telegram.listGroups']);
   function recordError(error) { pageErrors.push(error.message); }
   page.on('pageerror', recordError);
   await page.unroute('**/api/**');

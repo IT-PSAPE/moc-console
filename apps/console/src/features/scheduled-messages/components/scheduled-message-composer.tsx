@@ -34,7 +34,7 @@ export function ScheduledMessageComposer() {
     function renderAttendanceSettings() {
         if (!meta.isAttendance) return null
         return <Section>
-            <Section.Header size="sm" title={meta.selectedAttendeeCount ? `Attendees · ${meta.selectedAttendeeCount} selected` : 'Attendees'} description="Attendees appear in the order you select them." />
+            <Section.Header size="sm" title={meta.selectedAttendeeCount ? `Attendees · ${meta.selectedAttendeeCount} selected` : 'Attendees'} />
             <Section.Body className="gap-4">
                 <div className="flex flex-col gap-2">
                     <Input aria-label="Search attendees" icon={<Search />} value={state.draft.memberSearch} onChange={actions.changeMemberSearch} placeholder="Search members" />
@@ -49,7 +49,6 @@ export function ScheduledMessageComposer() {
                         <Input type="number" name="followUpAmount" min={1} max={state.draft.followUpUnit === 'days' ? 365 : 8760} step={1} value={state.draft.followUpAmount} onChange={actions.changeDraft} aria-label="Follow-up delay" />
                         <SelectField name="follow-up-unit" label="Delay unit" items={meta.offsetUnitItems} value={state.draft.followUpUnit} onValueChange={actions.setFollowUpUnit} />
                     </div>
-                    <Paragraph.xs className="text-tertiary">Scheduled from the primary message time. If the primary is delayed, the follow-up waits until it is sent.</Paragraph.xs>
                 </FormField>
             </Section.Body>
         </Section>
@@ -83,7 +82,7 @@ export function ScheduledMessageComposer() {
                 </SegmentedControl>
                 {state.draft.sendMode === 'scheduled' ? <>
                     <div className="flex flex-col gap-4">
-                        <DateTimeFields label="Send date and time" name="startsOn" value={state.draft.startsOn} onChange={actions.setStartsOn} required />
+                        <DateTimeFields label={meta.sendTimeLabel} ariaLabel="Send date and time" name="startsOn" value={state.draft.startsOn} onChange={actions.setStartsOn} required />
                         <FormField label="Repeat"><SelectField name="repeat" label="Repeat" items={meta.frequencyItems} value={state.draft.frequency} onValueChange={actions.setFrequency} /></FormField>
                         {meta.isRecurring ? <FormField label="Last recurring date" optional><Input type="date" name="untilOn" aria-label="Last recurring date" value={state.draft.untilOn} onChange={actions.changeDraft} /></FormField> : null}
                     </div>

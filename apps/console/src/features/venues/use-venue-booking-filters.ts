@@ -29,7 +29,7 @@ const defaultFilters: VenueBookingFilters = {
     search: "",
     venueId: null,
     eventId: null,
-    phases: new Set<VenueBookingPhase>(["booked", "in_progress"]),
+    phases: new Set<VenueBookingPhase>(["booked", "approved", "in_progress"]),
     dateRange: { start: "", end: "" },
     sortField: "startsAt",
     sortDirection: "asc",
@@ -142,13 +142,14 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         update({ q: null, venue: null, event: null, phase: null, start: null, end: null, sort: null });
     }
 
-    const hasResultFilters =
-        Boolean(filters.search.trim()) ||
-        !areSetsEqual(filters.phases, defaultFilters.phases) ||
-        filters.venueId !== null ||
-        filters.eventId !== null ||
-        filters.dateRange.start !== "" ||
-        filters.dateRange.end !== "";
+    // Each filter group counts once; search and sort have their own controls.
+    const activeFilterCount = [
+        !areSetsEqual(filters.phases, defaultFilters.phases),
+        filters.venueId !== null,
+        filters.eventId !== null,
+        filters.dateRange.start !== "" || filters.dateRange.end !== "",
+    ].filter(Boolean).length;
+    const hasResultFilters = Boolean(filters.search.trim()) || activeFilterCount > 0;
     const hasActiveFilters = hasResultFilters || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection;
 
     return {
@@ -156,6 +157,7 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         filtered: results.filtered,
         calendarEvents: results.calendarEvents,
         hasActiveFilters,
+        activeFilterCount,
         hasResultFilters,
         setSearch,
         togglePhase,

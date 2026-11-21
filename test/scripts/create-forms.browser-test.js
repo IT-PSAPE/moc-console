@@ -13,7 +13,7 @@ async (page) => {
   const errors = [];
   const completed = [];
   let phase = 'initializing';
-  const empty = new Set(['requests.list','requests.listArchived','requests.listAssignedIds','requests.listCategories','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','bookings.list','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
+  const empty = new Set(['requests.list','requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','requests.listCategories','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','bookings.list','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
   let nextWrite = null;
   page.removeAllListeners('pageerror');
   page.on('pageerror', error => errors.push(error.message));

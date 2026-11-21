@@ -1,6 +1,7 @@
 import { cn } from '@moc/utils/cn'
 import type { ComponentProps, HTMLAttributes } from 'react'
 import { Button } from '../controls/button'
+import { Badge } from '../display/badge'
 import { SegmentedControl } from '../controls/segmented-control'
 import { Page } from './page'
 
@@ -47,8 +48,23 @@ function CollectionToolbarActionButton({ children, className, ...props }: Collec
     )
 }
 
+type CollectionToolbarFilterButtonProps = Omit<CollectionToolbarActionButtonProps, 'variant'> & {
+    /** Number of non-default filters; the badge and accessible count appear above zero. */
+    count?: number
+}
+
+function CollectionToolbarFilterButton({ children, count = 0, 'aria-label': label, ...props }: CollectionToolbarFilterButtonProps) {
+    return (
+        <span className="relative inline-flex">
+            <CollectionToolbarActionButton variant="secondary" aria-label={label} aria-description={count > 0 ? `${count} active` : undefined} {...props}>{children}</CollectionToolbarActionButton>
+            {count > 0 && <span aria-hidden="true" className="pointer-events-none absolute -top-1.5 -right-1.5"><Badge label={String(count)} className="h-4 min-w-4 justify-center border-transparent bg-brand_solid px-1 text-[10px] leading-none text-on-brand" /></span>}
+        </span>
+    )
+}
+
 export const CollectionToolbar = Object.assign(CollectionToolbarRoot, {
     ActionButton: CollectionToolbarActionButton,
+    FilterButton: CollectionToolbarFilterButton,
     ViewItem: CollectionToolbarViewItem,
     Views: CollectionToolbarViews,
 })

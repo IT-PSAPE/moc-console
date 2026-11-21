@@ -1,12 +1,15 @@
 import { Calendar, Cube as Box, User } from '@moc/ui/icons'
+import { Badge } from '@moc/ui/components/display/badge'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import type { Booking } from '@moc/types/equipment'
 import { formatDateTimeRange } from '@moc/utils/date-format-range'
+import { useBookingAttention } from './use-booking-attention'
 
 export function BookingItemContent({ booking }: { booking: Booking }) {
     const checkout = (booking.returnedDate && booking.actualCheckedOutAt) || booking.checkedOutDate
     const period = formatDateTimeRange(checkout, booking.returnedDate ?? booking.expectedReturnAt)
     const itemCount = booking.items.length
+    const attention = useBookingAttention(booking)
 
     return (
         <ListItemCard.Root>
@@ -14,6 +17,7 @@ export function BookingItemContent({ booking }: { booking: Booking }) {
                 <ListItemCard.Title>{booking.title}</ListItemCard.Title>
             </ListItemCard.Content>
             <ListItemCard.Trailing>
+                {attention && <Badge color="red" label={attention.label} />}
                 <ListItemCard.Meta>
                     <ListItemCard.MetaItem icon={<User />}>{booking.bookedBy}</ListItemCard.MetaItem>
                     <ListItemCard.MetaItem icon={<Calendar />}>

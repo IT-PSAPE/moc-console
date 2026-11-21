@@ -22,6 +22,8 @@ function makeRequest(id: string, overrides: Partial<Request> = {}): Request {
   };
 }
 
+const nobody = { mine: new Set<string>(), anyone: new Set<string>() };
+
 function localDate(daysFromToday: number, now: Date): string {
   const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysFromToday, 12);
   return date.toISOString();
@@ -34,6 +36,19 @@ describe("request work views", () => {
     expect(getRequestWorkViewLoadingState("all", true, true)).toEqual({ isLoading: false, isInitialLoading: true });
     expect(getRequestWorkViewLoadingState("assigned", true, false)).toEqual({ isLoading: true, isInitialLoading: false });
     expect(getRequestWorkViewLoadingState("all", false, false)).toEqual({ isLoading: false, isInitialLoading: false });
+    expect(getRequestWorkViewLoadingState("unassigned", true, false)).toEqual({ isLoading: true, isInitialLoading: false });
+  });
+
+  test("unassigned view keeps open requests with no assignee and skips closed ones", () => {
+    const requests = [
+      makeRequest("nobody"),
+      makeRequest("someone-else"),
+      makeRequest("mine"),
+      makeRequest("completed", { status: "completed" }),
+      makeRequest("archived", { status: "archived" }),
+    ];
+
+    expect(filterRequestsForWorkView(requests, "unassigned", { mine: new Set(["mine"]), anyone: new Set(["mine", "someone-else"]) }, now).map((request) => request.id)).toEqual(["nobody"]);
   });
 
   test("due soon includes today through six days ahead and excludes invalid, overdue, completed, archived and day-seven requests", () => {
@@ -47,7 +62,7 @@ describe("request work views", () => {
       makeRequest("archived", { status: "archived", dueDate: localDate(1, now) }),
     ];
 
-    expect(filterRequestsForWorkView(requests, "due-soon", new Set(), now).map((request) => request.id)).toEqual(["today", "day-six"]);
+    expect(filterRequestsForWorkView(requests, "due-soon", nobody, now).map((request) => request.id)).toEqual(["today", "day-six"]);
   });
 
   test("attention includes overdue unfinished requests and skips invalid dates and closed requests", () => {
@@ -59,7 +74,7 @@ describe("request work views", () => {
       makeRequest("archived-overdue", { status: "archived", dueDate: localDate(-1, now) }),
     ];
 
-    expect(filterRequestsForWorkView(requests, "attention", new Set(), now).map((request) => request.id)).toEqual(["overdue"]);
+    expect(filterRequestsForWorkView(requests, "attention", nobody, now).map((request) => request.id)).toEqual(["overdue"]);
   });
 
   test("assigned view matches ids and keeps completed and archived requests out", () => {
@@ -70,7 +85,7 @@ describe("request work views", () => {
       makeRequest("unassigned"),
     ];
 
-    expect(filterRequestsForWorkView(requests, "assigned", new Set(["assigned", "completed", "archived"]), now).map((request) => request.id)).toEqual(["assigned"]);
+    expect(filterRequestsForWorkView(requests, "assigned", { mine: new Set(["assigned", "completed", "archived"]), anyone: new Set() }, now).map((request) => request.id)).toEqual(["assigned"]);
   });
 
   test("date-only due dates retain their calendar day in western timezones", () => {
@@ -80,6 +95,6 @@ describe("request work views", () => {
       makeRequest("day-seven", { dueDate: "2026-10-19" }),
     ];
 
-    expect(filterRequestsForWorkView(requests, "due-soon", new Set(), new Date("2026-10-12T18:00:00.000Z"), "America/Los_Angeles").map((request) => request.id)).toEqual(["today", "day-six"]);
+    expect(filterRequestsForWorkView(requests, "due-soon", nobody, new Date("2026-10-12T18:00:00.000Z"), "America/Los_Angeles").map((request) => request.id)).toEqual(["today", "day-six"]);
   });
 });

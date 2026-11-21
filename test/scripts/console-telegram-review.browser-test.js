@@ -23,7 +23,7 @@ async (page) => {
   let emptyReview = false;
   let releaseResume;
   let resumeStarted;
-  const empty = new Set(['requests.list','requests.listArchived','requests.listAssignedIds','equipment.list','bookings.list','checklists.list','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','requests.listCategories']);
+  const empty = new Set(['requests.list','requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','equipment.list','bookings.list','checklists.list','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','requests.listCategories']);
   function recordError(error) { errors.push(error.message); }
   function fail(route, message) { return route.fulfill({ status: 503, json: { error: { code: 'temporary_failure', message } } }); }
   page.on('pageerror', recordError);

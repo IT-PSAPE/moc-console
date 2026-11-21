@@ -31,11 +31,11 @@ test('leaving untouched archive fields does not overwrite authority', async () =
   await actions.saveRequestDays()
   await actions.saveBookingDays()
   expect(updateArchive).not.toHaveBeenCalled()
-  expect(runtime.rerender().state).toMatchObject({ requestDaysInput: '30', bookingDaysInput: '31', saveError: null, isSaving: false })
+  expect(runtime.rerender().state).toMatchObject({ requestDaysInput: '30', bookingDaysInput: '31', saveStatus: 'idle' })
   runtime.unmount()
 })
 
-test('archive blur saves the latest valid draft and restores the saved value for invalid input', async () => {
+test('archive blur saves the latest valid draft and keeps invalid input with an inline error', async () => {
   updateArchive.mockResolvedValueOnce({ ...initial, autoArchiveCompletedRequestsDays: 20 })
   const runtime = new HookRuntime(useArchiveAutomations)
   const { actions } = runtime.render(undefined)
@@ -44,7 +44,18 @@ test('archive blur saves the latest valid draft and restores the saved value for
   actions.changeRequestDays(input('0'))
   await actions.saveRequestDays()
   expect(updateArchive.mock.calls.map(call => call[1])).toEqual([{ completedRequestsDays: 20 }])
-  expect(runtime.rerender().state.requestDaysInput).toBe('20')
+  expect(runtime.rerender().state).toMatchObject({ requestDaysInput: '0', requestDaysError: 'Enter a whole number of days, 1 or more.', bookingDaysError: null })
+  runtime.rerender().actions.changeRequestDays(input('15'))
+  expect(runtime.rerender().state).toMatchObject({ requestDaysInput: '15', requestDaysError: null })
+  runtime.unmount()
+})
+
+test.each(['', '2.5', 'abc'])('archive rejects %j without calling the API', async (value) => {
+  const runtime = new HookRuntime(useArchiveAutomations)
+  runtime.render(undefined).actions.changeBookingDays(input(value))
+  await runtime.rerender().actions.saveBookingDays()
+  expect(updateArchive).not.toHaveBeenCalled()
+  expect(runtime.rerender().state.bookingDaysError).not.toBeNull()
   runtime.unmount()
 })
 
@@ -56,7 +67,7 @@ test('reselecting the displayed message format or timezone does not overwrite au
   actions.changeDateFormat(initial.dateFormat)
   await settle()
   expect(updateFormat).not.toHaveBeenCalled()
-  expect(runtime.rerender().state).toMatchObject({ timezone: 'Africa/Harare', dateFormat: 'weekday-24h', saveError: null, isSaving: false })
+  expect(runtime.rerender().state).toMatchObject({ timezone: 'Africa/Harare', dateFormat: 'weekday-24h', saveStatus: 'idle' })
   runtime.unmount()
 })
 
@@ -78,7 +89,7 @@ test.each([['request', 'booking'], ['booking', 'request']] as const)('ordered %s
   await firstSave; await secondSave
   expect(updateArchive.mock.calls.map(call => call[1])).toEqual(first === 'request' ? [{ completedRequestsDays: 10 }, { returnedBookingsDays: 20 }] : [{ returnedBookingsDays: 20 }, { completedRequestsDays: 10 }])
   expect(saved).toMatchObject({ autoArchiveCompletedRequestsDays: 10, autoArchiveReturnedBookingsDays: 20 })
-  expect(runtime.rerender().state).toMatchObject({ requestDaysInput: '10', bookingDaysInput: '20', saveError: null, isSaving: false })
+  expect(runtime.rerender().state).toMatchObject({ requestDaysInput: '10', bookingDaysInput: '20', saveStatus: expect.not.stringMatching(/^(error|saving)$/) })
   runtime.unmount()
 })
 
@@ -87,10 +98,10 @@ test('a failed field keeps its draft while a sibling saves, and retry saves newe
   const runtime = new HookRuntime(useArchiveAutomations); runtime.render(undefined)
   runtime.rerender().actions.changeRequestDays(input('10')); await runtime.rerender().actions.saveRequestDays()
   runtime.rerender().actions.changeBookingDays(input('20')); await runtime.rerender().actions.saveBookingDays()
-  expect(runtime.rerender().state).toMatchObject({ requestDaysInput: '10', bookingDaysInput: '20', saveError: new Error('Offline') })
+  expect(runtime.rerender().state).toMatchObject({ requestDaysInput: '10', bookingDaysInput: '20', saveStatus: 'error' })
   runtime.rerender().actions.changeRequestDays(input('12')); await runtime.rerender().actions.retrySave()
   expect(updateArchive.mock.calls[2][1]).toEqual({ completedRequestsDays: 12 })
-  expect(runtime.rerender().state.saveError).toBeNull()
+  expect(runtime.rerender().state.saveStatus).not.toBe('error')
   runtime.unmount()
 })
 

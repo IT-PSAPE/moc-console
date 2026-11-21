@@ -20,7 +20,7 @@ async (page) => {
   const evidence = [];
   let appearance = 'light';
   const writes = [];
-  const empty = new Set(['requests.list', 'requests.listArchived', 'requests.listAssignedIds', 'equipment.list', 'checklists.list', 'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages', 'users.invitations', 'users.requestAssignees', 'broadcasts.list', 'telegram.listGroups', 'notification-settings.templates', 'notification-settings.telegramGroups']);
+  const empty = new Set(['requests.list', 'requests.listArchived', 'requests.listAssignedIds', 'requests.listAssignees', 'equipment.list', 'checklists.list', 'venues.listEvents', 'venueBookings.list', 'streams.list', 'streams.listZoomMeetings', 'overview.scheduledMessages', 'users.invitations', 'users.requestAssignees', 'broadcasts.list', 'telegram.listGroups', 'notification-settings.templates', 'notification-settings.telegramGroups']);
   function recordError(error) { errors.push(error.message); }
   page.on('pageerror', recordError);
   await page.unroute('**/api/**');
