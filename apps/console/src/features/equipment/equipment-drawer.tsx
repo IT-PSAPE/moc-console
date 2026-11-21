@@ -3,17 +3,20 @@ import { Drawer, useDrawer } from "@moc/ui/components/overlays/drawer";
 import { Divider } from "@moc/ui/components/display/divider";
 import { Button } from "@moc/ui/components/controls/button";
 import { Label, Paragraph } from "@moc/ui/components/display/text";
-import { UnsavedChangesModal } from "@/features/requests/unsaved-changes-modal";
-import { DeleteEquipmentModal } from "./delete-equipment-modal";
+import { UnsavedChangesDialog as UnsavedChangesModal } from "@moc/ui/components/overlays/unsaved-changes-dialog"
+import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog";
 import { EquipmentPropertiesSection } from "./equipment-properties-section";
 import { EquipmentThumbnail } from "./equipment-thumbnail";
 import { useEquipmentEditor } from "./use-equipment-editor";
 import type { Equipment } from "@moc/types/equipment";
 import { ArrowsOut as Expand, Trash, X as Xmark } from '@phosphor-icons/react';
-import type { RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { useDrawerClose } from "@/hooks/use-drawer-close";
 import { useDrawerEditorGuard } from "@/hooks/use-drawer-editor-guard";
+import { Alert } from "@moc/ui/components/feedback/alert";
+import { EditConflictFeedback } from "@moc/ui/components/feedback/edit-conflict-feedback";
 import { SplitPanel } from "@moc/ui/components/layout/split-panel";
+import { Header } from "@moc/ui/components/display/header";
 
 export type EquipmentDrawerProps = {
   equipment: Equipment;
@@ -55,15 +58,9 @@ export function EquipmentPanelContent({ equipment, onClose, open, isDirtyRef, re
   const editor = useEquipmentEditor(equipment, onClose);
   const { store } = editor;
 
-  const guard = useDrawerEditorGuard({ close: onClose, discard: store.actions.discard, href: `/equipment/${equipment.id}`, isDirty: store.state.isDirty, isDirtyRef, requestCloseRef, save: editor.actions.save });
-
-  function handleDeleteRequest() {
-    editor.actions.setDeleteOpen(true);
-  }
-
-  function handleDeleteCancel() {
-    editor.actions.setDeleteOpen(false);
-  }
+  const saveRef = useRef<HTMLButtonElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const guard = useDrawerEditorGuard({ close: onClose, discard: editor.actions.discard, href: `/equipment/${equipment.id}`, isDirty: store.state.isDirty, isDirtyRef, requestCloseRef, save: editor.actions.save });
 
   const draft = store.state.draft;
 
@@ -71,7 +68,7 @@ export function EquipmentPanelContent({ equipment, onClose, open, isDirtyRef, re
     <>
       {/* Header */}
       <SplitPanel.Header className="flex items-center gap-1">
-        <Button.Icon aria-label="Close equipment" variant="ghost" size="sm" icon={<Xmark weight="regular" />} onClick={guard.actions.requestClose} />
+        <Button.Icon ref={closeRef} aria-label="Close equipment" variant="ghost" size="sm" icon={<Xmark weight="regular" />} onClick={guard.actions.requestClose} />
         <Button.Icon
           variant="ghost"
           size="sm"
@@ -80,30 +77,32 @@ export function EquipmentPanelContent({ equipment, onClose, open, isDirtyRef, re
           onClick={guard.actions.openFullPage}
         />
         <div className="flex-1" />
-        <Button.Icon
+        {editor.meta.canDelete && <Button.Icon
           variant="danger-secondary"
           size="sm"
           aria-label="Delete equipment"
           icon={<Trash />}
-          onClick={handleDeleteRequest}
-        />
+          onClick={editor.actions.openDelete}
+        />}
       </SplitPanel.Header>
 
       <SplitPanel.Content>
         {/* Thumbnail + Name */}
-        <div className="flex items-center gap-3">
+        <Header className="gap-3">
           <EquipmentThumbnail equipment={draft} size="lg" />
-          <div>
-            <Label.md className="block">{draft.name}</Label.md>
+          <Header.Lead className="[overflow-wrap:anywhere]">
+            <Label.md>{draft.name}</Label.md>
             <Paragraph.sm className="text-tertiary">
               {draft.serialNumber}
             </Paragraph.sm>
-          </div>
-        </div>
+          </Header.Lead>
+        </Header>
+
+        <EditConflictFeedback {...editor.state.conflictFeedback} focusOnResolved={store.state.isDirty ? saveRef : closeRef} />
 
         <EquipmentPropertiesSection
           draft={draft}
-          onUpdateField={store.actions.updateField}
+          onUpdateField={store.actions.updateField} disabled={!editor.meta.canEdit}
         />
 
         <Divider className="my-0" />
@@ -112,11 +111,11 @@ export function EquipmentPanelContent({ equipment, onClose, open, isDirtyRef, re
 
       {/* Save footer — visible only when dirty */}
       {store.state.isDirty && (
-        <SplitPanel.Footer>
-          <Button variant="secondary" onClick={store.actions.discard}>
+        <SplitPanel.Footer feedback={editor.state.saveError && <Alert {...editor.state.saveError} variant="error" />}>
+          <Button variant="secondary" onClick={editor.actions.discard} disabled={store.state.isSaving}>
             Discard
           </Button>
-          <Button onClick={editor.actions.save} disabled={store.state.isSaving}>
+          <Button ref={saveRef} onClick={editor.actions.save} disabled={store.state.isSaving || store.state.hasConflicts || !editor.meta.canEdit}>
             {store.state.isSaving ? "Saving…" : "Save"}
           </Button>
         </SplitPanel.Footer>
@@ -125,19 +124,16 @@ export function EquipmentPanelContent({ equipment, onClose, open, isDirtyRef, re
       {/* Unsaved changes modal */}
       <UnsavedChangesModal
         open={guard.state.isPromptOpen}
-        onSave={guard.actions.saveAndClose}
+        onSave={editor.meta.canUpdate && !store.state.hasConflicts ? guard.actions.saveAndClose : undefined}
+        message={store.state.hasConflicts ? "Return to the editor to resolve conflicting edits before saving." : undefined}
         onDiscard={guard.actions.discardAndClose}
         onCancel={guard.actions.cancel}
         isSaving={store.state.isSaving}
+        error={editor.state.saveError}
       />
 
       {/* Delete confirmation modal */}
-      <DeleteEquipmentModal
-        open={editor.state.deleteOpen}
-        onDelete={editor.actions.remove}
-        onCancel={handleDeleteCancel}
-        isDeleting={editor.state.isDeleting}
-      />
+      <ConfirmationDialog {...editor.deleteDialog} />
     </>
   );
 }

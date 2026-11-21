@@ -17,7 +17,7 @@ describe("broadcasts SDK", () => {
     await client.getPublicBySlug("live")
     await client.create({ id: input.id, workspaceId: input.workspaceId, title: input.title, description: input.description, kind: input.kind, items: input.items, slug: "live" })
     await client.update(input)
-    await client.delete({ id: input.id, workspaceId: input.workspaceId })
+    await client.delete({ id: input.id, workspaceId: input.workspaceId, expectedUpdatedAt: input.expectedUpdatedAt })
 
     expect(calls.map(({ capability, operation, workspaceId }) => ({ capability, operation, workspaceId }))).toEqual([
       { capability: "broadcasts", operation: "list", workspaceId: "workspace-id" },

@@ -46,9 +46,15 @@ describe("request platform operations", () => {
     expect(sql).not.toContain("SET key=")
     expect(values).toEqual(["verified-workspace", categoryId, "Production gear"])
     expect(category).toMatchObject({ id: categoryId, key: "custom_equipment", name: "Production gear", description: "Request equipment for a production." })
-    expect(operations.updateCategory.permission).toBe("can_update")
-
     await expect(operations.updateCategory.run(context, { id: categoryId, name: "Production gear", description: null })).rejects.toThrow("Unexpected input field")
+  })
+
+  test("uses workspace read permission for the type list and management permission for type changes", () => {
+    expect(operations.listCategories.permission).toBe("can_read")
+    expect(operations.createCategory.permission).toBe("can_manage_roles")
+    expect(operations.updateCategory.permission).toBe("can_manage_roles")
+    expect(operations.setCategoryActive.permission).toBe("can_manage_roles")
+    expect(operations.deleteCategory.permission).toBe("can_manage_roles")
   })
 
   test("lists the authenticated user's assigned request ids within the verified workspace", async () => {
@@ -90,16 +96,18 @@ describe("request platform operations", () => {
     })
   })
 
-  test("reloads the saved request with its category instead of referencing an unjoined table in RETURNING", async () => {
+  test("updates requests within the verified workspace and returns the category", async () => {
     let sql = ""
+    let values: readonly unknown[] = []
     const request = {
       id: "00000000-0000-4000-8000-000000000001", title: "Replace cable", status: "in_progress",
       category: "event", createdAt: "2026-10-04T10:15:30.000Z", updatedAt: "2026-10-04T10:20:30.000Z",
       dueDate: "2026-10-05T10:15:30.000Z", requestedBy: "Alex", who: "crew", what: "cable", when: "soon",
       where: "hall", why: "broken", how: "replace",
     }
-    const context = makeContext(async (text) => {
+    const context = makeContext(async (text, params) => {
       sql = text
+      values = params ?? []
       return { rows: [{ id: request.id, title: request.title, status: request.status,
         category: request.category, category_name: "Event", created_at: request.createdAt, updated_at: request.updatedAt,
         due_date: request.dueDate, requested_by: request.requestedBy, who: request.who, what: request.what,
@@ -107,12 +115,24 @@ describe("request platform operations", () => {
         flow: null }] }
     })
 
-    await operations.save.run(context, { request })
+    const saved = await operations.save.run(context, { request })
 
-    expect(sql).toContain("WITH saved AS (INSERT INTO requests")
+    expect(operations.save.permission).toBe("can_update")
+    expect(sql).toContain("WITH saved AS (UPDATE requests")
+    expect(sql).toContain("WHERE id=$1 AND workspace_id=$2")
+    expect(sql).toContain("updated_at=$15::timestamptz")
     expect(sql).toContain("RETURNING *) SELECT requests.id")
     expect(sql).toContain("LEFT JOIN request_categories ON request_categories.workspace_id=requests.workspace_id")
-    expect(sql).not.toContain("RETURNING requests.id")
+    expect(values.slice(0, 2)).toEqual([request.id, context.workspaceId])
+    expect(values).not.toContain(request.createdAt)
+    expect(values.at(-1)).toBe(request.updatedAt)
+    expect(saved).toMatchObject({ id: request.id, categoryName: "Event" })
+
+    const empty = makeContext(async () => ({ rows: [] }))
+    await expect(operations.save.run(empty, { request })).rejects.toThrow("Request not found")
+    const stale = makeContext(async (text) => ({ rows: text.startsWith("SELECT 1") ? [{ exists: 1 }] : [] }))
+    await expect(operations.save.run(stale, { request })).rejects.toMatchObject({ status: 409, code: "stale_request" })
+    await expect(operations.save.run(context, { request: { ...request, updatedAt: "yesterday" } })).rejects.toThrow("Invalid updatedAt")
   })
 
   test("ignores a forged workspace field and scopes request lookup to platform context", async () => {
@@ -144,19 +164,22 @@ describe("request platform operations", () => {
     expect(sql).toContain("ORDER BY requests.updated_at DESC")
   })
 
-  test("assignment insertion reports only newly created or changed assignments", async () => {
-    const sqlCalls: string[] = []
-    const context = makeContext(async (text) => {
-      sqlCalls.push(text)
-      return { rows: text.startsWith("SELECT") ? [{ id: "assignment-1", duty: "production" }] : text.startsWith("INSERT") ? [] : [{ id: "assignment-1" }] }
+  test("assignment mutations preserve the database change result and verified workspace", async () => {
+    const calls: Array<{ text: string; values?: readonly unknown[] }> = []
+    let changed = true
+    const context = makeContext(async (text, values) => {
+      calls.push({ text, values })
+      return { rows: [{ changed }] }
     })
-
-    const changed = await operations.addAssignee.run(context, { requestId: "00000000-0000-4000-8000-000000000001", userId: "00000000-0000-4000-8000-000000000002", duty: "camera" })
-
-    expect(changed).toBe(true)
-    expect(sqlCalls[0]).toContain("FOR UPDATE OF assignment")
-    expect(sqlCalls[1]).toContain("UPDATE request_assignees SET duty=$2")
+    const input = { requestId: "00000000-0000-4000-8000-000000000001", userId: "00000000-0000-4000-8000-000000000002", duty: "camera" }
+    expect(await operations.addAssignee.run(context, input)).toBe(true)
+    changed = false
+    expect(await operations.addAssignee.run(context, input)).toBe(false)
+    expect(calls[0]).toEqual({ text: "SELECT public.set_request_assignee($1, $2, $3, $4) AS changed", values: [context.workspaceId, input.requestId, input.userId, input.duty] })
+    expect(await operations.removeAssignee.run(context, { requestId: input.requestId, userId: input.userId })).toBeNull()
+    expect(calls[2]).toEqual({ text: "SELECT public.remove_request_assignee($1, $2, $3)", values: [context.workspaceId, input.requestId, input.userId] })
     expect(operations.addAssignee.permission).toBe("can_write")
+    expect(operations.removeAssignee.permission).toBe("can_delete")
   })
 
 })

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { expect, test } from 'vitest'
 import { checkCutoverEnvironment } from '../../neon/scripts/check-cutover'
 
@@ -43,4 +44,19 @@ test('cutover requires Google OAuth credentials for invitation sign-in', () => {
   const report = checkCutoverEnvironment({})
   expect(report.missing).toContain('GOOGLE_CLIENT_ID')
   expect(report.missing).toContain('GOOGLE_CLIENT_SECRET')
+})
+
+test('the documented command starts under Node and reports missing configuration', () => {
+  const result = spawnSync(process.execPath, ['neon/scripts/check-cutover.ts', '--schema'], {
+    encoding: 'utf8',
+    env: {},
+  })
+  expect(result.error).toBeUndefined()
+  expect(result.status).toBe(1)
+  expect(result.stderr).toBe('')
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    environment: { missing: expect.arrayContaining(['NEON_DATABASE_URL']), invalid: [] },
+    schema: null,
+    ready: false,
+  })
 })

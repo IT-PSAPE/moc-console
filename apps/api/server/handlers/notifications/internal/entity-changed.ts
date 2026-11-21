@@ -1,7 +1,7 @@
 import { processPendingOutboxForEntityAcrossEventTypes } from "../../../notifications/outbox.js"
 import { queryRows } from "@moc/backend/database"
 import type { QueryResultRow } from "pg"
-import { requireAuthenticatedUser } from "../../../auth-guard.js"
+import { requireAuthenticatedUser, writeAuthServiceUnavailable } from "../../../auth-guard.js"
 import { applyCors } from "../../../cors.js"
 import { normaliseHeaders } from "../../../http.js"
 import type { ApiRequest, ApiResponse } from "../../../http.js"
@@ -39,7 +39,8 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   let userId: string
   try {
     userId = (await requireAuthenticatedUser(normaliseHeaders(request.headers))).userId
-  } catch {
+  } catch (error) {
+    if (writeAuthServiceUnavailable(response, error)) return
     response.status(401).json({ error: "Unauthorized" })
     return
   }

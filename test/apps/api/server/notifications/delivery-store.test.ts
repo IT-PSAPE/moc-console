@@ -25,12 +25,17 @@ describe("request delivery keyboard", () => {
     let status = "in_progress"
     const calls: Array<{ method: string; body: Record<string, unknown> }> = []
     setSqlFixture({ queryRows: async (sql) => {
-      if (sql.includes("SELECT id FROM public.notification_deliveries")) return [{ id: "old-dm" }]
-      if (sql.includes("SET status='processing'")) return [{
-        id: "old-dm", scope: "dm", event_key: eventKey, event_type: null, entity_type: null, entity_id: null,
-        chat_id: "assignee", text: "Your request assignment", payload: { parentId: requestId },
-        attempt_count: 0, parent_delivery_id: null, reply_markup: { inline_keyboard: [[start]] },
-      }]
+      if (sql.includes(" AS available")) return [{ available: true }]
+      if (sql.startsWith("UPDATE public.notification_deliveries SET status='sent'")) return [{ id: "old-dm" }]
+      if (sql.startsWith("SELECT id FROM public.notification_deliveries")) return [{ id: "old-dm" }]
+      if (sql.includes("SET status='processing'")) {
+        assert.match(sql, /status='pending' AND next_attempt_at<=now\(\)/)
+        return [{
+          id: "old-dm", claim_token: "claim-1", workspace_id: "workspace-1", recipient_user_id: "user-1", scope: "dm", event_key: eventKey, event_type: null, entity_type: null, entity_id: null,
+          chat_id: "assignee", thread_id: null, route_id: null, text: "Your request assignment", payload: { parentId: requestId },
+          attempt_count: 0, parent_delivery_id: null, reply_markup: { inline_keyboard: [[start]] },
+        }]
+      }
       if (sql.startsWith("SELECT status FROM public.requests")) return [{ status }]
       return []
     } })

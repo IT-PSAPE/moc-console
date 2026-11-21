@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from "node:crypto"
+import { BROADCAST_FLAC_MIME_ALIAS, BROADCAST_FLAC_MIME_TYPE } from "@moc/types/broadcast/broadcast-constants"
+import { isWebVtt } from "@moc/utils/is-webvtt"
 import {
   getUploadPolicy,
   makeUploadUrl,
@@ -29,6 +31,7 @@ export type UploadManifest = {
 export type StoredChunk = { index: number; key: string; size: number; sha256: string }
 
 export interface UploadRepository {
+  assertWritable(manifest: UploadManifest): Promise<void>
   create(manifest: UploadManifest): Promise<void>
   get(id: string): Promise<UploadManifest | null>
   chunksFor(id: string): Promise<StoredChunk[]>
@@ -45,6 +48,7 @@ export interface UploadObjectStore {
 
 export type UploadServiceErrorCode =
   | "invalid_upload"
+  | "forbidden"
   | "not_found"
   | "conflict"
   | "incomplete_upload"
@@ -74,6 +78,7 @@ const workspaceUploadFolders: Record<Exclude<UploadPurpose, "avatar">, string> =
   "quote-image": "daily-quote-images",
   "broadcast-audio": "broadcast-media",
   "broadcast-video": "broadcast-media",
+  "broadcast-captions": "broadcast-media",
 }
 
 export class StorageUploadService {
@@ -119,6 +124,7 @@ export class StorageUploadService {
       contentHash: null,
       errorCode: null,
     }
+    await this.repository.assertWritable(manifest)
     await this.repository.create(manifest)
     return manifest
   }
@@ -126,11 +132,16 @@ export class StorageUploadService {
   async putChunk(ownerUserId: string, uploadId: string, index: number, body: Uint8Array, contentType: string): Promise<{ duplicate: boolean }> {
     const manifest = await this.getOwned(ownerUserId, uploadId)
     if (manifest.status !== "uploading") throw new UploadServiceError("upload_closed", "Upload session is closed", 409)
+    await this.repository.assertWritable(manifest)
     if (contentType !== manifest.contentType) throw new UploadServiceError("invalid_upload", "Chunk content type does not match upload", 400)
     const chunks = planChunks(manifest.size)
     const planned = chunks[index]
     if (!planned || !(body instanceof Uint8Array) || body.byteLength !== planned.endExclusive - planned.start) {
       throw new UploadServiceError("invalid_upload", "Chunk index or size does not match upload manifest", 400)
+    }
+    // Caption files fit in a single chunk, so validate the complete UTF-8 header.
+    if (manifest.purpose === "broadcast-captions" && !isWebVtt(body)) {
+      throw new UploadServiceError("invalid_upload", "Choose a valid WebVTT (.vtt) caption file.", 400)
     }
     const sha256 = createHash("sha256").update(body).digest("hex")
     const key = `${manifest.stagingPrefix}/${String(index).padStart(6, "0")}/${sha256}`
@@ -142,9 +153,10 @@ export class StorageUploadService {
     let result: "created" | "same" | "conflict"
     try {
       result = await this.repository.addChunk(uploadId, index, { key, size: body.byteLength, sha256 })
-    } catch {
-      await this.objects.deleteStaging([key]).catch(() => undefined)
-      throw new UploadServiceError("upload_closed", "Upload session is closed", 409)
+    } catch (error) {
+      // A previous identical attempt or a committed write may already reference this key.
+      if (error instanceof UploadServiceError) throw error
+      throw new UploadServiceError("storage_unavailable", "Could not confirm upload chunk. Retry this chunk.", 503)
     }
     if (result === "conflict") {
       await this.objects.deleteStaging([key]).catch(() => undefined)
@@ -159,6 +171,7 @@ export class StorageUploadService {
       return { status: manifest.status }
     }
     if (manifest.status !== "uploading") throw new UploadServiceError("upload_closed", "Upload session cannot be finalized", 409)
+    await this.repository.assertWritable(manifest)
     const planned = planChunks(manifest.size)
     const chunks = await this.repository.chunksFor(uploadId)
     if (chunks.length !== planned.length) throw new UploadServiceError("incomplete_upload", "Upload is missing chunks", 409)
@@ -204,7 +217,9 @@ function extensionFor(contentType: string): string {
   const extensions: Record<string, string> = {
     "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
     "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/wav": "wav", "audio/webm": "webm",
+    [BROADCAST_FLAC_MIME_TYPE]: "flac", [BROADCAST_FLAC_MIME_ALIAS]: "flac",
     "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov",
+    "text/vtt": "vtt",
   }
   return extensions[contentType] ?? "bin"
 }

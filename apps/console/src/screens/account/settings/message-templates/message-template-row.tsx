@@ -25,7 +25,7 @@ export function MessageTemplateRow({ type, customised }: MessageTemplateRowProps
                     </div>
                     <ListItemCard.Subtitle>{meta.description}</ListItemCard.Subtitle>
                 </ListItemCard.Content>
-                <ListItemCard.Trailing>
+                <ListItemCard.Trailing className="@max-[36rem]/row:basis-auto @max-[36rem]/row:justify-end">
                     <NavArrowRight className="size-4 shrink-0 text-quaternary" aria-hidden="true" />
                 </ListItemCard.Trailing>
             </ListItemCard.Root>

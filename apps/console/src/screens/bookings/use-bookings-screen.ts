@@ -10,7 +10,7 @@ const bookingViews = ["list", "kanban", "calendar"] as const
 
 export function useBookingsScreen() {
   const {
-    state: { bookings, isLoadingBookings, isInitialLoadingBookings, bookingsError },
+    state: { bookings, isInitialLoadingBookings, bookingsError },
     actions: { loadBookings, loadEquipment, retryBookings },
   } = useEquipment()
   const [view, setView] = useViewQuery(bookingViews, "list")
@@ -38,7 +38,7 @@ export function useBookingsScreen() {
     actions: { changeView, closeDetail, selectBooking, retry: retryBookings },
     meta: {
       filters,
-      isLoading: isLoadingBookings,
+      isFiltered: filters.hasResultFilters || bookings.length > 0,
       isInitialLoading: isInitialLoadingBookings,
       isLandscape,
       activeView,

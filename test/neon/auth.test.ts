@@ -67,18 +67,30 @@ describe("Neon auth Function boundary", () => {
 
   it("denies an old session when workspace membership has been removed", async () => {
     const handler = createAuthFunctionHandler({ secret, trustedOrigins: [trustedOrigin], now: () => now, claimNonce: async () => true,
-      handleAuth: async () => Response.json({ session: { id: "session" }, user: { id: "user" } }), hasMembership: async () => false })
+      handleAuth: async () => Response.json({ session: { id: "session" }, user: { id: "user" } }), hasMembership: async () => false, admitUser: async () => false })
     const response = await handler(signedRequest("removed_nonce_123456789012345"))
     expect(await response.json()).toBeNull()
   })
 
   it("keeps admitted sessions and rejects callback method and forged social payloads", async () => {
     const handler = createAuthFunctionHandler({ secret, trustedOrigins: [trustedOrigin], now: () => now, claimNonce: async () => true,
-      handleAuth: async () => Response.json({ session: { id: "session" }, user: { id: "user" } }), hasMembership: async () => true })
+      handleAuth: async () => Response.json({ session: { id: "session" }, user: { id: "user" } }), hasMembership: async () => true, admitUser: async () => false })
     const response = await handler(signedRequest("member_nonce_123456789012345"))
     expect(await response.json()).toMatchObject({ user: { id: "user" } })
     expect((await handler(signedRequest("method_nonce_123456789012345", "", { method: "POST", path: "/api/auth/callback/google", body: "{}" }))).status).toBe(405)
     expect((await handler(signedRequest("social_nonce_123456789012345", "", { method: "POST", path: "/api/auth/sign-in/social", body: '{"provider":"github"}' }))).status).toBe(400)
+  })
+
+  it("admits invitations for the authenticated identity before checking membership", async () => {
+    const calls: string[] = []
+    const handler = createAuthFunctionHandler({ secret, trustedOrigins: [trustedOrigin], now: () => now, claimNonce: async () => true,
+      handleAuth: async () => Response.json({ session: { id: "existing" }, user: { id: "verified-user", email: "ignored@example.test" } }),
+      admitUser: async (userId) => { calls.push(`admit:${userId}`); return true },
+      hasMembership: async (userId) => { calls.push(`membership:${userId}`); return true },
+    })
+    const response = await handler(signedRequest("existing_nonce_123456789012345"))
+    expect(await response.json()).toMatchObject({ session: { id: "existing" } })
+    expect(calls).toEqual(["admit:verified-user", "membership:verified-user"])
   })
 })
 

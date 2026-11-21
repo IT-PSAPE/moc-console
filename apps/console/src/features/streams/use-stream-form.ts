@@ -1,19 +1,18 @@
-import { fetchCategories, fetchPlaylists } from "@/data/fetch-streams";
 import type { ThumbnailSource } from "@/data/mutate-streams";
-import { useFeedback } from "@moc/ui/components/feedback/feedback-provider";
 import type { NotifyDestination } from "@moc/types/streams";
-import type { LatencyPreference, Stream, StreamPreset, StreamPrivacy, YouTubeCategory, YouTubePlaylist } from "@moc/types/streams/stream";
-import { ProviderRequestError } from "@/lib/provider-request-error";
+import type { LatencyPreference, Stream, StreamPreset, StreamPrivacy } from "@moc/types/streams/stream";
 import { useWorkspace } from "@/lib/workspace-context";
 import { useAuth } from "@/lib/auth-context";
-import { useWorkspaceResource } from "@/hooks/use-workspace-resource";
+import { useSaveFeedback } from "@/hooks/use-save-feedback";
 import { useTaskLifetime } from "@/hooks/use-task-lifetime";
-import { useStreams } from "./streams-provider";
 import { fetchImageBlob, imageDownloadUrl, INVALID_THUMBNAIL_URL_MESSAGE, THUMBNAIL_MAX_SIZE_BYTES, THUMBNAIL_TOO_LARGE_MESSAGE, UNFETCHABLE_THUMBNAIL_MESSAGE } from "@moc/utils/blob-fetch";
 import type { FilePartition } from "@moc/utils/file-constraints";
-import { formatUtcIsoForDateTimeInput, parseDateTimeInputToUtcIso } from "@moc/utils/zoned-date-time";
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { formatUtcIsoForDateTimeInput, validatedDateTimeInputToUtcIso } from "@moc/utils/zoned-date-time";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import type { ThumbnailStatus } from "./stream-thumbnail-field";
+import type { ProviderCreateAttempt } from "@moc/types/streams/provider-create-attempt";
+import { useProviderCreateDraft } from "./use-provider-create-draft";
+import { useStreamOptions } from "./use-stream-options";
 
 export type StreamFormData = {
   title: string;
@@ -33,37 +32,14 @@ export type StreamFormData = {
   notifyDestinations: NotifyDestination[];
   savePreset: boolean;
   signal?: AbortSignal;
+  originalStream?: Stream;
+  createAttempt?: ProviderCreateAttempt;
 };
 
 type ThumbSelection =
   | { kind: "file"; file: File }
   | { kind: "url"; url: string }
   | null;
-
-/**
- * A failed options load is worth different words depending on why: a connection
- * the user has to restore, a deployment an admin has to configure, or YouTube
- * being briefly unavailable — where retrying is genuinely the right advice.
- */
-function streamOptionsFailureToast(failures: string[], errors: unknown[]): { title: string; description: string } {
-  const provider = errors.find((error): error is ProviderRequestError => error instanceof ProviderRequestError);
-
-  if (provider?.needsConnection) {
-    return {
-      title: "YouTube needs reconnecting",
-      description: `${provider.message} Reconnect the channel from the Streams page, then reopen this form.`,
-    };
-  }
-
-  if (provider?.code === "misconfigured") {
-    return { title: "YouTube is not configured", description: provider.message };
-  }
-
-  return {
-    title: "Some options could not be loaded",
-    description: `Failed to load ${failures.join(", ")}. Try reopening the modal.`,
-  };
-}
 
 type UseStreamFormOptions = {
   initialTitle?: string;
@@ -82,13 +58,12 @@ function fileNameFromUrl(url: string, fallback: string) {
 export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, initialTitle, initialScheduledAt }: UseStreamFormOptions) {
   const isEditing = Boolean(stream);
   const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const { toast } = useFeedback();
   const { currentWorkspaceId } = useWorkspace();
   const { user } = useAuth();
   const taskScope = `${currentWorkspaceId}:${user?.id}:${open}:${stream?.id}`;
   const tasks = useTaskLifetime(taskScope);
   const submittingRef = useRef<AbortController | null>(null);
-  const { state: { youtubeConnection } } = useStreams();
+  const originalStream = useRef(stream);
   const seed = stream ?? preset ?? null;
   const seedScheduledStart = stream ? stream.scheduledStartTime : preset?.scheduledStartTime ?? null;
   const presetThumbnailUrl = !isEditing ? preset?.thumbnailUrl ?? null : null;
@@ -114,8 +89,8 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   const [thumbPreviewUrl, setThumbPreviewUrl] = useState<string | null>(null);
   const [thumbnailUrlInput, setThumbnailUrlInput] = useState("");
   const [thumbnailMode, setThumbnailMode] = useState<"file" | "url">("file");
-  const [categoryId, setCategoryId] = useState<string | null>(seed?.categoryId ?? null);
-  const [tags, setTags] = useState<string[]>(seed?.tags ?? []);
+  const [categoryId, setCategoryId] = useState<string | null>(stream?.pendingMetadata?.categoryId ?? seed?.categoryId ?? null);
+  const [tags, setTags] = useState<string[]>(stream?.pendingMetadata?.tags ?? seed?.tags ?? []);
   const [tagInput, setTagInput] = useState("");
   const [playlistId, setPlaylistId] = useState<string | null>(seed?.playlistId ?? null);
   const [latencyPreference, setLatencyPreference] = useState<LatencyPreference>(seed?.latencyPreference ?? "normal");
@@ -123,16 +98,22 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   const [enableEmbed, setEnableEmbed] = useState(seed?.enableEmbed ?? true);
   const [enableAutoStart, setEnableAutoStart] = useState(seed?.enableAutoStart ?? false);
   const [enableAutoStop, setEnableAutoStop] = useState(seed?.enableAutoStop ?? true);
-  const youtubeOwner = `${user?.id ?? "anonymous"}:${youtubeConnection?.channelId ?? "unconnected"}`;
-  const categoriesResource = useWorkspaceResource({ emptyValue: [] as YouTubeCategory[], fetcher: fetchCategories, resource: `youtube-categories:${youtubeOwner}:US`, workspaceId: currentWorkspaceId, enabled: open });
-  const playlistsResource = useWorkspaceResource({ emptyValue: [] as YouTubePlaylist[], fetcher: fetchPlaylists, resource: `youtube-playlists:${youtubeOwner}`, workspaceId: currentWorkspaceId, enabled: open });
-  const categories = categoriesResource.data;
-  const playlists = playlistsResource.data;
+  const options = useStreamOptions(open, categoryId, playlistId, isEditing);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [discardChangesOpen, setDiscardChangesOpen] = useState(false);
   const thumbReady = !thumbSelection || (thumbStatus === "ready" && thumbBlob !== null);
-  const canSubmit = Boolean(title.trim()) && !isSubmitting && thumbReady;
+  const chosenStartTime = useMemo(() => scheduledStartTime ? validatedDateTimeInputToUtcIso(scheduledStartTime, browserTimeZone) : null, [scheduledStartTime, browserTimeZone]);
+  const startTimeError = scheduledStartTime && !chosenStartTime ? "Choose a valid date and time in your browser timezone." : undefined;
+  const validSubmit = Boolean(title.trim()) && !startTimeError && !isSubmitting && thumbReady;
+  const feedback = useSaveFeedback({ save: persistSubmit, discard: discardChanges, scope: taskScope, errorTitle: isEditing ? "Failed to update stream" : "Failed to create stream", errorMessage: "The stream could not be saved." });
+
+  const creation = useProviderCreateDraft(`${currentWorkspaceId}:${user?.id}:youtube:${stream?.id ?? "create"}`, feedback.state.cause, feedback.actions.clear);
+  const canSubmit = validSubmit && !creation.meta.blocksSubmit && !creation.state.isReviewing;
+
+
+
+  async function persistSubmit(params: StreamFormData): Promise<void> { await onSubmit(params); }
 
   useEffect(() => {
     submittingRef.current = null;
@@ -140,6 +121,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   }, [taskScope]);
 
   function resetForm() {
+    originalStream.current = stream;
     const reset = stream ?? preset ?? null;
     const resetScheduledStart = initialScheduledAt ?? (stream ? stream.scheduledStartTime : preset?.scheduledStartTime ?? null);
     const resetPresetThumbUrl = !stream ? preset?.thumbnailUrl ?? null : null;
@@ -152,8 +134,8 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
     setThumbName(resetPresetThumbUrl ? fileNameFromUrl(resetPresetThumbUrl, "Preset thumbnail") : undefined);
     setThumbnailUrlInput("");
     setThumbnailMode("file");
-    setCategoryId(reset?.categoryId ?? null);
-    setTags(reset?.tags ?? []);
+    setCategoryId(stream?.pendingMetadata?.categoryId ?? reset?.categoryId ?? null);
+    setTags(stream?.pendingMetadata?.tags ?? reset?.tags ?? []);
     setTagInput("");
     setPlaylistId(reset?.playlistId ?? null);
     setLatencyPreference(reset?.latencyPreference ?? "normal");
@@ -167,20 +149,11 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   }
 
   useEffect(() => {
-    if (!open || categoriesResource.isLoading || playlistsResource.isLoading) return;
-    const failures: string[] = [];
-    const errors: unknown[] = [];
-    if (categoriesResource.error) { failures.push("categories"); errors.push(categoriesResource.error); }
-    if (playlistsResource.error) { failures.push("playlists"); errors.push(playlistsResource.error); }
-    if (failures.length) toast({ ...streamOptionsFailureToast(failures, errors), variant: "error" });
-  }, [categoriesResource.error, categoriesResource.isLoading, open, playlistsResource.error, playlistsResource.isLoading, toast]);
-
-  useEffect(() => {
     if (!open) return;
     resetForm();
-    // Re-seed only when the modal opens; other dependencies would wipe in-progress edits.
+    // Re-seed on a genuine open or identity change, retaining same-record drafts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, stream?.id]);
 
   useEffect(() => {
     if (latencyPreference === "ultraLow") setEnableDvr(false);
@@ -244,6 +217,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   }
 
   function discardChanges() {
+    creation.actions.retainReview();
     resetForm();
     setDiscardChangesOpen(false);
     onOpenChange(false);
@@ -253,24 +227,25 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
     setDiscardChangesOpen(false);
   }
 
-  function updateTitle(value: string) { setTitle(value); setIsDirty(true); }
-  function updateDescription(value: string) { setDescription(value); setIsDirty(true); }
-  function updatePrivacyStatus(value: StreamPrivacy) { setPrivacyStatus(value); setIsDirty(true); }
-  function updateIsForKids(value: boolean) { setIsForKids(value); setIsDirty(true); }
-  function updateScheduledStartTime(value: string) { setScheduledStartTime(value); setIsDirty(true); }
-  function updateNotifyDestinations(value: NotifyDestination[]) { setNotifyDestinations(value); setIsDirty(true); }
-  function updateThumbnailUrlInput(value: string) { setThumbnailUrlInput(value); setIsDirty(true); }
-  function updateThumbnailMode(value: "file" | "url") { setThumbnailMode(value); setIsDirty(true); }
-  function updateCategoryId(value: string | null) { setCategoryId(value); setIsDirty(true); }
-  function updateTagInput(value: string) { setTagInput(value); setIsDirty(true); }
-  function updatePlaylistId(value: string | null) { setPlaylistId(value); setIsDirty(true); }
-  function updateLatencyPreference(value: LatencyPreference) { setLatencyPreference(value); setIsDirty(true); }
-  function updateEnableDvr(value: boolean) { setEnableDvr(value); setIsDirty(true); }
-  function updateEnableEmbed(value: boolean) { setEnableEmbed(value); setIsDirty(true); }
-  function updateEnableAutoStart(value: boolean) { setEnableAutoStart(value); setIsDirty(true); }
-  function updateEnableAutoStop(value: boolean) { setEnableAutoStop(value); setIsDirty(true); }
+  function updateTitle(value: string) { if (submittingRef.current) return; setTitle(value); setIsDirty(true); }
+  function updateDescription(value: string) { if (submittingRef.current) return; setDescription(value); setIsDirty(true); }
+  function updatePrivacyStatus(value: StreamPrivacy) { if (submittingRef.current) return; setPrivacyStatus(value); setIsDirty(true); }
+  function updateIsForKids(value: boolean) { if (submittingRef.current) return; setIsForKids(value); setIsDirty(true); }
+  function updateScheduledStartTime(value: string) { if (submittingRef.current) return; setScheduledStartTime(value); setIsDirty(true); }
+  function updateNotifyDestinations(value: NotifyDestination[]) { if (submittingRef.current) return; setNotifyDestinations(value); setIsDirty(true); }
+  function updateThumbnailUrlInput(value: string) { if (submittingRef.current) return; setThumbnailUrlInput(value); setIsDirty(true); }
+  function updateThumbnailMode(value: "file" | "url") { if (submittingRef.current) return; setThumbnailMode(value); setIsDirty(true); }
+  function updateCategoryId(value: string | null) { if (submittingRef.current) return; setCategoryId(value); setIsDirty(true); }
+  function updateTagInput(value: string) { if (submittingRef.current) return; setTagInput(value); setIsDirty(true); }
+  function updatePlaylistId(value: string | null) { if (submittingRef.current) return; setPlaylistId(value); setIsDirty(true); }
+  function updateLatencyPreference(value: LatencyPreference) { if (submittingRef.current) return; setLatencyPreference(value); setIsDirty(true); }
+  function updateEnableDvr(value: boolean) { if (submittingRef.current) return; setEnableDvr(value); setIsDirty(true); }
+  function updateEnableEmbed(value: boolean) { if (submittingRef.current) return; setEnableEmbed(value); setIsDirty(true); }
+  function updateEnableAutoStart(value: boolean) { if (submittingRef.current) return; setEnableAutoStart(value); setIsDirty(true); }
+  function updateEnableAutoStop(value: boolean) { if (submittingRef.current) return; setEnableAutoStop(value); setIsDirty(true); }
 
   function handleFileSelect(file: File | null) {
+    if (submittingRef.current) return;
     if (!file) {
       clearThumbnail();
       return;
@@ -281,6 +256,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   }
 
   function handleThumbnailFilesChange(batch: FilePartition): void {
+    if (submittingRef.current) return;
     const rejection = batch.rejections[0];
     if (!rejection || batch.acceptedFiles.length) return;
     setThumbStatus("error");
@@ -288,6 +264,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   }
 
   function handleThumbnailUrlConfirm() {
+    if (submittingRef.current) return;
     const input = thumbnailUrlInput.trim();
     if (!input) return;
     let url: string;
@@ -304,6 +281,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   }
 
   function clearThumbnail() {
+    if (submittingRef.current) return;
     setThumbSelection(null);
     setThumbName(undefined);
     setThumbnailUrlInput("");
@@ -311,6 +289,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   }
 
   function handleAddTag(value: string) {
+    if (submittingRef.current) return;
     const tag = value.trim();
     if (!tag || tags.includes(tag)) return;
     setTags((current) => [...current, tag]);
@@ -319,6 +298,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   }
 
   function handleRemoveTag(tag: string) {
+    if (submittingRef.current) return;
     setTags((current) => current.filter((currentTag) => currentTag !== tag));
     setIsDirty(true);
   }
@@ -328,6 +308,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   }
 
   function handleTagKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (submittingRef.current) return;
     if (event.key === "Enter" || event.key === ",") {
       event.preventDefault();
       handleAddTag(tagInput);
@@ -338,6 +319,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   }
 
   function handleSavePresetChange(event: ChangeEvent<HTMLInputElement>) {
+    if (submittingRef.current) return;
     setSavePreset(event.target.checked);
     setIsDirty(true);
   }
@@ -353,19 +335,19 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
 
     setIsSubmitting(true);
     try {
-      await onSubmit({
+      const originalSchedule = originalStream.current?.scheduledStartTime;
+      const saved = await feedback.actions.save({
         title: title.trim(), description: description.trim(), privacyStatus, isForKids,
-        scheduledStartTime: scheduledStartTime ? parseDateTimeInputToUtcIso(scheduledStartTime, browserTimeZone) : null,
+        scheduledStartTime: originalSchedule && scheduledStartTime === formatUtcIsoForDateTimeInput(originalSchedule, browserTimeZone) ? originalSchedule : chosenStartTime,
         categoryId, tags, latencyPreference, enableDvr, enableEmbed, enableAutoStart, enableAutoStop,
-        playlistId, savePreset, thumbnail, notifyDestinations, signal: controller.signal,
+        playlistId, savePreset, thumbnail, notifyDestinations, createAttempt: isEditing ? undefined : creation.attempt.current, signal: controller.signal, originalStream: originalStream.current ?? undefined,
       });
+      if (!saved || controller.signal.aborted) return;
+      if (!isEditing) await creation.actions.complete();
       if (controller.signal.aborted) return;
       resetForm();
       setDiscardChangesOpen(false);
       onOpenChange(false);
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      throw error;
     } finally {
       tasks.finish(controller);
       if (submittingRef.current === controller) {
@@ -377,17 +359,17 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
 
   return {
     state: {
-      title, description, privacyStatus, isForKids, scheduledStartTime, savePreset, notifyDestinations,
+      title, description, privacyStatus, isForKids, scheduledStartTime, startTimeError, savePreset, notifyDestinations,
       thumbSelection, thumbName, thumbStatus, thumbError, thumbPreviewUrl, thumbnailUrlInput, thumbnailMode,
       categoryId, tags, tagInput, playlistId, latencyPreference, enableDvr, enableEmbed, enableAutoStart,
-      enableAutoStop, categories, playlists, isSubmitting, discardChangesOpen,
+      enableAutoStop, options, isSubmitting, discardChangesOpen, saveError: feedback.state.error ?? creation.state.reviewError, creation: { ...creation.state, ...creation.meta },
     },
     actions: {
       updateTitle, updateDescription, updatePrivacyStatus, updateIsForKids, updateScheduledStartTime, updateNotifyDestinations,
       updateThumbnailUrlInput, updateThumbnailMode, updateCategoryId, updateTagInput, updatePlaylistId, updateLatencyPreference,
-      updateEnableDvr, updateEnableEmbed, updateEnableAutoStart, updateEnableAutoStop, requestClose, discardChanges, cancelDiscardChanges, handleFileSelect,
+      updateEnableDvr, updateEnableEmbed, updateEnableAutoStart, updateEnableAutoStop, requestClose, discardChanges: feedback.actions.discard, cancelDiscardChanges, handleFileSelect,
       handleThumbnailUrlConfirm, handleThumbnailFilesChange, clearThumbnail, handleRemoveTag, handleTagInputBlur, handleTagKeyDown,
-      handleSavePresetChange, handleSubmit,
+      handleSavePresetChange, handleSubmit, resetAfterReview: creation.actions.resetAfterReview,
     },
     meta: { isEditing, canSubmit, isDirty, stream },
   };

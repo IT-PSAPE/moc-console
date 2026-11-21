@@ -46,4 +46,37 @@ Overview personal defaults and the daily quote library are installed by `overvie
 
 Apply `daily-quote-images.sql` transactionally after `overview.sql` and `storage.sql` before enabling quote uploads. It adds an optional image path and the `quote-image` upload purpose. Quote images use the existing private `media` bucket and storage finalizer. Fresh bootstrap includes this migration.
 
+Apply `public-submission-receipts.sql` transactionally after `item-discussion.sql`, then deploy the API before the Request portal. The private receipt ledger scopes each browser submission ID to its workspace and request, equipment booking or venue booking flow. Concurrent retries return the original saved receipt, including the title and venue time window. Edited retries identify that the earlier details were received. Receipt tombstones prevent re-creating deleted submissions. Existing unkeyed submission functions remain available for older clients. Fresh bootstrap includes this migration.
+
 Apply `notification-outbox-attribution.sql` and `scheduled-attribution.sql` transactionally before enabling Telegram attribution on an existing database. Apply them after `item-discussion.sql` and `scheduled-messages-v2.sql`. They record the actor at the time of the action so a queued Telegram delivery keeps its attribution through retries. Older actions without an actor snapshot display “Actor not recorded.” Fresh bootstrap includes both migrations after the legacy import boundary.
+
+Apply `booking-equipment.sql` transactionally after `item-discussion.sql` before deploying staff equipment allocation. It grants workspace update roles an allocation function with optimistic selection checks, guards new or changed booking dates, and serializes reactivation and legacy inventory allocation against competing bookings. Existing activity and status triggers are retained.
+
+Apply `equipment-versions.sql` transactionally after `item-discussion.sql` before deploying equipment updates. It adds an exact update version that also advances when booking triggers change inventory status. Fresh bootstrap includes this migration.
+
+## Integrity migrations
+
+Apply these additive migrations transactionally as the migration owner before deploying the corresponding API, workers and clients. Fresh bootstrap includes them after item discussion, public submission receipts, Scheduled Messages v2 and attribution.
+
+1. `workspace-manager-integrity.sql` serializes workspace manager changes and checks authorization after waiting for the workspace lock.
+2. `request-assignee-integrity.sql` serializes assignment changes and normalizes duplicate rows only for the person being edited.
+3. `public-submission-integrity.sql` aligns public venue catalog timezones and tracking deletion restrictions.
+4. `entity-creation-receipts.sql` preserves authenticated creation attempts through uncertain responses and deletion.
+5. `scheduled-message-integrity.sql` installs occurrence-scoped changes, creation replay and attendance content revision checks.
+6. `notification-integrity.sql` installs claim fencing, recipient checks and durable cleanup. Apply it after `scheduled-message-integrity.sql`.
+7. `zoom-meeting-recurrence.sql` retains canonical recurrence rules, provider occurrences and detail verification state.
+8. `broadcast-integrity.sql` adds exact versions, replay-safe creation and durable reference-checked media cleanup.
+9. `notification-destination-integrity.sql` revalidates current group, topic and route destinations for queued notifications.
+10. `integration-oauth-lifecycle.sql` binds consent to its initiating session and workspace, fences connection changes and orders remote revocation.
+11. `youtube-metadata-recovery.sql` retains requested metadata that still needs provider confirmation.
+12. `provider-create-attempts.sql` records known and uncertain provider creation outcomes for recovery.
+
+`current-contract.sql` maintains the ordered additive upgrade sequence used by fresh installations and migration rehearsals. Run it with `psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f neon/database/current-contract.sql` after the baseline or verified legacy import. The `--legacy-import` bootstrap keeps the source-compatible layout until import parity checks finish.
+
+Broadcast cleanup uses the existing upload-session expiration for unattached uploads and checks live references before removing media. Provider creation attempts retain known resource identities through uncertain database replies. An unconfirmed provider creation stays available for review and explicit resolution before another creation attempt. OAuth consent started before this upgrade may require restarting from Connect.
+
+Older ordinary Telegram deliveries whose route identity was lost appear under **Notifications needing a destination** on the Telegram page. Workspace managers can choose a current destination and resume eligible deliveries. The migration preserves the original delivery records and protects known sent or uncertain outcomes from automatic reposts.
+
+Run each file with `psql --single-transaction -v ON_ERROR_STOP=1`. The caller owns the transaction. Reapplication is supported. Pause the affected scheduled and notification workers while applying the integrity migrations, then deploy the updated worker and API code before resuming them. The source configuration dispatches scheduled work every minute. Existing Zoom connections need the added direct-meeting read scope and a new authorization grant before direct meeting reconciliation can use it.
+
+Use UTF8 for disposable PostgreSQL verification databases so public Unicode length checks match the application database.

@@ -3,13 +3,15 @@ import { Label } from "@moc/ui/components/display/text"
 import { Modal } from "@moc/ui/components/overlays/modal"
 import type { BroadcastUploadSubmit } from "./broadcast-editor-types"
 import { BroadcastUploadForm } from "./broadcast-upload-form"
+import { useBroadcastUpload } from "./use-broadcast-upload"
 
 type BroadcastUploadModalProps = { broadcast: Broadcast; disabled?: boolean; onOpenChange: (open: boolean) => void; onSubmit: (params: BroadcastUploadSubmit) => Promise<void>; open: boolean }
 
 export function BroadcastUploadModal({ broadcast, disabled, onOpenChange, onSubmit, open }: BroadcastUploadModalProps) {
+  const editor = useBroadcastUpload({ broadcast, disabled, onOpenChange, onSubmit, open })
+
   function handleOpenChange(nextOpen: boolean) {
-    if (!nextOpen && disabled) return
-    onOpenChange(nextOpen)
+    if (!nextOpen) editor.actions.cancel()
   }
 
   return (
@@ -21,7 +23,7 @@ export function BroadcastUploadModal({ broadcast, disabled, onOpenChange, onSubm
             <Modal.Header>
               <Label.md>Upload files</Label.md>
             </Modal.Header>
-            <BroadcastUploadForm broadcast={broadcast} disabled={disabled} open={open} onOpenChange={handleOpenChange} onSubmit={onSubmit} />
+            <BroadcastUploadForm kind={broadcast.kind} editor={editor} />
           </Modal.FullScreenPanel>
         </Modal.Positioner>
       </Modal.Portal>

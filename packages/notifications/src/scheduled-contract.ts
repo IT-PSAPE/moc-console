@@ -19,6 +19,8 @@ export type ScheduledOccurrence = {
     attendance_groups: ScheduledAttendanceGroup[]
     state: ScheduledOccurrenceState
     revision: number
+    content_revision?: number
+    follow_up_minutes?: number | null
     synced_revision: number
     telegram_message_id: number | null
     last_sync_error: string | null

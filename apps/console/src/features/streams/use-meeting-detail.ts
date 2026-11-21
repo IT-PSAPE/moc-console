@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { fetchZoomMeetingById } from "@/data/fetch-zoom";
 import { deleteLocalZoomMeetingRecord, deleteZoomMeeting, updateZoomMeeting, type CreateMeetingParams } from "@/data/mutate-zoom";
 import { useCopyFeedback } from "@/hooks/use-copy-feedback";
+import { useTaskLifetime } from "@/hooks/use-task-lifetime";
 import { useWorkspaceDetail } from "@/hooks/use-workspace-detail";
 import { useWorkspace } from "@/lib/workspace-context";
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider";
@@ -16,6 +17,7 @@ export function useMeetingDetail(id: string | undefined) {
   const { actions: { syncMeeting, removeMeeting } } = useStreams();
   const detail = useWorkspaceDetail({ resource: "zoom-meetings", fetcher: fetchZoomMeetingById, id, workspaceId: currentWorkspaceId });
   const [editOpen, setEditOpen] = useState(false);
+  const { start: startTask, finish: finishTask } = useTaskLifetime(`${currentWorkspaceId}:${id}:${editOpen}`);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [localDeleteOpen, setLocalDeleteOpen] = useState(false);
@@ -31,20 +33,23 @@ export function useMeetingDetail(id: string | undefined) {
 
   const update = useCallback(async (params: CreateMeetingParams) => {
     if (!meeting) return;
+    const controller = startTask(params.signal);
+    if (controller.signal.aborted) return;
     try {
-      const { meeting: updated, reconciliationWarning } = await updateZoomMeeting({ ...meeting, ...params });
+      const { meeting: updated, reconciliationWarning } = await updateZoomMeeting(params.originalMeeting ?? meeting, params);
       syncMeeting(updated);
+      if (controller.signal.aborted) return;
       if (reconciliationWarning) {
         toast({ title: "Meeting updated on Zoom", description: reconciliationWarning, variant: "warning" });
       } else {
         toast({ title: "Meeting updated", variant: "success" });
       }
     } catch (error) {
+      if (controller.signal.aborted) return;
       const message = getErrorMessage(error, "The meeting could not be updated.");
-      toast({ title: "Failed to update meeting", description: message, variant: "error" });
       throw new Error(message);
-    }
-  }, [meeting, syncMeeting, toast]);
+    } finally { finishTask(controller); }
+  }, [startTask, finishTask, meeting, syncMeeting, toast]);
 
   const remove = useCallback(async () => {
     if (!meeting) return;

@@ -1,8 +1,9 @@
-import { useMemo, useState, type SetStateAction } from "react";
-import type { Request } from "@moc/types/requests";
+import { useMemo } from "react";
+import { statusLabel, type Request } from "@moc/types/requests";
 import type { Status } from "@moc/types/requests/status";
+import { isWithinCalendarDateRange } from "@moc/utils/calendar-date-range";
 import { areSetsEqual } from "@/utils/sets";
-import { useQueryText } from "@/hooks/use-query-text";
+import { readFilterDateRange, readFilterSet, readFilterSort, toggleFilterValue, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 import { useWorkspace } from "@/lib/workspace-context";
 
 // ─── Filter / Sort state ───────────────────────────────
@@ -28,9 +29,9 @@ const defaultFilters: RequestFilters = {
     sortDirection: "desc",
 };
 
-export function selectRequestFiltersForWorkspace(filtersByWorkspace: Record<string, RequestFilters>, workspaceKey: string): RequestFilters {
-    return filtersByWorkspace[workspaceKey] ?? defaultFilters;
-}
+const statuses = Object.keys(statusLabel) as Status[];
+const sortFields: SortField[] = ["title", "dueDate", "createdAt", "category"];
+const filterKeys = ["category", "status", "start", "end", "sort"];
 
 export function filterRequestsByType(requests: Request[], type: string | null): Request[] {
     return type ? requests.filter((request) => request.category === type) : requests;
@@ -44,20 +45,16 @@ export function hasRequestResettableState(filters: RequestFilters, hasActiveFilt
 
 export function useRequestFilters(requests: Request[]) {
     const { currentWorkspaceId } = useWorkspace();
-    const workspaceKey = currentWorkspaceId ?? "none";
-    const [filterStateByWorkspace, setFilterStateByWorkspace] = useState<Record<string, RequestFilters>>({});
-    const filterState = selectRequestFiltersForWorkspace(filterStateByWorkspace, workspaceKey);
-    function setFilters(nextFilterState: SetStateAction<RequestFilters>) {
-        setFilterStateByWorkspace((current) => {
-            const currentFilters = selectRequestFiltersForWorkspace(current, workspaceKey);
-            const next = typeof nextFilterState === "function" ? nextFilterState(currentFilters) : nextFilterState;
-            return { ...current, [workspaceKey]: next };
-        });
-    }
-    const [search, setSearchQuery] = useQueryText();
-    const filters = useMemo(() => ({ ...filterState, search }), [filterState, search]);
+    const { filterParams, search, setSearch, update } = useCollectionFilterQuery(filterKeys, currentWorkspaceId ?? "none");
+    const filters = useMemo(() => ({
+        search,
+        category: filterParams.get("category") || null,
+        statuses: readFilterSet(filterParams.get("status"), statuses, defaultFilters.statuses),
+        dateRange: readFilterDateRange(filterParams),
+        ...readFilterSort(filterParams.get("sort"), sortFields, defaultFilters),
+    }), [filterParams, search]);
 
-    const results = useMemo(() => {
+    const filtered = useMemo(() => {
         let result = filterRequestsByType(requests, filters.category);
 
         // Search
@@ -72,14 +69,8 @@ export function useRequestFilters(requests: Request[]) {
         }
 
         // Date range
-        if (filters.dateRange.start) {
-            const start = new Date(filters.dateRange.start);
-            result = result.filter((r) => new Date(r.dueDate) >= start);
-        }
-        if (filters.dateRange.end) {
-            const end = new Date(filters.dateRange.end);
-            result = result.filter((r) => new Date(r.dueDate) <= end);
-        }
+        result = result.filter((request) => isWithinCalendarDateRange(request.dueDate, filters.dateRange));
+        result = result.filter((request) => filters.statuses.has(request.status));
 
         // Sort
         const dir = filters.sortDirection === "asc" ? 1 : -1;
@@ -99,42 +90,29 @@ export function useRequestFilters(requests: Request[]) {
             }
         });
 
-        return {
-            calendarFiltered: result,
-            filtered: result.filter((request) => filters.statuses.has(request.status)),
-        };
+        return result;
     }, [requests, filters]);
 
     // ─── Actions ───────────────────────────────────────
 
-    function setSearch(search: string) {
-        setSearchQuery(search);
-    }
-
     function setCategory(category: string | null) {
-        setFilters((f) => ({ ...f, category }));
+        update({ category });
     }
 
     function toggleStatus(status: Status) {
-        setFilters((f) => {
-            const next = new Set(f.statuses);
-            if (next.has(status)) next.delete(status);
-            else next.add(status);
-            return { ...f, statuses: next };
-        });
+        update({ status: toggleFilterValue(filters.statuses, status, defaultFilters.statuses) });
     }
 
     function setDateRange(start: string, end: string) {
-        setFilters((f) => ({ ...f, dateRange: { start, end } }));
+        update({ start: start || null, end: end || null });
     }
 
     function setSort(field: SortField, direction: SortDirection) {
-        setFilters((f) => ({ ...f, sortField: field, sortDirection: direction }));
+        update({ sort: writeFilterSort(field, direction, defaultFilters) });
     }
 
-    function reset(clearSearch = true) {
-        setFilters(defaultFilters);
-        if (clearSearch) setSearchQuery("");
+    function reset() {
+        update({ q: null, workView: null, category: null, status: null, start: null, end: null, sort: null });
     }
 
     const hasActiveFilters =
@@ -149,8 +127,7 @@ export function useRequestFilters(requests: Request[]) {
 
     return {
         filters,
-        filtered: results.filtered,
-        calendarFiltered: results.calendarFiltered,
+        filtered,
         hasActiveFilters,
         includesArchived,
         setSearch,

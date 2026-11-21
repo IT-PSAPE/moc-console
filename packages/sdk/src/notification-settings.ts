@@ -1,3 +1,4 @@
+import type { NotifyDestination } from "@moc/types"
 import type { DateFormatPreset, MessageType, NotificationEventKey, TemplateScope } from "@moc/notifications"
 import type { MocTransport } from "./transport"
 
@@ -8,6 +9,9 @@ export type NotificationSettings = {
   timezone: string
   dateFormat: DateFormatPreset
 }
+
+export type AutoArchiveDaysUpdate = { completedRequestsDays?: number; returnedBookingsDays?: number }
+export type MessageFormatUpdate = { timezone?: string; dateFormat?: DateFormatPreset }
 
 export type NotificationTemplate = {
   id: string
@@ -44,13 +48,36 @@ export type TelegramGroup = {
   topics: TelegramGroupTopic[]
 }
 
+export type NotificationDestinationReviewItem = {
+  id: string
+  eventType: string | null
+  entityType: string | null
+  entityId: string | null
+  title: string
+  groupChatId: string
+  threadId: number | null
+  destinationLabel: string
+  reason: string
+  createdAt: string
+  attemptCount: number
+  canResume: boolean
+  blockedReason: string | null
+  alreadySent: boolean
+}
+export type NotificationDestinationReviewPage = { items: NotificationDestinationReviewItem[]; nextCursor: string | null }
+export type NotificationDestinationReviewResult = { id: string; status: "pending" | "sent" | "failed" }
+
 export function createNotificationSettingsClient(transport: MocTransport) {
   return {
+    destinationReviews: (workspaceId: string, cursor?: string) =>
+      transport.call<NotificationDestinationReviewPage>("notification-settings", "destinationReviews", { cursor }, workspaceId),
+    resumeDestinationReview: (workspaceId: string, deliveryId: string, destination: NotifyDestination) =>
+      transport.call<NotificationDestinationReviewResult>("notification-settings", "resumeDestinationReview", { deliveryId, ...destination }, workspaceId),
     get: (workspaceId: string) => transport.call<NotificationSettings>("notification-settings", "get", undefined, workspaceId),
-    updateAutoArchiveDays: (workspaceId: string, completedRequestsDays: number, returnedBookingsDays: number) =>
-      transport.call<void>("notification-settings", "updateAutoArchiveDays", { completedRequestsDays, returnedBookingsDays }, workspaceId),
-    updateMessageFormat: (workspaceId: string, timezone: string, dateFormat: DateFormatPreset) =>
-      transport.call<void>("notification-settings", "updateMessageFormat", { timezone, dateFormat }, workspaceId),
+    updateAutoArchiveDays: (workspaceId: string, updates: AutoArchiveDaysUpdate) =>
+      transport.call<NotificationSettings>("notification-settings", "updateAutoArchiveDays", updates, workspaceId),
+    updateMessageFormat: (workspaceId: string, updates: MessageFormatUpdate) =>
+      transport.call<NotificationSettings>("notification-settings", "updateMessageFormat", updates, workspaceId),
     templates: (workspaceId: string) => transport.call<NotificationTemplate[]>("notification-settings", "templates", undefined, workspaceId),
     upsertTemplate: (workspaceId: string, scope: TemplateScope, messageType: MessageType, body: string) =>
       transport.call<NotificationTemplate>("notification-settings", "upsertTemplate", { scope, messageType, body }, workspaceId),

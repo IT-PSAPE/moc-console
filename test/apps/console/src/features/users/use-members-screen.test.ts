@@ -50,7 +50,8 @@ test("reports when an invitation is saved but email delivery fails", async () =>
   result = runtime.rerender()
   await result.actions.submitInvitation({ preventDefault: vi.fn() } as unknown as React.FormEvent<HTMLFormElement>)
 
-  expect(toast).toHaveBeenCalledWith({ title: "Invitation saved, but email could not be delivered", description: "Use Resend to try again.", variant: "error" })
+  expect(runtime.rerender().state.invitationError).toEqual({ title: "Could not send invitation", description: "The invitation is active. Use Resend below to try email delivery again." })
+  expect(toast).not.toHaveBeenCalled()
   runtime.unmount()
 })
 
@@ -59,5 +60,22 @@ test("labels expired invitations as expired instead of as upcoming expiries", ()
   const runtime = new HookRuntime(useMembersScreen)
   const result = runtime.render()
   expect(result.meta.invitations[0]?.formattedExpiry).toContain("Expired")
+  runtime.unmount()
+})
+
+
+test("pending invitation email is locked even through stale programmatic handlers", async () => {
+  let release: (value: { emailSent: boolean }) => void = () => undefined
+  invite.mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+  const runtime = new HookRuntime(useMembersScreen)
+  runtime.render()
+  runtime.rerender().actions.changeEmail({ target: { value: "first@example.test" } } as React.ChangeEvent<HTMLInputElement>)
+  const actions = runtime.rerender().actions
+  const pending = actions.submitInvitation({ preventDefault: vi.fn() } as unknown as React.FormEvent<HTMLFormElement>)
+  actions.changeEmail({ target: { value: "rejected@example.test" } } as React.ChangeEvent<HTMLInputElement>)
+  expect(runtime.rerender().state).toMatchObject({ email: "first@example.test", isBusy: true })
+  release({ emailSent: true })
+  await pending
+  expect(invite).toHaveBeenCalledExactlyOnceWith("first@example.test")
   runtime.unmount()
 })

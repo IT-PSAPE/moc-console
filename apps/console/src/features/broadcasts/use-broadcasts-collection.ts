@@ -1,3 +1,5 @@
+import { useExclusiveTask } from '@/hooks/use-exclusive-task'
+import { useObservedDelete } from '@/hooks/use-observed-delete'
 import { useListDetailSelection } from "@/hooks/use-list-detail-selection"
 import type { Broadcast } from "@moc/types/broadcast/broadcast"
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
@@ -5,6 +7,7 @@ import { getErrorMessage } from "@moc/utils/get-error-message"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useBroadcasts } from "./broadcasts-provider"
 import type { BroadcastFormSubmit } from "./broadcast-editor-types"
+import { getBroadcastUploads } from "./broadcast-playlist-item-data"
 
 function matchesQuery(broadcast: Broadcast, query: string): boolean {
   if (`${broadcast.title} ${broadcast.description} ${broadcast.slug}`.toLowerCase().includes(query)) return true
@@ -13,12 +16,10 @@ function matchesQuery(broadcast: Broadcast, query: string): boolean {
 
 export function useBroadcastsCollection() {
   const { state: broadcastsState, actions: broadcastActions, meta: broadcastsMeta } = useBroadcasts()
-  const { createBroadcast, deleteBroadcast, loadBroadcasts, retryBroadcasts } = broadcastActions
+  const { createBroadcast, deleteBroadcast, loadBroadcasts, refreshBroadcast, retryBroadcasts } = broadcastActions
   const { toast } = useFeedback()
   const [searchQuery, setSearchQuery] = useState("")
   const [editorOpen, setEditorOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<Broadcast | null>(null)
-  const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => { void loadBroadcasts() }, [loadBroadcasts])
 
@@ -35,44 +36,43 @@ export function useBroadcastsCollection() {
     setEditorOpen(true)
   }, [])
 
-  const openDelete = useCallback((broadcast: Broadcast) => {
-    setDeleteTarget(broadcast)
-  }, [])
+  const scope = `${broadcastsMeta.workspaceId ?? ''}:${detail.state.selectedItem?.id ?? ''}`
+  const operation = useExclusiveTask(scope)
 
-  const setDeleteOpen = useCallback((open: boolean) => {
-    if (!open && !isDeleting) setDeleteTarget(null)
-  }, [isDeleting])
-
-  const confirmDelete = useCallback(async () => {
-    if (!deleteTarget) return
-
-    setIsDeleting(true)
-    try {
-      const result = await deleteBroadcast({ id: deleteTarget.id })
-      closeDetail()
-      setDeleteTarget(null)
-
-      if (result.storageCleanupError) {
-        toast({
-          title: "Broadcast deleted with incomplete file cleanup",
-          description: getErrorMessage(result.storageCleanupError, "Some uploaded files could not be removed."),
-          variant: "warning",
-        })
-        return
-      }
-
+  async function remove(target: Broadcast, expectedUpdatedAt: string, signal: AbortSignal) {
+    const result = await deleteBroadcast({ id: target.id, expectedUpdatedAt })
+    if (signal.aborted) return
+    closeDetail()
+    if (result.storageCleanupError) {
+      toast({
+        title: "Broadcast deleted with incomplete file cleanup",
+        description: getErrorMessage(result.storageCleanupError, "Some uploaded files could not be removed."),
+        variant: "warning",
+      })
+    } else {
       toast({ title: "Broadcast deleted", variant: "success" })
-    } catch (error) {
-      toast({ title: "Couldn't delete broadcast", description: getErrorMessage(error, "The broadcast could not be deleted."), variant: "error" })
-    } finally {
-      setIsDeleting(false)
     }
-  }, [closeDetail, deleteBroadcast, deleteTarget, toast])
+  }
 
-  const submitEditor = useCallback(async ({ description, items, kind, onUploadStatusChange, title, signal }: BroadcastFormSubmit) => {
+  async function refresh(target: Broadcast, signal: AbortSignal): Promise<boolean> {
+    const exists = await refreshBroadcast(target.id, signal)
+    if (!exists && !signal.aborted) closeDetail()
+    return exists
+  }
+
+  const deletion = useObservedDelete({
+    scope,
+    label: "broadcast",
+    description: "This permanently deletes the playlist and all of its uploaded files. This can't be undone.",
+    canDelete: broadcastsMeta.canDelete,
+    operation, remove, refresh,
+  })
+
+  const submitEditor = useCallback(async ({ attempt, description, items, kind, onUploadStatusChange, title, signal }: BroadcastFormSubmit) => {
     const created = await createBroadcast({
       description,
-      files: items.flatMap((item) => item.source === "upload" ? [{ clientId: item.key, file: item.file }] : []),
+      attempt,
+      files: getBroadcastUploads(items),
       kind,
       onUploadStatusChange,
       title,
@@ -88,19 +88,17 @@ export function useBroadcastsCollection() {
   return {
     state: {
       detailOpen: detail.state.isOpen,
-      deleteTarget,
       editorOpen,
-      isLoading: broadcastsState.isLoadingBroadcasts,
       isInitialLoadingBroadcasts: broadcastsState.isInitialLoadingBroadcasts,
-      isDeleting,
       loadError: broadcastsState.broadcastsError,
       searchQuery,
       selectedBroadcast: detail.state.selectedItem,
     },
-    actions: { closeDetail, confirmDelete, openCreate, openDelete, retry, selectBroadcast, setDeleteOpen, setEditorOpen, setSearchQuery, submitEditor },
+    deleteDialog: deletion.dialog,
+    actions: { closeDetail, openCreate, openDelete: deletion.open, retry, selectBroadcast, setEditorOpen, setSearchQuery, submitEditor },
     meta: {
       canCreate: broadcastsMeta.canCreate,
-      canDelete: broadcastsMeta.canDelete,
+      canDelete: broadcastsMeta.canDelete && !operation.state.isPending,
       filtered,
       isFiltered: searchQuery.trim().length > 0,
     },

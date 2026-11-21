@@ -8,9 +8,8 @@ import { VenueBookingPanelContent } from "@/features/venues/venue-booking-drawer
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control";
 import { Page } from "@moc/ui/components/layout/page";
 import { Input } from "@moc/ui/components/form/input";
-import { EmptyState } from "@moc/ui/components/feedback/empty-state";
+import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
 import { Drawer } from "@moc/ui/components/overlays/drawer";
-import { Decision } from "@moc/ui/components/display/decision";
 import { SplitPanel } from "@moc/ui/components/layout/split-panel";
 import { CollectionToolbar } from "@moc/ui/components/layout/collection-toolbar";
 import { useVenueBookingsScreen } from "./use-venue-bookings-screen";
@@ -20,8 +19,8 @@ export function VenueBookingsScreen() {
   const { state, actions, meta } = useVenueBookingsScreen();
   const { filters, activeView, isLandscape } = meta;
   const CollectionContent = activeView === "kanban" ? Page.CollectionContent : Page.Content;
-  const visibleBookings = activeView === "calendar" ? filters.calendarFiltered : filters.filtered;
-  const collectionState = activeView === "list" ? visibleBookings : activeView;
+  const visibleBookings = filters.filtered;
+  const isEmpty = activeView === "calendar" ? filters.calendarEvents.length === 0 : visibleBookings.length === 0;
   if (meta.isInitialLoading) return <Page.Loading />;
 
   function handleSearch(event: ChangeEvent<HTMLInputElement>) {
@@ -38,7 +37,7 @@ export function VenueBookingsScreen() {
         </Page.Heading>
         <Page.Controls>
           <Input aria-label="Search venue bookings" name="venue-booking-search" autoComplete="off" icon={<Search />} placeholder="Search bookings…" value={filters.filters.search} onChange={handleSearch} />
-          <Drawer mobileSide="bottom">
+          <Drawer mobileSide="bottom" defaultSnapPoint={1}>
             <Drawer.Trigger>
               <CollectionToolbar.ActionButton icon={<FilterList />} variant="secondary" aria-label="Filter venue bookings">Filter</CollectionToolbar.ActionButton>
             </Drawer.Trigger>
@@ -58,20 +57,19 @@ export function VenueBookingsScreen() {
       </CollectionToolbar>
 
       <CollectionContent>
-      {meta.error ? <ResourceLoadError title="Couldn't load venue bookings" error={meta.error} onRetry={actions.retry} /> : <Decision value={collectionState}>
-        <Decision.Empty>
-          <EmptyState
-            icon={<MapPin />}
-            title="No venue bookings found"
-            description="No bookings match your current filters, or none have been submitted yet."
-          />
-        </Decision.Empty>
-        <Decision.Data>
-          {activeView === "list" && <VenueBookingListView bookings={visibleBookings} onSelect={actions.selectBooking} />}
-          {activeView === "kanban" && <VenueBookingKanbanView bookings={visibleBookings} />}
-          {activeView === "calendar" && <VenueBookingCalendarView bookings={visibleBookings} />}
-        </Decision.Data>
-      </Decision>}
+      {meta.error ? <ResourceLoadError title="Couldn't load venue bookings" error={meta.error} onRetry={actions.retry} /> : <>
+        {isEmpty && <CollectionEmptyState
+          icon={<MapPin />}
+          title="No venue bookings yet"
+          description="Venue bookings submitted to this workspace appear here."
+          filteredTitle="No venue bookings match your filters"
+          isFiltered={meta.isFiltered}
+          onReset={filters.hasResultFilters ? filters.reset : undefined}
+        />}
+        {activeView === "list" && visibleBookings.length > 0 && <VenueBookingListView bookings={visibleBookings} onSelect={actions.selectBooking} />}
+        {activeView === "kanban" && <VenueBookingKanbanView bookings={visibleBookings} />}
+        {activeView === "calendar" && <VenueBookingCalendarView events={filters.calendarEvents} />}
+      </>}
       </CollectionContent>
       </Page>
       </SplitPanel.Primary>

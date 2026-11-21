@@ -37,16 +37,16 @@ BEGIN
  SELECT id INTO STRICT child_id FROM public.scheduled_message_occurrences WHERE parent_occurrence_id=primary_id AND post_role='follow_up';
  SELECT id INTO STRICT delivery_id FROM public.notification_deliveries WHERE scheduled_occurrence_id=primary_id AND scheduled_operation='send';
  UPDATE public.notification_deliveries SET status='processing' WHERE id=delivery_id;
- snap:=public.begin_scheduled_delivery(delivery_id);
+ snap:=public.begin_scheduled_delivery(delivery_id,(SELECT claim_token FROM public.notification_deliveries WHERE id=delivery_id));
  IF snap IS NULL THEN RAISE EXCEPTION 'moc_app-created send-now did not enter delivery'; END IF;
- PERFORM public.finish_scheduled_delivery(delivery_id,1,99101,NULL,false);
+ PERFORM public.finish_scheduled_delivery(delivery_id,1,99101,NULL,false,p_claim => (SELECT claim_token FROM public.notification_deliveries WHERE id=delivery_id));
  UPDATE public.scheduled_message_occurrences SET send_on=clock_timestamp()-interval '5 minutes' WHERE id=primary_id;
  PERFORM public.prepare_scheduled_messages();
  SELECT id INTO STRICT delivery_id FROM public.notification_deliveries WHERE scheduled_occurrence_id=child_id AND scheduled_operation='send';
  UPDATE public.notification_deliveries SET status='processing' WHERE id=delivery_id;
- snap:=public.begin_scheduled_delivery(delivery_id);
+ snap:=public.begin_scheduled_delivery(delivery_id,(SELECT claim_token FROM public.notification_deliveries WHERE id=delivery_id));
  IF snap IS NULL THEN RAISE EXCEPTION 'Follow-up was not released after the primary send'; END IF;
- PERFORM public.finish_scheduled_delivery(delivery_id,1,99102,NULL,false);
+ PERFORM public.finish_scheduled_delivery(delivery_id,1,99102,NULL,false,p_claim => (SELECT claim_token FROM public.notification_deliveries WHERE id=delivery_id));
 END $$;
 
 RESET ROLE;

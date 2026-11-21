@@ -63,7 +63,8 @@ suite("Task 8 OAuth and provider connection stores against PostgreSQL", () => {
     }
     await youTubeSyncStore.upsertStreams([youtubeRow])
     await pool.query("UPDATE public.streams SET stream_key='local-key', playlist_id='local-playlist' WHERE workspace_id=$1 AND youtube_broadcast_id=$2", [workspaceId, youtubeRow.youtube_broadcast_id])
-    await youTubeSyncStore.upsertStreams([{ ...youtubeRow, title: "Task 8 updated stream" }])
+    const [trackedStream] = await youTubeSyncStore.readTrackedStreams(workspaceId)
+    await youTubeSyncStore.upsertStreams([{ ...youtubeRow, title: "Task 8 updated stream", expected_updated_at: trackedStream.updated_at }])
     const syncedStream = await pool.query<{ title: string; stream_key: string; playlist_id: string }>(
       "SELECT title,stream_key,playlist_id FROM public.streams WHERE workspace_id=$1 AND youtube_broadcast_id=$2",
       [workspaceId, youtubeRow.youtube_broadcast_id],

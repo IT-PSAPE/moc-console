@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import type { Request } from "@moc/types/requests"
 import { useRequestMetaFields } from "../../../../../apps/console/src/features/requests/use-request-meta-fields"
+import { useCivilDateTimeDraft } from "../../../../../apps/console/src/hooks/use-civil-date-time-draft"
 
-vi.mock("@moc/ui/components/form/use-date-time-fields", async () => import("../../../../../packages/ui/src/components/form/use-date-time-fields"))
 vi.mock("../../../../../apps/console/src/lib/workspace-context", () => ({
   useWorkspace: () => ({ role: null, currentWorkspaceId: "workspace" }),
 }))
@@ -21,7 +21,11 @@ const request: Request = {
 function readFields(onFieldChange: <K extends keyof Request>(field: K, value: Request[K]) => void): ReturnType<typeof useRequestMetaFields> {
   let result: ReturnType<typeof useRequestMetaFields> | undefined
   function Probe() {
-    result = useRequestMetaFields({ request, categories: [], editable: true, onFieldChange })
+    function changeDueDate(value: string | null): void {
+      if (value) onFieldChange('dueDate', value)
+    }
+    const dueDate = useCivilDateTimeDraft({ scope: request.id, value: request.dueDate, original: request.dueDate, dateId: 'due-date', timeId: 'due-time', required: true, onChange: changeDueDate })
+    result = useRequestMetaFields({ request, categories: [], editable: true, dueDate: dueDate.field, onFieldChange })
     return null
   }
   renderToStaticMarkup(createElement(Probe))

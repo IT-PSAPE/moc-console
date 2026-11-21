@@ -111,19 +111,17 @@ export function createAuthSessionResolver(options: AuthProxyOptions): (cookie: s
   const makeNonce = options.nonce ?? createAuthNonce
 
   return async function resolveSession(cookie: string, requestedOrigin?: string): Promise<unknown> {
-    const originValue = requestedOrigin ?? options.canonicalOrigin ?? ""
-    let origin: string
-    try {
-      origin = new URL(originValue).origin
-    } catch {
-      throw new Error("Auth origin is not configured")
+    const origin = trustedRequestOrigin({ headers: { origin: requestedOrigin } }, options.canonicalOrigin, trustedOrigins)
+    if (!origin) {
+      if (requestedOrigin === undefined) throw new Error("Auth origin is not configured")
+      return null
     }
-    if (origin !== originValue || !trustedOrigins.has(origin)) throw new Error("Auth origin is not trusted")
 
     const signedRequest = { method: "GET", path: "/api/auth/get-session", body: "", origin, cookie, timestamp: now(), nonce: makeNonce() }
     const headers = new Headers({ ...createInternalAuthHeaders(signedRequest, options.secret), ...(cookie ? { cookie } : {}) })
     const target = new URL(`${options.functionUrl.replace(/\/$/, "")}${signedRequest.path}`)
     const response = await fetchImpl(target, { method: "GET", headers })
+    if (response.status === 401) return null
     if (!response.ok) throw new Error("Auth session lookup failed")
     return await response.json() as unknown
   }

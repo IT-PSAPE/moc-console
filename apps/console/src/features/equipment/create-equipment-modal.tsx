@@ -4,6 +4,7 @@ import { Input } from "@moc/ui/components/form/input"
 import { FormField } from "@moc/ui/components/form/form-field"
 import { Select } from "@moc/ui/components/form/select"
 import { Label } from "@moc/ui/components/display/text"
+import { Alert } from "@moc/ui/components/feedback/alert"
 import type { EquipmentCategory } from "@moc/types/equipment"
 import { equipmentCategoryLabel } from "@moc/types/equipment"
 import { useCreateEquipmentForm } from "./use-create-equipment-form"
@@ -11,14 +12,14 @@ import { useCreateEquipmentForm } from "./use-create-equipment-form"
 type CreateEquipmentModalProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreate: (equipment: { name: string; serialNumber: string; category: EquipmentCategory; location: string }) => void
+  onCreate: (equipment: { name: string; serialNumber: string; category: EquipmentCategory; location: string }, attemptId?: string) => Promise<void>
 }
 
 const allCategories: EquipmentCategory[] = ["camera", "lens", "lighting", "audio", "support", "monitor", "cable", "accessory"]
 const categoryItems = allCategories.map((category) => ({ label: equipmentCategoryLabel[category], value: category }))
 
 export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEquipmentModalProps) {
-  const { state, actions } = useCreateEquipmentForm(onCreate, onOpenChange)
+  const { state, actions } = useCreateEquipmentForm(open, onCreate, onOpenChange)
   const { form } = state
 
   return (
@@ -38,6 +39,7 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
                   autoComplete="off"
                   placeholder="Equipment name"
                   value={form.name}
+                  disabled={state.isSubmitting}
                   onChange={actions.changeName}
                 />
               </FormField>
@@ -48,11 +50,12 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
                   autoComplete="off"
                   placeholder="Serial number"
                   value={form.serialNumber}
+                  disabled={state.isSubmitting}
                   onChange={actions.changeSerialNumber}
                 />
               </FormField>
               <FormField label="Category" required>
-                <Select.Root name="equipment-category" items={categoryItems} value={form.category} onValueChange={actions.changeCategory}>
+                <Select.Root name="equipment-category" items={categoryItems} value={form.category} onValueChange={actions.changeCategory} disabled={state.isSubmitting}>
                   <Select.Trigger aria-label="Equipment category" />
                   <Select.Content>{allCategories.map((category) => <Select.Item key={category} value={category}>{equipmentCategoryLabel[category]}</Select.Item>)}</Select.Content>
                 </Select.Root>
@@ -64,15 +67,16 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
                   autoComplete="off"
                   placeholder="Storage location"
                   value={form.location}
+                  disabled={state.isSubmitting}
                   onChange={actions.changeLocation}
                 />
               </FormField>
             </Modal.Content>
-            <Modal.Footer>
+            <Modal.Footer feedback={state.error && <Alert title={state.error.title} description={state.error.description} variant="error" action={state.error.reviewHref && <Button.Link variant="secondary" size="sm" render={<a href={state.error.reviewHref} target="_blank" rel="noopener noreferrer" />}>Review saved item</Button.Link>} />}>
               <Modal.Close>
                 <Button variant="secondary">Cancel</Button>
               </Modal.Close>
-              <Button onClick={actions.submit} disabled={!state.canSubmit}>Create</Button>
+              <Button onClick={actions.submit} disabled={!state.canSubmit}>{state.isSubmitting ? 'Creating…' : 'Create'}</Button>
             </Modal.Footer>
           </Modal.FullScreenPanel>
         </Modal.Positioner>

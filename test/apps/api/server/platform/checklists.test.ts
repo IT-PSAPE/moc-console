@@ -70,10 +70,10 @@ describe("checklist platform operations", () => {
     const context = makeContext(async (text, params) => {
       calls.push({ sql: text, values: params ?? [] })
       if (text.includes("SELECT id FROM checklist_templates")) return { rows: [] }
-      if (text === "SELECT id FROM checklists WHERE workspace_id=$1 AND id=$2") return { rows: [{ id: "run-1" }] }
-      if (text.startsWith("INSERT INTO checklists")) return { rows: [{ id: "run-1" }] }
-      if (text.startsWith("SELECT id,workspace_id,name,description,created_at,updated_at")) return { rows: [] }
-      if (text.startsWith("SELECT id,workspace_id,name,description,scheduled_at,request_id,created_at,updated_at")) {
+      if (text.includes("FROM checklists WHERE workspace_id=$1 AND id=$2 FOR UPDATE")) return { rows: [{ id: "run-1", matches: true }] }
+      if (text.startsWith("UPDATE checklists")) return { rows: [{ id: "run-1" }] }
+      if (text.startsWith("SELECT id,workspace_id,name,description,created_at,")) return { rows: [] }
+      if (text.startsWith("SELECT id,workspace_id,name,description,scheduled_at,request_id,created_at,")) {
         return { rows: [{ id: "run-1", workspace_id: "verified-workspace", name: "Run", description: "", scheduled_at: historicDate, request_id: null, created_at: historicDate, updated_at: historicDate }] }
       }
       return { rows: [] }
@@ -92,8 +92,8 @@ describe("checklist platform operations", () => {
       },
     })
 
-    const saveCall = calls.find(({ sql }) => sql.startsWith("INSERT INTO checklists"))
-    expect(saveCall?.sql).toContain("scheduled_at=COALESCE(EXCLUDED.scheduled_at,checklists.scheduled_at)")
+    const saveCall = calls.find(({ sql }) => sql.startsWith("UPDATE checklists"))
+    expect(saveCall?.sql).toContain("scheduled_at=COALESCE($5::timestamptz,scheduled_at)")
     expect(saveCall?.values[4]).toBeNull()
   })
 

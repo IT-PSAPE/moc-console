@@ -19,9 +19,16 @@ export type MocTransport = {
 
 export type WorkspaceResolver = () => string | null | Promise<string | null>
 
+export type PlatformRequestObserver = {
+  isCurrent: () => boolean
+  reportFailure: (error: MocApiError) => void
+}
+
 export type MocTransportOptions = {
   getWorkspaceId?: WorkspaceResolver
   fetchImpl?: typeof fetch
+  observePlatformRequest?: (workspaceId: string | undefined) => PlatformRequestObserver
+  observeWorkspaceRequest?: (workspaceId: string) => ((error: MocApiError) => void) | undefined
 }
 
 type ErrorEnvelope = {
@@ -77,6 +84,7 @@ export function createMocTransport(apiBaseUrl: string, transportOptions: MocTran
 
     const resolvedWorkspaceId = options.workspaceId ?? await transportOptions.getWorkspaceId?.() ?? null
     if (resolvedWorkspaceId) headers.set("X-MOC-Workspace", resolvedWorkspaceId)
+    const reportError = resolvedWorkspaceId ? transportOptions.observeWorkspaceRequest?.(resolvedWorkspaceId) : undefined
 
     const response = await fetchImpl(url(path), {
       method: options.method ?? (body === undefined ? "GET" : "POST"),
@@ -87,7 +95,11 @@ export function createMocTransport(apiBaseUrl: string, transportOptions: MocTran
       keepalive: options.keepalive,
     })
     if (options.responseType === "response") return response as T
-    if (!response.ok) throw readErrorResponse(response, await response.text())
+    if (!response.ok) {
+      const error = readErrorResponse(response, await response.text())
+      reportError?.(error)
+      throw error
+    }
     if (options.responseType === "arrayBuffer") return await response.arrayBuffer() as T
 
     const text = await response.text()
@@ -105,11 +117,28 @@ export function createMocTransport(apiBaseUrl: string, transportOptions: MocTran
   }
 
   async function call<T>(capability: string, operation: string, input?: unknown, workspaceId?: string): Promise<T> {
-    return request<T>(`/api/platform/${encodeURIComponent(capability)}`, {
+    const observer = transportOptions.observePlatformRequest?.(workspaceId)
+    const response = request<T>(`/api/platform/${encodeURIComponent(capability)}`, {
       method: "POST",
       json: { operation, input: input ?? null },
       workspaceId,
     })
+    if (!observer) return response
+    const { isCurrent, reportFailure } = observer
+
+    function requireCurrentSession(): void {
+      if (!isCurrent()) {
+        throw new MocApiError("Your session changed. Please try again.", { status: 0, code: "session_changed" })
+      }
+    }
+
+    const result = await response.catch((error: unknown) => {
+      requireCurrentSession()
+      if (error instanceof MocApiError) reportFailure(error)
+      throw error
+    })
+    requireCurrentSession()
+    return result
   }
 
   return { request, call, url }

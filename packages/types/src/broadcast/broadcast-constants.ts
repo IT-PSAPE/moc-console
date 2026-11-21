@@ -1,6 +1,12 @@
 import type { BroadcastKind } from "./broadcast.js"
 
 export const BROADCAST_MEDIA_BUCKET = "broadcast-media"
+export const MAX_BROADCAST_COMMAND_BYTES = 64 * 1024
+export const BROADCAST_CAPTIONS_MIME_TYPE = "text/vtt"
+export const BROADCAST_CAPTIONS_MAX_BYTES = 1024 * 1024
+export const BROADCAST_FLAC_MIME_TYPE = "audio/flac"
+export const BROADCAST_FLAC_MIME_ALIAS = "audio/x-flac"
+export const BROADCAST_FLAC_FILE_EXTENSION = ".flac"
 
 export const BROADCAST_KIND_LABELS: Record<BroadcastKind, string> = {
   audio: "Audio",
@@ -13,12 +19,12 @@ export const BROADCAST_KIND_LABELS: Record<BroadcastKind, string> = {
 // zips. Allow-listing concrete types and extensions is the first gate; the
 // size floor and the decode probe in `broadcast-file-check.ts` are the rest.
 export const BROADCAST_MIME_TYPES: Record<BroadcastKind, string[]> = {
-  audio: ["audio/mpeg", "audio/mp3", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav", "audio/wave", "audio/x-wav", "audio/webm", "audio/flac", "audio/x-flac"],
+  audio: ["audio/mpeg", "audio/mp3", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav", "audio/wave", "audio/x-wav", "audio/webm", BROADCAST_FLAC_MIME_TYPE, BROADCAST_FLAC_MIME_ALIAS],
   video: ["video/mp4", "video/webm", "video/ogg", "video/quicktime", "video/x-m4v"],
 }
 
 export const BROADCAST_FILE_EXTENSIONS: Record<BroadcastKind, string[]> = {
-  audio: [".mp3", ".m4a", ".aac", ".ogg", ".oga", ".wav", ".weba", ".flac"],
+  audio: [".mp3", ".m4a", ".aac", ".ogg", ".oga", ".wav", ".weba", BROADCAST_FLAC_FILE_EXTENSION],
   video: [".mp4", ".webm", ".ogv", ".mov", ".m4v"],
 }
 

@@ -12,6 +12,7 @@ import {
   PutObjectCommand,
   S3Client,
   UploadPartCommand,
+  type DeleteObjectsCommandOutput,
 } from "@aws-sdk/client-s3"
 import type { UploadObjectStore } from "./upload-service.js"
 
@@ -55,7 +56,7 @@ export class S3UploadObjectStore implements UploadObjectStore {
   async deleteStaging(keys: string[]): Promise<void> {
     for (const bucket of new Set(keys.map(bucketForKey))) {
       const objects = keys.filter((key) => bucketForKey(key) === bucket).map((key) => ({ Key: keyForBucket(key) }))
-      if (objects.length) await this.s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: objects, Quiet: true } }))
+      if (objects.length) assertObjectsDeleted(await this.s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: objects, Quiet: true } })))
     }
   }
 
@@ -74,6 +75,10 @@ function keyForBucket(stagingKey: string): string {
   const slash = stagingKey.indexOf("/")
   if (slash <= 0) throw new Error("Invalid staged object key")
   return stagingKey.slice(slash + 1)
+}
+
+function assertObjectsDeleted(result: Pick<DeleteObjectsCommandOutput, "Errors">): void {
+  if (result.Errors?.length) throw new Error("storage_cleanup_failed")
 }
 
 export async function getStorageObject(bucket: string, path: string, range?: string) {
@@ -159,10 +164,10 @@ export async function listStagingObjects(bucket: string, continuationToken?: str
 export async function deleteStorageObjects(bucket: string, keys: string[]): Promise<void> {
   for (let index = 0; index < keys.length; index += 1000) {
     const batch = keys.slice(index, index + 1000)
-    if (batch.length) await getStorageClient().send(new DeleteObjectsCommand({
+    if (batch.length) assertObjectsDeleted(await getStorageClient().send(new DeleteObjectsCommand({
       Bucket: bucket,
       Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
-    }))
+    })))
   }
 }
 

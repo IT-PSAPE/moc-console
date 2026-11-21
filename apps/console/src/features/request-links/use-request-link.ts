@@ -1,42 +1,37 @@
-import { fetchRecordRequest, fetchRequestLinkOptions, requestLinkResource, setRecordRequest, type RequestLinkedKind, type RequestLinkOption } from "@/data/request-links"
+import { fetchRecordRequest, fetchRequestLinkOptions, requestLinkResource, type RequestLinkedKind, type RequestLinkOption } from "@/data/request-links"
 import { useWorkspaceResource } from "@/hooks/use-workspace-resource"
 import { useWorkspace } from "@/lib/workspace-context"
-import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
-import { getErrorMessage } from "@moc/utils/get-error-message"
-import { useCallback, useRef, useState } from "react"
+import { useCallback } from "react"
+import { useRequestLinkChange } from "./use-request-link-change"
 
 type LinkData = { requestId: string | null; options: RequestLinkOption[] }
 const emptyData: LinkData = { requestId: null, options: [] }
 
 export function useRequestLink(kind: RequestLinkedKind, id: string) {
   const { currentWorkspaceId, role } = useWorkspace()
-  const { toast } = useFeedback()
-  const [isSaving, setIsSaving] = useState(false)
-  const busy = useRef(false)
+  const source = requestLinkResource(kind, id)
   const fetcher = useCallback(async (workspaceId: string): Promise<LinkData> => {
     const [requestId, options] = await Promise.all([fetchRecordRequest(kind, id, workspaceId), fetchRequestLinkOptions(workspaceId)])
     return { requestId, options }
   }, [id, kind])
-  const resource = useWorkspaceResource({ emptyValue: emptyData, resource: requestLinkResource(kind, id), fetcher, workspaceId: currentWorkspaceId })
-  const { data, load, setData } = resource
+  const resource = useWorkspaceResource({ emptyValue: emptyData, resource: source, fetcher, workspaceId: currentWorkspaceId })
+  const { data, load } = resource
+  const canUpdate = role?.can_update === true && resource.hasData
+  const loadError = resource.error ?? resource.refreshError
+  const mutation = useRequestLinkChange(resource.cacheScope, source, canUpdate && !loadError, load)
 
-  const change = useCallback(async (requestId: string | null) => {
-    if (!currentWorkspaceId || !role?.can_update || busy.current || requestId === data.requestId) return
-    busy.current = true
-    setIsSaving(true)
-    try {
-      await setRecordRequest(kind, id, requestId, currentWorkspaceId)
-      setData({ ...data, requestId })
-    } catch (error) {
-      toast({ title: "Could not update request link", description: getErrorMessage(error, "Try again."), variant: "error" })
-    } finally { busy.current = false; setIsSaving(false) }
-  }, [currentWorkspaceId, data, id, kind, role?.can_update, setData, toast])
-  const unlink = useCallback(() => { void change(null) }, [change])
-  const select = useCallback((value: string | null) => { if (value) void change(value) }, [change])
-  const retry = useCallback(() => { void load(true) }, [load])
+  function unlink(): void { void mutation.change(kind, id, null, data.requestId) }
+  function select(value: string | null): void { if (value) void mutation.change(kind, id, value, data.requestId) }
+  function retry(): void { void load(true) }
 
   return {
-    state: { requestId: data.requestId, label: data.options.find((option) => option.id === data.requestId)?.label ?? "Linked request", options: data.options.map((option) => ({ value: option.id, label: option.label })), isLoading: resource.isLoading, error: resource.error, isSaving },
-    actions: { select, unlink, retry }, meta: { canUpdate: role?.can_update === true },
+    state: {
+      requestId: data.requestId, label: data.options.find((option) => option.id === data.requestId)?.label ?? "Linked request",
+      options: data.options.map((option) => ({ value: option.id, label: option.label })),
+      hasData: resource.hasData, isLoading: resource.isLoading, isFetching: resource.isFetching, loadError,
+      isDisabled: mutation.isSaving || Boolean(loadError), notice: mutation.notice,
+    },
+    actions: { select, unlink, retry },
+    meta: { canUpdate },
   }
 }

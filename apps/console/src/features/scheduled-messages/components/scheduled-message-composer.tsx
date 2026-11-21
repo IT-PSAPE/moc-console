@@ -56,11 +56,19 @@ export function ScheduledMessageComposer() {
     }
 
     function renderDestination() {
-        if (!meta.destinationItems.length) return <EmptyState icon={<Message />} title="No linked Telegram groups" description="Link the bot to a group before sending a message." action={<Button.Link variant="secondary" render={<Link to={`/${routes.settings}?tab=notifications`} />}>Telegram settings</Button.Link>} />
+        const linkHint = meta.canManageTelegram ? 'Link the bot to a group before sending a message.' : 'Ask a workspace administrator to link a Telegram group.'
+        if (!meta.destinationItems.length) return <EmptyState id={meta.destinationId} role="group" tabIndex={-1} aria-label="No linked Telegram groups" icon={<Message />} title="No linked Telegram groups"
+            description={meta.destinationError ? `The draft's destination is no longer available. ${linkHint}` : linkHint}
+            action={meta.canManageTelegram ? <Button.Link variant="secondary" render={<Link to={`/${routes.telegram}`} />}>Telegram settings</Button.Link> : undefined}
+        />
+        const errorId = `${meta.destinationId}-error`
         return <Section>
             <Section.Header size="sm" title="Where to send" />
             <Section.Body className="gap-4">
-                <FormField label="Telegram group or topic"><SelectField name="destination" label="Telegram group or topic" placeholder="Choose a group or topic" items={meta.destinationItems} value={meta.destinationValue} onValueChange={actions.setDestination} disabled={state.busy} /></FormField>
+                <FormField label="Telegram group or topic" htmlFor={meta.destinationId}>
+                    <SelectField id={meta.destinationId} name="destination" label="Telegram group or topic" placeholder="Choose a group or topic" items={meta.destinationItems} value={meta.destinationValue} onValueChange={actions.setDestination} disabled={state.busy} aria-required aria-invalid={Boolean(meta.destinationError) || undefined} aria-describedby={meta.destinationError ? errorId : undefined} />
+                    {meta.destinationError ? <Paragraph.xs id={errorId} role="alert" className="text-error">{meta.destinationError}</Paragraph.xs> : null}
+                </FormField>
             </Section.Body>
         </Section>
     }
@@ -84,8 +92,8 @@ export function ScheduledMessageComposer() {
         </Section>
     }
 
+    if (meta.composerLoadError) return <EmptyState title="Message setup is unavailable" action={<Button variant="secondary" onClick={actions.refreshDestinations}>Retry</Button>} />
     if (state.isInitialLoading) return <Page.Loading />
-    if (state.loadError) return <EmptyState title="Message setup is unavailable" action={<Button variant="secondary" onClick={actions.reload}>Retry</Button>} />
     return <div className="flex flex-col gap-6">
         <FormField label="Message type"><SelectField name="message-type" label="Message type" items={meta.typeItems} value={state.draft.messageType} onValueChange={actions.changeDraftType} /></FormField>
         <Section>
@@ -99,6 +107,6 @@ export function ScheduledMessageComposer() {
         {renderAttendanceSettings()}
         {renderDestination()}
         {renderDeliveryOptions()}
-        {state.error ? <Alert variant="error" title="Check the message" description={state.error} /> : null}
+        {state.error || meta.creationPreviewError ? <Alert variant="error" title="Check the message" description={state.error || meta.creationPreviewError} /> : null}
     </div>
 }

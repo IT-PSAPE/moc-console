@@ -2,6 +2,7 @@ import { useFeedback } from '@moc/ui/components/feedback/feedback-provider'
 import type { Request } from '@moc/types/requests'
 import { getErrorMessage } from '@moc/utils/get-error-message'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useWorkspace } from '@/lib/workspace-context'
 import {
   buildRequestScreenshotFileName,
   buildRequestShareUrl,
@@ -21,7 +22,8 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
   const [isSharingScreenshot, setIsSharingScreenshot] = useState(false)
   const [isCopyingScreenshot, setIsCopyingScreenshot] = useState(false)
   const [hasCopiedScreenshot, setHasCopiedScreenshot] = useState(false)
-  const shareUrl = buildRequestShareUrl(request.id)
+  const { currentWorkspaceId } = useWorkspace()
+  const shareUrl = currentWorkspaceId ? buildRequestShareUrl(request.id, currentWorkspaceId) : null
 
   useEffect(() => {
     return () => {
@@ -32,6 +34,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
   }, [])
 
   const shareLink = useCallback(async () => {
+    if (!shareUrl) return
     if (!navigator.share) {
       toast({
         title: 'Sharing is not supported here',

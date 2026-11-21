@@ -8,10 +8,10 @@ describe("listUsableYouTubeConnections", () => {
   it("yields the channel and connecting user a sweep needs, without a second read", async () => {
     const usable = await listUsableYouTubeConnections({
       hasStoredCredentials: async () => true,
-      readActiveConnections: async () => [{ workspace_id: "workspace-1", channel_id: "channel-1", connected_by: "user-1" }],
+      readActiveConnections: async () => [{ generation: 'generation-1', workspace_id: "workspace-1", channel_id: "channel-1", connected_by: "user-1" }],
     })
 
-    assert.deepEqual(usable.connections, [{ channelId: "channel-1", connectedBy: "user-1", workspaceId: "workspace-1" }])
+    assert.deepEqual(usable.connections, [{ generation: 'generation-1', channelId: "channel-1", connectedBy: "user-1", workspaceId: "workspace-1" }])
     assert.deepEqual(usable.failures, [])
     assert.deepEqual(usable.skipped, [])
   })
@@ -23,7 +23,7 @@ describe("listUsableYouTubeConnections", () => {
         probes += 1
         return false
       },
-      readActiveConnections: async () => [{ workspace_id: "workspace-1", channel_id: "channel-1", connected_by: "user-1" }],
+      readActiveConnections: async () => [{ generation: 'generation-1', workspace_id: "workspace-1", channel_id: "channel-1", connected_by: "user-1" }],
     })
 
     assert.equal(probes, 1)
@@ -39,8 +39,8 @@ describe("listUsableYouTubeConnections", () => {
         return true
       },
       readActiveConnections: async () => [
-        { workspace_id: "workspace-1", channel_id: "channel-1", connected_by: "user-1" },
-        { workspace_id: "workspace-2", channel_id: "channel-2", connected_by: "user-2" },
+        { generation: 'generation-1', workspace_id: "workspace-1", channel_id: "channel-1", connected_by: "user-1" },
+        { generation: 'generation-1', workspace_id: "workspace-2", channel_id: "channel-2", connected_by: "user-2" },
       ],
     })
 
@@ -53,9 +53,9 @@ describe("listUsableZoomConnections", () => {
   it("carries the connection row id the meeting foreign key requires", async () => {
     const usable = await listUsableZoomConnections({
       hasStoredCredentials: async () => true,
-      readActiveConnections: async () => [{ workspace_id: "workspace-1", id: "zoom-connection-1", connected_by: "user-1" }],
+      readActiveConnections: async () => [{ generation: 'generation-1', workspace_id: "workspace-1", id: "zoom-connection-1", connected_by: "user-1" }],
     })
 
-    assert.deepEqual(usable.connections, [{ connectedBy: "user-1", workspaceId: "workspace-1", zoomConnectionId: "zoom-connection-1" }])
+    assert.deepEqual(usable.connections, [{ generation: 'generation-1', connectedBy: "user-1", workspaceId: "workspace-1", zoomConnectionId: "zoom-connection-1" }])
   })
 })

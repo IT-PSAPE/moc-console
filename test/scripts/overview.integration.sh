@@ -18,8 +18,10 @@ psql "$overview_database" --quiet --no-psqlrc --single-transaction -v ON_ERROR_S
 psql "$overview_database" --quiet --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 -f "$root_dir/neon/database/overview.sql"
 psql "$overview_database" --quiet --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 -f "$root_dir/neon/database/daily-quote-images.sql"
 psql "$overview_database" --quiet --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 -f "$root_dir/neon/database/daily-quote-images.sql"
+psql "$overview_database" --quiet --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 -f "$root_dir/neon/database/entity-creation-receipts.sql"
 (cd "$root_dir" && MOC_TEST_DATABASE_URL="$overview_database" DATABASE_URL="$overview_database" npm test -- test/apps/api/server/platform/overview.schema.integration.test.ts)
 psql "$overview_database" --quiet --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 \
+  -f "$root_dir/neon/database/entity-creation-receipts.sql" \
   -f "$root_dir/neon/database/item-discussion.sql" \
   -f "$root_dir/neon/database/scheduled-messages-v2.sql" \
   -f "$root_dir/neon/database/verify-final-state.sql" >"$overview_dir/upgrade.log" 2>&1 || { cat "$overview_dir/upgrade.log"; exit 1; }

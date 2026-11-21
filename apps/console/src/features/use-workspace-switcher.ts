@@ -2,6 +2,7 @@ import { useAuth } from "@/lib/auth-context"
 import type { MouseEvent } from "react"
 import { useWorkspace } from "@/lib/workspace-context"
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
+import type { Workspace } from "@moc/types/workspace"
 
 export function useWorkspaceSwitcher() {
   const { profile, user } = useAuth()
@@ -11,13 +12,13 @@ export function useWorkspaceSwitcher() {
   const roleName = role?.name ? role.name[0].toUpperCase() + role.name.slice(1).toLowerCase() : ""
   const { toast } = useFeedback()
 
-  function selectWorkspace(event: MouseEvent<HTMLDivElement>) {
-    const workspaceId = event.currentTarget.dataset.workspaceId
-    const workspace = workspaces.find((item) => item.id === workspaceId)
-    if (!workspace || workspace.id === currentWorkspaceId) return
-
-    setCurrentWorkspaceId(workspace.id)
+  function notifyWorkspaceSwitch(workspace: Workspace): void {
     toast({ title: "Workspace switched", description: `Now viewing ${workspace.name}.`, variant: "success" })
+  }
+
+  function selectWorkspace(event: MouseEvent<HTMLDivElement>): void {
+    const workspaceId = event.currentTarget.dataset.workspaceId
+    if (workspaceId) setCurrentWorkspaceId(workspaceId, notifyWorkspaceSwitch)
   }
 
   return {

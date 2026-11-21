@@ -1,0 +1,6 @@
+const VERSION = `to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at`
+const ENCODER_PERMISSION = `moc_private.current_user_can(workspace_id, 'can_create')`
+
+/** The nullable fields keep the public shape stable while enforcing reveal permission. */
+export const STREAM_READ_COLUMNS = `request_id, id, workspace_id, youtube_broadcast_id, youtube_stream_id, title, description, thumbnail_url, privacy_status, is_for_kids, scheduled_start_time, actual_start_time, actual_end_time, stream_status, stream_url, CASE WHEN ${ENCODER_PERMISSION} THEN stream_key ELSE NULL END AS stream_key, CASE WHEN ${ENCODER_PERMISSION} THEN ingestion_url ELSE NULL END AS ingestion_url, category_id, tags, pending_metadata, latency_preference, enable_dvr, enable_embed, enable_auto_start, enable_auto_stop, playlist_id, created_by, created_at, ${VERSION}`
+export const MEETING_READ_COLUMNS = `request_id, id, workspace_id, zoom_meeting_id, topic, description, meeting_type, start_time, duration, timezone, join_url, password, recurrence_type, recurrence_interval, recurrence_days, recurrence_rule, provider_occurrences, provider_details_verified, waiting_room, mute_on_entry, continuous_chat, created_by, created_at, ${VERSION}`

@@ -1,6 +1,6 @@
 import type { TelegramAction, TelegramActionEntityType } from "@moc/notifications"
 import { queryRows } from '@moc/backend/database'
-import type { QueryResultRow } from 'pg'
+import type { PoolClient, QueryResultRow } from 'pg'
 
 export type ApplyTelegramActionInput = {
   telegramUserId: string
@@ -52,10 +52,11 @@ export function mapApplyTelegramActionResult(data: unknown): ApplyTelegramAction
   }
 }
 
-export async function applyTelegramAction(input: ApplyTelegramActionInput): Promise<ApplyTelegramActionResult> {
+export async function applyTelegramAction(input: ApplyTelegramActionInput, db?: PoolClient): Promise<ApplyTelegramActionResult> {
   const [row] = await queryRows<QueryResultRow & { result: unknown }>(
     'SELECT public.api_apply_telegram_action($1::text,$2::text,$3::uuid,$4::text) AS result',
     [input.telegramUserId, input.entityType, input.entityId, input.action],
+    db,
   )
   if (!row) throw new Error('Could not apply Telegram action: empty database response')
   return mapApplyTelegramActionResult(row.result)

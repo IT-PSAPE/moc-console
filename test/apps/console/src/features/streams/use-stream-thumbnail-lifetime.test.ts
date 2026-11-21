@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { HookRuntime, createMockReactModule } from '../../../../broadcast/src/features/test-hook-runtime'
 import { partitionFiles } from '@moc/utils/file-constraints'
 import { THUMBNAIL_MAX_SIZE_BYTES, THUMBNAIL_TOO_LARGE_MESSAGE } from '@moc/utils/blob-fetch'
+import type { Stream } from '@moc/types/streams/stream'
 
 const fetchImageBlob = vi.fn<(url: string, signal?: AbortSignal) => Promise<Blob>>()
 const createObjectURL = vi.fn(() => 'blob:thumbnail')
@@ -122,5 +123,23 @@ test('an oversized URL response preserves actionable size guidance', async () =>
 
   expect(runtime.rerender().state).toMatchObject({ thumbStatus: 'error', thumbError: THUMBNAIL_TOO_LARGE_MESSAGE, thumbPreviewUrl: null })
   expect(createObjectURL).not.toHaveBeenCalled()
+  runtime.unmount()
+})
+
+test('an edit submits its opening snapshot across refresh and preserves the exact unchanged start time', async () => {
+  const original: Stream = {
+    id: 'stream', workspaceId: 'workspace', youtubeBroadcastId: 'broadcast', youtubeStreamId: 'ingestion', title: 'Original title', description: '',
+    thumbnailUrl: null, privacyStatus: 'unlisted', isForKids: false, scheduledStartTime: '2099-01-01T12:00:37.000Z', actualStartTime: null, actualEndTime: null,
+    streamStatus: 'created', streamUrl: null, streamKey: null, ingestionUrl: null, categoryId: null, tags: [], latencyPreference: 'normal',
+    enableDvr: true, enableEmbed: true, enableAutoStart: false, enableAutoStop: true, playlistId: null, createdBy: 'user', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+  }
+  const onSubmit = vi.fn()
+  const runtime = new HookRuntime((stream: Stream) => useStreamForm({ stream, open: true, onOpenChange: vi.fn(), onSubmit }))
+  runtime.render(original)
+  runtime.rerender().actions.updateTitle('Local title edit')
+  runtime.render({ ...original, privacyStatus: 'private', updatedAt: '2026-01-02T00:00:00Z' })
+  expect(runtime.rerender().state.title).toBe('Local title edit')
+  await runtime.rerender().actions.handleSubmit()
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ title: 'Local title edit', scheduledStartTime: original.scheduledStartTime, originalStream: original }))
   runtime.unmount()
 })

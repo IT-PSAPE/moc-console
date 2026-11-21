@@ -4,17 +4,24 @@ import { useWorkspace } from "@/lib/workspace-context";
 import { useWorkspaceResource } from "@/hooks/use-workspace-resource";
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider";
 import { assignMemberType, fetchMemberTypes, saveMemberTypeAndFetch } from "./member-type-service";
+import { isCurrentWorkspaceCacheScope } from '@/data/workspace-cache-scope';
+import { loadWorkspaceResource } from '@/data/workspace-resource-cache';
+import { queueWorkspaceMutation } from '@/data/workspace-mutation-queue';
+import { useTaskLifetime } from '@/hooks/use-task-lifetime';
 
 const emptyMemberTypes: MemberType[] = [];
 
-export function useMemberTypes(onAssigned: (userId: string, typeId: string) => void) {
+export function useMemberTypes(onAssigned: (userId: string, typeId: string) => void | Promise<void>) {
   const { currentWorkspaceId, role } = useWorkspace();
   const { toast } = useFeedback();
   const resource = useWorkspaceResource({ emptyValue: emptyMemberTypes, fetcher: fetchMemberTypes, resource: "member-types", workspaceId: currentWorkspaceId });
-  const { data: types, error, setData } = resource;
+  const { data: types, error, cacheScope, invalidate } = resource;
+  const { start, finish } = useTaskLifetime(`${currentWorkspaceId}:${cacheScope?.session}`);
   const showError = useCallback((error: unknown): void => {
-    toast({ title: "Member type update failed", description: error instanceof Error ? error.message : "Try again", variant: "error" });
-  }, [toast]);
+    const task = start();
+    if (!task.signal.aborted && cacheScope && isCurrentWorkspaceCacheScope(cacheScope)) toast({ title: "Member type update failed", description: error instanceof Error ? error.message : "Try again", variant: "error" });
+    finish(task);
+  }, [cacheScope, finish, start, toast]);
 
   useEffect(() => {
     if (error) showError(error);
@@ -24,21 +31,29 @@ export function useMemberTypes(onAssigned: (userId: string, typeId: string) => v
     if (!currentWorkspaceId) throw new Error("No workspace selected");
     const normalizedName = name.trim();
     if (!normalizedName) throw new Error("Enter a member type name");
-    const { types, savedType } = await saveMemberTypeAndFetch(currentWorkspaceId, normalizedName, id);
-    setData(types);
-    return savedType;
-  }, [currentWorkspaceId, setData]);
+    if (!cacheScope) throw new Error('No workspace selected');
+    return queueWorkspaceMutation(cacheScope, 'member-types', async () => {
+      const { savedType } = await saveMemberTypeAndFetch(cacheScope.workspaceId, normalizedName, id);
+      if (!isCurrentWorkspaceCacheScope(cacheScope)) return savedType;
+      invalidate();
+      const canonical = await loadWorkspaceResource(cacheScope.workspaceId, 'member-types', fetchMemberTypes, true).catch(() => undefined);
+      return canonical?.find(type => type.id === savedType.id) ?? savedType;
+    });
+  }, [cacheScope, currentWorkspaceId, invalidate]);
 
   const assign = useCallback(async (userId: string, typeId: string): Promise<void> => {
     if (!currentWorkspaceId) throw new Error("No workspace selected");
     try {
-      await assignMemberType(currentWorkspaceId, userId, typeId);
-      onAssigned(userId, typeId);
+      if (!cacheScope) throw new Error('No workspace selected');
+      await queueWorkspaceMutation(cacheScope, `member-type:${userId}`, async () => {
+        await assignMemberType(cacheScope.workspaceId, userId, typeId);
+        if (isCurrentWorkspaceCacheScope(cacheScope)) await onAssigned(userId, typeId);
+      });
     } catch (error) {
       showError(error);
       throw error;
     }
-  }, [currentWorkspaceId, onAssigned, showError]);
+  }, [cacheScope, currentWorkspaceId, onAssigned, showError]);
 
   const create = useCallback((name: string) => save(name, null), [save]);
   const rename = useCallback((type: MemberType, name: string) => save(name, type.id), [save]);

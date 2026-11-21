@@ -2,6 +2,7 @@ import { removeUserAvatar, updateUserProfile, uploadUserAvatar } from "@/data/fe
 import { useAuth } from "@/lib/auth-context"
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
 import { useTaskLifetime } from "@/hooks/use-task-lifetime"
+import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { useEffect, useRef, useState, type ChangeEvent } from "react"
 
 export const PROFILE_STATUS_MAX_LENGTH = 500
@@ -9,6 +10,10 @@ export const PROFILE_STATUS_MAX_LENGTH = 500
 type UseProfileSettingsProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
+}
+
+function preserveEditedField(draft: string, previous: string | undefined, current: string): string {
+  return previous !== undefined && draft !== previous ? draft : current
 }
 
 export function useProfileSettings({ open, onOpenChange }: UseProfileSettingsProps) {
@@ -25,22 +30,34 @@ export function useProfileSettings({ open, onOpenChange }: UseProfileSettingsPro
   const [discardChangesOpen, setDiscardChangesOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const avatarUploadRef = useRef<AbortController | null>(null)
+  const avatarRemovalRef = useRef<AbortController | null>(null)
+  const profileSaveRef = useRef<AbortController | null>(null)
+  const previousProfileRef = useRef<typeof profile>(null)
   const profileId = profile?.id ?? null
   const tasks = useTaskLifetime(`${open}:${profileId}`)
 
   useEffect(() => {
+    setIsSaving(false)
     setIsUploadingAvatar(false)
+    setPendingAvatarFile(null)
+    setRemoveAvatarOpen(false)
+    setDiscardChangesOpen(false)
     return () => {
       avatarUploadRef.current = null
+      avatarRemovalRef.current = null
+      profileSaveRef.current = null
     }
   }, [open, profileId])
 
   useEffect(() => {
+    // Photo and Telegram refreshes may replace untouched fields while the editor is open.
+    const previous = previousProfileRef.current?.id === profile?.id ? previousProfileRef.current : null
+    previousProfileRef.current = open ? profile : null
     if (!open || !profile) return
-    setName(profile.name)
-    setSurname(profile.surname)
-    setDuty(profile.currentDuty ?? "")
-    setStatus(profile.statusMessage ?? "")
+    setName((draft) => preserveEditedField(draft, previous?.name, profile.name))
+    setSurname((draft) => preserveEditedField(draft, previous?.surname, profile.surname))
+    setDuty((draft) => preserveEditedField(draft, previous ? previous.currentDuty ?? "" : undefined, profile.currentDuty ?? ""))
+    setStatus((draft) => preserveEditedField(draft, previous ? previous.statusMessage ?? "" : undefined, profile.statusMessage ?? ""))
   }, [open, profile])
 
   const trimmedName = name.trim()
@@ -61,19 +78,35 @@ export function useProfileSettings({ open, onOpenChange }: UseProfileSettingsPro
     && trimmedStatus.length <= PROFILE_STATUS_MAX_LENGTH
     && !isSaving,
   )
+  const saveFeedback = useSaveFeedback({ save: persistProfile, discard: closeProfile, scope: `${open}:${profileId}`, successTitle: "Profile updated", errorTitle: "Could not update profile", errorMessage: "Please try again." })
+  const avatarFeedback = useSaveFeedback({ save: persistAvatar, discard: cancelAvatarCrop, scope: `${open}:${profileId}:${pendingAvatarFile?.name ?? ""}`, successTitle: "Photo updated", errorTitle: "Could not upload photo", errorMessage: "Please try again." })
+
+  function changeName(value: string) { if (!profileSaveRef.current) setName(value) }
+  function changeSurname(value: string) { if (!profileSaveRef.current) setSurname(value) }
+  function changeDuty(value: string) { if (!profileSaveRef.current) setDuty(value) }
+  function changeStatus(value: string) { if (!profileSaveRef.current) setStatus(value) }
 
   function reset() {
     if (!profile) return
+    previousProfileRef.current = profile
     setName(profile.name)
     setSurname(profile.surname)
     setDuty(profile.currentDuty ?? "")
     setStatus(profile.statusMessage ?? "")
   }
 
-  function close() {
+  function closeProfile() {
+    avatarFeedback.actions.discard()
+    profileSaveRef.current?.abort()
+    avatarUploadRef.current?.abort()
+    avatarRemovalRef.current?.abort()
     reset()
     setDiscardChangesOpen(false)
     onOpenChange(false)
+  }
+
+  function close() {
+    saveFeedback.actions.discard()
   }
 
   function requestClose() {
@@ -88,36 +121,46 @@ export function useProfileSettings({ open, onOpenChange }: UseProfileSettingsPro
     setDiscardChangesOpen(false)
   }
 
+  async function persistProfile() {
+    const controller = profileSaveRef.current
+    if (!profile || !controller || controller.signal.aborted) return
+    await updateUserProfile(profile.id, {
+      name: trimmedName,
+      surname: trimmedSurname,
+      current_duty: trimmedDuty || null,
+      status_message: trimmedStatus || null,
+    })
+    if (controller.signal.aborted) return
+    await refreshProfile()
+  }
+
   async function save() {
-    if (!profile || !canSave) return
+    if (!open || !profile || !canSave || profileSaveRef.current) return
+    const controller = tasks.start()
+    if (controller.signal.aborted) return
+    profileSaveRef.current = controller
     setIsSaving(true)
     try {
-      await updateUserProfile(profile.id, {
-        name: trimmedName,
-        surname: trimmedSurname,
-        current_duty: trimmedDuty || null,
-        status_message: trimmedStatus || null,
-      })
-      await refreshProfile()
-      toast({ title: "Profile updated", variant: "success" })
+      const saved = await saveFeedback.actions.save()
+      if (!saved || controller.signal.aborted) return
       setDiscardChangesOpen(false)
       onOpenChange(false)
-    } catch (error) {
-      toast({
-        title: "Could not update profile",
-        description: error instanceof Error ? error.message : "Please try again.",
-        variant: "error",
-      })
     } finally {
-      setIsSaving(false)
+      tasks.finish(controller)
+      if (profileSaveRef.current === controller) {
+        profileSaveRef.current = null
+        setIsSaving(false)
+      }
     }
   }
 
   function pickAvatar() {
+    if (profileSaveRef.current || avatarUploadRef.current || avatarRemovalRef.current) return
     fileInputRef.current?.click()
   }
 
   function selectAvatar(event: ChangeEvent<HTMLInputElement>) {
+    if (profileSaveRef.current || avatarUploadRef.current || avatarRemovalRef.current) return
     const file = event.target.files?.[0] ?? null
     event.target.value = ""
     if (!file) return
@@ -125,29 +168,27 @@ export function useProfileSettings({ open, onOpenChange }: UseProfileSettingsPro
       toast({ title: "Pick an image file", variant: "error" })
       return
     }
+    avatarFeedback.actions.discard()
     setPendingAvatarFile(file)
   }
 
+  async function persistAvatar(blob: Blob, controller: AbortController) {
+    if (!profile) return
+    await uploadUserAvatar(profile.id, blob, controller.signal)
+    if (controller.signal.aborted) return
+    await refreshProfile()
+  }
+
   async function uploadAvatar(blob: Blob) {
-    if (!profile || avatarUploadRef.current) return
+    if (!open || !profile || avatarUploadRef.current || avatarRemovalRef.current) return
     const controller = tasks.start()
     if (controller.signal.aborted) return
     avatarUploadRef.current = controller
     setIsUploadingAvatar(true)
     try {
-      await uploadUserAvatar(profile.id, blob, controller.signal)
-      if (controller.signal.aborted) return
-      await refreshProfile()
-      if (controller.signal.aborted) return
-      toast({ title: "Photo updated", variant: "success" })
+      const saved = await avatarFeedback.actions.save(blob, controller)
+      if (!saved || controller.signal.aborted) return
       setPendingAvatarFile(null)
-    } catch (error) {
-      if (controller.signal.aborted) return
-      toast({
-        title: "Could not upload photo",
-        description: error instanceof Error ? error.message : "Please try again.",
-        variant: "error",
-      })
     } finally {
       tasks.finish(controller)
       if (avatarUploadRef.current === controller) {
@@ -158,25 +199,36 @@ export function useProfileSettings({ open, onOpenChange }: UseProfileSettingsPro
   }
 
   async function removeAvatar() {
-    if (!profile) return
+    if (!open || !profile || avatarUploadRef.current || avatarRemovalRef.current) return
+    const controller = tasks.start()
+    if (controller.signal.aborted) return
+    avatarRemovalRef.current = controller
     setIsUploadingAvatar(true)
     try {
       await removeUserAvatar(profile.id)
+      if (controller.signal.aborted) return
       await refreshProfile()
+      if (controller.signal.aborted) return
       toast({ title: "Photo removed", variant: "success" })
       setRemoveAvatarOpen(false)
     } catch (error) {
+      if (controller.signal.aborted) return
       toast({
         title: "Could not remove photo",
         description: error instanceof Error ? error.message : "Please try again.",
         variant: "error",
       })
     } finally {
-      setIsUploadingAvatar(false)
+      tasks.finish(controller)
+      if (avatarRemovalRef.current === controller) {
+        avatarRemovalRef.current = null
+        setIsUploadingAvatar(false)
+      }
     }
   }
 
   function openRemoveAvatar() {
+    if (profileSaveRef.current || avatarUploadRef.current || avatarRemovalRef.current) return
     setRemoveAvatarOpen(true)
   }
 
@@ -196,8 +248,8 @@ export function useProfileSettings({ open, onOpenChange }: UseProfileSettingsPro
   }
 
   return {
-    state: { name, surname, duty, status, isSaving, pendingAvatarFile, isUploadingAvatar, removeAvatarOpen, discardChangesOpen },
-    actions: { setName, setSurname, setDuty, setStatus, close, requestClose, cancelDiscardChanges, save, pickAvatar, selectAvatar, uploadAvatar, removeAvatar, openRemoveAvatar, closeRemoveAvatar, cancelAvatarCrop },
+    state: { name, surname, duty, status, isSaving, pendingAvatarFile, isUploadingAvatar, removeAvatarOpen, discardChangesOpen, saveError: saveFeedback.state.error, avatarError: avatarFeedback.state.error },
+    actions: { setName: changeName, setSurname: changeSurname, setDuty: changeDuty, setStatus: changeStatus, close, requestClose, cancelDiscardChanges, save, pickAvatar, selectAvatar, uploadAvatar, removeAvatar, openRemoveAvatar, closeRemoveAvatar, cancelAvatarCrop: avatarFeedback.actions.discard },
     fileInputRef,
     meta: {
       profile,

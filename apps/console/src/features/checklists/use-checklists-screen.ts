@@ -7,6 +7,8 @@ import { useChecklists } from './checklists-provider'
 import { partitionChecklistRuns } from './run-status'
 import { useListDetailSelection } from '@/hooks/use-list-detail-selection'
 import { useQueryText } from '@/hooks/use-query-text'
+import { useChecklistPermissions } from './use-checklist-permissions'
+import { CreatedRecordReviewError } from '@/utils/created-record-review-error'
 
 function matchesSearch(checklist: Checklist, query: string) {
     if (!query) return true
@@ -15,7 +17,8 @@ function matchesSearch(checklist: Checklist, query: string) {
 
 export function useChecklistsScreen() {
     const { state: checklistState, actions: checklistActions } = useChecklists()
-    const { loadChecklists, createChecklistInstance, createBlankChecklist } = checklistActions
+    const { loadChecklists, retryChecklists, createChecklistInstance, createBlankChecklist } = checklistActions
+    const permissions = useChecklistPermissions()
     const navigate = useNavigate()
     const [modalOpen, setModalOpen] = useState(false)
     const [modalTemplate, setModalTemplate] = useState<Checklist | null>(null)
@@ -43,15 +46,20 @@ export function useChecklistsScreen() {
     }, [])
 
     const submit = useCallback(async (input: ChecklistRunSubmit) => {
-        if (input.kind === 'template') await createChecklistInstance(input.template, { name: input.name, description: input.description })
-        else await createBlankChecklist({ name: input.name, description: input.description })
-    }, [createBlankChecklist, createChecklistInstance])
+        if (!permissions.canCreate) throw new Error("Creating checklist runs requires create permission.")
+        const saved = input.kind === 'template'
+            ? await createChecklistInstance(input.template, { id: input.id, name: input.name, description: input.description })
+            : await createBlankChecklist({ id: input.id, name: input.name, description: input.description })
+        if (saved.name !== input.name || saved.description !== input.description) {
+            throw new CreatedRecordReviewError("The earlier checklist run was created with different details. Review it before starting a new form.", `/checklists/${saved.id}`)
+        }
+    }, [createBlankChecklist, createChecklistInstance, permissions.canCreate])
 
     const openTemplates = useCallback(() => navigate(`/${routes.checklistTemplates}`), [navigate])
 
     return {
-        state: { modalOpen, modalTemplate, templates, active: groups.active, completed: groups.completed, detailOpen: detail.state.isOpen, selectedChecklist: detail.state.selectedItem, isLoading: checklistState.isLoadingChecklists, isInitialLoading: checklistState.isInitialLoadingChecklists, search },
-        actions: { closeDetail, selectChecklist, setModalOpen, pickBlank, pickTemplate, submit, openTemplates, setSearch },
-        meta: { filtered },
+        state: { modalOpen, modalTemplate, templates, active: groups.active, completed: groups.completed, detailOpen: detail.state.isOpen, selectedChecklist: detail.state.selectedItem, isLoading: checklistState.isLoadingChecklists, isInitialLoading: checklistState.isInitialLoadingChecklists, error: checklistState.checklistsError, search },
+        actions: { closeDetail, selectChecklist, setModalOpen, pickBlank, pickTemplate, submit, openTemplates, retry: retryChecklists, setSearch },
+        meta: { filtered, ...permissions },
     }
 }

@@ -1,15 +1,13 @@
-import type { BroadcastUploadStatus } from "@/data/mutate-broadcasts"
+import type { BroadcastUploadStatusChange } from "@/data/mutate-broadcasts"
 import type { BroadcastKind } from "@moc/types/broadcast/broadcast"
-import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { BroadcastEditorUploadItem } from "./broadcast-editor-types"
 import { checkBroadcastFiles } from "./broadcast-file-check"
 import type { FilePartition, FileRejection } from "@moc/utils/file-constraints"
 
-type BroadcastFilesOptions = { kind: BroadcastKind; open: boolean }
+type BroadcastFilesOptions = { kind: BroadcastKind; scope: string }
 
-export function useBroadcastFiles({ kind, open }: BroadcastFilesOptions) {
-  const { toast } = useFeedback()
+export function useBroadcastFiles({ kind, scope }: BroadcastFilesOptions) {
   const [items, setItems] = useState<BroadcastEditorUploadItem[]>([])
   const [isChecking, setIsChecking] = useState(false)
   const [rejections, setRejections] = useState<FileRejection[]>([])
@@ -22,7 +20,7 @@ export function useBroadcastFiles({ kind, open }: BroadcastFilesOptions) {
       generation.current += 1
       checking.current = false
     }
-  }, [open])
+  }, [scope])
 
   const uploadProgress = useMemo(() => ({
     complete: items.filter((item) => item.status === "complete").length,
@@ -42,14 +40,7 @@ export function useBroadcastFiles({ kind, open }: BroadcastFilesOptions) {
       const batchRejections = [...constraintRejections, ...checked.rejections]
       if (addedItems.length > 0) setItems((current) => [...current, ...addedItems])
       setRejections(batchRejections)
-      if (batchRejections.length > 0) {
-        const [first] = batchRejections
-        toast({
-          title: `${batchRejections.length} ${batchRejections.length === 1 ? "file" : "files"} rejected`,
-          description: batchRejections.length === 1 ? `${first.file.name} — ${first.reason}` : `${addedItems.length} added. Each rejected file is listed with its reason.`,
-          variant: "error",
-        })
-      }
+
     } finally {
       if (requestGeneration === generation.current) {
         checking.current = false
@@ -70,6 +61,10 @@ export function useBroadcastFiles({ kind, open }: BroadcastFilesOptions) {
 
   function removeItem(key: string) { setItems((current) => current.filter((item) => item.key !== key)) }
 
+  function changeCaptions(key: string, file: File | null): void {
+    setItems((current) => current.map((item) => item.key === key ? { ...item, captionFile: file } : item))
+  }
+
   function reorderItems(activeId: string, overId: string) {
     setItems((current) => {
       const from = current.findIndex((item) => item.key === activeId)
@@ -82,8 +77,12 @@ export function useBroadcastFiles({ kind, open }: BroadcastFilesOptions) {
     })
   }
 
-  function updateUploadStatus(clientId: string, status: BroadcastUploadStatus, error?: string) {
-    setItems((current) => current.map((item) => item.key === clientId ? { ...item, error, status } : item))
+  function captureUploadStatus(): BroadcastUploadStatusChange {
+    const currentGeneration = generation.current
+    return function updateUploadStatus(clientId, status, error) {
+      if (currentGeneration !== generation.current) return
+      setItems((current) => current.map((item) => item.key === clientId ? { ...item, error, status } : item))
+    }
   }
 
   function markUploadsQueued() {
@@ -92,6 +91,6 @@ export function useBroadcastFiles({ kind, open }: BroadcastFilesOptions) {
 
   return {
     state: { isChecking, items, rejections, uploadProgress },
-    actions: { addFiles, dismissRejections, markUploadsQueued, removeItem, reorderItems, reset, updateUploadStatus },
+    actions: { addFiles, changeCaptions, dismissRejections, markUploadsQueued, removeItem, reorderItems, reset, captureUploadStatus },
   }
 }

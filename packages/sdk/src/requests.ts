@@ -16,8 +16,8 @@ type RequestsClient = {
   listArchived(workspaceId?: string): Promise<Request[]>
   listAssignedIds(workspaceId: string): Promise<string[]>
   save(request: Request, workspaceId: string): Promise<Request>
-  setStatus(id: string, status: Status, workspaceId: string): Promise<void>
-  delete(id: string, workspaceId: string): Promise<void>
+  setStatus(id: string, status: Status, expectedUpdatedAt: string, workspaceId: string): Promise<Request>
+  delete(id: string, expectedUpdatedAt: string, workspaceId: string): Promise<void>
   addAssignee(requestId: string, userId: string, duty: string, workspaceId: string): Promise<boolean>
   removeAssignee(requestId: string, userId: string, workspaceId: string): Promise<void>
   listCategories(workspaceId?: string): Promise<RequestCategoryDefinition[]>
@@ -43,8 +43,8 @@ export function createRequestsClient(transport: MocTransport): RequestsClient {
     listArchived: (workspaceId) => call<Request[]>("listArchived", { workspaceId }, workspaceId),
     listAssignedIds: (workspaceId) => call<string[]>("listAssignedIds", {}, workspaceId),
     save: (request, workspaceId) => call<Request>("save", { request }, workspaceId),
-    setStatus: (id, status, workspaceId) => callVoid("setStatus", { id, status }, workspaceId),
-    delete: (id, workspaceId) => callVoid("delete", { id }, workspaceId),
+    setStatus: (id, status, expectedUpdatedAt, workspaceId) => call<Request>("setStatus", { id, status, expectedUpdatedAt }, workspaceId),
+    delete: (id, expectedUpdatedAt, workspaceId) => callVoid("delete", { id, expectedUpdatedAt }, workspaceId),
     addAssignee: (requestId, userId, duty, workspaceId) => call<boolean>("addAssignee", { requestId, userId, duty }, workspaceId),
     removeAssignee: (requestId, userId, workspaceId) => callVoid("removeAssignee", { requestId, userId }, workspaceId),
     listCategories: (workspaceId) => call<RequestCategoryDefinition[]>("listCategories", { workspaceId }, workspaceId),

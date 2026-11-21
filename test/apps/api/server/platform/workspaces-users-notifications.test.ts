@@ -62,6 +62,16 @@ describe("workspace, user and notification platform operations", () => {
     expect(calls[1].values[0]).toBe(context.workspaceId)
   })
 
+  test("unlinking Telegram revokes outstanding tokens for the authenticated actor", async () => {
+    const { context, calls } = createContext(async () => ({ rows: [], rowCount: 1 }))
+    expect(await userOperations.unlinkTelegram.run(context, null)).toBeNull()
+    expect(calls).toEqual([
+      { text: "DELETE FROM public.telegram_link_tokens WHERE user_id = $1", values: [context.userId] },
+      { text: "UPDATE public.users SET telegram_chat_id = NULL WHERE id = $1", values: [context.userId] },
+    ])
+    await expect(userOperations.unlinkTelegram.run(context, { userId: "forged" })).rejects.toThrow("Unexpected input field")
+  })
+
   test("notification mutations scope settings and route writes to verified workspace", async () => {
     const { context, calls } = createContext(async () => ({ rows: [], rowCount: 1 }))
     await notificationOperations.updateAutoArchiveDays.run(context, { completedRequestsDays: 5, returnedBookingsDays: 6 })
@@ -72,3 +82,19 @@ describe("workspace, user and notification platform operations", () => {
     await expect(notificationOperations.deleteRoute.run(context, { id: "00000000-0000-4000-8000-000000000003", workspaceId: "forged" })).rejects.toThrow("Unexpected input field")
   })
 })
+
+
+test("settings patches preserve omitted fields and return database authority", async () => {
+  const row = { auto_archive_completed_requests_days: 10, auto_archive_returned_bookings_days: 20, timezone: "UTC", date_format: "weekday-24h" };
+  const { context, calls } = createContext(async () => ({ rows: [row], rowCount: 1 }));
+  const archive = await notificationOperations.updateAutoArchiveDays.run(context, { completedRequestsDays: 10 });
+  expect(calls[0].values).toEqual([context.workspaceId, 10, null]);
+  expect(calls[0].text).toContain("COALESCE($3, notification_settings.auto_archive_returned_bookings_days)");
+  expect(archive).toMatchObject({ autoArchiveCompletedRequestsDays: 10, autoArchiveReturnedBookingsDays: 20 });
+  const format = await notificationOperations.updateMessageFormat.run(context, { dateFormat: "weekday-24h" });
+  expect(calls[1].values.slice(0, 3)).toEqual([context.workspaceId, null, "weekday-24h"]);
+  expect(calls[1].text).toContain("timezone = COALESCE($2, notification_settings.timezone)");
+  expect(format).toMatchObject({ timezone: "UTC", dateFormat: "weekday-24h" });
+  await expect(notificationOperations.updateAutoArchiveDays.run(context, {})).rejects.toThrow("Provide an archive setting");
+  await expect(notificationOperations.updateMessageFormat.run(context, { timezone: null })).rejects.toThrow();
+});

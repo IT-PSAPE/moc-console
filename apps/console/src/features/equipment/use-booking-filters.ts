@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { bookingStatusLabel } from "@moc/types/equipment";
 import type { Booking, BookingStatus } from "@moc/types/equipment";
 import { areSetsEqual } from "@/utils/sets";
-import { useQueryText } from "@/hooks/use-query-text";
+import { readFilterSet, readFilterSort, toggleFilterValue, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 
 // ─── Filter / Sort state ───────────────────────────────
 
@@ -21,15 +22,21 @@ const defaultFilters: BookingFilters = {
   sortField: "checkedOutDate",
   sortDirection: "desc",
 };
+const statuses = Object.keys(bookingStatusLabel) as BookingStatus[];
+const sortFields: BookingSortField[] = ["checkedOutDate", "expectedReturnAt", "title", "bookedBy"];
+const filterKeys = ["status", "sort"];
 
 // ─── Hook ──────────────────────────────────────────────
 
 export function useBookingFilters(bookings: Booking[]) {
-  const [filterState, setFilters] = useState<BookingFilters>(defaultFilters);
-  const [search, setSearchQuery] = useQueryText();
-  const filters = useMemo(() => ({ ...filterState, search }), [filterState, search]);
+  const { filterParams, search, setSearch, update } = useCollectionFilterQuery(filterKeys);
+  const filters = useMemo(() => ({
+    search,
+    statuses: readFilterSet(filterParams.get("status"), statuses, defaultFilters.statuses),
+    ...readFilterSort(filterParams.get("sort"), sortFields, defaultFilters),
+  }), [filterParams, search]);
 
-  const results = useMemo(() => {
+  const filtered = useMemo(() => {
     let result = bookings;
 
     // Search — title, bookedBy, and any item's equipment name.
@@ -42,6 +49,8 @@ export function useBookingFilters(bookings: Booking[]) {
           b.items.some((item) => item.equipmentName.toLowerCase().includes(q)),
       );
     }
+
+    result = result.filter((booking) => filters.statuses.has(booking.status));
 
     // Sort
     const dir = filters.sortDirection === "asc" ? 1 : -1;
@@ -58,43 +67,31 @@ export function useBookingFilters(bookings: Booking[]) {
       }
     });
 
-    return {
-      calendarFiltered: result,
-      filtered: result.filter((booking) => filters.statuses.has(booking.status)),
-    };
+    return result;
   }, [bookings, filters]);
 
   // ─── Actions ─────────────────────────────────────────
 
-  function setSearch(search: string) {
-    setSearchQuery(search);
-  }
-
   function toggleStatus(status: BookingStatus) {
-    setFilters((f) => {
-      const next = new Set(f.statuses);
-      if (next.has(status)) next.delete(status);
-      else next.add(status);
-      return { ...f, statuses: next };
-    });
+    update({ status: toggleFilterValue(filters.statuses, status, defaultFilters.statuses) });
   }
 
   function setSort(field: BookingSortField, direction: SortDirection) {
-    setFilters((f) => ({ ...f, sortField: field, sortDirection: direction }));
+    update({ sort: writeFilterSort(field, direction, defaultFilters) });
   }
 
   function reset() {
-    setFilters(defaultFilters);
-    setSearchQuery("");
+    update({ q: null, status: null, sort: null });
   }
 
-  const hasActiveFilters = !areSetsEqual(filters.statuses, defaultFilters.statuses);
+  const hasResultFilters = Boolean(filters.search.trim()) || !areSetsEqual(filters.statuses, defaultFilters.statuses);
+  const hasActiveFilters = hasResultFilters || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection;
 
   return {
     filters,
-    filtered: results.filtered,
-    calendarFiltered: results.calendarFiltered,
+    filtered,
     hasActiveFilters,
+    hasResultFilters,
     setSearch,
     toggleStatus,
     setSort,

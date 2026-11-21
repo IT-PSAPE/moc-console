@@ -1,3 +1,4 @@
+import { toStreamUpsertRow as toUpsertRow, type StreamUpsertRow, type YouTubeBroadcastSyncRow } from "@moc/utils/youtube-broadcast"
 import type { Stream } from "@moc/types/streams/stream"
 import { getCurrentWorkspaceId } from "./current-workspace"
 import { moc } from "@/lib/moc-client"
@@ -7,51 +8,19 @@ import { fetchStreams } from "./fetch-streams"
 import { notifyStreamCreated } from "./notify-event"
 import { getDeletedBroadcastIds, getUnfinishedTrackedBroadcastIds, isCurrentOrUpcomingBroadcast, type StreamReconciliationRow } from "./youtube-broadcast-reconciliation"
 
-type YouTubeBroadcastSyncRow = {
-  id: string
-  snippet: {
-    title: string
-    description?: string
-    thumbnails?: { default?: { url?: string } }
-    scheduledStartTime?: string | null
-    actualStartTime?: string | null
-    actualEndTime?: string | null
-  }
-  status: { privacyStatus: string; madeForKids?: boolean; lifeCycleStatus: string }
-  contentDetails?: {
-    boundStreamId?: string
-    enableDvr?: boolean
-    enableEmbed?: boolean
-    enableAutoStart?: boolean
-    enableAutoStop?: boolean
-    latencyPreference?: string
-  }
-}
-
-function mapLifecycleStatus(status: string): Stream["streamStatus"] {
-  if (status === "complete") return "complete"
-  if (status === "live" || status === "liveStarting") return "live"
-  if (status === "ready" || status === "testing" || status === "testStarting") return "ready"
-  return "created"
-}
-
 const BROADCAST_PART = "snippet,status,contentDetails"
 
 /** YouTube's documented ceiling on a comma-separated `id` filter. */
 const ID_FILTER_LIMIT = 50
 
-/**
- * The broadcasts the channel is running now or is about to run. These are the
- * only ones a sync may adopt as new streams.
- */
-async function fetchCurrentBroadcasts(workspaceId: string): Promise<YouTubeBroadcastSyncRow[]> {
+async function fetchCurrentBroadcasts(workspaceId: string, generation: string): Promise<YouTubeBroadcastSyncRow[]> {
   const broadcasts: YouTubeBroadcastSyncRow[] = []
   const statuses = ["upcoming", "active"] as const
   for (const broadcastStatus of statuses) {
     let pageToken: string | undefined
     do {
       const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""
-      const response = await youtubeApiFetch(`/liveBroadcasts?part=${BROADCAST_PART}&broadcastStatus=${broadcastStatus}&broadcastType=all&maxResults=50${pageParam}`, { workspaceId })
+      const response = await youtubeApiFetch(`/liveBroadcasts?part=${BROADCAST_PART}&broadcastStatus=${broadcastStatus}&broadcastType=all&maxResults=50${pageParam}`, { workspaceId, generation })
       if (!response.ok) throw await providerRequestError(response, "Failed to fetch broadcasts")
       const data = await response.json() as { items?: YouTubeBroadcastSyncRow[]; nextPageToken?: string }
       broadcasts.push(...(data.items ?? []))
@@ -71,13 +40,13 @@ async function fetchCurrentBroadcasts(workspaceId: string): Promise<YouTubeBroad
  * A broadcast that has been deleted on YouTube is simply absent from the
  * response; the local row is left as it is.
  */
-async function fetchBroadcastsByIds(broadcastIds: string[], workspaceId: string): Promise<YouTubeBroadcastSyncRow[]> {
+async function fetchBroadcastsByIds(broadcastIds: string[], workspaceId: string, generation: string): Promise<YouTubeBroadcastSyncRow[]> {
   const broadcasts: YouTubeBroadcastSyncRow[] = []
   for (let start = 0; start < broadcastIds.length; start += ID_FILTER_LIMIT) {
     const batch = broadcastIds.slice(start, start + ID_FILTER_LIMIT)
     // `broadcastType` and `maxResults` are only valid alongside a
     // `broadcastStatus` or `mine` filter, so an id lookup sends neither.
-    const response = await youtubeApiFetch(`/liveBroadcasts?part=${BROADCAST_PART}&id=${batch.map(encodeURIComponent).join(",")}`, { workspaceId })
+    const response = await youtubeApiFetch(`/liveBroadcasts?part=${BROADCAST_PART}&id=${batch.map(encodeURIComponent).join(",")}`, { workspaceId, generation })
     if (!response.ok) throw await providerRequestError(response, "Failed to fetch broadcasts")
     const data = await response.json() as { items?: YouTubeBroadcastSyncRow[] }
     broadcasts.push(...(data.items ?? []))
@@ -95,61 +64,36 @@ async function fetchBroadcastsByIds(broadcastIds: string[], workspaceId: string)
  * would look deleted at once. Anything short of a confirmed match leaves the
  * rows alone: a stale row is a nuisance, a wrongly deleted one is gone.
  */
-async function isConnectedToRecordedChannel(workspaceId: string): Promise<boolean> {
+async function isConnectedToRecordedChannel(workspaceId: string, generation: string): Promise<boolean> {
   const [connectionResult, authenticatedChannelId] = await Promise.all([
     moc.streams.getYouTubeConnection(workspaceId),
-    fetchAuthenticatedChannelId(workspaceId),
+    fetchAuthenticatedChannelId(workspaceId, generation),
   ])
   if (!connectionResult || !authenticatedChannelId) return false
-  return connectionResult.channelId === authenticatedChannelId
+  return connectionResult.generation === generation && connectionResult.channelId === authenticatedChannelId
 }
-
-function toUpsertRow(broadcast: YouTubeBroadcastSyncRow, workspaceId: string, createdBy: string) {
-  const details = broadcast.contentDetails ?? {}
-  return {
-    workspace_id: workspaceId,
-    youtube_broadcast_id: broadcast.id,
-    youtube_stream_id: details.boundStreamId ?? "",
-    title: broadcast.snippet.title,
-    description: broadcast.snippet.description ?? "",
-    thumbnail_url: broadcast.snippet.thumbnails?.default?.url ?? null,
-    privacy_status: broadcast.status.privacyStatus,
-    is_for_kids: broadcast.status.madeForKids ?? false,
-    scheduled_start_time: broadcast.snippet.scheduledStartTime ?? null,
-    actual_start_time: broadcast.snippet.actualStartTime ?? null,
-    actual_end_time: broadcast.snippet.actualEndTime ?? null,
-    stream_status: mapLifecycleStatus(broadcast.status.lifeCycleStatus),
-    stream_url: `https://www.youtube.com/watch?v=${broadcast.id}`,
-    enable_dvr: details.enableDvr ?? true,
-    enable_embed: details.enableEmbed ?? true,
-    enable_auto_start: details.enableAutoStart ?? false,
-    enable_auto_stop: details.enableAutoStop ?? true,
-    latency_preference: details.latencyPreference ?? "normal",
-    created_by: createdBy,
-  }
-}
-
-type StreamUpsertRow = ReturnType<typeof toUpsertRow>
 
 export async function syncStreamsFromYouTube(requestedWorkspaceId?: string): Promise<Stream[]> {
   const workspaceId = requestedWorkspaceId ?? await getCurrentWorkspaceId()
   const session = await moc.auth.getSession()
   if (!session?.user) throw new Error("Not authenticated")
 
-  const [currentBroadcasts, existingStreams] = await Promise.all([
-    fetchCurrentBroadcasts(workspaceId),
-    fetchStreams(workspaceId),
-  ])
+  const connection = await moc.streams.getYouTubeConnection(workspaceId)
+  if (!connection) throw new Error("YouTube is not connected for this workspace")
+  const generation = connection.generation
+  const existingStreams = await fetchStreams(workspaceId)
+  const currentBroadcasts = await fetchCurrentBroadcasts(workspaceId, generation)
   const trackedStreams: Array<StreamReconciliationRow & { created_by: string }> = existingStreams.map((stream) => ({
     actual_end_time: stream.actualEndTime,
     created_by: stream.createdBy,
     stream_status: stream.streamStatus,
     youtube_broadcast_id: stream.youtubeBroadcastId,
   }))
+  const existingVersions = new Map(existingStreams.map((stream) => [stream.youtubeBroadcastId, stream.updatedAt]))
   const existingCreators = new Map(trackedStreams.map((row) => [row.youtube_broadcast_id, row.created_by]))
 
   const unfinishedIds = getUnfinishedTrackedBroadcastIds(trackedStreams, currentBroadcasts.map((broadcast) => broadcast.id))
-  const lookedUpBroadcasts = unfinishedIds.length > 0 ? await fetchBroadcastsByIds(unfinishedIds, workspaceId) : []
+  const lookedUpBroadcasts = unfinishedIds.length > 0 ? await fetchBroadcastsByIds(unfinishedIds, workspaceId, generation) : []
   const broadcasts = [...currentBroadcasts, ...lookedUpBroadcasts]
   const deletedIds = getDeletedBroadcastIds(unfinishedIds, lookedUpBroadcasts.map((broadcast) => broadcast.id))
 
@@ -164,10 +108,22 @@ export async function syncStreamsFromYouTube(requestedWorkspaceId?: string): Pro
     // time stay accurate once it goes live and finishes. One we do not track is
     // only taken on while it is current or upcoming.
     if (existingCreators.has(broadcast.id)) {
-      payloads.set(broadcast.id, row)
+      payloads.set(broadcast.id, { ...row, expected_updated_at: existingVersions.get(broadcast.id) ?? null })
     } else if (isCurrentOrUpcomingBroadcast(row, now)) {
-      payloads.set(broadcast.id, row)
+      payloads.set(broadcast.id, { ...row, expected_updated_at: null })
       adoptedBroadcastIds.add(broadcast.id)
+    }
+  }
+  const needHydration = [...payloads.values()].filter((row) => {
+    const existing = existingStreams.find((stream) => stream.youtubeBroadcastId === row.youtube_broadcast_id)
+    return !existing || (row.youtube_stream_id !== undefined && row.youtube_stream_id !== existing.youtubeStreamId)
+  })
+  for (let start = 0; start < needHydration.length; start += ID_FILTER_LIMIT) {
+    const details = await moc.streams.hydrateYouTubeBroadcasts(needHydration.slice(start, start + ID_FILTER_LIMIT).map((row) => row.youtube_broadcast_id), workspaceId, generation)
+    for (const detail of details) {
+      const row = payloads.get(detail.youtube_broadcast_id)!
+      if (adoptedBroadcastIds.has(detail.youtube_broadcast_id)) Object.assign(row, detail)
+      else Object.assign(row, { youtube_stream_id: detail.youtube_stream_id, stream_key: detail.stream_key, ingestion_url: detail.ingestion_url })
     }
   }
   if (payloads.size > 0) {
@@ -175,13 +131,13 @@ export async function syncStreamsFromYouTube(requestedWorkspaceId?: string): Pro
       void createdBy
       return record
     })
-    await moc.streams.upsertStreams(records, workspaceId)
+    await moc.streams.upsertStreams(records, workspaceId, generation)
   }
   // A stream that was still in flight and no longer exists on YouTube was
   // deleted there, so the local row goes with it. Streams already recorded as
   // finished are never looked up and so are never deleted: they stay as history.
-  if (deletedIds.length > 0 && await isConnectedToRecordedChannel(workspaceId)) {
-    await moc.streams.deleteStreamsByBroadcastIds(deletedIds, workspaceId)
+  if (deletedIds.length > 0 && await isConnectedToRecordedChannel(workspaceId, generation)) {
+    await moc.streams.deleteStreamsByBroadcastIds(deletedIds, workspaceId, generation)
   }
 
   const syncedStreams = await fetchStreams(workspaceId)

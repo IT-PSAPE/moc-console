@@ -34,6 +34,17 @@ describe("streams SDK", () => {
       { path: "/api/platform/streams", options: { operation: "deleteZoomMeetingsByIds", input: { ids: ["meeting-1"] }, workspaceId: "workspace-1" } },
     ])
   })
+
+  test("retains patch fields and the expected server version for provider record edits", async () => {
+    const { transport, calls } = recordingTransport()
+    const streams = createStreamsClient(transport)
+    await streams.updateStream("stream", { title: "Edited title" }, "workspace", "2026-01-01T00:00:00Z")
+    await streams.updateZoomMeeting("meeting", { topic: "Edited topic" }, "workspace", "2026-01-02T00:00:00Z")
+    expect(calls.map((call) => call.options)).toEqual([
+      { operation: "updateStream", input: { id: "stream", record: { title: "Edited title" }, expectedUpdatedAt: "2026-01-01T00:00:00Z" }, workspaceId: "workspace" },
+      { operation: "updateZoomMeeting", input: { id: "meeting", record: { topic: "Edited topic" }, expectedUpdatedAt: "2026-01-02T00:00:00Z" }, workspaceId: "workspace" },
+    ])
+  })
 })
 
 describe("integrations SDK", () => {
@@ -59,8 +70,8 @@ describe("integrations SDK", () => {
     const { transport, calls } = recordingTransport()
     const integrations = createIntegrationsClient(transport)
     await expect(integrations.fetchProviderRecords("youtube", "zoom-meetings")).rejects.toThrow("does not match")
-    await integrations.exchangeZoomCode("code", "https://console.test/callback", "workspace-1")
+    await integrations.exchangeZoomCode("code", "https://console.test/callback", "workspace-1", "zoom.state")
     expect(calls[0]?.path).toBe("/api/zoom/oauth/exchange")
-    expect(calls[0]?.options).toMatchObject({ method: "POST", json: { code: "code", redirectUri: "https://console.test/callback", workspaceId: "workspace-1" } })
+    expect(calls[0]?.options).toMatchObject({ method: "POST", json: { code: "code", redirectUri: "https://console.test/callback", workspaceId: "workspace-1", state: "zoom.state" } })
   })
 })

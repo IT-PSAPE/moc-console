@@ -86,7 +86,7 @@ export function StreamThumbnailField({ hasSelection, selectionName, previewUrl, 
               maxSizeBytes={THUMBNAIL_MAX_SIZE_BYTES}
               onFileSelect={onFileSelect}
               onFilesChange={onFilesChange}
-              hint="JPEG or PNG, up to 10 MB."
+              hint="JPEG or PNG, up to 2 MB."
               placeholder="Drop a thumbnail image or click to browse."
               selectedHint="Drop a new image or click to replace."
             />
@@ -112,7 +112,7 @@ export function StreamThumbnailField({ hasSelection, selectionName, previewUrl, 
 
 
           <Paragraph.xs className="text-quaternary">
-            {thumbnailMode === "file" ? "1280x720 recommended." : "JPEG or PNG, 1280x720 recommended, max 10 MB."}
+            {thumbnailMode === "file" ? "1280x720 recommended." : "JPEG or PNG, 1280x720 recommended, max 2 MB."}
           </Paragraph.xs>
         </div>
       )}

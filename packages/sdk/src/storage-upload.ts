@@ -2,8 +2,9 @@ import { MocApiError } from "./error"
 import type { StorageUploadInput, StorageUploadResult } from "./storage-types"
 import type { MocTransport } from "./transport"
 
-type UploadCreated = StorageUploadResult & { id: string; chunkSize: number; expectedChunks: number }
-type UploadState = { id: string; status: "uploading" | "queued" | "processing" | "complete" | "aborted" | "failed"; errorCode: string | null; result: StorageUploadResult | null }
+type StorageUploadObject = Omit<StorageUploadResult, "uploadId">
+type UploadCreated = StorageUploadObject & { id: string; chunkSize: number; expectedChunks: number }
+type UploadState = { id: string; status: "uploading" | "queued" | "processing" | "complete" | "aborted" | "failed"; errorCode: string | null; result: StorageUploadObject | null }
 
 const FINALIZE_POLL_START_MS = 400
 const FINALIZE_POLL_MAX_MS = 5_000
@@ -51,7 +52,7 @@ async function finalizeUpload(transport: MocTransport, id: string, input: Storag
       controller.signal.throwIfAborted()
       const state = await transport.request<UploadState>(path, options)
       controller.signal.throwIfAborted()
-      if (state.status === "complete" && state.result) return state.result
+      if (state.status === "complete" && state.result) return { ...state.result, uploadId: id }
       if (state.status === "failed" || state.status === "aborted") {
         throw new MocApiError("Upload could not be completed", { status: 500, code: state.errorCode ?? state.status })
       }

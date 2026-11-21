@@ -4,8 +4,9 @@ import type { Booking } from '@moc/types/equipment'
 import { formatUtcIsoInBrowserTimeZone } from '@moc/utils/browser-date-time'
 
 export function BookingItemContent({ booking }: { booking: Booking }) {
-    const checkedOut = formatUtcIsoInBrowserTimeZone(booking.checkedOutDate)
-    const expectedReturn = formatUtcIsoInBrowserTimeZone(booking.expectedReturnAt)
+    const checkout = (booking.returnedDate && booking.actualCheckedOutAt) || booking.checkedOutDate
+    const startsAt = formatUtcIsoInBrowserTimeZone(checkout)
+    const endsAt = formatUtcIsoInBrowserTimeZone(booking.returnedDate ?? booking.expectedReturnAt)
     const itemCount = booking.items.length
 
     return (
@@ -17,7 +18,7 @@ export function BookingItemContent({ booking }: { booking: Booking }) {
                 <ListItemCard.Meta>
                     <ListItemCard.MetaItem icon={<User />}>{booking.bookedBy}</ListItemCard.MetaItem>
                     <ListItemCard.MetaItem icon={<Calendar />}>
-                        {checkedOut} → {booking.returnedDate ? formatUtcIsoInBrowserTimeZone(booking.returnedDate) : expectedReturn}
+                        {startsAt} → {endsAt}
                     </ListItemCard.MetaItem>
                     <ListItemCard.MetaItem icon={<Box />}>{itemCount} item{itemCount === 1 ? '' : 's'}</ListItemCard.MetaItem>
                 </ListItemCard.Meta>

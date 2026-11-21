@@ -10,8 +10,8 @@ export async function fetchAssigneesByRequestId(requestId: string): Promise<Reso
   return moc.users.requestAssignees(requestId, workspaceId)
 }
 
-export async function fetchAssigneesByChecklistId(checklistId: string): Promise<Map<string, ResolvedAssignee[]>> {
-  const workspaceId = await getCurrentWorkspaceId()
+export async function fetchAssigneesByChecklistId(checklistId: string, capturedWorkspaceId?: string): Promise<Map<string, ResolvedAssignee[]>> {
+  const workspaceId = capturedWorkspaceId ?? await getCurrentWorkspaceId()
   const result = await moc.users.checklistAssignees(checklistId, workspaceId)
   return new Map(Object.entries(result))
 }

@@ -7,6 +7,8 @@ export const providerFailureCodes = [
   "misconfigured",
   "provider_forbidden",
   "provider_not_found",
+  "conflict",
+  "stale_connection",
   "rate_limited",
   "service_unavailable",
   "upstream_timed_out",

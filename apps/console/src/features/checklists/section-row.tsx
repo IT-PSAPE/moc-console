@@ -13,6 +13,7 @@ import { DroppableZone } from "./droppable-zone";
 import { InlineItemInput } from "./inline-item-input";
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog";
 import { useState } from "react";
+import { useChecklistPermissions } from "./use-checklist-permissions";
 
 type SectionRowProps = {
   section: ChecklistSection;
@@ -33,6 +34,7 @@ type SectionRowProps = {
 export function SectionRow({ section, onToggle, onAddItem, onRenameItem, onDeleteItem, onRenameSection, onDeleteSection, activeItemId, overItemId, isAddingItem, onRequestAddItem, onDismissAdd, itemSlot }: SectionRowProps) {
   const { setNodeRef } = useDroppable({ id: `section:${section.id}` });
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const { canCreate, canDelete } = useChecklistPermissions();
   const checkedCount = section.items.filter((item) => item.checked).length;
   const activeIndex = activeItemId ? section.items.findIndex((item) => `item:${item.id}` === activeItemId) : -1;
   function renameSection(name: string) { onRenameSection(section.id, name); }
@@ -49,10 +51,10 @@ export function SectionRow({ section, onToggle, onAddItem, onRenameItem, onDelet
           <Accordion.Trigger aria-label={`Toggle section ${section.name}`} className="flex h-control-sm w-8 items-center justify-center rounded-lg transition-colors hover:bg-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand landscape:h-control-lg landscape:w-11">
             <NavArrowDown className="size-4 shrink-0 text-tertiary transition-transform group-data-[panel-open]:rotate-180" />
           </Accordion.Trigger>
-          <InlineEditableText value={section.name} onSave={renameSection} aria-label={`Section name: ${section.name}`} className="label-sm min-w-0 flex-1 text-left" />
+          <InlineEditableText value={section.name} onSave={renameSection} ariaLabel={`Section name: ${section.name}`} wrap className="label-sm min-w-0 flex-1 text-left" />
           <Paragraph.xs className="shrink-0 text-tertiary">{checkedCount}/{section.items.length}</Paragraph.xs>
-          <Button.Icon aria-label="Add item" variant="ghost" size="sm" icon={<Plus weight="regular" />} className="shrink-0 text-tertiary" onClick={requestAdd} />
-          <Button.Icon aria-label="Delete section" variant="ghost" size="sm" icon={<Trash />} className="shrink-0 text-quaternary" onClick={openDeleteSection} />
+          {canCreate && <Button.Icon aria-label="Add item" variant="ghost" size="sm" icon={<Plus weight="regular" />} className="shrink-0 text-tertiary" onClick={requestAdd} />}
+          {canDelete && <Button.Icon aria-label="Delete section" variant="ghost" size="sm" icon={<Trash />} className="shrink-0 text-quaternary" onClick={openDeleteSection} />}
         </div>
 
         <Accordion.Content>

@@ -49,6 +49,7 @@ suite("Broadcast platform operations against local Neon PostgreSQL", () => {
     await pool.query("DELETE FROM public.broadcast_revisions WHERE broadcast_id=$1", [broadcastId])
     await pool.query("DELETE FROM public.broadcast_revision_counters WHERE broadcast_id=$1", [broadcastId])
     await pool.query("DELETE FROM public.workspaces WHERE id=$1", [workspaceId])
+    await pool.query("DELETE FROM moc_private.broadcast_media_cleanup WHERE workspace_id=$1", [workspaceId])
     await pool.query("DELETE FROM moc_private.storage_objects WHERE owner_user_id=$1", [userId])
     await pool.query("DELETE FROM moc_auth.\"user\" WHERE id=$1", [userId])
     await pool.query("DELETE FROM public.roles WHERE id=ANY($1::uuid[])", [[createRoleId, updateRoleId]])
@@ -95,7 +96,7 @@ suite("Broadcast platform operations against local Neon PostgreSQL", () => {
       durationSeconds: item.durationSeconds,
       createdAt: item.createdAt,
     }))
-    const updated = await runOperation<{ items: Array<{ id: string; title: string; sortOrder: number }> }>(broadcastOperations.update, {
+    const updated = await runOperation<{ updatedAt: string; items: Array<{ id: string; title: string; sortOrder: number }> }>(broadcastOperations.update, {
       id: broadcastId,
       workspaceId,
       expectedUpdatedAt: current.updatedAt,
@@ -113,7 +114,7 @@ suite("Broadcast platform operations against local Neon PostgreSQL", () => {
       await broadcastOperations.update.run(context, {
         id: broadcastId,
         workspaceId,
-        expectedUpdatedAt: updated.items.length ? (await db.query<{ updated_at: string }>("SELECT updated_at::text FROM public.broadcasts WHERE id=$1", [broadcastId])).rows[0].updated_at : "",
+        expectedUpdatedAt: updated.updatedAt,
         title: "Rolled back title",
         description: "This operation must roll back",
         kind: "audio",

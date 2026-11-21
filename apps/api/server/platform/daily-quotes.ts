@@ -1,5 +1,6 @@
 import { makeUploadUrl } from "@moc/backend/storage/upload-protocol"
 import type { PlatformContext, PlatformOperation } from "./context.js"
+import { withEntityCreationReceipt } from "./entity-creation-receipt.js"
 import { objectInput, optionalUuidField, PlatformInputError, stringField, uuidField } from "./input.js"
 
 type QuoteRow = {
@@ -33,7 +34,7 @@ async function readImagePath(context: PlatformContext, record: Record<string, un
      FOR KEY SHARE`,
     [path, context.workspaceId, context.userId],
   )
-  if (!image.rows.length) throw new PlatformInputError("The uploaded image is unavailable in this workspace")
+  if (!image.rows.length) throw Object.assign(new Error("The uploaded image is unavailable. Save again to re-upload the banner."), { status: 400, code: "upload_unavailable" })
   return path
 }
 
@@ -99,29 +100,47 @@ export const operations: Record<string, PlatformOperation> = {
   save: {
     permission: "can_manage_roles",
     async run(context, input) {
-      const record = objectInput(input, ["id", "text", "attribution", "active", "imagePath"])
+      const record = objectInput(input, ["id", "creationId", "text", "attribution", "active", "imagePath"])
       const id = optionalUuidField(record, "id")
+      const creationId = optionalUuidField(record, "creationId")?.toLowerCase()
+      if (id && creationId) throw new PlatformInputError("A quote edit cannot include a creation ID")
       const text = stringField(record, "text").trim()
       const attribution = record.attribution == null ? null : stringField(record, "attribution").trim() || null
       const active = record.active ?? null
       if (text.length < 1 || text.length > 1000) throw new PlatformInputError("Quote must contain 1 to 1000 characters")
       if (attribution && attribution.length > 200) throw new PlatformInputError("Attribution must contain at most 200 characters")
       if (record.active !== undefined && typeof record.active !== "boolean") throw new PlatformInputError("Invalid active")
-      const imagePath = await readImagePath(context, record)
-      const updatedImage = imagePath === undefined ? [] : [imagePath]
-      const insertedImage = typeof imagePath === "string" ? [imagePath] : []
-      const result = id
-        ? await context.db.query<QuoteRow>(
+      if (id) {
+        const imagePath = await readImagePath(context, record)
+        const updatedImage = imagePath === undefined ? [] : [imagePath]
+        const result = await context.db.query<QuoteRow>(
           `UPDATE public.daily_quotes SET text = $3, attribution = $4, active = coalesce($5, active)${updatedImage.length ? ", image_path = $6" : ""}
            WHERE workspace_id = $1 AND id = $2 RETURNING ${projectedFields}`,
           [context.workspaceId, id, text, attribution, active, ...updatedImage],
         )
-        : await context.db.query<QuoteRow>(
-          `INSERT INTO public.daily_quotes (workspace_id, text, attribution, active${insertedImage.length ? ", image_path" : ""})
-           VALUES ($1, $2, $3, coalesce($4, true)${insertedImage.length ? ", $5" : ""}) RETURNING ${projectedFields}`,
-          [context.workspaceId, text, attribution, active, ...insertedImage],
+        return mapQuote(result.rows[0])
+      }
+
+      async function create(): Promise<ReturnType<typeof mapQuote>> {
+        const imagePath = await readImagePath(context, record)
+        const insertedImage = typeof imagePath === "string" ? [imagePath] : []
+        const result = await context.db.query<QuoteRow>(
+          `INSERT INTO public.daily_quotes (id, workspace_id, text, attribution, active${insertedImage.length ? ", image_path" : ""})
+           VALUES (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, coalesce($5, true)${insertedImage.length ? ", $6" : ""}) RETURNING ${projectedFields}`,
+          [creationId ?? null, context.workspaceId, text, attribution, active, ...insertedImage],
         )
-      return mapQuote(result.rows[0])
+        return mapQuote(result.rows[0])
+      }
+
+      async function read(): Promise<ReturnType<typeof mapQuote> | null> {
+        const result = await context.db.query<QuoteRow>(
+          `SELECT ${projectedFields} FROM public.daily_quotes WHERE workspace_id = $1 AND id = $2`,
+          [context.workspaceId, creationId],
+        )
+        return result.rows[0] ? mapQuote(result.rows[0]) : null
+      }
+
+      return creationId ? withEntityCreationReceipt(context, { kind: "daily-quote", id: creationId }, create, read) : create()
     },
   },
   setActive: {

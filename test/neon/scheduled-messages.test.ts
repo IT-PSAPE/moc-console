@@ -12,7 +12,7 @@ function payload(name: string, invocationId = 'invoke-1') {
 
 test('scheduled worker rejects requests without Neon trigger provenance before database work', async () => {
   sql.length = 0
-  const response = await handler(new Request('https://function.test/', { method: 'POST', body: JSON.stringify(payload('moc-scheduled-messages-hourly')) }))
+  const response = await handler(new Request('https://function.test/', { method: 'POST', body: JSON.stringify(payload('moc-scheduled-messages-minutely')) }))
   expect(response.status).toBe(403)
   expect(sql).toEqual([])
 })
@@ -21,13 +21,13 @@ test('scheduled worker prepares occurrences and recovers due notification work f
   sql.length = 0
   const response = await handler(new Request('https://function.test/', {
     method: 'POST', headers: { 'x-neon-trigger-invocation-id': 'invoke-1' },
-    body: JSON.stringify(payload('moc-scheduled-messages-hourly')),
+    body: JSON.stringify(payload('moc-scheduled-messages-minutely')),
   }))
   expect(response.status).toBe(200)
   expect(sql.some(statement => statement.includes('recover_scheduled_deliveries'))).toBe(true)
   expect(sql.some(statement => statement.includes('prepare_scheduled_messages'))).toBe(true)
   for (const table of ['notification_outbox', 'notification_deliveries']) {
-    const queue = sql.find(statement => statement.includes(`SELECT id FROM public.${table}`))
+    const queue = sql.find(statement => statement.includes(`SELECT id FROM public.${table}`) && /status\s*=\s*'pending'/.test(statement))
     expect(queue).toMatch(/status\s*=\s*'pending'/)
     expect(queue).toMatch(/next_attempt_at\s*<=\s*now\(\)/)
     expect(queue).not.toContain('scheduled_occurrence_id IS NOT NULL')

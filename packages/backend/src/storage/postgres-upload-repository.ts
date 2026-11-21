@@ -1,6 +1,6 @@
 import type { PoolClient, QueryResultRow } from "pg"
 import type { StorageBucket, UploadPurpose } from "./upload-protocol.js"
-import type { StoredChunk, UploadManifest, UploadRepository, UploadStatus } from "./upload-service.js"
+import { UploadServiceError, type StoredChunk, type UploadManifest, type UploadRepository, type UploadStatus } from "./upload-service.js"
 
 type SqlClient = Pick<PoolClient, "query">
 
@@ -46,8 +46,23 @@ function toManifest(row: UploadRow): UploadManifest {
   }
 }
 
+export async function lockUploadWritePermission(db: SqlClient, upload: Pick<UploadManifest, "ownerUserId" | "workspaceId" | "purpose">): Promise<boolean> {
+  if (upload.purpose === "avatar" && !upload.workspaceId) return true
+  const result = await db.query<{ allowed: boolean }>(
+    `SELECT moc_private.storage_upload_write_allowed($1, $2, $3) AS allowed`,
+    [upload.ownerUserId, upload.workspaceId, upload.purpose],
+  )
+  return result.rows[0]?.allowed === true
+}
+
 export class PostgresUploadRepository implements UploadRepository {
   constructor(private readonly db: SqlClient) {}
+
+  async assertWritable(manifest: UploadManifest): Promise<void> {
+    if (!await lockUploadWritePermission(this.db, manifest)) {
+      throw new UploadServiceError("forbidden", "Workspace permission required", 403)
+    }
+  }
 
   async create(manifest: UploadManifest): Promise<void> {
     await this.db.query(
@@ -78,9 +93,11 @@ export class PostgresUploadRepository implements UploadRepository {
 
   async addChunk(id: string, index: number, chunk: Omit<StoredChunk, "index">): Promise<"created" | "same" | "conflict"> {
     const inserted = await this.db.query(
-      `INSERT INTO moc_private.storage_upload_chunks(upload_id, chunk_index, byte_size, sha256, staging_key)
-       SELECT $1, $2, $3, $4, $5
-       WHERE EXISTS (SELECT 1 FROM moc_private.storage_uploads WHERE id = $1 AND status = 'uploading')
+      `WITH uploading AS (
+         SELECT id FROM moc_private.storage_uploads WHERE id = $1 AND status = 'uploading' FOR UPDATE
+       )
+       INSERT INTO moc_private.storage_upload_chunks(upload_id, chunk_index, byte_size, sha256, staging_key)
+       SELECT id, $2, $3, $4, $5 FROM uploading
        ON CONFLICT (upload_id, chunk_index) DO NOTHING
        RETURNING chunk_index`, [id, index, chunk.size, chunk.sha256, chunk.key],
     )
@@ -92,7 +109,7 @@ export class PostgresUploadRepository implements UploadRepository {
     )
     const prior = current.rows[0]
     if (prior) return prior.sha256 === chunk.sha256 && prior.byte_size === chunk.size ? "same" : "conflict"
-    throw new Error("Upload session is closed or missing")
+    throw new UploadServiceError("upload_closed", "Upload session is closed", 409)
   }
 
   async enqueue(id: string): Promise<void> {

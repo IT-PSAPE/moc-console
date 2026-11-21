@@ -19,6 +19,7 @@ const otherWorkspace = randomUUID()
 const admin = randomUUID()
 const editor = randomUUID()
 const viewer = randomUUID()
+const quoteManager = randomUUID()
 const activeQuote = randomUUID()
 const inactiveQuote = randomUUID()
 const otherQuote = randomUUID()
@@ -32,12 +33,14 @@ async function run<T>(userId: string, work: (context: PlatformContext) => Promis
 suite('Overview schema, role boundaries and preference persistence', () => {
   beforeAll(async () => {
     if (!pool) return
-    for (const [id, name] of [[admin, 'admin'], [editor, 'editor'], [viewer, 'viewer']]) {
+    for (const [id, name] of [[admin, 'admin'], [editor, 'editor'], [viewer, 'viewer'], [quoteManager, 'quote manager']]) {
       await pool.query('INSERT INTO moc_auth."user" (id,name,email) VALUES ($1,$2,$3)', [id, name, `${id}@example.test`])
       await pool.query('INSERT INTO public.users (id,name,surname,email) VALUES ($1,$2,\'Overview\',$3)', [id, name, `${id}@example.test`])
     }
     for (const id of [workspace, otherWorkspace]) await pool.query('INSERT INTO public.workspaces (id,name,slug) VALUES ($1,$2,$3)', [id, `Overview ${id}`, `overview-${id}`])
-    for (const [id, role] of [[admin, 'admin'], [editor, 'editor'], [viewer, 'viewer']]) {
+    const quoteManagerRole = `overview-quote-manager-${workspace}`
+    await pool.query('INSERT INTO public.roles (name,can_manage_roles) VALUES ($1,true)', [quoteManagerRole])
+    for (const [id, role] of [[admin, 'admin'], [editor, 'editor'], [viewer, 'viewer'], [quoteManager, quoteManagerRole]]) {
       await pool.query('INSERT INTO public.workspace_users (workspace_id,user_id,role_id) SELECT $1,$2,id FROM public.roles WHERE name=$3', [workspace, id, role])
     }
     await pool.query('INSERT INTO public.notification_settings (workspace_id,timezone) VALUES ($1,\'Pacific/Auckland\') ON CONFLICT (workspace_id) DO UPDATE SET timezone=EXCLUDED.timezone', [workspace])
@@ -154,5 +157,33 @@ suite('Overview schema, role boundaries and preference persistence', () => {
     expect(result[0]).toMatchObject({ id: futureMessage, title: 'Team briefing', status: 'scheduled' })
     expect(Object.keys(result[0]).sort()).toEqual(['id', 'scheduledFor', 'status', 'title'])
     expect(await run(viewer, context => overview.scheduledMessages.run(context, null))).toEqual([])
+  })
+
+  test('receipt replays a committed quote through lost and concurrent replies without reattaching its original image', async () => {
+    const creationId = randomUUID()
+    const imagePath = `moc-uploads/${workspace}/${quoteManager}/daily-quote-images/${randomUUID()}.webp`
+    const draft = { creationId, text: 'A quote with a banner', imagePath }
+    const save = () => run(quoteManager, context => quotes.save.run(context, draft))
+
+    await expect(save()).rejects.toMatchObject({ status: 400 })
+    await pool!.query(`INSERT INTO moc_private.storage_objects
+      (bucket, object_path, owner_user_id, workspace_id, purpose, byte_size, content_type, sha256)
+      VALUES ('media', $1, $2, $3, 'quote-image', 100, 'image/webp', $4)`, [imagePath, quoteManager, workspace, 'a'.repeat(64)])
+    await expect(run(editor, context => quotes.save.run(context, { creationId, text: 'Not permitted' }))).rejects.toMatchObject({ code: '42501' })
+
+    const [, concurrent] = await Promise.all([save(), save()])
+    expect(concurrent).toMatchObject({ id: creationId, text: draft.text, imageUrl: `/api/storage/media/${imagePath}`, active: true })
+    // The first result is discarded as if its response was lost after commit.
+    expect(await save()).toEqual(concurrent)
+
+    await run(admin, context => quotes.setActive.run(context, { id: creationId, active: false }))
+    const edited = await run(admin, context => quotes.save.run(context, { id: creationId, text: 'Revised quote', imagePath: null }))
+    await pool!.query('DELETE FROM moc_private.storage_objects WHERE bucket = $1 AND object_path = $2', ['media', imagePath])
+    expect(edited).toMatchObject({ id: creationId, text: 'Revised quote', imageUrl: null, active: false })
+    expect(await save()).toEqual(edited)
+    const result = await pool!.query(`SELECT
+      (SELECT count(*) FROM public.daily_quotes WHERE workspace_id=$1 AND (id=$2 OR text=$3)) AS quotes,
+      (SELECT count(*) FROM moc_private.entity_creation_receipts WHERE workspace_id=$1 AND kind='daily-quote' AND entity_id=$2) AS receipts`, [workspace, creationId, draft.text])
+    expect(result.rows).toEqual([{ quotes: '1', receipts: '1' }])
   })
 })

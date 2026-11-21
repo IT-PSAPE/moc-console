@@ -1,6 +1,7 @@
 import { Button } from "@moc/ui/components/controls/button";
 import { Card } from "@moc/ui/components/display/card";
-import { Label, Paragraph } from "@moc/ui/components/display/text";
+import { Section } from "@moc/ui/components/display/section";
+import { Paragraph } from "@moc/ui/components/display/text";
 import { QRCodeCanvas } from "qrcode.react";
 import { Check, Copy, Download, Printer as PrintingPage } from '@phosphor-icons/react';
 import type { Equipment } from "@moc/types/equipment";
@@ -12,7 +13,7 @@ export function EquipmentQrSection({ equipment }: { equipment: Equipment }) {
 
   return (
     <section>
-      <Label.sm className="block pb-3 text-primary">QR code</Label.sm>
+      <Section.Header size="sm" headingLevel="h2" title="QR code" />
       <div className="flex flex-col items-center gap-3">
         <Card className="w-fit p-4">
           <QRCodeCanvas ref={canvasRef} value={state.payload} size={160} level="M" marginSize={4} />

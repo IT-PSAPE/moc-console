@@ -13,7 +13,7 @@ export async function attendanceOccurrence(s: MessageSession): Promise<Occurrenc
   const [membership]=await queryRows<QueryResultRow & { user_id: string }>('SELECT user_id FROM public.workspace_users WHERE workspace_id=$1 AND user_id=$2',[o.workspace_id,s.user_id])
   if(!membership || o.workspace_id!==s.workspace_id) throw new Error('You are not a member of this workspace')
   if(!(await getResponses(o.id)).some(r=>r.user_id===s.user_id)) throw new Error('You are not in this attendance roster')
-  if(s.data.revision !== undefined && s.data.revision !== o.revision) throw new Error('The message changed. Restart your response before submitting.')
+  if(s.data.revision !== undefined && (s.data.revision < (o.content_revision ?? o.revision) || s.data.revision > o.revision)) throw new Error('The message changed. Restart your response before submitting.')
   validateScheduledAttendanceGroups(o.message_type,o.attendance_groups??[])
   return o
 }
@@ -22,7 +22,7 @@ export async function showAttendance(s: MessageSession,callbackId?: string): Pro
   const o=await attendanceOccurrence(s)
   const response=(await getResponses(o.id)).find(r=>r.user_id===s.user_id)!
   const selectedGroup=o.attendance_groups?.find(group=>group.id===response.group_id)
-  await setDraft(s,{revision:o.revision})
+  await setDraft(s,{revision:(o.content_revision ?? o.revision)})
   const details=[response.status.replace('_',' '),selectedGroup?.label,response.arrival_time,response.decline_reason].filter(Boolean).join(' · ')
   await showSession(s,`${scheduledMessageLabel(o.body)}\nCurrent response: ${details}`,[[sessionButton(s,'Attending','yes'),sessionButton(s,'Not attending','no')],[sessionButton(s,'Cancel','close')]],callbackId)
 }
@@ -31,7 +31,7 @@ export async function chooseAttendance(s: MessageSession,status: 'attending'|'no
   const o=await attendanceOccurrence(s)
   if(status==='attending' && (o.attendance_groups?.length??0)>0) {
     const choices=validateScheduledAttendanceGroups(o.message_type,o.attendance_groups??[])
-    await setDraft(s,{revision:o.revision,status,attendanceChoices:choices,stage:'group'})
+    await setDraft(s,{revision:(o.content_revision ?? o.revision),status,attendanceChoices:choices,stage:'group'})
     const rows=choices.map((group,index)=>[sessionButton(s,group.label,`group:${index}`)])
     rows.push([sessionButton(s,'Cancel','close')])
     await showSession(s,`${scheduledMessageLabel(o.body)}\nChoose your group.`,rows,callbackId)
@@ -39,11 +39,11 @@ export async function chooseAttendance(s: MessageSession,status: 'attending'|'no
   }
   const response=(await getResponses(o.id)).find(r=>r.user_id===s.user_id)!
   if(status==='attending') {
-    await setDraft(s,{revision:o.revision,status,field:'arrivalTime'})
+    await setDraft(s,{revision:(o.content_revision ?? o.revision),status,field:'arrivalTime'})
     await showSession(s,`${scheduledMessageLabel(o.body)}\nPlease provide your expected arrival time.`,[[sessionButton(s,'Cancel','close')]],callbackId)
     return promptSession(s,response.arrival_time??'Not set','arrivalTime',callbackId)
   }
-  await setDraft(s,{revision:o.revision,status,field:'reason'})
+  await setDraft(s,{revision:(o.content_revision ?? o.revision),status,field:'reason'})
   await showSession(s,`${scheduledMessageLabel(o.body)}\nPlease provide a reason for not attending.`,[[sessionButton(s,'Cancel','close')]],callbackId)
   return promptSession(s,response.decline_reason??'','reason',callbackId)
 }
@@ -57,7 +57,7 @@ export async function chooseAttendanceGroup(s: MessageSession,index: number,call
   const choice=current[index]
   const original=saved[index]
   if(!choice || !original || typeof original!=='object' || choice.id!==original.id || choice.label!==original.label) throw new Error('This group choice is unavailable')
-  await setDraft(s,{revision:o.revision,status:'attending',groupId:choice.id,field:'arrivalTime'})
+  await setDraft(s,{revision:(o.content_revision ?? o.revision),status:'attending',groupId:choice.id,field:'arrivalTime'})
   const response=(await getResponses(o.id)).find(r=>r.user_id===s.user_id)!
   await showSession(s,`${scheduledMessageLabel(o.body)}\nGroup: ${choice.label}\nPlease provide your expected arrival time.`,[[sessionButton(s,'Cancel','close')]],callbackId)
   await promptSession(s,response.arrival_time??'Not set','arrivalTime',callbackId)

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Request } from "@moc/types/requests";
-import { filterRequestsByType, hasRequestResettableState, selectRequestFiltersForWorkspace, type RequestFilters } from "../../../../../apps/console/src/features/requests/use-request-filters";
+import { filterRequestsByType, hasRequestResettableState, type RequestFilters } from "../../../../../apps/console/src/features/requests/use-request-filters";
+import { getScopedFilterParams, readFilterSet } from "../../../../../apps/console/src/hooks/use-collection-filter-query";
 
 function makeRequest(id: string, category: string, categoryName: string): Request {
   return {
@@ -49,18 +50,18 @@ describe("request type filtering", () => {
   });
 
   test("keeps selected custom types scoped to their workspace", () => {
-    const workspaceFilters: Record<string, RequestFilters> = {
-      workspaceA: {
-        search: "",
-        category: "custom-type-a",
-        statuses: new Set(["not_started", "in_progress"]),
-        dateRange: { start: "", end: "" },
-        sortField: "createdAt",
-        sortDirection: "desc",
-      },
-    };
+    const params = new URLSearchParams({ filterScope: "workspaceA", category: "custom-type-a" });
 
-    expect(selectRequestFiltersForWorkspace(workspaceFilters, "workspaceA").category).toBe("custom-type-a");
-    expect(selectRequestFiltersForWorkspace(workspaceFilters, "workspaceB").category).toBeNull();
+    expect(getScopedFilterParams(params, "workspaceA").get("category")).toBe("custom-type-a");
+    expect(getScopedFilterParams(params, "workspaceB").get("category")).toBeNull();
+  });
+
+  test("preserves an explicitly empty status query", () => {
+    const allowed = ["not_started", "in_progress", "completed"] as const;
+    const defaults = new Set<typeof allowed[number]>(["not_started", "in_progress"]);
+
+    expect(readFilterSet(null, allowed, defaults)).toEqual(defaults);
+    expect(readFilterSet("", allowed, defaults)).toEqual(new Set());
+    expect(readFilterSet("completed,unknown", allowed, defaults)).toEqual(new Set(["completed"]));
   });
 });

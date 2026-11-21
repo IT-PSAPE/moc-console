@@ -1,7 +1,7 @@
 import { queryRows } from "@moc/backend/database"
 import type { QueryResultRow } from "pg"
-import { requireAuthenticatedUser, AuthError } from "../../auth-guard.js"
-import { resolveBaseUrl } from "../../base-url.js"
+import { requireAuthenticatedUser, AuthError, writeAuthServiceUnavailable } from "../../auth-guard.js"
+import { consoleDetailUrl, resolveBaseUrl } from "../../base-url.js"
 import { resolveTemplate } from "../../notifications/templates.js"
 import { fetchFormatSettings } from "../../notifications/format-settings.js"
 import { enrichChecklistItem, enrichRequest } from "../../notifications/enrich.js"
@@ -100,7 +100,7 @@ async function buildRequest(
       ...enriched,
       duty,
       assigneeName,
-      linkUrl: `${baseUrl}/requests/${parentId}`,
+      linkUrl: consoleDetailUrl(baseUrl, "requests", parentId, workspaceId),
     },
     entityType: "request",
     entityId: parentId,
@@ -121,7 +121,7 @@ async function buildChecklistItem(
     tokens: {
       ...enriched,
       assigneeName,
-      linkUrl: `${baseUrl}/checklists/${checklistId}`,
+      linkUrl: consoleDetailUrl(baseUrl, "checklists", checklistId, workspaceId),
     },
     entityType: "checklist",
     entityId: checklistId,
@@ -187,19 +187,55 @@ export function assignmentEventKey(kind: AssignmentKind, assignmentId: string): 
 
 type StoredAssignment = QueryResultRow & { id: string; telegram_actor: unknown }
 
+type AssignmentCreator = { workspaceId: string; actorId: string }
+
+async function findRequestAssignment(body: Extract<Body, { kind: "request" }>, creator?: AssignmentCreator): Promise<StoredAssignment | null> {
+  // A creator may wake their original assignment. Any later edit to that row,
+  // even a duty change that was reverted, belongs to the update permission path.
+  const creatorProof = creator ? `AND EXISTS (
+    SELECT 1 FROM public.requests AS request
+    JOIN public.workspace_users AS member ON member.workspace_id = request.workspace_id AND member.user_id = $5
+    JOIN public.roles AS role ON role.id = member.role_id AND role.can_read AND role.can_create
+    WHERE request.id = assignment.request_id AND request.workspace_id = $4
+  ) AND EXISTS (
+    SELECT 1 FROM public.item_activity AS activity
+    WHERE activity.workspace_id = $4 AND activity.item_kind = 'request' AND activity.item_id = assignment.request_id
+      AND activity.details->>'child_id' = assignment.id::text
+      AND activity.event_type IN ('assignee_added', 'assignee_updated', 'assignee_removed')
+    HAVING count(*) = 1 AND bool_or(activity.event_type = 'assignee_added' AND activity.actor_kind = 'member'
+      AND activity.actor_id = $5 AND activity.details->>'user_id' = assignment.user_id::text
+      AND activity.details->>'duty' = assignment.duty)
+  )` : ""
+  const values = [body.parentId, body.userId, body.duty]
+  if (creator) values.push(creator.workspaceId, creator.actorId)
+  const [assignment] = await queryRows<StoredAssignment>(
+    `SELECT assignment.id, to_jsonb(assignment)->'telegram_actor' AS telegram_actor FROM public.request_assignees AS assignment
+     WHERE assignment.request_id = $1 AND assignment.user_id = $2 AND assignment.duty = $3 ${creatorProof} LIMIT 1`,
+    values,
+  )
+  return assignment ?? null
+}
+
 async function findAssignment(body: Body): Promise<StoredAssignment | null> {
-  const rows = body.kind === "checklist_item"
-    ? await queryRows<StoredAssignment>(
-      `SELECT id, to_jsonb(assignment)->'telegram_actor' AS telegram_actor FROM public.checklist_item_assignees AS assignment
-       WHERE checklist_item_id = $1 AND user_id = $2 LIMIT 1`,
-      [body.parentId, body.userId],
-    )
-    : await queryRows<StoredAssignment>(
-      `SELECT id, to_jsonb(assignment)->'telegram_actor' AS telegram_actor FROM public.request_assignees AS assignment
-       WHERE request_id = $1 AND user_id = $2 AND duty = $3 LIMIT 1`,
-      [body.parentId, body.userId, body.duty],
-    )
-  return rows[0] ?? null
+  if (body.kind === "request") return findRequestAssignment(body)
+  const [assignment] = await queryRows<StoredAssignment>(
+    `SELECT id, to_jsonb(assignment)->'telegram_actor' AS telegram_actor FROM public.checklist_item_assignees AS assignment
+     WHERE checklist_item_id = $1 AND user_id = $2 LIMIT 1`,
+    [body.parentId, body.userId],
+  )
+  return assignment ?? null
+}
+
+async function authorizeAssignment(body: Body, workspaceId: string, actorId: string): Promise<StoredAssignment | null> {
+  try {
+    await requireWorkspacePermission(actorId, workspaceId, "can_update")
+    return null
+  } catch (error) {
+    if (body.kind !== "request" || !(error instanceof WorkspaceAccessError) || error.deniedPermission !== "can_update") throw error
+    const assignment = await findRequestAssignment(body, { workspaceId, actorId })
+    if (!assignment) throw error
+    return assignment
+  }
 }
 
 async function handleAssignment(request: ApiRequest, response: ApiResponse): Promise<void> {
@@ -216,6 +252,7 @@ async function handleAssignment(request: ApiRequest, response: ApiResponse): Pro
     const auth = await requireAuthenticatedUser(normaliseHeaders(request.headers))
     actorId = auth.userId
   } catch (error) {
+    if (writeAuthServiceUnavailable(response, error)) return
     if (error instanceof AuthError) {
       response.status(401).json({ error: error.message })
       return
@@ -249,8 +286,9 @@ async function handleAssignment(request: ApiRequest, response: ApiResponse): Pro
     return
   }
 
+  let assignment: StoredAssignment | null
   try {
-    await requireWorkspacePermission(actorId, parent.workspaceId, "can_update")
+    assignment = await authorizeAssignment(body, parent.workspaceId, actorId)
   } catch (error) {
     if (error instanceof WorkspaceAccessError) {
       response.status(403).json({ error: "Insufficient workspace permission" })
@@ -278,9 +316,8 @@ async function handleAssignment(request: ApiRequest, response: ApiResponse): Pro
     return
   }
 
-  let assignment: StoredAssignment | null
   try {
-    assignment = await findAssignment(body)
+    assignment ??= await findAssignment(body)
   } catch {
     response.status(503).json({ error: "Assignment lookup is temporarily unavailable" })
     return

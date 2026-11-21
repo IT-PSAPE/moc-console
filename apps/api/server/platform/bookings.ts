@@ -1,8 +1,9 @@
+import { deleteObservedRecord } from "./observed-delete.js"
 import { setRecordRequest } from "./record-request.js"
 import type { Booking, BookingItem, BookingStatus } from "@moc/types/equipment/booking"
 import type { EquipmentCategory } from "@moc/types/equipment/category"
 import type { PlatformOperation } from "./context.js"
-import { objectInput, PlatformInputError, stringField, uuidField } from "./input.js"
+import { objectInput, PlatformInputError, stringField, timestampField, uuidField } from "./input.js"
 
 type BookingRow = {
   id: string
@@ -11,22 +12,30 @@ type BookingRow = {
   title: string
   booked_by: string
   checked_out_at: string
+  actual_checked_out_at: string | null
   expected_return_at: string
   returned_at: string | null
   status: BookingStatus
+  requested_equipment?: string[] | null
+  other_equipment?: string | null
   created_at: string
+  updated_at?: string
   items: Array<{ id: string; equipment_id: string; name: string | null; serial_number: string | null; category: EquipmentCategory | null; thumbnail_url: string | null }> | null
 }
 
 const statuses: readonly BookingStatus[] = ["booked", "checked_out", "returned", "archived"]
-const SELECT = `b.id, b.request_id, b.tracking_code, b.title, b.booked_by, b.checked_out_at::text, b.expected_return_at::text, b.returned_at::text,
-  b.status, b.created_at::text,
+const SELECT = `b.id, b.request_id, b.tracking_code, b.title, b.booked_by, to_char(b.checked_out_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS checked_out_at,
+  to_char(b.actual_checked_out_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS actual_checked_out_at,
+  to_char(b.expected_return_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS expected_return_at,
+  to_char(b.returned_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS returned_at,
+  b.status, b.created_at::text, to_char(b.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at,
+  b.requested_equipment, b.other_equipment,
   COALESCE((SELECT jsonb_agg(jsonb_build_object('id', bi.id, 'equipment_id', bi.equipment_id, 'name', e.name, 'serial_number', e.serial_number, 'category', e.category, 'thumbnail_url', e.thumbnail_url) ORDER BY e.name)
     FROM public.booking_items bi JOIN public.equipment e ON e.id=bi.equipment_id
     WHERE bi.booking_id=b.id AND e.workspace_id=b.workspace_id), '[]'::jsonb) AS items`
 
 function duration(row: BookingRow): string {
-  const start = new Date(row.checked_out_at).getTime()
+  const start = new Date((row.returned_at && row.actual_checked_out_at) || row.checked_out_at).getTime()
   const end = new Date(row.returned_at ?? row.expected_return_at).getTime()
   const hours = Math.round(Math.max(end - start, 0) / 3_600_000)
   if (hours >= 24) {
@@ -53,11 +62,15 @@ function mapBooking(row: BookingRow): Booking {
     title: row.title,
     bookedBy: row.booked_by,
     checkedOutDate: row.checked_out_at,
+    actualCheckedOutAt: row.actual_checked_out_at,
     expectedReturnAt: row.expected_return_at,
     returnedDate: row.returned_at,
     duration: duration(row),
     status: row.status,
+    requestedEquipment: row.requested_equipment ?? [],
+    otherEquipment: row.other_equipment ?? null,
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
     items,
   }
 }
@@ -74,7 +87,32 @@ function notFound(): Error {
   return error
 }
 
+function conflict(): Error {
+  return Object.assign(new Error("This booking changed elsewhere. Review the latest details before trying again."), { status: 409, code: "stale_booking" })
+}
+
 export const operations: Record<string, PlatformOperation> = {
+  setEquipment: {
+    permission: "can_update",
+    async run(context, input) {
+      const record = objectInput(input, ["id", "equipmentIds", "expectedEquipmentIds"])
+      const id = uuidField(record, "id")
+      function equipmentIds(value: unknown): string[] {
+        if (!Array.isArray(value) || value.length > 100 || new Set(value).size !== value.length) throw new PlatformInputError("Choose valid equipment")
+        return value.map((equipmentId) => uuidField({ equipmentId }, "equipmentId"))
+      }
+      try {
+        await context.db.query("SELECT public.set_booking_equipment($1::uuid,$2::uuid,$3::uuid[],$4::uuid[])",
+          [context.workspaceId, id, equipmentIds(record.equipmentIds), equipmentIds(record.expectedEquipmentIds)])
+      } catch (error) {
+        if (error !== null && typeof error === "object" && "code" in error && error.code === "P0002") throw notFound()
+        throw error
+      }
+      const updated = await getBooking(context, id)
+      if (!updated) throw notFound()
+      return updated
+    },
+  },
   setRequest: {
     permission: "can_update",
     async run(context, input) {
@@ -115,20 +153,27 @@ export const operations: Record<string, PlatformOperation> = {
     permission: "can_update",
     async run(context, input) {
       const { booking: source } = objectInput(input, ["booking"])
-      const record = objectInput(source, ["id", "bookedBy", "checkedOutDate", "expectedReturnAt", "returnedDate", "status", "duration", "trackingCode", "title", "items", "createdAt", "requestId"])
+      const record = objectInput(source, ["id", "bookedBy", "checkedOutDate", "actualCheckedOutAt", "expectedReturnAt", "returnedDate", "status", "duration", "trackingCode", "title", "items", "createdAt", "updatedAt", "requestId", "requestedEquipment", "otherEquipment"])
       const id = uuidField(record, "id")
       const status = stringField(record, "status") as BookingStatus
       if (!statuses.includes(status)) throw new PlatformInputError("Invalid booking status")
       const bookedBy = stringField(record, "bookedBy")
-      const checkedOutAt = stringField(record, "checkedOutDate")
-      const expectedReturnAt = stringField(record, "expectedReturnAt")
-      const returnedAt = record.returnedDate == null ? null : stringField(record, "returnedDate")
+      const checkedOutAt = timestampField(record, "checkedOutDate")
+      const expectedReturnAt = timestampField(record, "expectedReturnAt")
+      const returnedAt = record.returnedDate == null ? null : timestampField(record, "returnedDate")
+      const updatedAt = timestampField(record, "updatedAt")
       const result = await context.db.query(
-        `UPDATE public.bookings SET booked_by=$3, checked_out_at=$4::timestamptz, expected_return_at=$5::timestamptz,
-          returned_at=$6::timestamptz, status=$7 WHERE workspace_id=$1 AND id=$2`,
-        [context.workspaceId, id, bookedBy, checkedOutAt, expectedReturnAt, returnedAt, status],
+        `UPDATE public.bookings SET booked_by=$3,
+          checked_out_at=$4::timestamptz,
+          expected_return_at=$5::timestamptz,
+          returned_at=$6::timestamptz, status=$7 WHERE workspace_id=$1 AND id=$2 AND updated_at=$8::timestamptz`,
+        [context.workspaceId, id, bookedBy, checkedOutAt, expectedReturnAt, returnedAt, status, updatedAt],
       )
-      if (result.rowCount === 0) throw notFound()
+      if (result.rowCount === 0) {
+        const existing = await getBooking(context, id)
+        if (!existing) throw notFound()
+        throw conflict()
+      }
       const updated = await getBooking(context, id)
       if (!updated) throw notFound()
       return updated
@@ -137,32 +182,30 @@ export const operations: Record<string, PlatformOperation> = {
   updateStatus: {
     permission: "can_update",
     async run(context, input) {
-      const record = objectInput(input, ["id", "status"])
+      const record = objectInput(input, ["id", "status", "expectedUpdatedAt"])
       const id = uuidField(record, "id")
       const status = stringField(record, "status") as BookingStatus
       if (!statuses.includes(status)) throw new PlatformInputError("Invalid booking status")
-      const now = new Date().toISOString()
-      const result = await context.db.query(
-        `UPDATE public.bookings SET status=$3::public.booking_status,
-           checked_out_at=CASE WHEN $3::public.booking_status='checked_out' THEN $4::timestamptz ELSE checked_out_at END,
-           returned_at=CASE WHEN $3::public.booking_status='returned' THEN $4::timestamptz ELSE returned_at END
-         WHERE workspace_id=$1 AND id=$2 AND status IS DISTINCT FROM $3::public.booking_status`,
-        [context.workspaceId, id, status, now],
+      const expectedUpdatedAt = timestampField(record, "expectedUpdatedAt")
+      const { rows: [current] } = await context.db.query<{ status: BookingStatus; matches_version: boolean }>(
+        "SELECT status, updated_at=$3::timestamptz AS matches_version FROM public.bookings WHERE workspace_id=$1 AND id=$2 FOR UPDATE",
+        [context.workspaceId, id, expectedUpdatedAt],
       )
-      if (result.rowCount === 0) {
-        const existing = await context.db.query<{ id: string }>("SELECT id FROM public.bookings WHERE workspace_id=$1 AND id=$2", [context.workspaceId, id])
-        if (!existing.rows[0]) throw notFound()
-      }
-      return null
+      if (!current) throw notFound()
+      if (!current.matches_version) throw conflict()
+      if (current.status !== status) await context.db.query(
+        `UPDATE public.bookings SET status=$3::public.booking_status,
+           returned_at=CASE WHEN $3::public.booking_status='returned' THEN clock_timestamp() ELSE returned_at END
+         WHERE workspace_id=$1 AND id=$2`,
+        [context.workspaceId, id, status],
+      )
+      const updated = await getBooking(context, id)
+      if (!updated) throw notFound()
+      return updated
     },
   },
   delete: {
     permission: "can_delete",
-    async run(context, input) {
-      const { id } = objectInput(input, ["id"])
-      const result = await context.db.query("DELETE FROM public.bookings WHERE workspace_id=$1 AND id=$2", [context.workspaceId, uuidField({ id }, "id")])
-      if (result.rowCount === 0) throw notFound()
-      return null
-    },
+    run: (context, value) => deleteObservedRecord(context, objectInput(value, ["id", "expectedUpdatedAt"]), "bookings", "booking"),
   },
 }

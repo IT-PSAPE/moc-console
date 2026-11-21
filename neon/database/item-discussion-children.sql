@@ -51,6 +51,13 @@ BEGIN
   RETURN NEW;
  END IF;
  changes := moc_private.item_changes(before_row,after_row,string_to_array(TG_ARGV[4],','));
+ IF TG_TABLE_NAME='broadcast_items' AND TG_OP='UPDATE'
+  AND before_row->>'captions_path' IS DISTINCT FROM after_row->>'captions_path' THEN
+  changes := changes || jsonb_build_array(jsonb_build_object('field','captions',
+   'before',CASE WHEN before_row->>'captions_path' IS NULL THEN 'Absent' ELSE 'Attached' END,
+   'after',CASE WHEN after_row->>'captions_path' IS NULL THEN 'Absent'
+    WHEN before_row->>'captions_path' IS NULL THEN 'Attached' ELSE 'Replaced' END));
+ END IF;
  IF TG_OP='UPDATE' AND changes='[]'::jsonb THEN RETURN NEW; END IF;
  action := action || CASE TG_OP WHEN 'INSERT' THEN '_added' WHEN 'DELETE' THEN '_removed' ELSE '_updated' END;
  IF TG_TABLE_NAME='checklist_items' AND TG_OP='UPDATE' AND before_row->'checked' IS DISTINCT FROM after_row->'checked' THEN

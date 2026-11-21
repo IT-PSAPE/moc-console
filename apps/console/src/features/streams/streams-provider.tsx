@@ -5,6 +5,7 @@ import { useWorkspace } from "@/lib/workspace-context"
 import type { Stream, YouTubeConnection } from "@moc/types/streams/stream"
 import type { ZoomConnection, ZoomMeeting } from "@moc/types/streams/zoom"
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react"
+import { useConnectionPublication } from './use-connection-publication'
 
 type StreamsContextValue = {
   state: {
@@ -51,38 +52,20 @@ const emptyMeetings: ZoomMeeting[] = []
 
 export function StreamsProvider({ children }: { children: ReactNode }) {
   const { currentWorkspaceId } = useWorkspace()
-  const { data: streams, error: streamsError, isLoading: isLoadingStreams, isInitialLoading: isInitialLoadingStreams, load: loadStreamsResource, setData: setStreams, updateData: updateStreams, setDetailData: setStreamDetail } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: emptyStreams, fetcher: fetchStreams, resource: "streams", workspaceId: currentWorkspaceId })
-  const { data: youtubeConnection, error: youtubeConnectionError, isLoading: isLoadingConnection, isInitialLoading: isInitialLoadingConnection, load: loadYouTubeConnectionResource, setData: setYouTubeConnection } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: null, fetcher: fetchYouTubeConnection, resource: "youtube-connection", workspaceId: currentWorkspaceId })
-  const { data: zoomConnection, error: zoomConnectionError, isLoading: isLoadingZoomConnection, isInitialLoading: isInitialLoadingZoomConnection, load: loadZoomConnectionResource, setData: setZoomConnection } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: null, fetcher: fetchZoomConnection, resource: "zoom-connection", workspaceId: currentWorkspaceId })
-  const { data: zoomMeetings, error: zoomMeetingsError, isLoading: isLoadingZoomMeetings, isInitialLoading: isInitialLoadingZoomMeetings, load: loadZoomMeetingsResource, setData: setZoomMeetings, updateData: updateZoomMeetings, setDetailData: setMeetingDetail } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: emptyMeetings, fetcher: fetchZoomMeetings, resource: "zoom-meetings", workspaceId: currentWorkspaceId })
+  const { data: streams, error: streamsError, isLoading: isLoadingStreams, isInitialLoading: isInitialLoadingStreams, load: loadStreamsResource, setData: setStreams, publishEntity: publishStream, removeEntity: removeStream } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: emptyStreams, fetcher: fetchStreams, resource: "streams", workspaceId: currentWorkspaceId })
+  const { data: youtubeConnection, error: youtubeConnectionError, isLoading: isLoadingConnection, isInitialLoading: isInitialLoadingConnection, load: loadYouTubeConnectionResource, setData: replaceYouTubeConnection, cacheScope: youtubeScope } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: null, fetcher: fetchYouTubeConnection, resource: "youtube-connection", workspaceId: currentWorkspaceId })
+  const { data: zoomConnection, error: zoomConnectionError, isLoading: isLoadingZoomConnection, isInitialLoading: isInitialLoadingZoomConnection, load: loadZoomConnectionResource, setData: replaceZoomConnection, cacheScope: zoomScope } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: null, fetcher: fetchZoomConnection, resource: "zoom-connection", workspaceId: currentWorkspaceId })
+  const { data: zoomMeetings, error: zoomMeetingsError, isLoading: isLoadingZoomMeetings, isInitialLoading: isInitialLoadingZoomMeetings, load: loadZoomMeetingsResource, setData: setZoomMeetings, publishEntity: publishMeeting, removeEntity: removeMeeting } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: emptyMeetings, fetcher: fetchZoomMeetings, resource: "zoom-meetings", workspaceId: currentWorkspaceId })
+  const setYouTubeConnection = useConnectionPublication('youtube-connection', youtubeScope, replaceYouTubeConnection)
+  const setZoomConnection = useConnectionPublication('zoom-connection', zoomScope, replaceZoomConnection)
 
   const syncStream = useCallback((updated: Stream) => {
-    updateStreams((current) => {
-      const exists = current.some((stream) => stream.id === updated.id)
-      if (exists) return current.map((stream) => stream.id === updated.id ? updated : stream)
-      return [updated, ...current]
-    })
-    setStreamDetail(updated.id, updated)
-  }, [setStreamDetail, updateStreams])
-
-  const removeStream = useCallback((id: string) => {
-    updateStreams((current) => current.filter((stream) => stream.id !== id))
-    setStreamDetail(id, null)
-  }, [setStreamDetail, updateStreams])
+    publishStream(updated)
+  }, [publishStream])
 
   const syncMeeting = useCallback((updated: ZoomMeeting) => {
-    updateZoomMeetings((current) => {
-      const exists = current.some((meeting) => meeting.id === updated.id)
-      if (exists) return current.map((meeting) => meeting.id === updated.id ? updated : meeting)
-      return [updated, ...current]
-    })
-    setMeetingDetail(updated.id, updated)
-  }, [setMeetingDetail, updateZoomMeetings])
-
-  const removeMeeting = useCallback((id: string) => {
-    updateZoomMeetings((current) => current.filter((meeting) => meeting.id !== id))
-    setMeetingDetail(id, null)
-  }, [setMeetingDetail, updateZoomMeetings])
+    publishMeeting(updated)
+  }, [publishMeeting])
 
   const loadStreams = useCallback(async () => {
     await loadStreamsResource()

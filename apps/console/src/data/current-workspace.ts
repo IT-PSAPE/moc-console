@@ -1,5 +1,6 @@
 import { moc } from "@/lib/moc-client"
 import { clearWorkspaceResources } from "./workspace-resource-cache"
+import { hasWorkspaceCacheReadAccess, notifyWorkspaceCacheLifecycle } from './workspace-cache-scope'
 
 let cachedUserId: string | null = null
 let cachedWorkspaceId: string | null = null
@@ -12,7 +13,7 @@ function requireWorkspaceGeneration(generation: number): void {
 }
 
 export async function getCurrentWorkspaceId(): Promise<string> {
-  if (currentWorkspaceIdMirror) return currentWorkspaceIdMirror
+  if (currentWorkspaceIdMirror && hasWorkspaceCacheReadAccess(currentWorkspaceIdMirror)) return currentWorkspaceIdMirror
   const generation = currentWorkspaceGeneration
 
   let user: Awaited<ReturnType<typeof moc.users.getProfile>>
@@ -25,14 +26,14 @@ export async function getCurrentWorkspaceId(): Promise<string> {
 
   requireWorkspaceGeneration(generation)
   if (!user) throw new Error("No authenticated profile was found")
-  if (cachedUserId === user.id && cachedWorkspaceId) return cachedWorkspaceId
+  if (cachedUserId === user.id && cachedWorkspaceId && hasWorkspaceCacheReadAccess(cachedWorkspaceId)) return cachedWorkspaceId
   if (pendingWorkspaceIdPromise) return pendingWorkspaceIdPromise
 
   const pending = (async () => {
     try {
       const { memberships } = await moc.workspaces.directory()
       requireWorkspaceGeneration(generation)
-      const membership = memberships.find((candidate) => candidate.userId === user.id)
+      const membership = memberships.find((candidate) => candidate.userId === user.id && candidate.role?.can_read === true && hasWorkspaceCacheReadAccess(candidate.workspaceId))
       if (!membership?.workspaceId) throw new Error("No workspace membership was found")
       cachedUserId = user.id
       cachedWorkspaceId = membership.workspaceId
@@ -50,9 +51,10 @@ export function setCurrentWorkspaceIdMirror(id: string | null) {
   if (currentWorkspaceIdMirror !== id) {
     currentWorkspaceGeneration += 1
     pendingWorkspaceIdPromise = null
+    notifyWorkspaceCacheLifecycle()
   }
   currentWorkspaceIdMirror = id
-  if (id) cachedWorkspaceId = id
+  cachedWorkspaceId = id
 }
 
 export function getCurrentWorkspaceGeneration() {
@@ -61,6 +63,7 @@ export function getCurrentWorkspaceGeneration() {
 
 export function clearCurrentWorkspaceCache() {
   currentWorkspaceGeneration += 1
+  notifyWorkspaceCacheLifecycle()
   cachedUserId = null
   cachedWorkspaceId = null
   pendingWorkspaceIdPromise = null

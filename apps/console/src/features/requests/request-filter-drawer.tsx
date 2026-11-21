@@ -1,7 +1,6 @@
 import { Label } from "@moc/ui/components/display/text";
 import { Checkbox } from "@moc/ui/components/form/checkbox";
 import { FormField } from "@moc/ui/components/form/form-field";
-import { FormLabel } from "@moc/ui/components/form/form-label";
 import { Input } from "@moc/ui/components/form/input";
 import { ManagedOptionPicker } from "@moc/ui/components/form/managed-option-picker";
 import { Radio, RadioGroup } from "@moc/ui/components/form/radio";
@@ -111,7 +110,7 @@ export function RequestFilterDrawer({ filters, workView, onWorkViewChange, onRes
                                                 value={key}
                                                 onChange={handleStatusChange}
                                             >
-                                                <FormLabel label={label} />
+                                                {label}
                                             </Checkbox>
                                         ))}
                                     </FilterDrawer.Options>
@@ -149,40 +148,40 @@ export function RequestFilterDrawer({ filters, workView, onWorkViewChange, onRes
                                 <FilterDrawer.Group label="Name">
                                     <FilterDrawer.Options>
                                         <Radio value="title-asc">
-                                            <FormLabel label="A-Z" />
+                                            A-Z
                                         </Radio>
                                         <Radio value="title-desc">
-                                            <FormLabel label="Z-A" />
+                                            Z-A
                                         </Radio>
                                     </FilterDrawer.Options>
                                 </FilterDrawer.Group>
                                 <FilterDrawer.Group label="Due date">
                                     <FilterDrawer.Options>
                                         <Radio value="dueDate-asc">
-                                            <FormLabel label="Ascending" />
+                                            Ascending
                                         </Radio>
                                         <Radio value="dueDate-desc">
-                                            <FormLabel label="Descending" />
+                                            Descending
                                         </Radio>
                                     </FilterDrawer.Options>
                                 </FilterDrawer.Group>
                                 <FilterDrawer.Group label="Created date">
                                     <FilterDrawer.Options>
                                         <Radio value="createdAt-asc">
-                                            <FormLabel label="Ascending" />
+                                            Ascending
                                         </Radio>
                                         <Radio value="createdAt-desc">
-                                            <FormLabel label="Descending" />
+                                            Descending
                                         </Radio>
                                     </FilterDrawer.Options>
                                 </FilterDrawer.Group>
                                 <FilterDrawer.Group label="Type">
                                     <FilterDrawer.Options>
                                         <Radio value="category-asc">
-                                            <FormLabel label="A-Z" />
+                                            A-Z
                                         </Radio>
                                         <Radio value="category-desc">
-                                            <FormLabel label="Z-A" />
+                                            Z-A
                                         </Radio>
                                     </FilterDrawer.Options>
                                 </FilterDrawer.Group>

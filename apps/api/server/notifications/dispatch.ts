@@ -12,6 +12,7 @@ import {
   type TelegramActor,
   type TelegramAttribution,
 } from "@moc/notifications"
+import { notificationEntityExists } from "./delivery-eligibility.js"
 import { enqueueDelivery, processDeliveriesForEvent } from "./delivery-store.js"
 import { buildTokens, renderEventText, toNoteTokens } from "./dispatch-tokens.js"
 import { deleteEntityOriginals, publishEntityFollowUp } from "./follow-ups.js"
@@ -149,8 +150,13 @@ async function resolveAnnouncementTargets<K extends NotificationEventKey>(
        FROM public.notification_routes AS route
        LEFT JOIN public.telegram_groups AS groups
          ON groups.workspace_id = route.workspace_id AND groups.chat_id = route.group_chat_id
-       LEFT JOIN public.users AS target_user ON target_user.id = route.user_id
-       WHERE route.workspace_id = $1 AND route.event_type = $2 AND route.enabled = true`,
+       LEFT JOIN public.workspace_users AS target_membership
+         ON target_membership.workspace_id = route.workspace_id AND target_membership.user_id = route.user_id
+       LEFT JOIN public.roles AS target_role ON target_role.id = target_membership.role_id AND target_role.can_read
+       LEFT JOIN public.users AS target_user ON target_user.id = target_membership.user_id AND target_role.id IS NOT NULL
+       WHERE route.workspace_id = $1 AND route.event_type = $2 AND route.enabled = true
+         AND (route.group_chat_id IS NULL OR moc_private.notification_destination_is_current(
+           route.workspace_id,'group',NULL,route.group_chat_id,route.thread_id,route.id))`,
       [workspaceId, eventType],
     )
   } catch (error) {
@@ -211,6 +217,10 @@ async function dispatchAnnouncement<K extends NotificationEventKey>(
   payload: EventPayloadMap[K],
   options: DispatchOptions,
 ): Promise<{ attempted: number; succeeded: number; failed: number }> {
+  const entityType = options.entityType ?? eventEntityType(eventType)
+  const record = payload as Record<string, unknown>
+  const entityId = options.entityId ?? [record.requestId, record.streamId, record.meetingId, record.venueBookingId].find((value): value is string => typeof value === 'string')
+  if (!await notificationEntityExists(workspaceId, entityType, entityId ?? null)) return { attempted: 0, succeeded: 0, failed: 0 }
   const targets = await resolveAnnouncementTargets(workspaceId, eventType, payload, options.destinations)
   if (!targets || targets.length === 0) return { attempted: 0, succeeded: 0, failed: 0 }
 
@@ -230,8 +240,6 @@ async function dispatchAnnouncement<K extends NotificationEventKey>(
   const deliveryPayload = { ...payload, telegramActor: actor }
   const eventKey = options.eventKey ?? fallbackEventKey(eventType, payload)
 
-  const entityType = options.entityType ?? eventEntityType(eventType)
-  const entityId = options.entityId
   const keyboard = entityId ? await loadNotificationKeyboard(entityType, entityId) : null
 
   for (const target of targets) {
@@ -328,9 +336,5 @@ export async function dispatchEvent<K extends NotificationEventKey>(
     return dispatchAnnouncement(workspaceId, eventType, payload, options)
   }
 
-  // A follow-up for a deleted entity must not crash enrichment: buildTokens
-  // and every enrich* function it calls are best-effort and return {} for a
-  // missing row, and publishEntityFollowUp/deleteEntityOriginals never
-  // throw — they log and return.
   return dispatchFollowUp(workspaceId, eventType, payload, options)
 }

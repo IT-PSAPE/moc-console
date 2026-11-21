@@ -18,3 +18,9 @@ export function resolveBaseUrl(): string | null {
   if (!configured) return null
   return configured.replace(/\/$/, "")
 }
+
+type ConsoleDetailCollection = "requests" | "bookings" | "venues" | "checklists"
+
+export function consoleDetailUrl(baseUrl: string, collection: ConsoleDetailCollection, id: string, workspaceId: string): string {
+  return `${baseUrl}/${collection}/${encodeURIComponent(id)}?workspace=${encodeURIComponent(workspaceId)}`
+}

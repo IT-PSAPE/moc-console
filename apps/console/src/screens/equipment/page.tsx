@@ -1,11 +1,9 @@
-// import { Card } from "@moc/ui/components/display/card";
 import { Button } from "@moc/ui/components/controls/button";
 import { Input } from "@moc/ui/components/form/input";
 import { Page } from "@moc/ui/components/layout/page";
 import { Drawer } from "@moc/ui/components/overlays/drawer";
 import { Columns as ViewColumns3, List, Cube as Box, Plus, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@phosphor-icons/react';
-import { Decision } from "@moc/ui/components/display/decision";
-import { EmptyState } from "@moc/ui/components/feedback/empty-state";
+import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
 import { EquipmentFilterDrawer } from "@/features/equipment/equipment-filter-drawer";
 import { CreateEquipmentModal } from "@/features/equipment/create-equipment-modal";
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control";
@@ -20,12 +18,12 @@ import { ResourceLoadError } from "@/components/feedback/resource-load-error";
 
 export function EquipmentScreen() {
   const { state, actions, meta } = useEquipmentScreen();
+  const { filters } = meta;
   const CollectionContent = state.activeView === "kanban" ? Page.CollectionContent : Page.Content;
-  const collectionState = state.activeView === "kanban" ? state.activeView : state.filtered;
   if (state.isInitialLoading) return <Page.Loading />;
 
   function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
-    actions.setSearch(event.target.value);
+    filters.setSearch(event.target.value);
   }
 
   return (
@@ -43,21 +41,21 @@ export function EquipmentScreen() {
             autoComplete="off"
             icon={<Search />}
             placeholder="Search equipment…"
-            value={state.filterState.search}
+            value={filters.filters.search}
             onChange={handleSearchChange}
           />
-          <Drawer mobileSide="bottom">
+          <Drawer mobileSide="bottom" defaultSnapPoint={1}>
             <Drawer.Trigger>
               <CollectionToolbar.ActionButton icon={<FilterList />} variant="secondary" aria-label="Filter equipment">Filter</CollectionToolbar.ActionButton>
             </Drawer.Trigger>
-            <EquipmentFilterDrawer filters={meta.filters} />
+            <EquipmentFilterDrawer filters={filters} />
           </Drawer>
-          <Button.Icon
+          {meta.canCreate && <Button.Icon
             aria-label="Add equipment"
             variant="secondary"
             icon={<Plus weight="regular" />}
             onClick={actions.openCreate}
-          />
+          />}
         </Page.Controls>
       </Page.Header>
 
@@ -71,19 +69,18 @@ export function EquipmentScreen() {
       </CollectionToolbar>
 
       <CollectionContent>
-      {meta.error ? <ResourceLoadError title="Couldn't load equipment" error={meta.error} onRetry={actions.retry} /> : <Decision value={collectionState}>
-        <Decision.Empty>
-          <EmptyState
-            icon={<Box />}
-            title={state.filterState.search.trim() ? "No equipment matches your search" : "No equipment yet"}
-            description={state.filterState.search.trim() ? "Try a different search term or clear filters." : "Add equipment to start tracking inventory."}
-          />
-        </Decision.Empty>
-        <Decision.Data>
-          {state.activeView === "list" && <InventoryListView equipment={state.filtered} onSelect={actions.selectEquipment} />}
-          {state.activeView === "kanban" && <InventoryKanbanView equipment={state.filtered} />}
-        </Decision.Data>
-      </Decision>}
+      {meta.error ? <ResourceLoadError title="Couldn't load equipment" error={meta.error} onRetry={actions.retry} /> : <>
+        {filters.filtered.length === 0 && <CollectionEmptyState
+          icon={<Box />}
+          title="No equipment yet"
+          description="Add equipment to start tracking inventory."
+          filteredTitle="No equipment matches your filters"
+          isFiltered={meta.isFiltered}
+          onReset={filters.hasResultFilters ? filters.reset : undefined}
+        />}
+        {state.activeView === "list" && filters.filtered.length > 0 && <InventoryListView equipment={filters.filtered} onSelect={actions.selectEquipment} />}
+        {state.activeView === "kanban" && <InventoryKanbanView equipment={filters.filtered} />}
+      </>}
       </CollectionContent>
 
       <CreateEquipmentModal

@@ -72,3 +72,13 @@ describe('createScheduledMessagePayload', () => {
         expect(() => followUpMinutes('366', 'days')).toThrow('one year or less')
     })
 })
+
+
+it('rejects an over-limit initial attendance roster while preserving the reviewed attempt identity', () => {
+    const reviewed = draft({ idempotencyKey: '40000000-0000-4000-8000-000000000001', messageType: 'attendance', attendeeIds: ['member-a'], body: 'B'.repeat(2900) })
+    const members = [{ id: 'member-a', name: 'A'.repeat(1300), memberTypeId: 'member' }]
+    expect(() => createScheduledMessagePayload(reviewed, 'UTC', members)).toThrow('text limit')
+    expect(reviewed.idempotencyKey).toBe('40000000-0000-4000-8000-000000000001')
+    const corrected = { ...reviewed, body: 'Shortened' }
+    expect(createScheduledMessagePayload(corrected, 'UTC', members).idempotencyKey).toBe(reviewed.idempotencyKey)
+})

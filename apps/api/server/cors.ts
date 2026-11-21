@@ -2,7 +2,7 @@ import { headerValue, type ApiRequest, type ApiResponse } from "./http.js"
 
 // Browser requests use host-only API session cookies through app-origin rewrites.
 // Exact configured origins authorize credentialed requests; an unset list denies all.
-const ALLOWED_HEADERS = "content-type, authorization, range, last-event-id, x-moc-workspace, x-request-id, x-signature"
+const ALLOWED_HEADERS = "content-type, authorization, range, last-event-id, x-moc-workspace, x-moc-integration-generation, x-request-id, x-signature, if-match"
 const ALLOWED_METHODS = "GET, HEAD, POST, PATCH, PUT, DELETE, OPTIONS"
 const EXPOSED_HEADERS = "X-Request-Id, Retry-After, Content-Range, Accept-Ranges, Content-Length, ETag"
 

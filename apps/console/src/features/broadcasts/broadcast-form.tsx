@@ -1,6 +1,7 @@
 import type { FilePartition } from "@moc/utils/file-constraints"
 import { BROADCAST_KIND_LABELS } from "@moc/types/broadcast/broadcast-constants"
 import { Button } from "@moc/ui/components/controls/button"
+import { Alert } from "@moc/ui/components/feedback/alert"
 import { Paragraph } from "@moc/ui/components/display/text"
 import { FormField } from "@moc/ui/components/form/form-label"
 import { Input } from "@moc/ui/components/form/input"
@@ -48,7 +49,7 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
             placeholder="Sunday service"
             value={state.title}
             onChange={actions.changeTitle}
-            disabled={state.isSubmitting}
+            disabled={state.isEditingLocked}
           />
           {state.errors.title ? <Paragraph.xs id={titleErrorId} role="alert" aria-live="polite" className="text-error">{state.errors.title}</Paragraph.xs> : null}
         </FormField>
@@ -61,12 +62,12 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
             placeholder="What listeners are tuning into"
             value={state.description}
             onChange={actions.changeDescription}
-            disabled={state.isSubmitting}
+            disabled={state.isEditingLocked}
           />
         </FormField>
 
         <FormField label="Media type" required>
-          <RadioGroup name="broadcast-kind" value={state.kind} onValueChange={actions.changeKind} disabled={state.isSubmitting} className="flex gap-6">
+          <RadioGroup name="broadcast-kind" value={state.kind} onValueChange={actions.changeKind} disabled={state.isEditingLocked} className="flex gap-6">
             <Radio value="audio">{BROADCAST_KIND_LABELS.audio}</Radio>
             <Radio value="video">{BROADCAST_KIND_LABELS.video}</Radio>
           </RadioGroup>
@@ -75,9 +76,11 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
         <BroadcastPlaylistField
           error={state.errors.playlist}
           isChecking={state.isChecking}
-          isLocked={state.isSubmitting}
+          isLocked={state.isEditingLocked}
+          isSaving={state.isSubmitting}
           items={state.items}
           kind={state.kind}
+          onCaptionsChange={actions.changeCaptions}
           onFilesAdd={handleFilesAdd}
           onItemReorder={actions.reorderItems}
           onItemRemove={actions.removeItem}
@@ -87,11 +90,11 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
         />
       </Modal.Content>
 
-      <Modal.Footer>
+      <Modal.Footer feedback={state.saveError ? <Alert title={state.saveError.title} description={state.saveError.description} variant="error" action={state.saveError.reviewHref ? <Button.Link variant="secondary" render={<a href={state.saveError.reviewHref} target="_blank" rel="noopener noreferrer" />}>Review saved broadcast</Button.Link> : undefined} /> : undefined}>
         <Button variant="secondary" disabled={state.isSubmitting} onClick={actions.requestClose}>Cancel</Button>
         <Button disabled={state.isSubmitting || state.isChecking} onClick={handleSubmit}>{meta.submitLabel}</Button>
       </Modal.Footer>
-      <UnsavedChangesDialog open={state.discardChangesOpen} onSave={handleSubmit} onDiscard={actions.discardChanges} onCancel={actions.cancelDiscardChanges} isSaving={state.isSubmitting} />
+      <UnsavedChangesDialog open={state.discardChangesOpen} onSave={state.isReconciling ? undefined : handleSubmit} onDiscard={actions.discardChanges} onCancel={actions.cancelDiscardChanges} isSaving={state.isSubmitting} message={state.isReconciling ? "The previous save is unconfirmed. Closing this form leaves it unresolved." : undefined} error={state.saveError ? { title: state.saveError.title, description: state.saveError.description } : undefined} />
     </>
   )
 }

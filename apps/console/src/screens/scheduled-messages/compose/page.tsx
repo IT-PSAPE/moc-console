@@ -7,7 +7,7 @@ import { useScheduledMessagesContext } from '@/features/scheduled-messages/sched
 import { routes } from '../../console-routes'
 
 export function ScheduledMessageComposeScreen() {
-    const { state, actions } = useScheduledMessagesContext()
+    const { state, actions, meta } = useScheduledMessagesContext()
     const sendNow = state.draft.sendMode === 'now'
     return <>
         <SplitPanel.Header className="h-auto items-start py-3">
@@ -19,7 +19,7 @@ export function ScheduledMessageComposeScreen() {
         </SplitPanel.Content>
         <SplitPanel.Footer>
             <Button.Link variant="secondary" render={<Link to={`/${routes.scheduledMessages}`} />}>Cancel</Button.Link>
-            <Button disabled={state.isInitialLoading || state.busy || !state.draft.groupChatId} onClick={actions.requestCreate}>{sendNow ? 'Review send' : 'Review schedule'}</Button>
+            <Button disabled={state.isInitialLoading || state.busy || !meta.canReviewDestination || Boolean(meta.creationPreviewError)} onClick={actions.requestCreate}>{sendNow ? 'Review send' : 'Review schedule'}</Button>
         </SplitPanel.Footer>
     </>
 }

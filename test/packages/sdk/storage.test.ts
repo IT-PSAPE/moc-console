@@ -46,4 +46,30 @@ describe("storage SDK", () => {
     await expect(storage.readRange("https://storage.example.test/object", 2, 4)).rejects.toThrow("API-owned")
     await expect(storage.readRange("https://api.example.test/api/storage/avatars/x", 0, 4 * 1024 * 1024)).rejects.toThrow(RangeError)
   })
+
+  test.each([[0, 8191, 4096], [4000, 8191, 4096], [0, 8191, 1]])("accepts a range %s-%s clipped at EOF %s", async (start, end, total) => {
+    const bytes = new Uint8Array(total - start).fill(7)
+    const storage = createStorageClient(createMocTransport("https://api.example.test", {
+      fetchImpl: async () => new Response(bytes, { status: 206, headers: { "Content-Range": `bytes ${start}-${total - 1}/${total}` } }),
+    }))
+
+    await expect(storage.readRange("https://api.example.test/api/storage/broadcast-media/short.mp3", start, end)).resolves.toEqual(bytes)
+  })
+
+  test.each([
+    ["bytes 0-4095/4097", 4096],
+    ["bytes 0-8192/8193", 8193],
+    ["bytes 1-4095/4096", 4095],
+    ["bytes 0-4095/4095", 4096],
+    ["bytes 0-4095/9007199254740992", 4096],
+    ["bytes 0-4095/*", 4096],
+    ["bytes 0-4095/4096", 4095],
+    ["bytes 0-4095/4096", 4097],
+  ])("rejects malformed, mismatched or incomplete range %s with %s bytes", async (contentRange, length) => {
+    const storage = createStorageClient(createMocTransport("https://api.example.test", {
+      fetchImpl: async () => new Response(new Uint8Array(length), { status: 206, headers: { "Content-Range": contentRange } }),
+    }))
+
+    await expect(storage.readRange("https://api.example.test/api/storage/broadcast-media/short.mp3", 0, 8191)).rejects.toMatchObject({ code: "invalid_range_response" })
+  })
 })

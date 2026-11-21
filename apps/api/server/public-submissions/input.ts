@@ -1,3 +1,6 @@
+// Up to 34,440 code points, each using at most 12 escaped wire bytes.
+export const MAX_PUBLIC_SUBMISSION_BODY_BYTES = 512 * 1024
+
 const TRACKING_CODE_PATTERN = /^(REQ|BKG|VEN)-(?:[A-F0-9]{6}|[A-F0-9]{12})$/
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -28,7 +31,7 @@ function hasExactKeys(record: Record<string, unknown>, keys: readonly string[]):
 }
 
 function isText(value: unknown, maximum: number, required = true): value is string {
-  return typeof value === "string" && value.length <= maximum && (!required || value.trim().length > 0)
+  return typeof value === "string" && [...value].length <= maximum && (!required || value.trim().length > 0)
 }
 
 function isNullableText(value: unknown, maximum: number): boolean {
@@ -44,11 +47,11 @@ function isUuid(value: unknown): value is string {
 }
 
 function isTextArray(value: unknown, maximumItems: number, maximumLength: number): value is string[] {
-  return Array.isArray(value) && value.length <= maximumItems && value.every((entry) => isText(entry, maximumLength))
+  return Array.isArray(value) && [...value].length <= maximumItems && value.every((entry) => isText(entry, maximumLength))
 }
 
 function isDateArray(value: unknown, maximumItems: number): value is string[] {
-  return Array.isArray(value) && value.length > 0 && value.length <= maximumItems && value.every(isIsoDate)
+  return Array.isArray(value) && value.length > 0 && [...value].length <= maximumItems && value.every(isIsoDate)
 }
 
 function isSubmissionType(value: unknown): value is SubmissionType {
@@ -75,7 +78,6 @@ function validBookingData(data: Record<string, unknown>): boolean {
     && isText(data.title, 120) && isText(data.bookedBy, 200) && isIsoDate(data.checkedOutAt) && isIsoDate(data.expectedReturnAt)
     && Date.parse(data.checkedOutAt) > Date.now() && Date.parse(data.expectedReturnAt) > Date.parse(data.checkedOutAt)
     && isTextArray(data.requestedEquipment, 50, 120) && isText(data.otherEquipment, 1000, false)
-    && (data.requestedEquipment.length > 0 || data.otherEquipment.trim().length > 0)
 }
 
 function validVenueData(data: Record<string, unknown>): boolean {

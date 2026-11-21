@@ -7,6 +7,7 @@ import { Checkbox } from "@moc/ui/components/form/checkbox";
 import { InlineEditableText } from "@moc/ui/components/form/inline-editable-text";
 import type { ChecklistItem } from "@moc/types/checklists";
 import { cn } from "@moc/utils/cn";
+import { useChecklistPermissions } from "./use-checklist-permissions";
 
 type DraggableCheckRowProps = {
   item: ChecklistItem;
@@ -20,6 +21,7 @@ export function DraggableCheckRow({ item, onToggle, onRename, onDelete, itemSlot
   const { attributes, listeners, setNodeRef: setDragRef, transform, isDragging } = useDraggable({ id: `item:${item.id}` });
   const { setNodeRef: setDropRef } = useDroppable({ id: `item:${item.id}` });
   const style = { transform: CSS.Translate.toString(transform), opacity: isDragging ? 0.3 : undefined };
+  const { canDelete } = useChecklistPermissions();
   function toggle() { onToggle(item.id); }
   function rename(label: string) { onRename(item.id, label); }
   function remove() { onDelete(item.id); }
@@ -37,9 +39,9 @@ export function DraggableCheckRow({ item, onToggle, onRename, onDelete, itemSlot
           className="cursor-grab touch-none text-quaternary opacity-0 transition-opacity focus-visible:opacity-100 group-hover/item:opacity-100 landscape:opacity-100"
         />
         <Checkbox aria-label={item.checked ? `Mark ${item.label} incomplete` : `Mark ${item.label} complete`} checked={item.checked} onChange={toggle} />
-        <InlineEditableText value={item.label} onSave={rename} className={cn("paragraph-sm min-w-0 flex-1", item.checked && "text-tertiary line-through")} />
+        <InlineEditableText value={item.label} onSave={rename} ariaLabel={`Checklist item label: ${item.label}`} wrap className={cn("paragraph-sm min-w-0 flex-1", item.checked && "text-tertiary line-through")} />
         {ItemSlot && <div className="shrink-0"><ItemSlot item={item} /></div>}
-        <Button.Icon aria-label="Delete item" variant="ghost" size="sm" icon={<Trash />} className="shrink-0 text-quaternary opacity-0 transition-opacity group-hover/item:opacity-100 landscape:opacity-100" onClick={remove} />
+        {canDelete && <Button.Icon aria-label="Delete item" variant="ghost" size="sm" icon={<Trash />} className="shrink-0 text-quaternary opacity-0 transition-opacity group-hover/item:opacity-100 landscape:opacity-100" onClick={remove} />}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useVenueBookingPermissions } from "./use-venue-booking-permissions";
+import { useRef, useState } from "react";
 import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import type { VenueBooking, VenueBookingPhase } from "@moc/types/venues";
 import { deriveVenueBookingSeriesPhase } from "@moc/types/venues";
@@ -20,29 +21,38 @@ import { getVenueBookingStatusFlags } from "./venue-booking-status-flags";
  * the meantime.
  */
 export function useVenueBookingKanbanStatusChange() {
+    const { canUpdate } = useVenueBookingPermissions();
     const { state: { at } } = useVenueBookings();
     const cancel = useVenueBookingCancel();
     const decision = useVenueBookingDecision();
     const [activeItem, setActiveItem] = useState<VenueBooking | null>(null);
+    const observedDrag = useRef<VenueBooking | null>(null);
 
-    function getEventBooking(event: DragStartEvent | DragEndEvent): VenueBooking | null {
+    function getEventBooking(event: DragStartEvent): VenueBooking | null {
         return (event.active.data.current?.venueBooking as VenueBooking | undefined) ?? null;
     }
 
     function handleDragStart(event: DragStartEvent) {
-        setActiveItem(getEventBooking(event));
+        const booking = canUpdate ? getEventBooking(event) : null;
+        observedDrag.current = booking;
+        setActiveItem(booking);
+    }
+
+    function clearDrag(): void {
+        observedDrag.current = null;
+        setActiveItem(null);
     }
 
     async function handleDragEnd(event: DragEndEvent) {
-        setActiveItem(null);
-        const booking = getEventBooking(event);
-        if (!booking || !event.over) return;
+        const booking = observedDrag.current;
+        clearDrag();
+        if (!canUpdate || !booking || booking.id !== event.active.id || !event.over) return;
 
         const targetPhase = event.over.id as VenueBookingPhase;
         const currentPhase = deriveVenueBookingSeriesPhase(booking.status, booking.occurrences, at, booking);
         if (targetPhase === currentPhase) return;
 
-        const flags = getVenueBookingStatusFlags(booking);
+        const flags = getVenueBookingStatusFlags(booking, canUpdate);
 
         if (targetPhase === "cancelled") {
             if (!flags.canCancel) return;
@@ -73,6 +83,7 @@ export function useVenueBookingKanbanStatusChange() {
         actions: {
             handleDragStart,
             handleDragEnd,
+            clearDrag,
             confirmCancel: cancel.actions.confirmCancel,
             closeCancelModal: cancel.actions.closeCancelModal,
             confirmReject: decision.actions.confirmReject,

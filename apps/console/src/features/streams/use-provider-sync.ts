@@ -1,6 +1,8 @@
+import { useWorkspaceCacheLifecycle } from '@/hooks/use-workspace-cache-lifecycle'
 import { getCurrentWorkspaceGeneration } from "@/data/current-workspace"
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { captureWorkspaceCacheScope, isCurrentWorkspaceCacheScope } from '@/data/workspace-cache-scope'
 
 type ProviderSyncOptions<T> = {
   workspaceId: string | null
@@ -17,7 +19,7 @@ type ProviderSyncOptions<T> = {
 /** Sync once on entry, without blocking the saved list or announcing success. */
 export function useProviderSync<T>({ workspaceId, enabled, ready, request, applyResult, clearFailure, describeFailure, successTitle, errorMessage }: ProviderSyncOptions<T>) {
   const { toast } = useFeedback()
-  const generation = getCurrentWorkspaceGeneration()
+  const { generation } = useWorkspaceCacheLifecycle()
   const scope = `${workspaceId}:${generation}`
   const mounted = useRef(false)
   const attemptedScope = useRef<string | null>(null)
@@ -33,6 +35,7 @@ export function useProviderSync<T>({ workspaceId, enabled, ready, request, apply
     if (!workspaceId || !enabled) return Promise.resolve()
     if (pending.current?.scope === scope) return pending.current.promise
     const targetWorkspaceId = workspaceId
+    const cacheScope = captureWorkspaceCacheScope(targetWorkspaceId)
     setStatus({ scope, isSyncing: true, error: null })
 
     function isCurrent() {
@@ -46,8 +49,9 @@ export function useProviderSync<T>({ workspaceId, enabled, ready, request, apply
     async function performSync() {
       try {
         const result = await Promise.resolve().then(requestResource)
-        if (!isCurrent()) return
+        if (!isCurrentWorkspaceCacheScope(cacheScope)) return
         applyResult(result)
+        if (!isCurrent()) return
         clearFailure()
         if (!background) toast({ title: successTitle, variant: "success" })
       } catch (error) {

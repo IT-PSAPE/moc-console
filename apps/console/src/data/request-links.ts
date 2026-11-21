@@ -1,8 +1,12 @@
 import { getChecklistCounts } from "@/features/checklists/checklist-helpers"
 import { moc } from "@/lib/moc-client"
 import { routes } from "@/screens/console-routes"
-import { getWorkspaceResourceState, invalidateWorkspaceResource, updateWorkspaceResourceData } from "./workspace-resource-cache"
+import { MocApiError } from "@moc/sdk/error"
+import { invalidateWorkspaceResource } from "./workspace-resource-cache"
 import { refreshChangedItemActivity } from './item-discussion-cache'
+import { captureWorkspaceCacheScope, isCurrentWorkspaceCacheScope } from './workspace-cache-scope'
+import { publishWorkspaceEntity, removeWorkspaceEntity } from './workspace-entity-cache'
+import { queueWorkspaceMutation } from './workspace-mutation-queue'
 
 export type RequestLinkedKind = "checklist" | "booking" | "venue-booking" | "stream" | "meeting"
 export type RequestLinkedRecord = {
@@ -42,35 +46,48 @@ export async function fetchRequestLinkedRecords(workspaceId: string): Promise<Re
   ]
 }
 
-export async function setRecordRequest(kind: RequestLinkedKind, id: string, requestId: string | null, workspaceId: string): Promise<void> {
-  const resource = { checklist: "checklists", booking: "bookings", "venue-booking": "venue-bookings", stream: "streams", meeting: "zoom-meetings" }[kind]
-  type LinkedSummary = { id: string; requestId?: string | null }
-  const cachedLink = getWorkspaceResourceState<{ requestId: string | null }>(workspaceId, requestLinkResource(kind, id)).data
-  const cachedRecord = getWorkspaceResourceState<LinkedSummary[]>(workspaceId, resource).data?.find(matchesId)
-  const cachedRelation = getWorkspaceResourceState<RequestLinkedRecord[]>(workspaceId, 'request-linked-records').data?.find(matchesRelation)
-  const previousRequestId = cachedLink ? cachedLink.requestId : cachedRecord ? cachedRecord.requestId : cachedRelation?.requestId
-
-  function matchesId(record: LinkedSummary): boolean { return record.id === id }
-  function matchesRelation(record: RequestLinkedRecord): boolean { return record.kind === kind && record.id === id }
-
-  switch (kind) {
-    case "checklist": await moc.checklists.setRequest(id, requestId, workspaceId); break
-    case "booking": await moc.bookings.setRequest(id, requestId, workspaceId); break
-    case "venue-booking": await moc.venueBookings.setRequest(id, requestId, workspaceId); break
-    case "stream": await moc.streams.setStreamRequest(id, requestId, workspaceId); break
-    case "meeting": await moc.streams.setMeetingRequest(id, requestId, workspaceId); break
-  }
-  function updateRecord(record: LinkedSummary): LinkedSummary {
-    return record.id === id ? { ...record, requestId: kind === "checklist" ? requestId ?? undefined : requestId } : record
-  }
-  updateWorkspaceResourceData<LinkedSummary[]>(workspaceId, resource, (current) => current?.map(updateRecord))
-  if (previousRequestId !== requestId) refreshChangedItemActivity(workspaceId, requestLinkResource(kind, id), { requestId: previousRequestId }, { requestId })
-  invalidateWorkspaceResource(workspaceId, "request-linked-records")
-  invalidateWorkspaceResource(workspaceId, requestLinkResource(kind, id))
+export function shouldRefreshRequestLink(error: unknown): error is MocApiError {
+  return error instanceof MocApiError && (error.status === 404 || error.status === 409)
 }
 
-export async function fetchRecordRequest(kind: RequestLinkedKind, id: string, workspaceId: string): Promise<string | null> {
-  let record: { requestId?: string | null } | null | undefined
+export async function setRecordRequest(kind: RequestLinkedKind, id: string, requestId: string | null, expectedRequestId: string | null, workspaceId: string): Promise<void> {
+  const scope = captureWorkspaceCacheScope(workspaceId)
+  return queueWorkspaceMutation(scope, `request-link:${kind}:${id}`, async () => {
+    const resource = { checklist: "checklists", booking: "bookings", "venue-booking": "venue-bookings", stream: "streams", meeting: "zoom-meetings" }[kind]
+    let failure: MocApiError | undefined
+    try {
+      switch (kind) {
+        case "checklist": await moc.checklists.setRequest(id, requestId, expectedRequestId, workspaceId); break
+        case "booking": await moc.bookings.setRequest(id, requestId, expectedRequestId, workspaceId); break
+        case "venue-booking": await moc.venueBookings.setRequest(id, requestId, expectedRequestId, workspaceId); break
+        case "stream": await moc.streams.setStreamRequest(id, requestId, expectedRequestId, workspaceId); break
+        case "meeting": await moc.streams.setMeetingRequest(id, requestId, expectedRequestId, workspaceId); break
+      }
+    } catch (error) {
+      if (!shouldRefreshRequestLink(error)) throw error
+      failure = error
+    }
+    if (isCurrentWorkspaceCacheScope(scope)) {
+      let confirmed: LinkedRecord | null | undefined
+      try { confirmed = await fetchLinkedRecord(kind, id, workspaceId) }
+      catch { if (isCurrentWorkspaceCacheScope(scope)) invalidateWorkspaceResource(workspaceId, resource) }
+      if (isCurrentWorkspaceCacheScope(scope)) {
+        const canonical = confirmed ? publishWorkspaceEntity(scope, resource, confirmed) : confirmed
+        if (confirmed === null) removeWorkspaceEntity(scope, resource, id)
+        const latestRequestId = canonical === undefined ? (failure ? undefined : requestId) : canonical?.requestId ?? null
+        refreshChangedItemActivity(workspaceId, requestLinkResource(kind, id), { requestId: expectedRequestId }, { requestId: latestRequestId })
+        invalidateWorkspaceResource(workspaceId, "request-linked-records")
+        invalidateWorkspaceResource(workspaceId, requestLinkResource(kind, id))
+      }
+    }
+    if (failure) throw failure
+  })
+}
+
+type LinkedRecord = { id: string; requestId?: string | null; updatedAt?: string }
+
+async function fetchLinkedRecord(kind: RequestLinkedKind, id: string, workspaceId: string): Promise<LinkedRecord | null> {
+  let record: LinkedRecord | null | undefined
   switch (kind) {
     case "checklist": record = await moc.checklists.getById(id, workspaceId); break
     case "booking": record = await moc.bookings.getById(id, workspaceId); break
@@ -78,6 +95,11 @@ export async function fetchRecordRequest(kind: RequestLinkedKind, id: string, wo
     case "stream": record = await moc.streams.getStream(id, workspaceId); break
     case "meeting": record = await moc.streams.getZoomMeeting(id, workspaceId); break
   }
+  return record ?? null
+}
+
+export async function fetchRecordRequest(kind: RequestLinkedKind, id: string, workspaceId: string): Promise<string | null> {
+  const record = await fetchLinkedRecord(kind, id, workspaceId)
   if (!record) throw new Error("Record not found")
   return record.requestId ?? null
 }

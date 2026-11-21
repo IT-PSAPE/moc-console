@@ -1,10 +1,12 @@
 import * as React from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { DailyQuote, DailyQuoteSelection } from '@moc/sdk/daily-quotes'
+import type { DailyQuote, DailyQuoteDraft, DailyQuoteSelection } from '@moc/sdk/daily-quotes'
+import { MocApiError } from '@moc/sdk/error'
 import { HookRuntime, createMockReactModule } from '../../../../broadcast/src/features/test-hook-runtime'
 import { deferred } from '../../../../../helpers/async'
 
 const saveDailyQuote = vi.fn()
+const uploadDailyQuoteImage = vi.fn(async (file: File) => ({ path: `quotes/${file.name}`, url: `/api/storage/media/quotes/${file.name}` }))
 const changeDailyQuoteActive = vi.fn()
 const setTodayDailyQuote = vi.fn()
 const applySelection = vi.fn((next: DailyQuoteSelection | null) => { dailySelection = next })
@@ -22,7 +24,7 @@ vi.doMock('react', () => ({ ...React, ...createMockReactModule() }))
 vi.doMock('../../../../../../apps/console/src/lib/workspace-context', () => ({ useWorkspace: () => ({ currentWorkspaceId: workspaceId, role: { can_manage_roles: canManage } }) }))
 vi.doMock('../../../../../../apps/console/src/data/current-workspace', () => ({ getCurrentWorkspaceGeneration: () => generation }))
 vi.doMock('@moc/ui/components/feedback/feedback-provider', () => ({ useFeedback: () => ({ toast }) }))
-vi.doMock('../../../../../../apps/console/src/features/daily-quotes/daily-quote-service', () => ({ fetchDailyQuotes: vi.fn(), fetchDailyQuote: vi.fn(), saveDailyQuote, changeDailyQuoteActive, setTodayDailyQuote }))
+vi.doMock('../../../../../../apps/console/src/features/daily-quotes/daily-quote-service', () => ({ fetchDailyQuotes: vi.fn(), fetchDailyQuote: vi.fn(), saveDailyQuote, changeDailyQuoteActive, setTodayDailyQuote, uploadDailyQuoteImage }))
 vi.doMock('../../../../../../apps/console/src/hooks/use-workspace-resource', () => ({
   useWorkspaceResource: (options: { enabled?: boolean; resource: string }) => {
     resourceEnabled = options.enabled === true
@@ -54,6 +56,7 @@ beforeEach(() => {
   selectionLoaded = true
   dailySelection = { quote: quote({ id: 'rotation-quote' }), date: '2026-10-29', timezone: 'Africa/Harare', overridden: false }
   saveDailyQuote.mockReset().mockResolvedValue(quote({ id: 'created', text: 'New quote', attribution: null }))
+  uploadDailyQuoteImage.mockClear()
   changeDailyQuoteActive.mockReset().mockResolvedValue(quote({ active: false }))
   setTodayDailyQuote.mockReset().mockResolvedValue({ ...dailySelection, quote: quote(), overridden: true })
   applySelection.mockClear()
@@ -85,7 +88,7 @@ test('adds a trimmed quote and updates the collection without losing existing qu
   runtime.render().actions.openCreate()
   runtime.rerender().actions.changeText(textChange('  New quote  '))
   await runtime.rerender().actions.save()
-  expect(saveDailyQuote).toHaveBeenCalledWith({ text: 'New quote', attribution: null, active: true }, 'workspace-a')
+  expect(saveDailyQuote).toHaveBeenCalledWith({ creationId: expect.stringMatching(/^[0-9a-f-]{36}$/), text: 'New quote', attribution: null }, 'workspace-a')
   const result = runtime.rerender()
   expect(result.state.editorOpen).toBe(false)
   expect(result.state.visibleQuotes.map(item => item.id)).toEqual(['created', 'quote-1'])
@@ -99,7 +102,19 @@ test('editing an inactive quote preserves its status and trims its attribution',
   runtime.render().actions.editQuoteFor(quotes[0])()
   runtime.rerender().actions.changeAttribution(inputChange('  Revised source  '))
   await runtime.rerender().actions.save()
-  expect(saveDailyQuote).toHaveBeenCalledWith({ id: 'quote-1', text: 'A thoughtful quote.', attribution: 'Revised source', active: false }, 'workspace-a')
+  expect(saveDailyQuote).toHaveBeenCalledWith({ id: 'quote-1', text: 'A thoughtful quote.', attribution: 'Revised source' }, 'workspace-a')
+  runtime.unmount()
+})
+
+test('editing quote text preserves a newer activation change from another session', async () => {
+  saveDailyQuote.mockImplementation(async (input: { text: string; active?: boolean }) => quote({ text: input.text, active: input.active ?? quotes[0].active }))
+  const runtime = new HookRuntime(useDailyQuotes)
+  runtime.render().actions.editQuoteFor(quotes[0])()
+  runtime.rerender().actions.changeText(textChange('Revised quote'))
+  quotes = [quote({ active: false })]
+  await runtime.rerender().actions.save()
+  expect(saveDailyQuote.mock.calls[0][0]).not.toHaveProperty('active')
+  expect(runtime.rerender().state.visibleQuotes[0]).toMatchObject({ text: 'Revised quote', active: false })
   runtime.unmount()
 })
 
@@ -128,6 +143,85 @@ test('failed saves preserve the editor draft and existing cached quotes', async 
   expect(result.state.visibleQuotes).toEqual([quote()])
   expect(result.state.saveError).toBe('Offline')
   expect(toast).not.toHaveBeenCalled()
+  runtime.unmount()
+})
+
+test.each(['replace', 'remove'])('recovers a committed quote before applying a banner %s', async (bannerChange) => {
+  let committed: DailyQuote | undefined
+  saveDailyQuote.mockImplementation(async (input: DailyQuoteDraft) => {
+    if (input.creationId && committed) return committed
+    const saved = quote({
+      id: input.creationId ?? input.id,
+      text: input.text,
+      attribution: input.attribution ?? null,
+      imageUrl: input.imagePath ? `/api/storage/media/${input.imagePath}` : null,
+    })
+    if (input.creationId) {
+      committed = saved
+      throw new TypeError('Failed to fetch')
+    }
+    return saved
+  })
+  const runtime = new HookRuntime(useDailyQuotes)
+  runtime.render().actions.openCreate()
+  runtime.rerender().actions.changeText(textChange('Original quote'))
+  const original = new File(['original'], 'original.png')
+  const replacement = new File(['revised'], 'revised.png')
+  runtime.rerender().actions.changeImage({ acceptedFiles: [original], rejections: [] })
+  runtime.rerender().actions.imageLoaded()
+  await runtime.rerender().actions.save()
+  runtime.rerender().actions.changeText(textChange('Revised quote'))
+  runtime.rerender().actions.changeAttribution(inputChange('Revised author'))
+  if (bannerChange === 'replace') {
+    runtime.rerender().actions.changeImage({ acceptedFiles: [replacement], rejections: [] })
+    runtime.rerender().actions.imageLoaded()
+  } else runtime.rerender().actions.removeImage()
+
+  expect(runtime.rerender().state.saveLabel).toBe('Retry original save')
+  await runtime.rerender().actions.save()
+  expect(saveDailyQuote.mock.calls[1]).toEqual(saveDailyQuote.mock.calls[0])
+  expect(uploadDailyQuoteImage).toHaveBeenCalledOnce()
+  expect(runtime.rerender().state).toMatchObject({
+    editorOpen: true,
+    editingId: committed?.id,
+    text: 'Revised quote',
+    attribution: 'Revised author',
+    imageName: bannerChange === 'replace' ? 'revised.png' : undefined,
+    saveLabel: 'Save changes',
+  })
+  expect(toast).not.toHaveBeenCalled()
+
+  await runtime.rerender().actions.save()
+  expect(saveDailyQuote.mock.calls[2][0]).toMatchObject({
+    id: committed?.id,
+    creationId: undefined,
+    text: 'Revised quote',
+    attribution: 'Revised author',
+    imagePath: bannerChange === 'replace' ? 'quotes/revised.png' : null,
+  })
+  expect(uploadDailyQuoteImage).toHaveBeenCalledTimes(bannerChange === 'replace' ? 2 : 1)
+  expect(runtime.rerender().state.editorOpen).toBe(false)
+  expect(quotes.filter(item => item.id === committed?.id)).toEqual([expect.objectContaining({ text: 'Revised quote' })])
+  expect(toast).toHaveBeenCalledWith({ title: 'Quote updated', variant: 'success' })
+  runtime.unmount()
+})
+
+test('an expired uncommitted banner frees the retained draft for another upload', async () => {
+  saveDailyQuote.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockRejectedValueOnce(new MocApiError('The uploaded image is unavailable', { code: 'upload_unavailable', status: 400 }))
+  const runtime = new HookRuntime(useDailyQuotes)
+  runtime.render().actions.openCreate()
+  runtime.rerender().actions.changeText(textChange('New quote'))
+  runtime.rerender().actions.changeImage({ acceptedFiles: [new File(['banner'], 'banner.png')], rejections: [] })
+  runtime.rerender().actions.imageLoaded()
+  await runtime.rerender().actions.save()
+  await runtime.rerender().actions.save()
+  expect(uploadDailyQuoteImage).toHaveBeenCalledOnce()
+  expect(runtime.rerender().state).toMatchObject({ editorOpen: true, text: 'New quote', imageName: 'banner.png', saveError: 'The uploaded image is unavailable' })
+
+  await runtime.rerender().actions.save()
+  expect(uploadDailyQuoteImage).toHaveBeenCalledTimes(2)
+  expect(runtime.rerender().state.editorOpen).toBe(false)
   runtime.unmount()
 })
 
@@ -250,5 +344,14 @@ test('an override response from the previous workspace cannot replace its succes
   expect(applySelection).not.toHaveBeenCalled()
   expect(runtime.rerender().state.todayQuoteId).toBe('new-workspace')
   expect(toast).not.toHaveBeenCalled()
+  runtime.unmount()
+})
+
+
+test('registered modal opening retains the selected quote editor', () => {
+  const runtime = new HookRuntime(useDailyQuotes)
+  runtime.render().actions.editQuoteFor(quotes[0])()
+  runtime.render().actions.changeEditorOpen(true)
+  expect(runtime.render().state).toMatchObject({ editorOpen: true, editingId: quotes[0].id, text: quotes[0].text })
   runtime.unmount()
 })

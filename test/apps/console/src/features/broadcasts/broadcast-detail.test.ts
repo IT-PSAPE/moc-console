@@ -2,6 +2,7 @@ import * as React from 'react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Broadcast } from '@moc/types/broadcast/broadcast'
 import type { UpdateBroadcastParams } from '../../../../../../apps/console/src/data/mutate-broadcasts'
+import { EditableConflictError } from '../../../../../../apps/console/src/utils/editable-conflict-error'
 import { createMockReactModule, HookRuntime } from '../../../../broadcast/src/features/test-hook-runtime'
 
 type Update = Omit<UpdateBroadcastParams, 'workspaceId'>
@@ -48,7 +49,7 @@ beforeEach(() => {
 describe('broadcast detail editing', () => {
   test('saves inline metadata with the complete playlist and current version', async () => {
     const runtime = mount()
-    runtime.rerender().actions.saveTitle(' Updated title ')
+    runtime.rerender().actions.saveTitle(' Updated title ', 'Welcome')
     await settle()
     expect(updateBroadcast).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Updated title', description: 'Music', expectedUpdatedAt: '2026-10-20T00:00:00Z',
@@ -60,9 +61,9 @@ describe('broadcast detail editing', () => {
 
   test('allows clearing the description and uses the saved version for the next edit', async () => {
     const runtime = mount()
-    runtime.rerender().actions.saveDescription('')
+    runtime.rerender().actions.saveDescription('', 'Music')
     await settle()
-    runtime.rerender().actions.saveTitle('Renamed')
+    runtime.rerender().actions.saveTitle('Renamed', 'Welcome')
     await settle()
     expect(updateBroadcast).toHaveBeenLastCalledWith(expect.objectContaining({ description: '', expectedUpdatedAt: '2026-10-20T00:00:01Z' }))
     runtime.unmount()
@@ -109,7 +110,7 @@ describe('broadcast detail editing', () => {
     runtime.rerender().actions.removeItem('existing:first')
     expect(updateBroadcast).not.toHaveBeenCalled()
     canUpdate = false
-    runtime.rerender().actions.saveTitle('Blocked')
+    await expect(runtime.rerender().actions.saveTitle('Blocked', 'Welcome')).rejects.toThrow("You don't have permission")
     await settle()
     expect(updateBroadcast).not.toHaveBeenCalled()
     runtime.unmount()
@@ -145,4 +146,40 @@ describe('broadcast detail editing', () => {
     expect(toast).not.toHaveBeenCalled()
     runtime.unmount()
   })
+})
+
+
+test('failed inline metadata saves reject explicitly without an error toast', async () => {
+  updateBroadcast.mockRejectedValueOnce(new Error('Offline'))
+  const runtime = mount()
+  await expect(runtime.rerender().actions.saveTitle('Retain this attempted title', 'Welcome')).rejects.toThrow('Offline')
+  expect(runtime.rerender().state.broadcast.title).toBe('Welcome')
+  expect(runtime.rerender().state.isSaving).toBe(false)
+  expect(toast).not.toHaveBeenCalled()
+  runtime.unmount()
+})
+
+test('a conflict adopts the authoritative version and preserves unrelated remote metadata on explicit retry', async () => {
+  const latest = { ...broadcast(), description: 'Remote description', updatedAt: '2026-10-20T00:00:02Z' }
+  updateBroadcast.mockRejectedValueOnce(new EditableConflictError('Review the latest version and retry.', latest))
+  const runtime = mount()
+  await expect(runtime.rerender().actions.saveTitle('My title', 'Welcome')).rejects.toThrow('Review the latest version')
+  expect(runtime.rerender().state.broadcast).toEqual(latest)
+  await runtime.rerender().actions.saveTitle('My title', 'Welcome')
+  expect(updateBroadcast).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'My title', description: 'Remote description', expectedUpdatedAt: latest.updatedAt }))
+  runtime.unmount()
+})
+
+test('a newer same-field edit requires another choice even after the operator reviewed the previous conflict', async () => {
+  const latest = { ...broadcast(), title: 'Remote title', updatedAt: '2026-10-20T00:00:02Z' }
+  updateBroadcast.mockRejectedValueOnce(new EditableConflictError('Review the latest version and retry.', latest))
+  const runtime = mount()
+  await expect(runtime.rerender().actions.saveTitle('My title', 'Welcome')).resolves.toEqual({ latest: 'Remote title' })
+  const newer = { ...latest, title: 'Even newer title', updatedAt: '2026-10-20T00:00:03Z' }
+  runtime.render(newer)
+  await expect(runtime.rerender().actions.saveTitle('My title', 'Remote title')).resolves.toEqual({ latest: 'Even newer title' })
+  expect(updateBroadcast).toHaveBeenCalledOnce()
+  await runtime.rerender().actions.saveTitle('My title', 'Even newer title')
+  expect(updateBroadcast).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'My title', expectedUpdatedAt: newer.updatedAt }))
+  runtime.unmount()
 })

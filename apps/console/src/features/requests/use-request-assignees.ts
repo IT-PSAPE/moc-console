@@ -8,11 +8,17 @@ import { getErrorMessage } from "@moc/utils/get-error-message";
 
 const emptyAssignees: ResolvedAssignee[] = [];
 
-export function useRequestAssignees(requestId: string, enabled = true) {
-  const { currentWorkspaceId } = useWorkspace();
+type UseRequestAssigneesOptions = { enabled: boolean; isBusy: boolean };
+
+export function useRequestAssignees(requestId: string, { enabled, isBusy }: UseRequestAssigneesOptions) {
+  const { currentWorkspaceId, role } = useWorkspace();
   const { toast } = useFeedback();
+  const canRead = enabled && Boolean(currentWorkspaceId) && role?.can_read === true;
+  // New assignments require create permission. Update permission applies to existing assignments.
+  const canAdd = canRead && !isBusy && role?.can_create === true;
+  const canRemove = canRead && !isBusy && role?.can_delete === true;
   const fetcher = useCallback((workspaceId: string) => workspaceId ? fetchAssigneesByRequestId(requestId) : Promise.resolve(emptyAssignees), [requestId]);
-  const resource = useWorkspaceResource({ emptyValue: emptyAssignees, fetcher, resource: `request-assignees:${requestId}`, workspaceId: currentWorkspaceId, enabled: enabled && Boolean(requestId) });
+  const resource = useWorkspaceResource({ emptyValue: emptyAssignees, fetcher, resource: `request-assignees:${requestId}`, workspaceId: currentWorkspaceId, enabled: canRead && Boolean(requestId) });
   const { load: refresh, data: assignees, error, isLoading } = resource;
   const refreshNow = useCallback(() => refresh(true), [refresh]);
 
@@ -21,25 +27,31 @@ export function useRequestAssignees(requestId: string, enabled = true) {
   }, [error, toast]);
 
   const addMember = useCallback(async (userId: string) => {
+    if (!canAdd) return;
     try {
       await addRequestAssignee(requestId, userId, "");
       await refreshNow();
     } catch (error) {
       toast({ title: "Failed to add member", description: getErrorMessage(error, "The request member could not be added."), variant: "error" });
     }
-  }, [refreshNow, requestId, toast]);
+  }, [canAdd, refreshNow, requestId, toast]);
 
   const removeMember = useCallback(async (userId: string) => {
+    if (!canRemove) return;
     try {
       await removeRequestAssignee(requestId, userId);
       await refreshNow();
     } catch (error) {
       toast({ title: "Failed to remove member", description: getErrorMessage(error, "The request member could not be removed."), variant: "error" });
     }
-  }, [refreshNow, requestId, toast]);
+  }, [canRemove, refreshNow, requestId, toast]);
+
+  const label = assignees.length
+    ? assignees.map((assignee) => `${assignee.name} ${assignee.surname}`).join(", ")
+    : canAdd ? "Assign members…" : "No assignees";
 
   return {
-    state: { assignees, isLoading, label: assignees.length ? assignees.map((assignee) => `${assignee.name} ${assignee.surname}`).join(", ") : "Assign members…" },
-    actions: { addMember, refresh: refreshNow, removeMember },
+    state: { assignees, isLoading, label },
+    actions: { addMember: canAdd ? addMember : undefined, removeMember: canRemove ? removeMember : undefined },
   };
 }

@@ -1,5 +1,5 @@
 import { getIntegrationAccessToken, IntegrationNotConnectedError, YouTubeReauthRequiredError } from "../../../integration-access.js"
-import { AuthError, requireAuthenticatedUser } from "../../../auth-guard.js"
+import { AuthError, requireAuthenticatedUser, writeAuthServiceUnavailable } from "../../../auth-guard.js"
 import { applyCors } from "../../../cors.js"
 import { normaliseHeaders, type ApiRequest, type ApiResponse } from "../../../http.js"
 import { allowOAuthMutation } from "../../../oauth-rate-limit.js"
@@ -32,6 +32,7 @@ export default async function handler(request: ApiRequest, response: ApiResponse
     response.status(200).json({ ok: true })
     return
   } catch (error) {
+    if (writeAuthServiceUnavailable(response, error)) return
     if (error instanceof AuthError) {
       response.status(401).json({ error: "Unauthorized" })
       return

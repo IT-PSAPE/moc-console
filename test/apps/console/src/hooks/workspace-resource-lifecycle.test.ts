@@ -66,3 +66,20 @@ test('a deferred collection loads on demand and reuses its fresh response', asyn
   expect(loaded.isInitialLoading).toBe(false)
   expect(reads).toBe(1)
 })
+
+test('cold selected-workspace loaders refresh their generation across A to B and back', async () => {
+  const reads: string[] = []
+  async function fetchItems(workspaceId: string): Promise<string[]> { reads.push(workspaceId); return [workspaceId] }
+  function read(workspaceId: string) { return renderQueryHook(() => useWorkspaceResource({ emptyValue: [] as string[], fetcher: fetchItems, resource: 'cold-resource', workspaceId, deferInitialLoad: true }), queryClient) }
+  setCurrentWorkspaceIdMirror('a')
+  const old = read('a')
+  setCurrentWorkspaceIdMirror('b')
+  await old.load()
+  expect(reads).toEqual([])
+  await read('b').load()
+  expect(read('b').data).toEqual(['b'])
+  setCurrentWorkspaceIdMirror('a')
+  await read('a').load()
+  expect(read('a').data).toEqual(['a'])
+  expect(reads).toEqual(['b', 'a'])
+})

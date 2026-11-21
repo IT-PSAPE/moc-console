@@ -1,73 +1,28 @@
-import type { ZoomMeeting, ZoomMeetingType } from "@moc/types/streams/zoom"
-import { getCurrentWorkspaceId } from "./current-workspace"
-import { moc } from "@/lib/moc-client"
-import { zoomApiFetch } from "@/lib/zoom-client"
-import { parseDateTimeInputToUtcIso } from "@moc/utils/zoned-date-time"
-import { providerRequestError } from "@/lib/provider-request-error"
-import { notifyMeetingCreated } from "./notify-event"
-import { getZoomMeetingsToVerify, isCurrentOrUpcomingMeeting, type ZoomMeetingReconciliationRow } from "./zoom-meeting-reconciliation"
-import { queueZoomMeetingOperation } from "./zoom-meeting-operation-queue"
-import { fetchZoomConnectionId, fetchZoomMeetings } from "./fetch-zoom"
+import type { ZoomMeeting, ZoomProviderMeeting } from '@moc/types/streams/zoom'
+import { assertZoomMeetingDetail, hasCompleteZoomCreateDetails, zoomMeetingFields, zoomMeetingPersistenceFields } from '@moc/utils/zoom-meeting-fields'
+import { getCurrentWorkspaceId } from './current-workspace'
+import { moc } from '@/lib/moc-client'
+import { zoomApiFetch } from '@/lib/zoom-client'
+import { providerRequestError } from '@/lib/provider-request-error'
+import { notifyMeetingCreated } from './notify-event'
+import { getZoomMeetingsToVerify, isCurrentOrUpcomingMeeting } from './zoom-meeting-reconciliation'
+import { queueZoomMeetingOperation } from './zoom-meeting-operation-queue'
+import { fetchZoomConnection, fetchZoomMeetings } from './fetch-zoom'
 
-type ZoomMeetingSyncRow = {
-  id: number
-  topic?: string
-  agenda?: string
-  type?: number
-  start_time?: string | null
-  duration?: number
-  timezone?: string
-  join_url?: string | null
-}
+type MeetingLookup = { status: 'present'; meeting: ZoomProviderMeeting } | { status: 'absent' | 'unknown' }
 
-function normalizeZoomStartTime(startTime: string | null, timezone: string): string | null {
-  if (!startTime) return null
-  if (/z$/i.test(startTime) || /[+-]\d{2}:\d{2}$/.test(startTime)) return new Date(startTime).toISOString()
-  return parseDateTimeInputToUtcIso(startTime.slice(0, 19), timezone)
-}
-
-type ZoomMeetingLookup =
-  | { status: "present"; meeting: ZoomMeetingSyncRow }
-  | { status: "absent" }
-  | { status: "unknown" }
-
-/**
- * Asks Zoom about one meeting directly, so a meeting missing from the upcoming
- * list can be told apart from a meeting that no longer exists.
- *
- * Only the proxy's `provider_not_found` counts as gone — the code it returns
- * when Zoom itself says the meeting does not exist. Everything else is
- * `unknown`, and an unknown answer changes nothing locally: an outage, an
- * expired token or a bad deployment must never be read as a cancellation, or a
- * sync would delete the workspace's meetings.
- */
-async function lookUpZoomMeeting(zoomMeetingId: number, workspaceId: string): Promise<ZoomMeetingLookup> {
-  const response = await zoomApiFetch(`/meetings/${zoomMeetingId}`, { workspaceId })
+/** Only Zoom's explicit missing-meeting code proves cancellation. Never replace details with a list summary. */
+async function lookUpZoomMeeting(id: number, workspaceId: string, generation: string): Promise<MeetingLookup> {
+  const response = await zoomApiFetch(`/meetings/${id}`, { workspaceId, generation })
   if (response.ok) {
-    return { status: "present", meeting: await response.json() as ZoomMeetingSyncRow }
+    const meeting = await response.json() as ZoomProviderMeeting
+    assertZoomMeetingDetail(meeting, id)
+    return { status: 'present', meeting }
   }
-
-  const error = await providerRequestError(response, "Failed to read the Zoom meeting")
-  return error.isMissingUpstream ? { status: "absent" } : { status: "unknown" }
+  const error = await providerRequestError(response, 'Failed to read the Zoom meeting')
+  if (error.needsConnection || error.needsConfiguration || error.code === 'stale_connection') throw error
+  return { status: error.isMissingUpstream ? 'absent' : 'unknown' }
 }
-
-function toUpsertRow(meeting: ZoomMeetingSyncRow, workspaceId: string, zoomConnectionId: string, createdBy: string) {
-  return {
-    workspace_id: workspaceId,
-    zoom_connection_id: zoomConnectionId,
-    zoom_meeting_id: meeting.id,
-    topic: meeting.topic ?? "Untitled",
-    description: meeting.agenda ?? "",
-    meeting_type: (meeting.type === 8 ? "recurring_fixed" : "scheduled") as ZoomMeetingType,
-    start_time: normalizeZoomStartTime(meeting.start_time ?? null, meeting.timezone ?? "UTC"),
-    duration: meeting.duration ?? 60,
-    timezone: meeting.timezone ?? "UTC",
-    join_url: meeting.join_url ?? null,
-    created_by: createdBy,
-  }
-}
-
-type ZoomMeetingUpsertRow = ReturnType<typeof toUpsertRow>
 
 export async function syncZoomMeetings(requestedWorkspaceId?: string): Promise<ZoomMeeting[]> {
   const workspaceId = requestedWorkspaceId ?? await getCurrentWorkspaceId()
@@ -75,78 +30,46 @@ export async function syncZoomMeetings(requestedWorkspaceId?: string): Promise<Z
 }
 
 export async function syncZoomMeetingsWithinOperation(workspaceId: string): Promise<ZoomMeeting[]> {
-  const zoomConnectionId = await fetchZoomConnectionId(workspaceId)
+  const connection = await fetchZoomConnection(workspaceId)
+  if (!connection) throw new Error('Zoom is not connected for this workspace')
+  const generation = connection.generation
   const session = await moc.auth.getSession()
-  if (!session?.user) throw new Error("Not authenticated")
-
-  const meetings: ZoomMeetingSyncRow[] = []
+  if (!session?.user) throw new Error('Not authenticated')
+  // The exact local versions are captured before provider I/O.
+  const existing = await fetchZoomMeetings(workspaceId)
+  const tracked = new Map(existing.map(meeting => [meeting.zoomMeetingId, meeting]))
+  const summaries: ZoomProviderMeeting[] = []
   let pageToken: string | undefined
   do {
-    const pageParam = pageToken ? `&next_page_token=${encodeURIComponent(pageToken)}` : ""
-    const response = await zoomApiFetch(`/users/me/meetings?type=upcoming&page_size=300${pageParam}`, { workspaceId })
-    if (!response.ok) throw await providerRequestError(response, "Failed to fetch Zoom meetings")
-    const data = await response.json() as { meetings?: ZoomMeetingSyncRow[]; next_page_token?: string }
-    meetings.push(...(data.meetings ?? []))
-    pageToken = data.next_page_token
+    const suffix = pageToken ? `&next_page_token=${encodeURIComponent(pageToken)}` : ''
+    const response = await zoomApiFetch(`/users/me/meetings?type=upcoming&page_size=300${suffix}`, { workspaceId, generation })
+    if (!response.ok) throw await providerRequestError(response, 'Failed to fetch Zoom meetings')
+    const page = await response.json() as { meetings?: ZoomProviderMeeting[]; next_page_token?: string }
+    summaries.push(...(page.meetings ?? []))
+    pageToken = page.next_page_token
   } while (pageToken)
-
-  const existingMeetings = await fetchZoomMeetings(workspaceId)
-  const localMeetings: Array<ZoomMeetingReconciliationRow & { created_by: string }> = existingMeetings.map((meeting) => ({
-    created_by: meeting.createdBy,
-    id: meeting.id,
-    recurrence_type: meeting.recurrenceType,
-    start_time: meeting.startTime,
-    zoom_meeting_id: meeting.zoomMeetingId,
-  }))
-  const existingCreators = new Map(localMeetings.map((row) => [row.zoom_meeting_id, row.created_by]))
-
-  // Each meeting that fell out of the upcoming list is confirmed by id: only a
-  // meeting Zoom says is gone is deleted locally, and one that still exists is
-  // reconciled from its own record instead.
-  const cancelledMeetingIds: string[] = []
-  const verifiedMeetings: ZoomMeetingSyncRow[] = []
-  for (const target of getZoomMeetingsToVerify(localMeetings, meetings.map((meeting) => meeting.id))) {
-    const lookup = await lookUpZoomMeeting(target.zoomMeetingId, workspaceId)
-    if (lookup.status === "absent") cancelledMeetingIds.push(target.id)
-    else if (lookup.status === "present") verifiedMeetings.push(lookup.meeting)
-  }
-
-  const now = new Date()
-  // Keyed by Zoom meeting id: one upsert may not touch the same row twice.
-  const payloads = new Map<number, ZoomMeetingUpsertRow>()
-  const adoptedMeetingIds = new Set<number>()
-  for (const meeting of [...meetings, ...verifiedMeetings]) {
-    const row = toUpsertRow(meeting, workspaceId, zoomConnectionId, existingCreators.get(meeting.id) ?? session.user.id)
-    // A meeting we already track is always reconciled. One we do not track is
-    // only taken on while its slot is still ahead of us.
-    if (existingCreators.has(meeting.id)) {
-      payloads.set(meeting.id, row)
-    } else if (isCurrentOrUpcomingMeeting(row, now)) {
-      payloads.set(meeting.id, row)
-      adoptedMeetingIds.add(meeting.id)
+  const candidates = new Set(summaries.map(meeting => meeting.id))
+  const localRows = existing.map(meeting => ({ id: meeting.id, zoom_meeting_id: meeting.zoomMeetingId, recurrence_type: meeting.recurrenceType, start_time: meeting.startTime }))
+  for (const missing of getZoomMeetingsToVerify(localRows, candidates)) candidates.add(missing.zoomMeetingId)
+  const records: Record<string, unknown>[] = []
+  const cancelled: string[] = []
+  const adopted = new Set<number>()
+  for (const id of candidates) {
+    const lookup = await lookUpZoomMeeting(id, workspaceId, generation)
+    const previous = tracked.get(id)
+    if (lookup.status === 'absent' && previous) cancelled.push(previous.id)
+    if (lookup.status !== 'present') continue
+    const fields = zoomMeetingFields(lookup.meeting, previous)
+    const row = { ...zoomMeetingPersistenceFields(fields), provider_details_verified: previous?.providerDetailsVerified === true || hasCompleteZoomCreateDetails(lookup.meeting), workspace_id: workspaceId, expected_updated_at: previous?.updatedAt ?? null }
+    if (previous || isCurrentOrUpcomingMeeting({ meeting_type: fields.meetingType ?? 'scheduled', start_time: fields.startTime ?? null, duration: fields.duration ?? 60 })) {
+      records.push(row)
+      if (!previous) adopted.add(id)
     }
   }
-  if (payloads.size > 0) {
-    const records = [...payloads.values()].map(({ created_by: createdBy, zoom_connection_id: connectionId, ...record }) => {
-      void createdBy
-      void connectionId
-      return record
-    })
-    await moc.streams.upsertZoomMeetings(records, workspaceId)
-  }
-  if (cancelledMeetingIds.length > 0) {
-    await moc.streams.deleteZoomMeetingsByIds(cancelledMeetingIds, workspaceId)
-  }
-
-  const syncedMeetings = await fetchZoomMeetings(workspaceId)
-  // Only meetings first adopted by this sync are announced. Existing meetings
-  // never enter adoptedMeetingIds, so a later sync cannot resend the backlog.
-  // A meeting this sync reconciled without adopting it was already tracked, so
-  // it is mirrored silently — a sync only mirrors Zoom, it never announces a
-  // change. Human edits made in the console go through updateZoomMeeting,
-  // which already notifies on its own.
-  for (const meeting of syncedMeetings) {
-    if (adoptedMeetingIds.has(meeting.zoomMeetingId)) void notifyMeetingCreated(meeting.id)
-  }
-  return syncedMeetings
+  if (records.length) await moc.streams.upsertZoomMeetings(records, workspaceId, generation)
+  if (cancelled.length) await moc.streams.deleteZoomMeetingsByIds(cancelled, workspaceId, generation)
+  if ((await fetchZoomConnection(workspaceId))?.generation !== generation) throw new Error('The Zoom connection changed. Refresh meetings and try again.')
+  const synced = await fetchZoomMeetings(workspaceId)
+  for (const meeting of synced) if (adopted.has(meeting.zoomMeetingId)) void notifyMeetingCreated(meeting.id)
+  return synced
 }

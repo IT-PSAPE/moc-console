@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react"
 import type { Stream, StreamStatus, StreamPrivacy } from "@moc/types/streams/stream"
+import { isWithinCalendarDateRange } from "@moc/utils/calendar-date-range"
 
 export type StreamSortField = "title" | "scheduledStartTime" | "createdAt" | "status"
 export type SortDirection = "asc" | "desc"
@@ -43,19 +44,7 @@ export function useStreamFilters(streams: Stream[]) {
       )
     }
 
-    if (filters.scheduledDateRange.start) {
-      const start = new Date(filters.scheduledDateRange.start)
-      result = result.filter(
-        (s) => s.scheduledStartTime && new Date(s.scheduledStartTime) >= start,
-      )
-    }
-
-    if (filters.scheduledDateRange.end) {
-      const end = new Date(filters.scheduledDateRange.end)
-      result = result.filter(
-        (s) => s.scheduledStartTime && new Date(s.scheduledStartTime) <= end,
-      )
-    }
+    result = result.filter((stream) => isWithinCalendarDateRange(stream.scheduledStartTime, filters.scheduledDateRange))
 
     const dir = filters.sortDirection === "asc" ? 1 : -1
     result = [...result].sort((a, b) => {

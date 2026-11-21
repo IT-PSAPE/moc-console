@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from "react";
 
 export const AVATAR_CROP_VIEWPORT = 288;
 const AVATAR_CROP_OUTPUT = 512;
 const MAX_ZOOM_MULTIPLIER = 4;
+const DECODE_ERROR = { title: "Could not open this photo", description: "Choose another image file to continue." };
 
 type NaturalSize = { w: number; h: number };
+type PhotoPreview = { file: File; url: string; result: NaturalSize | "failed" | null };
 
 function clampOffset(x: number, y: number, scale: number, natural: NaturalSize) {
   const minimumX = AVATAR_CROP_VIEWPORT - natural.w * scale;
@@ -12,41 +14,65 @@ function clampOffset(x: number, y: number, scale: number, natural: NaturalSize) 
   return { x: Math.min(0, Math.max(minimumX, x)), y: Math.min(0, Math.max(minimumY, y)) };
 }
 
-export function useAvatarCropper(file: File | null, onConfirm: (blob: Blob) => void) {
-  const [objectUrl, setObjectUrl] = useState<string | null>(null);
-  const [natural, setNatural] = useState<NaturalSize | null>(null);
+export function useAvatarCropper(file: File | null, onConfirm: (blob: Blob) => Promise<void> | void) {
+  const [preview, setPreview] = useState<PhotoPreview | null>(null);
   const [fitScale, setFitScale] = useState(1);
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isExporting, setIsExporting] = useState(false);
+  const [error, setError] = useState<{ title: string; description: string } | null>(null);
+  const exportRef = useRef<symbol | null>(null);
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
+  const currentPreview = preview?.file === file ? preview : null;
+  const objectUrl = currentPreview?.url ?? null;
+  const result = currentPreview?.result ?? null;
+  const natural = result === "failed" ? null : result;
+  const decodeError = result === "failed" ? DECODE_ERROR : null;
+
+  useEffect(() => {
+    setError(null);
+    setIsExporting(false);
+    dragRef.current = null;
+    return () => { exportRef.current = null; };
+  }, [file]);
 
   useEffect(() => {
     if (!file) {
-      setObjectUrl(null);
-      setNatural(null);
+      setPreview(null);
       return;
     }
     const url = URL.createObjectURL(file);
-    setObjectUrl(url);
+    setPreview({ file, url, result: null });
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  const loadImage = useCallback((event: SyntheticEvent<HTMLImageElement>) => {
-    const { naturalWidth: w, naturalHeight: h } = event.currentTarget;
+  function failImage(event: SyntheticEvent<HTMLImageElement>): void {
+    const { src } = event.currentTarget;
+    setPreview((current) => current?.url === src ? { ...current, result: "failed" } : current);
+  }
+
+  function loadImage(event: SyntheticEvent<HTMLImageElement>): void {
+    const { naturalWidth: w, naturalHeight: h, src } = event.currentTarget;
+    if (src !== objectUrl) return;
+    if (!w || !h) {
+      failImage(event);
+      return;
+    }
     const fit = Math.max(AVATAR_CROP_VIEWPORT / w, AVATAR_CROP_VIEWPORT / h);
-    setNatural({ w, h });
+    setPreview((current) => current?.url === src ? { ...current, result: { w, h } } : current);
     setFitScale(fit);
     setScale(fit);
     setOffset({ x: (AVATAR_CROP_VIEWPORT - w * fit) / 2, y: (AVATAR_CROP_VIEWPORT - h * fit) / 2 });
-  }, []);
+  }
 
   function startDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (!natural || exportRef.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = { startX: event.clientX, startY: event.clientY, originX: offset.x, originY: offset.y };
   }
 
   function drag(event: PointerEvent<HTMLButtonElement>) {
+    if (exportRef.current) return;
     if (!dragRef.current || !natural) return;
     const x = dragRef.current.originX + event.clientX - dragRef.current.startX;
     const y = dragRef.current.originY + event.clientY - dragRef.current.startY;
@@ -59,6 +85,7 @@ export function useAvatarCropper(file: File | null, onConfirm: (blob: Blob) => v
   }
 
   function changeZoom(event: ChangeEvent<HTMLInputElement>) {
+    if (exportRef.current) return;
     if (!natural) return;
     const nextScale = Number(event.target.value);
     const center = AVATAR_CROP_VIEWPORT / 2;
@@ -68,6 +95,7 @@ export function useAvatarCropper(file: File | null, onConfirm: (blob: Blob) => v
   }
 
   function movePosition(x: number, y: number) {
+    if (exportRef.current) return;
     if (!natural) return;
     setOffset((current) => clampOffset(current.x + x, current.y + y, scale, natural));
   }
@@ -90,7 +118,10 @@ export function useAvatarCropper(file: File | null, onConfirm: (blob: Blob) => v
   }
 
   async function confirm() {
-    if (!natural || !objectUrl) return;
+    if (!natural || !objectUrl || exportRef.current) return;
+    const operation = Symbol("avatar-export");
+    exportRef.current = operation;
+    setError(null);
     setIsExporting(true);
     try {
       const image = new Image();
@@ -111,15 +142,21 @@ export function useAvatarCropper(file: File | null, onConfirm: (blob: Blob) => v
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob((result) => result ? resolve(result) : reject(new Error("toBlob returned null")), "image/jpeg", 0.9);
       });
-      onConfirm(blob);
+      if (exportRef.current !== operation) return;
+      await onConfirm(blob);
+    } catch (cause) {
+      if (exportRef.current === operation) setError({ title: "Could not prepare photo", description: cause instanceof Error ? cause.message : "Please try again." });
     } finally {
-      setIsExporting(false);
+      if (exportRef.current === operation) {
+        exportRef.current = null;
+        setIsExporting(false);
+      }
     }
   }
 
   return {
-    state: { isExporting, natural, objectUrl, offset, scale },
-    actions: { changeZoom, confirm, drag, handlePositionKeyDown, loadImage, startDrag, stopDrag },
+    state: { isExporting, natural, objectUrl, offset, scale, error, decodeError },
+    actions: { changeZoom, confirm, drag, failImage, handlePositionKeyDown, loadImage, startDrag, stopDrag },
     meta: { maxScale: fitScale * MAX_ZOOM_MULTIPLIER, minScale: fitScale },
   };
 }

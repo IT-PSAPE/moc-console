@@ -153,3 +153,29 @@ describe('scheduled history', () => {
     assert.ok(!sql.includes('expires_at'))
   })
 })
+
+
+it('synchronizes the durable Send now primary after creation rather than waiting for cron', async () => {
+  const calls:string[]=[]
+  const actor='20000000-0000-4000-8000-000000000002'
+  const workspace='10000000-0000-4000-8000-000000000001'
+  const schedule='30000000-0000-4000-8000-000000000001'
+  const primary='30000000-0000-4000-8000-000000000002'
+  const key='30000000-0000-4000-8000-000000000003'
+  setSqlFixture({
+    queryActor:async(text,values)=>{
+      calls.push('commit-create')
+      assert.equal((JSON.parse(String(values[2])) as {idempotencyKey:string}).idempotencyKey,key)
+      return [{create_scheduled_schedule:schedule}]
+    },
+    queryRows:async(text,values)=>{
+      if(text.includes('SELECT id FROM public.scheduled_message_occurrences')) {
+        assert.deepEqual(values,[schedule]);calls.push('resolve-primary');return [{id:primary}]
+      }
+      if(text.includes('SELECT DISTINCT event_key')) { assert.deepEqual(values,[primary]);calls.push('dispatch-primary') }
+      return []
+    },
+  })
+  await mutateScheduledMessages(actor,workspace,{op:'schedule.create',data:{idempotencyKey:key,messageType:'announcement',body:'Send now',groupChatId:'-100123',sendNow:true}})
+  assert.deepEqual(calls,['commit-create','resolve-primary','dispatch-primary'])
+})

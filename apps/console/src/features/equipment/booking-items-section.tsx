@@ -1,63 +1,45 @@
-import { Badge } from "@moc/ui/components/display/badge";
-import { DividedList } from "@moc/ui/components/display/divided-list";
-import { ListItemCard } from "@moc/ui/components/display/list-item-card";
-import { InteractiveSurface } from "@moc/ui/components/controls/interactive-surface";
-import { Label, Paragraph } from "@moc/ui/components/display/text";
-import { equipmentCategoryLabel } from "@moc/types/equipment";
-import type { BookingItem } from "@moc/types/equipment";
-import { CaretRight as NavArrowRight, Cube as Box } from '@phosphor-icons/react';
-import { Link } from "react-router-dom";
+import { Badge } from "@moc/ui/components/display/badge"
+import { Button } from "@moc/ui/components/controls/button"
+import { DividedList } from "@moc/ui/components/display/divided-list"
+import { Section } from "@moc/ui/components/display/section"
+import { Paragraph } from "@moc/ui/components/display/text"
+import { Alert } from "@moc/ui/components/feedback/alert"
+import { RecordPicker } from "@moc/ui/components/form/record-picker"
+import type { Booking, BookingItem } from "@moc/types/equipment"
+import { BookingItemRow } from "./booking-item-row"
+import type { BookingAllocation } from "./use-booking-allocation"
 
-// Shared between the booking drawer and the booking detail page so the
-// equipment-item list renders identically in both places. `scannedItemIds`
-// reflects transient, per-session scan progress and is only supplied where a
-// scan flow is active; the "Scanned" tick is not persisted state.
-export function BookingItemsSection({ items, scannedItemIds, onNavigate }: {
-  items: BookingItem[];
-  scannedItemIds?: ReadonlySet<string>;
-  onNavigate?: () => void;
-}) {
-  return (
-    <section>
-      <Label.sm className="block pb-3 text-primary">
-        Items ({items.length})
-      </Label.sm>
-      {items.length === 0 ? (
-        <Paragraph.sm className="text-tertiary">
-          No equipment is associated with this booking.
-        </Paragraph.sm>
-      ) : (
-        <DividedList>
-          {items.map((item) => (
-            <BookingItemRow
-              key={item.id}
-              item={item}
-              isScanned={scannedItemIds?.has(item.id) ?? false}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </DividedList>
-      )}
-    </section>
-  );
+type BookingItemsSectionProps = {
+  booking: Booking
+  allocation: BookingAllocation
+  scannedItemIds?: ReadonlySet<string>
 }
 
-function BookingItemRow({ item, isScanned, onNavigate }: { item: BookingItem; isScanned: boolean; onNavigate?: () => void }) {
+export function BookingItemsSection({ booking, allocation, scannedItemIds }: BookingItemsSectionProps) {
+  function requestedItem(label: string) {
+    return <Badge key={label} label={label} color="gray" className="max-w-full" />
+  }
+
+  function allocatedItem(item: BookingItem) {
+    return <BookingItemRow key={item.id} item={item} isScanned={scannedItemIds?.has(item.id) ?? false} canRemove={allocation.meta.canAllocate} disabled={allocation.meta.isDisabled} onRemove={allocation.actions.remove} />
+  }
+
   return (
-    <InteractiveSurface.CardLink render={<Link to={`/equipment/${item.equipmentId}`} onClick={onNavigate} />} aria-label={item.equipmentName}>
-      <ListItemCard.Root>
-        <ListItemCard.Leading>
-          {item.equipmentThumbnail ? <img src={item.equipmentThumbnail} alt="" className="size-full object-cover" /> : <Box />}
-        </ListItemCard.Leading>
-        <ListItemCard.Content>
-          <ListItemCard.Title>{item.equipmentName}</ListItemCard.Title>
-          <ListItemCard.Subtitle className={item.serialNumber ? "font-mono" : undefined}>{item.serialNumber ?? equipmentCategoryLabel[item.equipmentCategory]}</ListItemCard.Subtitle>
-        </ListItemCard.Content>
-        <ListItemCard.Trailing>
-          {isScanned && <Badge color="green" label="Scanned" />}
-          <NavArrowRight className="size-4 shrink-0 text-quaternary" aria-hidden="true" />
-        </ListItemCard.Trailing>
-      </ListItemCard.Root>
-    </InteractiveSurface.CardLink>
-  );
+    <section className="space-y-3">
+      {Boolean(booking.requestedEquipment?.length || booking.otherEquipment) && (
+        <div className="space-y-2">
+          <Section.Header size="sm" headingLevel="h2" title="Requested equipment" className="pb-0" />
+          {Boolean(booking.requestedEquipment?.length) && <div className="flex flex-wrap gap-2">{booking.requestedEquipment?.map(requestedItem)}</div>}
+          {booking.otherEquipment && <Paragraph.sm className="whitespace-pre-wrap text-secondary [overflow-wrap:anywhere]">{booking.otherEquipment}</Paragraph.sm>}
+        </div>
+      )}
+      <Section.Header size="sm" headingLevel="h2" title={`Allocated equipment (${booking.items.length})`} className="pb-0" />
+      {booking.items.length > 0 ? <DividedList>{booking.items.map(allocatedItem)}</DividedList> : <Paragraph.sm className="text-tertiary">No inventory has been allocated yet.</Paragraph.sm>}
+      {allocation.meta.canAllocate && (
+        <RecordPicker label="Allocate equipment" placeholder={allocation.state.isLoading ? "Loading equipment…" : allocation.state.options.length ? "Choose available equipment…" : "No available equipment"} options={allocation.state.options} value={null} onSelect={allocation.actions.add} disabled={allocation.meta.isDisabled || allocation.state.isLoading || !allocation.state.options.length} />
+      )}
+      {allocation.state.error && <Alert title="Allocation needs attention" description={allocation.state.error} variant="error" action={<Button variant="secondary" size="sm" onClick={allocation.actions.refresh} disabled={allocation.meta.isDisabled}>Refresh</Button>} />}
+      {allocation.meta.canAllocate && allocation.state.equipmentError && <Alert title="Equipment couldn't be loaded" description="Retry to load available inventory." variant="error" action={<Button variant="secondary" size="sm" onClick={allocation.actions.retry}>Retry</Button>} />}
+    </section>
+  )
 }

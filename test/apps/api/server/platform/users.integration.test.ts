@@ -32,12 +32,7 @@ suite("user platform operations against PostgreSQL", () => {
 
   afterAll(async () => {
     if (!pool) return
-    await pool.query("ALTER TABLE public.workspace_users DISABLE TRIGGER workspace_users_protect_last_manager")
-    try {
-      await pool.query("DELETE FROM public.workspaces WHERE id=$1", [workspaceId])
-    } finally {
-      await pool.query("ALTER TABLE public.workspace_users ENABLE TRIGGER workspace_users_protect_last_manager")
-    }
+    await pool.query("DELETE FROM public.workspaces WHERE id=$1", [workspaceId])
     await pool.query('DELETE FROM moc_auth."user" WHERE id=$1', [managerId])
     await pool.end()
   })

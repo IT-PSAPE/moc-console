@@ -1,4 +1,5 @@
 export type CalendarEventLike = { date: Date; endDate?: Date; allDay?: boolean };
+type CalendarDateRange = { start: string; end: string };
 
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -8,6 +9,26 @@ function addDays(date: Date, days: number): Date {
   const result = new Date(date);
   result.setDate(result.getDate() + days);
   return result;
+}
+
+function parseCalendarDate(value: string): Date {
+  const date = new Date(`${value}T00:00:00`);
+  const [year, month, day] = value.split('-').map(Number);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return new Date(Number.NaN);
+  }
+  return date;
+}
+
+/** Match the browser-local calendar days shown by date-only filter controls. */
+export function isWithinCalendarDateRange(value: string | null | undefined, range: CalendarDateRange): boolean {
+  if (!range.start && !range.end) return true;
+  const timestamp = value ? new Date(value).getTime() : Number.NaN;
+  if (!Number.isFinite(timestamp)) return false;
+  const start = range.start ? parseCalendarDate(range.start).getTime() : -Infinity;
+  // Advance the calendar date so DST days can contain 23 or 25 hours.
+  const end = range.end ? startOfDay(addDays(parseCalendarDate(range.end), 1)).getTime() : Infinity;
+  return timestamp >= start && timestamp < end;
 }
 
 export function getCalendarDateRange(date: Date, days: number): Date[] {

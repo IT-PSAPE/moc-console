@@ -33,7 +33,7 @@ export function createNeonConfig(env: NodeJS.ProcessEnv = process.env) {
       'moc-weekly-archive': { type: 'schedule', function: 'archive', cron: '0 0 * * 1', enabled: jobsEnabled },
       'moc-notification-deliveries-daily': { type: 'schedule', function: 'notifications', cron: '0 1 * * *', enabled: jobsEnabled },
       'moc-console-push-minutely': { type: 'schedule', function: 'consolepush', cron: '* * * * *', enabled: jobsEnabled },
-      'moc-scheduled-messages-hourly': { type: 'schedule', function: 'scheduled', cron: '0 * * * *', enabled: jobsEnabled },
+      'moc-scheduled-messages-minutely': { type: 'schedule', function: 'scheduled', cron: '* * * * *', enabled: jobsEnabled },
       'moc-provider-stream-sync-daily': { type: 'schedule', function: 'streamsync', cron: '0 9 * * *', enabled: jobsEnabled },
       'storage-uploads': { type: 'schedule', function: 'uploads', cron: '* * * * *', enabled: jobsEnabled },
     },

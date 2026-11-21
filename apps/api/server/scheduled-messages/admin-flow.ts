@@ -109,7 +109,10 @@ export async function adminCallback(s: MessageSession,action: string,arg: string
   }
   if(action==='apply') {
     if(s.data.stage!=='confirm') throw new Error('Confirm the edit first')
-    if(s.data.field==='sendNow') await sendOccurrence(s.user_id,o.id)
+    if(s.data.field==='sendNow') {
+      if(s.data.revision===undefined) throw new Error('Reopen the management flow before sending.')
+      await sendOccurrence(s.user_id,o.id,s.data.revision)
+    }
     else if(s.data.field==='delete') {
       const deleted=await deleteOccurrence(s.user_id,o.id,o.revision,'occurrence')
       for(const id of deleted) await syncOccurrence(id)

@@ -6,10 +6,10 @@ import {
   fetchWebPushConfiguration,
   fetchWebPushStatus,
   getLocalWebPushSubscription,
+  getWebPushOwnerId,
   getWebPushEnvironment,
   getWebPushPermission,
   requestWebPushPermissionThenEnable,
-  reconcileWebPushOwner,
   sendWebPushTest,
 } from "@/data/web-push"
 import type { PushConfiguration } from "@moc/sdk/push"
@@ -48,9 +48,7 @@ export function useWebPush(open: boolean) {
     try {
       const nextConfiguration = await fetchWebPushConfiguration()
       if (request !== refreshRequestRef.current || currentProfileIdRef.current !== profileId) return
-      await reconcileWebPushOwner(profileId)
-      if (request !== refreshRequestRef.current || currentProfileIdRef.current !== profileId) return
-      const subscription = await getLocalWebPushSubscription()
+      const subscription = getWebPushOwnerId() === profileId ? await getLocalWebPushSubscription() : null
       if (request !== refreshRequestRef.current || currentProfileIdRef.current !== profileId) return
       const subscribed = subscription
         ? await fetchWebPushStatus(subscription.endpoint)

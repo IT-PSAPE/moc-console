@@ -2,14 +2,16 @@ import type { ChangeEvent } from "react"
 import { useWorkspace } from "@/lib/workspace-context"
 import type { Category, Request, RequestCategoryDefinition, Status } from "@moc/types/requests"
 import { getCategoryLabel } from "@moc/types/requests"
-import { formatUtcIsoForBrowserDateTimeInput, formatUtcIsoInBrowserTimeZone, parseBrowserDateTimeInputToUtcIso } from "@moc/utils/browser-date-time"
-import { useDateTimeFields } from "@moc/ui/components/form/use-date-time-fields"
+import { formatUtcIsoInBrowserTimeZone } from "@moc/utils/browser-date-time"
+import { useDateTimeFields } from "@moc/ui/hooks/use-date-time-fields"
+import type { CivilDateTimeField } from "@/hooks/use-civil-date-time-draft"
 import { useRequests } from "./request-provider"
 
 export type RequestMetaFieldsOptions = {
   request: Request
   categories: RequestCategoryDefinition[]
   editable?: boolean
+  dueDate: CivilDateTimeField
   onFieldChange?: <K extends keyof Request>(field: K, value: Request[K]) => void
 }
 
@@ -40,15 +42,11 @@ type RequestMetaFieldsModel = {
   meta: { currentWorkspaceId: string | null }
 }
 
-export function useRequestMetaFields({ request, categories, editable = false, onFieldChange }: RequestMetaFieldsOptions): RequestMetaFieldsModel {
+export function useRequestMetaFields({ request, categories, editable = false, dueDate, onFieldChange }: RequestMetaFieldsOptions): RequestMetaFieldsModel {
   const { role, currentWorkspaceId } = useWorkspace()
   const { actions: { createRequestType, renameRequestType, setRequestTypeActive } } = useRequests()
   const canManageTypes = role?.can_manage_roles === true
-  const dateTime = useDateTimeFields(formatUtcIsoForBrowserDateTimeInput(request.dueDate), changeDueDate)
-
-  function changeDueDate(value: string): void {
-    if (value) onFieldChange?.("dueDate", parseBrowserDateTimeInputToUtcIso(value))
-  }
+  const dateTime = useDateTimeFields(dueDate.value, undefined, dueDate.draftValue, dueDate.onDraftChange)
 
   function changeStatus(value: Status | null): void {
     if (value) onFieldChange?.("status", value)
@@ -70,7 +68,7 @@ export function useRequestMetaFields({ request, categories, editable = false, on
       categoryLabel: getCategoryLabel(request.category, request.categoryName),
       date: dateTime.state.date,
       time: dateTime.state.time,
-      isEditable: editable && Boolean(onFieldChange),
+      isEditable: editable && role?.can_update === true && Boolean(onFieldChange),
       dueDateLabel: formatUtcIsoInBrowserTimeZone(request.dueDate, { dateStyle: "medium" }),
       dueTimeLabel: formatUtcIsoInBrowserTimeZone(request.dueDate, { timeStyle: "short" }),
       createdAtLabel: formatUtcIsoInBrowserTimeZone(request.createdAt),

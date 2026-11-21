@@ -1,10 +1,11 @@
 import { createAuthSessionResolver } from "./auth-proxy.js"
-import { headerValue } from "./http.js"
+import { headerValue, type ApiResponse } from "./http.js"
 
 export type AuthenticatedUser = {
   userId: string
   email: string | null
 }
+export type AuthenticatedSession = AuthenticatedUser & { sessionId: string }
 
 type AuthSession = {
   session?: { id?: unknown } | null
@@ -28,7 +29,7 @@ function sessionResolverFromEnvironment(): SessionResolver {
   const secret = process.env.MOC_AUTH_SERVICE_SECRET
   const trustedOrigins = (process.env.MOC_AUTH_TRUSTED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean)
   const canonicalOrigin = process.env.MOC_CONSOLE_ORIGIN
-  if (!functionUrl || !secret || trustedOrigins.length === 0) throw new AuthError("Authentication service is not configured")
+  if (!functionUrl || !secret || trustedOrigins.length === 0) throw new Error("Authentication service is not configured")
   return createSessionResolver({ functionUrl, secret, trustedOrigins, canonicalOrigin })
 }
 
@@ -36,7 +37,7 @@ function cookieValue(headers: Record<string, string | string[] | undefined>): st
   return headerValue(headers, "cookie") ?? ""
 }
 
-export async function requireAuthenticatedUser(headers: Record<string, string | string[] | undefined> | undefined, resolveSession?: SessionResolver): Promise<AuthenticatedUser> {
+export async function requireAuthenticatedSession(headers: Record<string, string | string[] | undefined> | undefined, resolveSession?: SessionResolver): Promise<AuthenticatedSession> {
   const normalizedHeaders = headers ?? {}
   const cookie = cookieValue(normalizedHeaders)
   if (!cookie) throw new AuthError("Missing session cookie")
@@ -45,8 +46,9 @@ export async function requireAuthenticatedUser(headers: Record<string, string | 
   try {
     const resolver = resolveSession ?? sessionResolverFromEnvironment()
     result = await resolver(cookie, headerValue(normalizedHeaders, "origin") ?? undefined)
-  } catch {
-    throw new AuthError("Invalid session")
+  } catch (error) {
+    if (error instanceof AuthError) throw error
+    throw new AuthServiceUnavailableError()
   }
 
   if (!result || typeof result !== "object") throw new AuthError("Invalid session")
@@ -54,7 +56,12 @@ export async function requireAuthenticatedUser(headers: Record<string, string | 
   const user = session.user
   if (!session.session || typeof session.session.id !== "string" || !user
     || typeof user.id !== "string" || !UUID_PATTERN.test(user.id) || typeof user.email !== "string") throw new AuthError("Invalid session")
-  return { userId: user.id, email: user.email }
+  return { userId: user.id, email: user.email, sessionId: session.session.id }
+}
+
+export async function requireAuthenticatedUser(headers: Record<string, string | string[] | undefined> | undefined, resolveSession?: SessionResolver): Promise<AuthenticatedUser> {
+  const { userId, email } = await requireAuthenticatedSession(headers, resolveSession)
+  return { userId, email }
 }
 
 export class AuthError extends Error {
@@ -62,4 +69,20 @@ export class AuthError extends Error {
     super(message)
     this.name = "AuthError"
   }
+}
+
+export class AuthServiceUnavailableError extends Error {
+  readonly status = 503
+  readonly code = "auth_unavailable"
+
+  constructor() {
+    super("Authentication service is temporarily unavailable. Please try again.")
+    this.name = "AuthServiceUnavailableError"
+  }
+}
+
+export function writeAuthServiceUnavailable(response: ApiResponse, error: unknown): boolean {
+  if (!(error instanceof AuthServiceUnavailableError)) return false
+  response.status(error.status).json({ error: error.message })
+  return true
 }

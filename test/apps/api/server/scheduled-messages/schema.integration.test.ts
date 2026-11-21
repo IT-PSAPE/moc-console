@@ -83,9 +83,7 @@ suite('scheduled-message API snapshot against the migrated PostgreSQL schema',()
   afterAll(async()=>{
     if(!pool) return
     try {
-      await pool.query('ALTER TABLE public.workspace_users DISABLE TRIGGER workspace_users_protect_last_manager')
-      try { await pool.query('DELETE FROM public.workspaces WHERE id=$1',[workspaceId]) }
-      finally { await pool.query('ALTER TABLE public.workspace_users ENABLE TRIGGER workspace_users_protect_last_manager') }
+      await pool.query('DELETE FROM public.workspaces WHERE id=$1',[workspaceId])
       await pool.query('DELETE FROM public.users WHERE id=ANY($1::uuid[])',[[actorId,attendeeId]])
       await pool.query('DELETE FROM moc_auth."user" WHERE id=ANY($1::uuid[])',[[actorId,attendeeId]])
     } finally { await pool.end() }

@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { renderQueryHook } from '../../../../helpers/query-hook'
 import { queryClient } from '../../../../../apps/console/src/lib/query-client'
 import { useWorkspaceDetail } from '../../../../../apps/console/src/hooks/use-workspace-detail'
-import { clearWorkspaceResources, workspaceResourceKey } from '../../../../../apps/console/src/data/workspace-resource-cache'
+import { clearWorkspaceResources, setWorkspaceDetailData, updateWorkspaceResourceData, workspaceResourceKey } from '../../../../../apps/console/src/data/workspace-resource-cache'
 import { consoleQueryPolicy } from '../../../../../apps/console/src/lib/console-query-policy'
 import { deferred, settle } from '../../../../helpers/async'
 
@@ -36,15 +36,35 @@ test('an entity with the same ID in a different workspace cannot receive seeded 
   expect(second.isLoading).toBe(true)
 })
 
-test('a newer collection response takes precedence over an older fresh detail entry', () => {
+test('a newer entity version in a collection takes precedence over an older fresh detail entry', () => {
   const key = ['workspace', 'workspace-a', 'requests', 'detail', 'request-a']
-  queryClient.setQueryData(key, { id: 'request-a', title: 'Old title' }, { updatedAt: Date.now() - 1_000 })
-  const request = { id: 'request-a', title: 'New title' }
+  queryClient.setQueryData(key, { id: 'request-a', title: 'Old title', updatedAt: '2026-11-18T10:00:00.123456Z' })
+  const request = { id: 'request-a', title: 'New title', updatedAt: '2026-11-18T10:00:00.123457Z' }
   queryClient.setQueryData(workspaceResourceKey('workspace-a', 'requests'), [request])
   const detail = renderQueryHook(() => useWorkspaceDetail({
     id: request.id, workspaceId: 'workspace-a', resource: 'requests', fetcher: async () => request,
   }), queryClient)
   expect(detail.data).toEqual(request)
+})
+
+test.each([null, { id: 'request-a', title: 'Authoritative detail', updatedAt: '2026-11-18T12:00:00Z' }])('an unrelated collection mutation cannot supersede entity detail %j', (authoritative) => {
+  const stale = { id: 'request-a', title: 'Old title', updatedAt: '2026-11-18T10:00:00Z' }
+  const other = { id: 'request-b', title: 'Other request', updatedAt: '2026-11-18T10:00:00Z' }
+  const collectionKey = workspaceResourceKey('workspace', 'requests:active')
+  queryClient.setQueryData(collectionKey, [stale, other], { updatedAt: Date.now() - 10_000 })
+  setWorkspaceDetailData('workspace', 'requests', stale.id, authoritative)
+  updateWorkspaceResourceData<typeof stale[]>('workspace', 'requests:active', (items) => items?.map((item) => item.id === other.id ? { ...item, title: 'Changed B' } : item))
+  const detail = renderQueryHook(() => useWorkspaceDetail({ id: stale.id, workspaceId: 'workspace', resource: 'requests', collectionResource: 'requests:active', fetcher: async () => stale }), queryClient)
+  expect(detail.data).toEqual(authoritative)
+  expect(detail.isLoading).toBe(false)
+})
+
+test('a confirmed deletion rejects a late mutation response as well as stale list seeding', () => {
+  const stale = { id: 'deleted', updatedAt: '2026-11-18T10:00:00Z' }
+  const key = [...workspaceResourceKey('workspace', 'requests'), 'detail', stale.id]
+  setWorkspaceDetailData('workspace', 'requests', stale.id, null)
+  setWorkspaceDetailData('workspace', 'requests', stale.id, stale)
+  expect(queryClient.getQueryData(key)).toBeNull()
 })
 
 test.each(['bookings', 'venue-bookings', 'streams', 'zoom-meetings'])('opening fresh %s details reuses the collection without another network read', (resource) => {

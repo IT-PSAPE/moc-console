@@ -1,14 +1,14 @@
+import type { BroadcastKind } from "@moc/types/broadcast/broadcast"
 import { Button } from "@moc/ui/components/controls/button"
+import { Alert } from "@moc/ui/components/feedback/alert"
 import { Modal } from "@moc/ui/components/overlays/modal"
-import type { BroadcastUploadSubmit } from "./broadcast-editor-types"
+import { UnsavedChangesDialog } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import { BroadcastPlaylistField } from "./broadcast-playlist-field"
-import { useBroadcastUpload } from "./use-broadcast-upload"
-import type { Broadcast } from "@moc/types/broadcast/broadcast"
+import type { useBroadcastUpload } from "./use-broadcast-upload"
 
-type BroadcastUploadFormProps = { broadcast: Broadcast; disabled?: boolean; onOpenChange: (open: boolean) => void; onSubmit: (params: BroadcastUploadSubmit) => Promise<void>; open: boolean }
+type BroadcastUploadFormProps = { editor: ReturnType<typeof useBroadcastUpload>; kind: BroadcastKind }
 
-export function BroadcastUploadForm({ broadcast, disabled, onOpenChange, onSubmit, open }: BroadcastUploadFormProps) {
-  const { state, actions } = useBroadcastUpload({ broadcast, disabled, onOpenChange, onSubmit, open })
+export function BroadcastUploadForm({ editor: { state, actions, meta }, kind }: BroadcastUploadFormProps) {
 
   function handleFilesAdd(batch: Parameters<typeof actions.addFiles>[0]) { void actions.addFiles(batch) }
   function handleSubmit() { void actions.submit() }
@@ -20,8 +20,10 @@ export function BroadcastUploadForm({ broadcast, disabled, onOpenChange, onSubmi
           error={state.error}
           isChecking={state.isChecking}
           isLocked={state.isLocked}
+          isSaving={state.isSubmitting}
           items={state.items}
-          kind={broadcast.kind}
+          kind={kind}
+          onCaptionsChange={actions.changeCaptions}
           onFilesAdd={handleFilesAdd}
           onItemReorder={actions.reorderItems}
           onItemRemove={actions.removeItem}
@@ -30,10 +32,15 @@ export function BroadcastUploadForm({ broadcast, disabled, onOpenChange, onSubmi
           uploadProgress={state.uploadProgress}
         />
       </Modal.Content>
-      <Modal.Footer>
-        <Button variant="secondary" disabled={state.isLocked} onClick={actions.cancel}>Cancel</Button>
-        <Button disabled={state.isLocked || state.isChecking} onClick={handleSubmit}>{state.isSubmitting ? "Uploading…" : "Save"}</Button>
+      <Modal.Footer feedback={state.saveError ? <Alert title={state.saveError.title} description={state.saveError.description} variant="error" /> : undefined}>
+        {state.isReviewing ? <Button onClick={actions.discardChanges}>Review playlist</Button> : (
+          <>
+            <Button variant="secondary" disabled={state.isSubmitting} onClick={actions.cancel}>Cancel</Button>
+            <Button disabled={!meta.canSubmit} focusableWhenDisabled={state.isSubmitting} aria-busy={state.isSubmitting || undefined} onClick={handleSubmit}>{meta.submitLabel}</Button>
+          </>
+        )}
       </Modal.Footer>
+      <UnsavedChangesDialog open={state.discardChangesOpen} onDiscard={actions.discardChanges} onCancel={actions.cancelDiscardChanges} message="Closing leaves the upload unconfirmed. Files already added stay in the playlist." />
     </>
   )
 }

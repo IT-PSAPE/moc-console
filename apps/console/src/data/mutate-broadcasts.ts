@@ -1,124 +1,83 @@
 import { moc } from "@/lib/moc-client"
-import type { Broadcast, BroadcastItem, BroadcastKind } from "@moc/types/broadcast/broadcast"
-import { BROADCAST_MEDIA_BUCKET } from "@moc/types/broadcast/broadcast-constants"
-import { buildBroadcastMutationRows } from "./broadcast-mutation-rows"
-import { createBroadcastSlug } from "./broadcast-slug"
-import { removeBroadcastStoragePaths, storagePurpose, uploadBroadcastFiles, type BroadcastUploadFile, type BroadcastUploadStatusChange, type UploadedBroadcastItem } from "./broadcast-upload"
+import { MocApiError } from "@moc/sdk/error"
+import { EditableConflictError } from "@/utils/editable-conflict-error"
+import type { Broadcast } from "@moc/types/broadcast/broadcast"
+import { buildBroadcastUpdateRows } from "./broadcast-mutation-rows"
+import { broadcastAttempt } from "./broadcast-attempt"
+import { assertBroadcastWriteFits, broadcastMatchesInput, BroadcastPlaylistReviewError, BroadcastSaveUnconfirmedError, saveBroadcast } from "./broadcast-save"
+import { removeBroadcastStoragePaths, storagePurpose, uploadBroadcastCaptions, uploadBroadcastFiles } from "./broadcast-upload"
+import type { UpdateBroadcastParams, DeleteBroadcastParams, DeleteBroadcastResult, BroadcastPlaylistUpdateItem } from "./broadcast-mutation-types"
+export { createBroadcast } from "./create-broadcast"
+export { createBroadcastAttempt, discardBroadcastAttempt, type BroadcastMutationAttempt } from "./broadcast-attempt"
+export type { CreateBroadcastParams, UpdateBroadcastParams, DeleteBroadcastParams, DeleteBroadcastResult, BroadcastPlaylistUpdateItem } from "./broadcast-mutation-types"
 export type { BroadcastUploadStatus, BroadcastUploadFile, BroadcastUploadStatusChange } from "./broadcast-upload"
 
-export type BroadcastPlaylistUpdateItem =
-  | { id: string; source: "existing" }
-  | { clientId: string; file: File; source: "upload" }
-
-export type CreateBroadcastParams = {
-  workspaceId: string
-  title: string
-  description: string
-  kind: BroadcastKind
-  files: BroadcastUploadFile[]
-  onUploadStatusChange?: BroadcastUploadStatusChange
-  signal?: AbortSignal
+export async function updateBroadcast(params: UpdateBroadcastParams): Promise<Broadcast> {
+  return updateAttempt(params, true)
 }
 
-export type UpdateBroadcastParams = {
-  id: string
-  workspaceId: string
-  expectedUpdatedAt: string
-  title: string
-  description: string
-  kind: BroadcastKind
-  currentItems: BroadcastItem[]
-  items: BroadcastPlaylistUpdateItem[]
-  onUploadStatusChange?: BroadcastUploadStatusChange
-  signal?: AbortSignal
-}
-
-export type DeleteBroadcastParams = { id: string; workspaceId: string }
-export type DeleteBroadcastResult = { storageCleanupError: Error | null }
-
-function toMutationItem(item: UploadedBroadcastItem) {
-  return {
-    title: item.file.name,
-    storageBucket: item.storageBucket || BROADCAST_MEDIA_BUCKET,
-    storagePath: item.storagePath,
-    publicUrl: item.publicUrl,
-    mimeType: item.file.type || "application/octet-stream",
-    fileSizeBytes: item.file.size,
-    durationSeconds: item.durationSeconds,
-  }
-}
-
-export async function createBroadcast(params: CreateBroadcastParams): Promise<Broadcast> {
-  const broadcastId = crypto.randomUUID()
-  const slug = createBroadcastSlug(params.title)
-  let uploadedItems: UploadedBroadcastItem[] = []
-  try {
-    uploadedItems = await uploadBroadcastFiles({ files: params.files, kind: params.kind, onStatusChange: params.onUploadStatusChange, workspaceId: params.workspaceId, signal: params.signal })
+async function updateAttempt(params: UpdateBroadcastParams, canRefreshUploads: boolean): Promise<Broadcast> {
+  const attempt = broadcastAttempt(params)
+  const captionUploads = attempt.captionUploads ??= []
+  const wasSubmitted = Boolean(attempt.input)
+  if (!attempt.input || "slug" in attempt.input) {
+    const input = {
+      id: params.id, workspaceId: params.workspaceId, expectedUpdatedAt: params.expectedUpdatedAt,
+      title: params.title, description: params.description, kind: params.kind,
+    }
+    assertBroadcastWriteFits(input, params.items.map((item) => item.source === "existing" ? item.id : null),
+      params.items.map((item) => item.captionFile === null ? null : Boolean(item.captionFile)))
+    if (params.kind === "video") await uploadBroadcastCaptions(params.items, params.workspaceId, captionUploads, params.signal)
+    const uploads = params.items.filter((item): item is Extract<BroadcastPlaylistUpdateItem, { source: "upload" }> => item.source === "upload")
+    const uploaded = await uploadBroadcastFiles({ files: uploads, kind: params.kind, onStatusChange: params.onUploadStatusChange, workspaceId: params.workspaceId, signal: params.signal, cache: attempt.uploads })
     params.signal?.throwIfAborted()
-    return await moc.broadcasts.create({
-      id: broadcastId,
-      workspaceId: params.workspaceId,
-      title: params.title,
-      description: params.description,
-      kind: params.kind,
-      slug,
-      items: buildBroadcastMutationRows(uploadedItems.map(toMutationItem)),
-    })
-  } catch (error) {
-    if (!params.signal?.aborted) await removeBroadcastStoragePaths(uploadedItems.map((item) => item.storagePath), params.kind, params.workspaceId).catch(() => undefined)
+    attempt.input = { ...input, items: buildBroadcastUpdateRows(params, uploaded, captionUploads) }
+  }
+  const input = attempt.input
+  let saved: Broadcast
+  try { saved = await saveBroadcast(input, params.signal) }
+  catch (error) {
+    params.signal?.throwIfAborted()
+    if (error instanceof MocApiError && error.code === "upload_unavailable") {
+      attempt.input = undefined
+      if (!canRefreshUploads) throw error
+      attempt.uploads.length = 0
+      captionUploads.length = 0
+      return updateAttempt(params, false)
+    }
+    if (error instanceof EditableConflictError) {
+      const latest = error.latest as Broadcast
+      attempt.input = undefined
+      attempt.saved = latest
+      const paths = new Set(input.items.filter((item) => item.id === null).map((item) => item.storagePath))
+      if (wasSubmitted && latest.items.some((item) => paths.has(item.storagePath))) throw new BroadcastPlaylistReviewError(latest)
+      throw error
+    }
+    // A failed retry without a readable record cannot resolve the original write.
+    if (wasSubmitted && !(error instanceof BroadcastSaveUnconfirmedError)) throw new BroadcastSaveUnconfirmedError(error)
+    if (error instanceof MocApiError && error.status < 500 && error.status !== 408) attempt.input = undefined
     throw error
   }
-}
-
-export async function updateBroadcast(params: UpdateBroadcastParams): Promise<Broadcast> {
+  attempt.saved = saved
+  if (wasSubmitted) {
+    const pendingCaption = params.items.some((item) => item.captionFile && !captionUploads.some(({ file }) => file === item.captionFile))
+    const intended = { ...input, title: params.title, description: params.description, items: buildBroadcastUpdateRows(params, attempt.uploads, captionUploads) }
+    if (pendingCaption || !broadcastMatchesInput(saved, intended)) {
+      attempt.input = undefined
+      if (input.items.some((item) => item.id === null)) throw new BroadcastPlaylistReviewError(saved)
+      throw new EditableConflictError("The previous save completed. Your newer changes are kept. Review the latest playlist and save again.", saved)
+    }
+  }
+  params.signal?.throwIfAborted()
   const retainedIds = new Set(params.items.filter((item) => item.source === "existing").map((item) => item.id))
   const removedItems = params.currentItems.filter((item) => !retainedIds.has(item.id))
-  const uploads = params.items.filter((item): item is Extract<BroadcastPlaylistUpdateItem, { source: "upload" }> => item.source === "upload")
-  const uploadedItems = await uploadBroadcastFiles({ files: uploads, kind: params.kind, onStatusChange: params.onUploadStatusChange, workspaceId: params.workspaceId, signal: params.signal })
-  params.signal?.throwIfAborted()
-  const uploadedByClientId = new Map(uploadedItems.map((item) => [item.clientId, item]))
-  const currentById = new Map(params.currentItems.map((item) => [item.id, item]))
-  const mutationItems = params.items.flatMap((item) => {
-    if (item.source === "upload") {
-      const uploaded = uploadedByClientId.get(item.clientId)
-      return uploaded ? [toMutationItem(uploaded)] : []
-    }
-    const existing = currentById.get(item.id)
-    return existing ? [{
-      createdAt: existing.createdAt,
-      durationSeconds: existing.durationSeconds,
-      fileSizeBytes: existing.fileSizeBytes,
-      id: existing.id,
-      mimeType: existing.mimeType,
-      publicUrl: existing.publicUrl,
-      storageBucket: existing.storageBucket,
-      storagePath: existing.storagePath,
-      title: existing.title,
-    }] : []
-  })
-
-  let saved: Broadcast
-  try {
-    saved = await moc.broadcasts.update({
-      id: params.id,
-      workspaceId: params.workspaceId,
-      expectedUpdatedAt: params.expectedUpdatedAt,
-      title: params.title,
-      description: params.description,
-      kind: params.kind,
-      items: buildBroadcastMutationRows(mutationItems),
-    })
-  } catch (error) {
-    if (!params.signal?.aborted) await removeBroadcastStoragePaths(uploadedItems.map((item) => item.storagePath), params.kind, params.workspaceId).catch(() => undefined)
-    throw error
-  }
-  params.signal?.throwIfAborted()
   await removeBroadcastStoragePaths(removedItems.map((item) => item.storagePath), params.kind, params.workspaceId).catch(() => undefined)
   return saved
 }
 
 export async function deleteBroadcast(params: DeleteBroadcastParams): Promise<DeleteBroadcastResult> {
   const deleted = await moc.broadcasts.delete(params)
+  if (deleted.cleanupQueued) return { storageCleanupError: null }
   try {
     await moc.storage.remove({ purpose: storagePurpose(deleted.kind), workspaceId: params.workspaceId, paths: deleted.storagePaths })
     return { storageCleanupError: null }

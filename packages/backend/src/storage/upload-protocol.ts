@@ -1,4 +1,5 @@
 import { DAILY_QUOTE_IMAGE_MAX_SIZE_BYTES, DAILY_QUOTE_IMAGE_TYPES } from "@moc/types/daily-quotes"
+import { BROADCAST_CAPTIONS_MAX_BYTES, BROADCAST_CAPTIONS_MIME_TYPE, BROADCAST_FLAC_MIME_ALIAS, BROADCAST_FLAC_MIME_TYPE } from "@moc/types/broadcast/broadcast-constants"
 
 export const MAX_CHUNK_SIZE = 4 * 1024 * 1024
 export const ASSEMBLY_PART_SIZE = 8 * 1024 * 1024
@@ -6,7 +7,7 @@ export const MAX_VIDEO_SIZE = 500 * 1024 * 1024
 export const MAX_AUDIO_SIZE = 50 * 1024 * 1024
 
 export type StorageBucket = "avatars" | "media" | "broadcast-media"
-export type UploadPurpose = "avatar" | "stream-thumbnail" | "quote-image" | "broadcast-audio" | "broadcast-video"
+export type UploadPurpose = "avatar" | "stream-thumbnail" | "quote-image" | "broadcast-audio" | "broadcast-video" | "broadcast-captions"
 
 export type UploadChunk = { index: number; start: number; endExclusive: number }
 
@@ -18,8 +19,9 @@ const POLICIES: Record<UploadPurpose, Omit<Extract<UploadPolicy, { ok: true }>, 
   avatar: { bucket: "avatars", maxSize: 50 * 1024 * 1024, allowedTypes: ["image/jpeg", "image/png", "image/webp"] },
   "stream-thumbnail": { bucket: "media", maxSize: 10 * 1024 * 1024, allowedTypes: ["image/jpeg", "image/png"] },
   "quote-image": { bucket: "media", maxSize: DAILY_QUOTE_IMAGE_MAX_SIZE_BYTES, allowedTypes: DAILY_QUOTE_IMAGE_TYPES },
-  "broadcast-audio": { bucket: "broadcast-media", maxSize: MAX_AUDIO_SIZE, allowedTypes: ["audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav", "audio/webm"] },
+  "broadcast-audio": { bucket: "broadcast-media", maxSize: MAX_AUDIO_SIZE, allowedTypes: ["audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav", "audio/webm", BROADCAST_FLAC_MIME_TYPE, BROADCAST_FLAC_MIME_ALIAS] },
   "broadcast-video": { bucket: "broadcast-media", maxSize: MAX_VIDEO_SIZE, allowedTypes: ["video/mp4", "video/webm", "video/quicktime"] },
+  "broadcast-captions": { bucket: "broadcast-media", maxSize: BROADCAST_CAPTIONS_MAX_BYTES, allowedTypes: [BROADCAST_CAPTIONS_MIME_TYPE] },
 }
 
 const BUCKETS = new Set<StorageBucket>(["avatars", "media", "broadcast-media"])

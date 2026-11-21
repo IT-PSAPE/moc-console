@@ -22,7 +22,7 @@ describe('Neon infrastructure policy', () => {
     expect(config.triggers['moc-notification-deliveries-daily'].cron).toBe('0 1 * * *')
     expect(config.triggers['moc-console-push-minutely'].cron).toBe('* * * * *')
     expect(config.triggers['moc-provider-stream-sync-daily'].cron).toBe('0 9 * * *')
-    expect(config.triggers['moc-scheduled-messages-hourly'].cron).toBe('0 * * * *')
+    expect(config.triggers['moc-scheduled-messages-minutely'].cron).toBe('* * * * *')
     expect(Object.values(config.triggers).every((trigger)=>trigger.enabled)).toBe(true)
   })
   test('passes push keys only to the Console push worker', () => {

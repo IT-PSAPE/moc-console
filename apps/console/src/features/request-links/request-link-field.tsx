@@ -6,11 +6,11 @@ import { File as Page } from '@phosphor-icons/react'
 import { LinkedRecordRow } from "@moc/ui/components/display/linked-record-row"
 import { MetaRow } from "@moc/ui/components/display/meta-row"
 import { Paragraph } from "@moc/ui/components/display/text"
-import { RetryNotification } from "@moc/ui/components/feedback/retry-notification"
 import { LoadingSpinner } from "@moc/ui/components/feedback/spinner"
 import { RecordPicker } from "@moc/ui/components/form/record-picker"
 import { Link } from "react-router-dom"
 import { useRequestLink } from "./use-request-link"
+import { RequestLinkFeedback } from "./request-link-feedback"
 
 type RequestLinkFieldProps = { kind: RequestLinkedKind; id: string; className?: string }
 
@@ -20,15 +20,16 @@ export function RequestLinkField({ kind, id, className }: RequestLinkFieldProps)
 
   function renderValue() {
     if (state.isLoading) return <LoadingSpinner size="sm" className="h-control-sm max-h-control-sm justify-start px-2.5 landscape:h-control-lg landscape:max-h-control-lg" />
-    if (state.requestId) return <LinkedRecordRow label={state.label} render={<Link state={linkState} to={`/${routes.requests}/${state.requestId}`} />} onRemove={meta.canUpdate ? actions.unlink : undefined} disabled={state.isSaving} />
-    if (meta.canUpdate) return <RecordPicker label="Origin request" placeholder="Link a request…" options={state.options} value={state.requestId} onSelect={actions.select} disabled={state.isSaving || !state.options.length} style="ghost" size="sm" />
+    if (!state.hasData) return null
+    if (state.requestId) return <LinkedRecordRow label={state.label} render={<Link state={linkState} to={`/${routes.requests}/${state.requestId}`} />} onRemove={meta.canUpdate ? actions.unlink : undefined} disabled={state.isDisabled} />
+    if (meta.canUpdate) return <RecordPicker label="Origin request" placeholder="Link a request…" options={state.options} value={state.requestId} onSelect={actions.select} disabled={state.isDisabled || !state.options.length} style="ghost" size="sm" />
     return <Paragraph.sm className="text-tertiary">Not linked</Paragraph.sm>
   }
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <MetaRow icon={<Page />} label="Request">{renderValue()}</MetaRow>
-      {state.error && <RetryNotification title="Could not load request link" description={state.error.message} onRetry={actions.retry} />}
+      <RequestLinkFeedback loadError={state.loadError} notice={state.notice} isFetching={state.isFetching} onRetry={actions.retry} />
     </div>
   )
 }

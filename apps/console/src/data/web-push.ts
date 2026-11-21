@@ -104,10 +104,9 @@ export async function getLocalWebPushSubscription(): Promise<PushSubscription | 
   return registration?.pushManager.getSubscription() ?? null
 }
 
-async function closeWebPushNotifications(registration: ServiceWorkerRegistration | null): Promise<void> {
-  if (!registration) return
+async function closeWebPushNotifications(registration: ServiceWorkerRegistration, isCurrent: () => boolean): Promise<void> {
   const notifications = await registration.getNotifications()
-  notifications.forEach((notification) => notification.close())
+  if (isCurrent()) notifications.forEach((notification) => notification.close())
 }
 
 async function unsubscribeLocally(registration: ServiceWorkerRegistration, subscription: PushSubscription): Promise<void> {
@@ -125,21 +124,25 @@ function usesApplicationServerKey(subscription: PushSubscription, publicKey: str
     && existingBytes.every((byte, index) => byte === expectedKey[index])
 }
 
-export async function removeLocalWebPushSubscription(): Promise<void> {
-  const registration = await getRootServiceWorker()
-  const subscription = await registration?.pushManager.getSubscription()
+async function removeLocalWebPushData(
+  registration: ServiceWorkerRegistration | null,
+  subscription: PushSubscription | null,
+  isCurrent: () => boolean,
+): Promise<void> {
+  if (!isCurrent()) return
   let localError: unknown = null
   try {
     if (registration && subscription) await unsubscribeLocally(registration, subscription)
   } catch (cause) {
     localError = cause
   }
-  setWebPushOwnerId(null)
   let notificationError: unknown = null
   try {
-    await closeWebPushNotifications(registration)
+    if (registration && isCurrent()) await closeWebPushNotifications(registration, isCurrent)
   } catch (cause) {
     notificationError = cause
+  } finally {
+    if (isCurrent()) setWebPushOwnerId(null)
   }
   if (localError) throw localError
   if (notificationError) throw notificationError
@@ -147,14 +150,18 @@ export async function removeLocalWebPushSubscription(): Promise<void> {
 
 export async function reconcileWebPushOwner(userId: string | null): Promise<void> {
   setActiveWebPushUserId(userId)
-  const subscription = await getLocalWebPushSubscription()
+  const epoch = webPushEnableEpoch
   const ownerId = getWebPushOwnerId()
+  const isCurrent = () => epoch === webPushEnableEpoch && ownerId === getWebPushOwnerId()
+  const registration = await getRootServiceWorker()
+  const subscription = await registration?.pushManager.getSubscription() ?? null
+  if (!isCurrent()) return
   if (!subscription) {
     if (ownerId) setWebPushOwnerId(null)
     return
   }
   if (userId && ownerId === userId) return
-  await removeLocalWebPushSubscription()
+  await removeLocalWebPushData(registration, subscription, isCurrent)
 }
 
 async function enableWebPushForUserOperation(userId: string, publicKey: string): Promise<string> {
@@ -163,8 +170,9 @@ async function enableWebPushForUserOperation(userId: string, publicKey: string):
   if (activeWebPushUserId === undefined) setActiveWebPushUserId(userId)
   if (activeWebPushUserId !== userId) throw new Error("The signed-in account changed before notifications were enabled")
   const operationEpoch = webPushEnableEpoch
+  const isCurrent = () => activeWebPushUserId === userId && operationEpoch === webPushEnableEpoch
   function assertCurrentAccount(): void {
-    if (activeWebPushUserId !== userId || operationEpoch !== webPushEnableEpoch) {
+    if (!isCurrent()) {
       throw new Error("The signed-in account changed before notifications were enabled")
     }
   }
@@ -178,7 +186,7 @@ async function enableWebPushForUserOperation(userId: string, publicKey: string):
   assertCurrentAccount()
   const ownerId = getWebPushOwnerId()
   if (subscription && ownerId !== userId) {
-    await removeLocalWebPushSubscription()
+    await removeLocalWebPushData(registration, subscription, () => isCurrent() && ownerId === getWebPushOwnerId())
     assertCurrentAccount()
     subscription = null
   }
@@ -190,12 +198,14 @@ async function enableWebPushForUserOperation(userId: string, publicKey: string):
     } catch (cause) {
       serverError = cause
     }
+    assertCurrentAccount()
     let localError: unknown = null
     try {
       await unsubscribeLocally(registration, subscription)
     } catch (cause) {
       localError = cause
     }
+    assertCurrentAccount()
     setWebPushOwnerId(null)
     if (serverError) throw serverError
     if (localError) throw localError
@@ -209,25 +219,23 @@ async function enableWebPushForUserOperation(userId: string, publicKey: string):
       applicationServerKey: decodeWebPushPublicKey(publicKey),
     })
     createdSubscription = true
-    if (activeWebPushUserId !== userId || operationEpoch !== webPushEnableEpoch) {
+    // A browser subscribe already in progress can finish after sign-out.
+    if (!isCurrent() && activeWebPushUserId === null && !getWebPushOwnerId()) {
       await unsubscribeLocally(registration, subscription).catch(() => undefined)
-      throw new Error("The signed-in account changed before notifications were enabled")
     }
+    assertCurrentAccount()
   }
 
   try {
     await moc.push.subscribe(subscription.toJSON())
   } catch (error) {
-    if (createdSubscription) await unsubscribeLocally(registration, subscription).catch(() => undefined)
+    if (createdSubscription && isCurrent() && !getWebPushOwnerId()) {
+      await unsubscribeLocally(registration, subscription).catch(() => undefined)
+    }
     throw error
   }
 
-  if (activeWebPushUserId !== userId || operationEpoch !== webPushEnableEpoch) {
-    await unsubscribeLocally(registration, subscription).catch(() => undefined)
-    await moc.push.unsubscribe(subscription.endpoint).catch(() => undefined)
-    throw new Error("The signed-in account changed before notifications were enabled")
-  }
-
+  assertCurrentAccount()
   setWebPushOwnerId(userId)
   return subscription.endpoint
 }
@@ -242,43 +250,29 @@ export function enableWebPushForUser(userId: string, publicKey: string): Promise
   return operation
 }
 
-export async function disableWebPush(options: { signingOut?: boolean } = {}): Promise<void> {
-  webPushEnableEpoch += 1
+export async function disableWebPush(options: { signingOut?: boolean; signal?: AbortSignal } = {}): Promise<void> {
+  const epoch = ++webPushEnableEpoch
   if (options.signingOut) activeWebPushUserId = null
+  const ownerId = getWebPushOwnerId()
+  const pendingEnables = options.signingOut ? [...pendingWebPushEnables] : []
+  const isCurrent = () => epoch === webPushEnableEpoch && ownerId === getWebPushOwnerId()
   const registration = await getRootServiceWorker()
-  const subscription = await registration?.pushManager.getSubscription()
-  const endpoint = subscription?.endpoint ?? null
-  let localError: unknown = null
+  const subscription = await registration?.pushManager.getSubscription() ?? null
+  if (!isCurrent()) return
 
-  if (registration && subscription) {
-    try {
-      await unsubscribeLocally(registration, subscription)
-    } catch (cause) {
-      localError = cause
-    }
-  }
-  setWebPushOwnerId(null)
-  let notificationError: unknown = null
-  try {
-    await closeWebPushNotifications(registration)
-  } catch (cause) {
-    notificationError = cause
+  async function removeServerSubscription(endpoint: string): Promise<void> {
+    if (pendingEnables.length) await Promise.allSettled(pendingEnables)
+    // Once revocation settles, the browser can acquire another session cookie.
+    if (epoch !== webPushEnableEpoch || options.signal?.aborted) return
+    const currentOwner = getWebPushOwnerId()
+    if (currentOwner !== null && currentOwner !== ownerId) return
+    await moc.push.unsubscribe(endpoint)
   }
 
-  if (options.signingOut) {
-    await Promise.allSettled([...pendingWebPushEnables])
-  }
-
-  let serverError: unknown = null
-  if (endpoint) {
-    try {
-      await moc.push.unsubscribe(endpoint)
-    } catch (cause) {
-      serverError = cause
-    }
-  }
-
-  if (serverError) throw serverError
-  if (localError) throw localError
-  if (notificationError) throw notificationError
+  const [server, local] = await Promise.allSettled([
+    subscription && removeServerSubscription(subscription.endpoint),
+    removeLocalWebPushData(registration, subscription, isCurrent),
+  ])
+  if (server.status === "rejected") throw server.reason
+  if (local.status === "rejected") throw local.reason
 }

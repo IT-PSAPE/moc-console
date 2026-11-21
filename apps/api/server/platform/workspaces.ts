@@ -1,6 +1,6 @@
 import type { Workspace, WorkspaceMembership } from "@moc/types/workspace"
 import type { PlatformContext, PlatformOperation } from "./context.js"
-import { objectInput, optionalStringField } from "./input.js"
+import { objectInput, optionalStringField, PlatformInputError, stringField, uuidField } from "./input.js"
 
 type WorkspaceRow = { id: string; name: string; slug: string; description: string | null }
 type RoleRow = { id: string; name: string; can_create: boolean; can_read: boolean; can_update: boolean; can_delete: boolean; can_manage_roles: boolean }
@@ -44,6 +44,27 @@ export const operations: Record<string, PlatformOperation> = {
     async run(context, input) {
       emptyInput(input)
       return directory(context)
+    },
+  },
+  resolveRecordWorkspace: {
+    permission: "authenticated",
+    async run({ db }, input) {
+      const record = objectInput(input, ["kind", "id"])
+      const id = uuidField(record, "id")
+      const kind = stringField(record, "kind")
+      const relation = kind === "request" ? "public.requests"
+        : kind === "equipment" ? "public.equipment"
+        : kind === "booking" ? "public.bookings"
+        : kind === "checklist" ? "public.checklists"
+        : kind === "venue-booking" ? "public.venue_bookings"
+        : null
+      if (!relation) throw new PlatformInputError("Invalid record kind")
+      // The actor's membership and read permission are part of each table's SELECT policy.
+      const result = await db.query<{ workspace_id: string }>(
+        `SELECT workspace_id FROM ${relation} WHERE id = $1`,
+        [id],
+      )
+      return result.rows[0]?.workspace_id ?? null
     },
   },
   update: {

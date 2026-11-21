@@ -131,7 +131,7 @@ describe("Console Web Push lifecycle", () => {
     expect(browser.notificationClose).toHaveBeenCalledOnce()
   })
 
-  test("sign-out waits for an in-flight subscribe before deleting the endpoint and signing out", async () => {
+  test("optional sign-out cleanup deletes an endpoint only after a pending enable has settled", async () => {
     const events: string[] = []
     let currentSubscription: PushSubscription | null = null
     let resolveServerSubscribe: () => void = () => undefined
@@ -190,22 +190,39 @@ describe("Console Web Push lifecycle", () => {
 
     const enablePromise = enableWebPushForUser("user-race", "AQID")
     await subscribeStarted
-    const signOutPromise = (async () => {
-      await disableWebPush({ signingOut: true })
-      events.push("auth-sign-out")
-    })()
+    const cleanup = disableWebPush({ signingOut: true })
 
     await vi.waitFor(() => expect(subscription.unsubscribe).toHaveBeenCalledOnce())
     expect(events).not.toContain("server-unsubscribe")
-    expect(events).not.toContain("auth-sign-out")
 
     resolveServerSubscribe()
     await expect(enablePromise).rejects.toThrow("The signed-in account changed")
-    await signOutPromise
+    await cleanup
 
     expect(events.indexOf("server-subscribe-resolved")).toBeLessThan(events.indexOf("server-unsubscribe"))
-    expect(events.at(-1)).toBe("auth-sign-out")
-    expect(pushApi.unsubscribe).toHaveBeenCalledWith(subscription.endpoint)
+    expect(pushApi.unsubscribe).toHaveBeenCalledExactlyOnceWith(subscription.endpoint)
+  })
+
+  test("a delayed sign-out lookup cannot clear a newer owner's subscription or issue a late API operation", async () => {
+    const subscription = { endpoint: "https://push.example.test/subscription/new", unsubscribe: vi.fn(async () => true) }
+    const browser = installBrowser(subscription)
+    const controller = new AbortController()
+    let releaseLookup!: (value: typeof subscription) => void
+    const pending = new Promise<typeof subscription>((resolve) => { releaseLookup = resolve })
+    browser.registration.pushManager.getSubscription.mockReturnValueOnce(pending)
+    browser.storage.set("moc-console-push-owner", "old-owner")
+
+    const cleanup = disableWebPush({ signingOut: true, signal: controller.signal })
+    controller.abort()
+    browser.storage.set("moc-console-push-owner", "new-owner")
+    await reconcileWebPushOwner("new-owner")
+    releaseLookup(subscription)
+    await cleanup
+
+    expect(subscription.unsubscribe).not.toHaveBeenCalled()
+    expect(pushApi.unsubscribe).not.toHaveBeenCalled()
+    expect(browser.notificationClose).not.toHaveBeenCalled()
+    expect(browser.storage.get("moc-console-push-owner")).toBe("new-owner")
   })
 
   test("push worker routes notification clicks only to the Console origin and does not intercept fetches", async () => {

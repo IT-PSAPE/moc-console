@@ -3,7 +3,7 @@ import { processPendingDeliveries } from '../../apps/api/server/notifications/de
 import { processPendingOutbox } from '../../apps/api/server/notifications/outbox.js'
 import { jsonResponse, readScheduledTrigger } from './trigger-envelope.js'
 
-const TRIGGER_NAME = 'moc-scheduled-messages-hourly'
+const TRIGGER_NAME = 'moc-scheduled-messages-minutely'
 
 export default async function fetch(request: Request): Promise<Response> {
   const envelope = await readScheduledTrigger(request, TRIGGER_NAME)

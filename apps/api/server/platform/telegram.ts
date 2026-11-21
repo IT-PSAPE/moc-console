@@ -14,7 +14,9 @@ const scheduledSnapshotOperation: PlatformOperation = {
 const scheduledMutateOperation: PlatformOperation = {
   permission: 'can_update',
   async run(context, input) {
-    await mutateScheduledMessages(context.userId, context.workspaceId, inputRecord(input),context.db)
+    // Domain mutations commit before delivery reads their durable queue. The
+    // creation receipt makes a later snapshot/readback failure safe to retry.
+    await mutateScheduledMessages(context.userId, context.workspaceId, inputRecord(input))
     return scheduledSnapshot(context.workspaceId,context.db,false)
   },
 }

@@ -43,8 +43,8 @@ function toOccurrenceView(occurrence: ScheduledOccurrence, snapshot: ScheduledSn
     }
 }
 
-export function createScheduledMessageViewModel(snapshot: ScheduledSnapshot, draft: ScheduledMessageDraft, editing: ScheduledOccurrence | null, details: ScheduledOccurrence | null, edit: EditValue, deleting: ScheduledOccurrence | null, frequencyItems: { value: NewMessageDraft['frequency']; label: string }[], scopeItems: { value: ScheduledEditScope; label: string }[], typeItems: { value: string; label: string }[], offsetUnitItems: { value: string; label: string }[]) {
-    const destinationItems = snapshot.groups.flatMap(group => {
+export function createScheduledMessageViewModel(snapshot: ScheduledSnapshot, draft: ScheduledMessageDraft, editing: ScheduledOccurrence | null, details: ScheduledOccurrence | null, edit: EditValue, deleting: ScheduledOccurrence | null, frequencyItems: { value: NewMessageDraft['frequency']; label: string }[], scopeItems: { value: ScheduledEditScope; label: string }[], typeItems: { value: string; label: string }[], offsetUnitItems: { value: string; label: string }[], composerSnapshot: ScheduledSnapshot = snapshot) {
+    const destinationItems = composerSnapshot.groups.flatMap(group => {
         const main = { groupChatId: group.chat_id, threadId: null }
         return [
             { ...main, value: notifyDestinationKey(main), label: group.title },
@@ -56,9 +56,9 @@ export function createScheduledMessageViewModel(snapshot: ScheduledSnapshot, dra
     })
     const selectedDestination = destinationItems.find(item => item.groupChatId === draft.groupChatId && (item.threadId === null ? '' : String(item.threadId)) === draft.threadId)
     const isAttendance = draft.messageType === 'attendance'
-    const primaryPreview = scheduledMessagePreview({ id: 'message-preview', messageType: draft.messageType, body: draft.body, postRole: 'primary', attendanceGroups: draft.attendanceGroups, timezone: snapshot.workspaceTimezone }, snapshot.members, draft.attendeeIds)
+    const primaryPreview = scheduledMessagePreview({ id: 'message-preview', messageType: draft.messageType, body: draft.body, postRole: 'primary', attendanceGroups: draft.attendanceGroups, timezone: composerSnapshot.workspaceTimezone }, composerSnapshot.members, draft.attendeeIds)
     const followUpPreview = isAttendance
-        ? scheduledMessagePreview({ id: 'follow-up-preview', messageType: 'attendance', body: draft.body, postRole: 'follow_up', attendanceGroups: draft.attendanceGroups, timezone: snapshot.workspaceTimezone }, snapshot.members, draft.attendeeIds)
+        ? scheduledMessagePreview({ id: 'follow-up-preview', messageType: 'attendance', body: draft.body, postRole: 'follow_up', attendanceGroups: draft.attendanceGroups, timezone: composerSnapshot.workspaceTimezone }, composerSnapshot.members, draft.attendeeIds)
         : null
     const editFieldItems = editing
         ? [
@@ -73,7 +73,7 @@ export function createScheduledMessageViewModel(snapshot: ScheduledSnapshot, dra
     const editPreview = editing ? scheduledMessagePreview({ id: editing.id, messageType: editing.message_type, body: editedBody, postRole: editing.post_role, attendanceGroups: editedGroups, timezone: snapshot.workspaceTimezone }, snapshot.members, editing.attendee_ids) : null
     const activeSchedule = snapshot.schedules.find(item => item.id === editing?.schedule_id)
     const occurrences = snapshot.occurrences.map(occurrence => toOccurrenceView(occurrence, snapshot))
-    const members = snapshot.members.map(member => {
+    const members = composerSnapshot.members.map(member => {
         const index = draft.attendeeIds.indexOf(member.id)
         return { ...member, selected: index >= 0, position: index >= 0 ? index + 1 : null, matchesSearch: member.name.toLocaleLowerCase().includes(draft.memberSearch.toLocaleLowerCase()) }
     })
@@ -85,6 +85,7 @@ export function createScheduledMessageViewModel(snapshot: ScheduledSnapshot, dra
         selectedDestination,
         isAttendance,
         isRecurring: draft.frequency !== 'once',
+        creationPreviewError: primaryPreview.error || followUpPreview?.error || '',
         primaryPreview,
         followUpPreview,
         editFieldItems,
@@ -117,7 +118,9 @@ export function editValueForOccurrence(field: ScheduledMessageEditField, occurre
     }
     if (field === 'followUpMinutes') {
         const schedule = snapshot.schedules.find(item => item.id === occurrence.schedule_id)
-        return String(schedule?.follow_up_minutes ?? '')
+        const child = snapshot.occurrences.find(item => item.parent_occurrence_id === occurrence.id && item.post_role === 'follow_up')
+        const linkedMinutes = child ? Math.round((new Date(child.send_on).getTime() - new Date(occurrence.send_on).getTime()) / 60000) : null
+        return String(occurrence.follow_up_minutes ?? linkedMinutes ?? schedule?.follow_up_minutes ?? '')
     }
     return occurrence.body
 }

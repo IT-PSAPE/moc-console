@@ -12,12 +12,18 @@ export async function requireWorkspacePermission(userId: string, workspaceId: st
      FROM public.workspace_users m JOIN public.roles r ON r.id = m.role_id
      WHERE m.workspace_id = $1::uuid AND m.user_id = $2::uuid`, [workspaceId, userId],
   )
-  if (!role) throw new WorkspaceAccessError("Not a member of this workspace")
+  if (!role) throw new WorkspaceAccessError("Not a member of this workspace", "membership")
   // The operation transaction still applies distinct INSERT/UPDATE RLS policies.
   const allowed = permission === "can_write" ? role.can_create || role.can_update : role[permission]
-  if (!allowed) throw new WorkspaceAccessError("Insufficient workspace permission")
+  if (!allowed) throw new WorkspaceAccessError("Insufficient workspace permission", permission)
 }
 
 export class WorkspaceAccessError extends Error {
-  constructor(message: string) { super(message); this.name = "WorkspaceAccessError" }
+  readonly deniedPermission?: WorkspaceWritePermission | "membership"
+
+  constructor(message: string, deniedPermission?: WorkspaceWritePermission | "membership") {
+    super(message)
+    this.name = "WorkspaceAccessError"
+    this.deniedPermission = deniedPermission
+  }
 }

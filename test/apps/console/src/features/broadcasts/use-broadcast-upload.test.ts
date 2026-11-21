@@ -13,12 +13,19 @@ function deferred<T>(): Deferred<T> {
 }
 
 const toast = vi.fn()
+const discardAttempt = vi.fn(async () => undefined)
+let attemptId = 0
 let checkFiles: (files: File[], kind: "audio" | "video") => Promise<{ acceptedFiles: File[]; rejections: [] }>
 
 vi.doMock("react", () => ({ ...React, ...createMockReactModule() }))
 vi.doMock("@moc/ui/components/feedback/feedback-provider", () => ({ useFeedback: () => ({ toast }) }))
 vi.doMock("../../../../../../apps/console/src/features/broadcasts/broadcast-file-check", () => ({
   checkBroadcastFiles(files: File[], kind: "audio" | "video") { return checkFiles(files, kind) },
+}))
+
+vi.doMock("../../../../../../apps/console/src/data/mutate-broadcasts", () => ({
+  createBroadcastAttempt: () => ({ id: String(++attemptId), uploads: [] }),
+  discardBroadcastAttempt: (...args: unknown[]) => discardAttempt(...args),
 }))
 
 const { useBroadcastUpload } = await import("../../../../../../apps/console/src/features/broadcasts/use-broadcast-upload") as { useBroadcastUpload: UploadHook }
@@ -30,6 +37,8 @@ describe("useBroadcastUpload", () => {
   beforeEach(() => {
     checkFiles = async (files) => ({ acceptedFiles: files, rejections: [] })
     toast.mockReset()
+    discardAttempt.mockClear()
+    attemptId = 0
   })
 
   afterEach(() => vi.restoreAllMocks())
@@ -95,4 +104,41 @@ describe("useBroadcastUpload", () => {
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(toast).not.toHaveBeenCalled()
   })
+})
+
+
+test("failed uploads retain their files and attempt for a normal footer retry, with no error toast", async () => {
+  const onOpenChange = vi.fn()
+  const onSubmit = vi.fn().mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(undefined)
+  const runtime = new HookRuntime((props: { open: boolean }) => useBroadcastUpload({ broadcast, open: props.open, onOpenChange, onSubmit }))
+  runtime.render({ open: true })
+  const file = new File(['audio'], 'track.mp3', { type: 'audio/mpeg' })
+  await runtime.rerender().actions.addFiles(filePartition(file))
+  await runtime.rerender().actions.submit()
+  expect(runtime.rerender().state).toMatchObject({ isSubmitting: false, isLocked: false, saveError: { title: 'Files not uploaded', description: 'Offline' } })
+  expect(runtime.rerender().state.items[0].file).toBe(file)
+  expect(toast).not.toHaveBeenCalled()
+  const first = onSubmit.mock.calls[0][0] as BroadcastUploadSubmit
+  await runtime.rerender().actions.submit()
+  const second = onSubmit.mock.calls[1][0] as BroadcastUploadSubmit
+  expect(second.attempt).toBe(first.attempt)
+  expect(second.items[0].key).toBe(first.items[0].key)
+  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+  runtime.unmount()
+})
+
+test("late upload status cannot contaminate the next open form", async () => {
+  const onOpenChange = vi.fn()
+  const onSubmit = vi.fn().mockRejectedValueOnce(new Error('Offline'))
+  const runtime = new HookRuntime((props: { open: boolean }) => useBroadcastUpload({ broadcast, open: props.open, onOpenChange, onSubmit }))
+  runtime.render({ open: true })
+  await runtime.rerender().actions.addFiles(filePartition(new File(['audio'], 'first.mp3', { type: 'audio/mpeg' })))
+  await runtime.rerender().actions.submit()
+  const first = onSubmit.mock.calls[0][0] as BroadcastUploadSubmit
+  runtime.render({ open: false })
+  runtime.render({ open: true })
+  first.onUploadStatusChange(first.items[0].key, 'complete')
+  expect(runtime.rerender().state.items).toEqual([])
+  expect(runtime.rerender().state.saveError).toBeNull()
+  runtime.unmount()
 })

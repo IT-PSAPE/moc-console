@@ -1,4 +1,5 @@
 import type { DailyQuote, DailyQuoteDraft, DailyQuoteSelection } from '@moc/sdk/daily-quotes'
+import type { StorageUploadResult } from '@moc/sdk/storage'
 import { moc } from '@/lib/moc-client'
 
 export function fetchDailyQuotes(workspaceId: string): Promise<DailyQuote[]> {
@@ -13,9 +14,8 @@ export function saveDailyQuote(draft: DailyQuoteDraft, workspaceId: string): Pro
   return moc.dailyQuotes.save(draft, workspaceId)
 }
 
-export async function uploadDailyQuoteImage(file: File, workspaceId: string, signal: AbortSignal): Promise<string> {
-  const image = await moc.storage.upload({ purpose: 'quote-image', workspaceId, file, signal })
-  return image.path
+export function uploadDailyQuoteImage(file: File, workspaceId: string, signal: AbortSignal): Promise<StorageUploadResult> {
+  return moc.storage.upload({ purpose: 'quote-image', workspaceId, file, signal })
 }
 
 export function changeDailyQuoteActive(id: string, active: boolean, workspaceId: string): Promise<DailyQuote> {

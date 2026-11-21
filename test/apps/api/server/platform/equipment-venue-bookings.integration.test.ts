@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { withActor } from "@moc/backend/database"
+import type { Request } from "@moc/types/requests"
 import type { PlatformOperation } from "../../../../../apps/api/server/platform/context"
+import { platformFailure } from "../../../../../apps/api/server/platform/errors"
 import { operations as equipmentOperations } from "../../../../../apps/api/server/platform/equipment"
 import { operations as bookingOperations } from "../../../../../apps/api/server/platform/bookings"
 import { operations as venueOperations } from "../../../../../apps/api/server/platform/venues"
@@ -16,6 +18,9 @@ const suite = databaseUrl ? describe : describe.skip
 const pool = databaseUrl ? new Pool({ connectionString: databaseUrl }) : null
 const userId = randomUUID()
 const workspaceId = randomUUID()
+const foreignRequestWorkspaceId = randomUUID()
+const requestEditorId = randomUUID()
+const requestEditorRoleId = randomUUID()
 const venueId = randomUUID()
 const eventId = randomUUID()
 const equipmentId = randomUUID()
@@ -23,9 +28,9 @@ const bookingId = randomUUID()
 const recurringBookingId = randomUUID()
 const competingVenueBookingId = randomUUID()
 
-async function runOperation<T>(operation: PlatformOperation, input: unknown): Promise<T> {
+async function runOperation<T>(operation: PlatformOperation, input: unknown, actorId = userId): Promise<T> {
   if (!pool) throw new Error("MOC_TEST_DATABASE_URL is required")
-  return withActor({ userId, workspaceId, role: "moc_app" }, async (db) => operation.run({ db, userId, workspaceId }, input) as Promise<T>)
+  return withActor({ userId: actorId, workspaceId, role: "moc_app" }, async (db) => operation.run({ db, userId: actorId, workspaceId }, input) as Promise<T>)
 }
 
 async function runPublicOperation<T>(operation: PlatformOperation, input: unknown): Promise<T> {
@@ -67,13 +72,9 @@ suite("Task 6 operations against the local Neon PostgreSQL schema", () => {
 
   afterAll(async () => {
     if (!pool) return
-    await pool.query("ALTER TABLE public.workspace_users DISABLE TRIGGER workspace_users_protect_last_manager")
-    try {
-      await pool.query("DELETE FROM public.workspaces WHERE id=$1", [workspaceId])
-    } finally {
-      await pool.query("ALTER TABLE public.workspace_users ENABLE TRIGGER workspace_users_protect_last_manager")
-    }
-    await pool.query("DELETE FROM moc_auth.\"user\" WHERE id=$1", [userId])
+    await pool.query("DELETE FROM public.workspaces WHERE id=ANY($1::uuid[])", [[workspaceId, foreignRequestWorkspaceId]])
+    await pool.query("DELETE FROM moc_auth.\"user\" WHERE id=ANY($1::uuid[])", [[userId, requestEditorId]])
+    await pool.query("DELETE FROM public.roles WHERE id=$1", [requestEditorRoleId])
     await pool.end()
   })
 
@@ -81,11 +82,12 @@ suite("Task 6 operations against the local Neon PostgreSQL schema", () => {
     const equipment = await runOperation<Array<{ id: string; status: string; bookedBy: string | null }>>(equipmentOperations.list, null)
     expect(equipment.find((item) => item.id === equipmentId)).toMatchObject({ status: "booked", bookedBy: "Requester" })
 
-    await runOperation(bookingOperations.updateStatus, { id: bookingId, status: "checked_out" })
+    const booking = await runOperation<{ updatedAt: string }>(bookingOperations.getById, { id: bookingId })
+    const checkout = await runOperation<{ updatedAt: string }>(bookingOperations.updateStatus, { id: bookingId, status: "checked_out", expectedUpdatedAt: booking.updatedAt })
     const checkedOut = await pool!.query("SELECT status FROM public.equipment WHERE id=$1", [equipmentId])
     expect(checkedOut.rows[0].status).toBe("booked_out")
 
-    await runOperation(bookingOperations.updateStatus, { id: bookingId, status: "archived" })
+    await runOperation(bookingOperations.updateStatus, { id: bookingId, status: "archived", expectedUpdatedAt: checkout.updatedAt })
     const archived = await pool!.query("SELECT status FROM public.equipment WHERE id=$1", [equipmentId])
     expect(archived.rows[0].status).toBe("available")
   })
@@ -98,7 +100,8 @@ suite("Task 6 operations against the local Neon PostgreSQL schema", () => {
   })
 
   test("recurring venue restore loses atomically when another booking owns its slot", async () => {
-    await expect(runOperation(venueBookingOperations.restore, { id: recurringBookingId })).rejects.toMatchObject({ status: 409, code: "conflict" })
+    const observed = await runOperation<{ updatedAt: string }>(venueBookingOperations.getById, { id: recurringBookingId })
+    await expect(runOperation(venueBookingOperations.restore, { id: recurringBookingId, expectedUpdatedAt: observed.updatedAt })).rejects.toMatchObject({ status: 409, code: "conflict" })
     const states = await pool!.query(`SELECT b.status, s.active FROM public.venue_bookings b
       JOIN public.venue_booking_slots s ON s.venue_booking_id=b.id WHERE b.id=$1`, [recurringBookingId])
     expect(states.rows).toEqual([{ status: "cancelled", active: false }])
@@ -125,7 +128,7 @@ suite("Task 6 operations against the local Neon PostgreSQL schema", () => {
     await expect(runPublicOperation(publicOperations.submitVenueBooking, { workspaceId, data: {
       venueId, requestedBy: "Inactive venue test", slotStarts: [slotStart], eventId: null,
       eventOther: "Integration workshop", recurrence: null,
-    } })).rejects.toMatchObject({ code: "23514" })
+    } })).rejects.toMatchObject({ code: "MV002" })
 
     expect((await pool!.query("SELECT id,status,starts_at FROM public.venue_bookings WHERE venue_id=$1 ORDER BY id", [venueId])).rows).toEqual(existing.rows)
     await runOperation(venueOperations.setActive, { id: venueId, active: true })
@@ -154,46 +157,55 @@ suite("Task 6 operations against the local Neon PostgreSQL schema", () => {
     await pool!.query("DELETE FROM public.workspaces WHERE id=$1", [foreignWorkspaceId])
   })
 
-  test("public batch booking creation rolls back all rows when one equipment item is invalid", async () => {
-    const title = `Atomic batch ${randomUUID()}`
+  test("public booking creation saves equipment intent without allocating inventory", async () => {
+    const title = `Equipment request ${randomUUID()}`
     const data = {
       title,
-      equipmentIds: [equipmentId, randomUUID()],
       bookedBy: "Batch requester",
       checkedOutAt: new Date(Date.now() + 3_600_000).toISOString(),
       expectedReturnAt: new Date(Date.now() + 86_400_000).toISOString(),
       requestedEquipment: [" tripod ", "camera", "camera"],
       otherEquipment: null,
     }
-    const input = { workspaceId, data }
-
-    await expect(runPublicOperation(publicOperations.submitBooking, input)).rejects.toThrow("Booking equipment must belong to the booking workspace")
-    const afterFailure = await pool!.query("SELECT id FROM public.bookings WHERE title=$1", [title])
-    expect(afterFailure.rows).toHaveLength(0)
-
     const result = await runPublicOperation<{ bookingId: string; trackingCode: string; title: string }>(publicOperations.submitBooking, {
-      ...input,
-      data: { ...data, equipmentIds: [equipmentId] },
+      workspaceId, data,
     })
     const persisted = await pool!.query("SELECT status, requested_equipment, other_equipment FROM public.bookings WHERE id=$1", [result.bookingId])
     const items = await pool!.query("SELECT equipment_id FROM public.booking_items WHERE booking_id=$1", [result.bookingId])
     expect(result).toMatchObject({ title, trackingCode: expect.stringMatching(/^BKG-/) })
     expect(persisted.rows[0]).toMatchObject({ status: "booked", requested_equipment: ["camera", "tripod"], other_equipment: null })
-    expect(items.rows).toEqual([{ equipment_id: equipmentId }])
+    expect(items.rows).toEqual([])
   })
 
-  test("request save returns its category under the verified app actor", async () => {
-    const now = new Date().toISOString()
+  test("a request editor without create permission can save only existing requests in the selected workspace", async () => {
     const requestId = randomUUID()
-    const request = {
+    const foreignRequestId = randomUUID()
+    const missingRequestId = randomUUID()
+    const originalCreatedAt = "2020-01-01T00:00:00.000Z"
+    const dueDate = new Date(Date.now() + 86_400_000).toISOString()
+    const editorEmail = `request-editor-${requestEditorId}@example.test`
+    await pool!.query('INSERT INTO moc_auth."user" (id,name,email) VALUES ($1,\'Request Editor\',$2)', [requestEditorId, editorEmail])
+    await pool!.query("INSERT INTO public.users (id,name,surname,email) VALUES ($1,'Request','Editor',$2)", [requestEditorId, editorEmail])
+    await pool!.query("INSERT INTO public.roles (id,name,can_read,can_update) VALUES ($1,$2,true,true)", [requestEditorRoleId, `request-editor-${requestEditorRoleId}`])
+    await pool!.query("INSERT INTO public.workspaces (id,name,slug) VALUES ($1,$2,$2)", [foreignRequestWorkspaceId, `foreign-requests-${foreignRequestWorkspaceId}`])
+    // Membership in both workspaces makes the operation's selected-workspace filter observable under RLS.
+    await pool!.query("INSERT INTO public.workspace_users (workspace_id,user_id,role_id) VALUES ($1,$3,$4),($2,$3,$4)", [workspaceId, foreignRequestWorkspaceId, requestEditorId, requestEditorRoleId])
+    await pool!.query("INSERT INTO public.request_categories (workspace_id,key,name) VALUES ($1,'edit_fixture','Verified request category')", [workspaceId])
+    await pool!.query(`INSERT INTO public.requests
+      (id,workspace_id,title,category,created_at,updated_at,due_date,requested_by,who,what,when_text,where_text,why,how)
+      VALUES ($1,$2,'Local request','event',$5,$5,$6,'Requester','','','','','',''),
+             ($3,$4,'Foreign request','event',$5,$5,$6,'Requester','','','','','','')`,
+    [requestId, workspaceId, foreignRequestId, foreignRequestWorkspaceId, originalCreatedAt, dueDate])
+
+    const request: Request = {
       id: requestId,
-      title: "Integration request",
-      status: "not_started",
-      category: "event",
-      categoryName: "Event",
-      createdAt: now,
-      updatedAt: now,
-      dueDate: new Date(Date.now() + 86_400_000).toISOString(),
+      title: "Edited integration request",
+      status: "in_progress",
+      category: "edit_fixture",
+      categoryName: "Stale category label",
+      createdAt: "1990-01-01T00:00:00.000Z",
+      updatedAt: originalCreatedAt,
+      dueDate,
       requestedBy: "Task 6 Tester",
       who: "Production team",
       what: "Venue preparation",
@@ -203,8 +215,15 @@ suite("Task 6 operations against the local Neon PostgreSQL schema", () => {
       how: "Run test",
       flow: undefined,
     }
-    const savedRequest = await runOperation<{ id: string; categoryName: string }>(requestOperations.save, { request })
-    expect(savedRequest).toMatchObject({ id: requestId, categoryName: "Event" })
+    const saved = await runOperation<Request>(requestOperations.save, { request }, requestEditorId)
+    expect(saved).toMatchObject({ id: requestId, title: request.title, status: request.status, categoryName: "Verified request category", createdAt: originalCreatedAt })
+    expect(Date.parse(saved.updatedAt)).toBeGreaterThan(Date.parse(originalCreatedAt))
+    for (const id of [foreignRequestId, missingRequestId]) {
+      const failure = await runOperation(requestOperations.save, { request: { ...request, id, category: "event" } }, requestEditorId).catch(platformFailure)
+      expect(failure).toMatchObject({ status: 404, code: "not_found" })
+    }
+    const untouched = await pool!.query("SELECT id,title FROM public.requests WHERE id=ANY($1::uuid[])", [[foreignRequestId, missingRequestId]])
+    expect(untouched.rows).toEqual([{ id: foreignRequestId, title: "Foreign request" }])
   })
 
   test("checklist save applies nested structure through the database RPC", async () => {
@@ -226,5 +245,41 @@ suite("Task 6 operations against the local Neon PostgreSQL schema", () => {
     }
     const savedChecklist = await runOperation<{ id: string; requestId?: string; sections: Array<{ id: string; items: Array<{ id: string; checked: boolean }> }> }>(checklistOperations.save, { checklist })
     expect(savedChecklist).toMatchObject({ id: checklistId, sections: [{ id: sectionId, items: [{ id: itemId, checked: true }] }] })
+  })
+
+  test("concurrent request saves check the exact server version before changing any fields", async () => {
+    const id = randomUUID()
+    await pool!.query(`INSERT INTO public.requests
+      (id,workspace_id,title,category,created_at,updated_at,due_date,requested_by,who,what,when_text,where_text,why,how)
+      VALUES ($1,$2,'Concurrent request','event','2020-01-01','2020-01-01T00:00:00.123456Z','2027-01-01','Requester','','','','','','')`, [id, workspaceId])
+    const original = await runOperation<Request>(requestOperations.getById, { id })
+    expect(original.updatedAt).toBe("2020-01-01T00:00:00.123456Z")
+    const equivalentVersion = await runOperation<Request>(requestOperations.save, { request: { ...original, updatedAt: "2020-01-01T02:00:00.123456+02:00" } })
+    expect(equivalentVersion).toEqual(original)
+    await expect(runOperation(requestOperations.save, { request: { ...original, updatedAt: "2020-01-01T00:00:00.123Z", title: "Rounded version" } })).rejects.toMatchObject({ status: 409, code: "stale_request" })
+    const edits: Request[] = [
+      { ...original, title: "First editor", status: "in_progress" },
+      { ...original, title: "Second editor", flow: "Second editor flow" },
+    ]
+    const attempts = await Promise.allSettled(edits.map(request => runOperation<Request>(requestOperations.save, { request })))
+    const winners = attempts.filter(result => result.status === "fulfilled")
+    const failures = attempts.filter(result => result.status === "rejected")
+    expect(winners).toHaveLength(1)
+    expect(failures).toHaveLength(1)
+    expect(failures[0].reason).toMatchObject({ status: 409, code: "stale_request" })
+    const winner = winners[0].value
+    const current = await runOperation<Request>(requestOperations.getById, { id })
+    expect(current).toEqual(winner)
+    expect(current.updatedAt).not.toBe(original.updatedAt)
+    const refreshed = await runOperation<Request>(requestOperations.save, { request: { ...current, flow: "Reconciled flow" } })
+    expect(refreshed).toMatchObject({ title: current.title, status: current.status, flow: "Reconciled flow" })
+    expect(refreshed.updatedAt).not.toBe(current.updatedAt)
+    await expect(runOperation(requestOperations.setStatus, { id, status: "archived", expectedUpdatedAt: original.updatedAt })).rejects.toMatchObject({ status: 409, code: "stale_request" })
+    expect(await runOperation<Request>(requestOperations.getById, { id })).toEqual(refreshed)
+    const statusChanged = await runOperation<Request>(requestOperations.setStatus, { id, status: "archived", expectedUpdatedAt: refreshed.updatedAt })
+    expect(statusChanged.status).toBe("archived")
+    await expect(runOperation(requestOperations.setStatus, { id, status: "archived", expectedUpdatedAt: refreshed.updatedAt })).rejects.toMatchObject({ status: 409, code: "stale_request" })
+    const afterStatus = await runOperation<Request>(requestOperations.save, { request: { ...statusChanged, title: "After status change" } })
+    expect(afterStatus).toMatchObject({ status: "archived", title: "After status change" })
   })
 })

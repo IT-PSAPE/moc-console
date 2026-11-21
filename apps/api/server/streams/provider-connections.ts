@@ -4,6 +4,7 @@ import type { QueryResultRow } from "pg"
 import { classifySyncFailure, type SyncFailureReason } from "./sync-failure.js"
 
 type ActiveConnectionRow = {
+  generation: string
   connected_by: string
   workspace_id: string
 }
@@ -12,12 +13,14 @@ type YouTubeConnectionRow = ActiveConnectionRow & { channel_id: string }
 type ZoomConnectionRow = ActiveConnectionRow & { id: string }
 
 export type YouTubeSyncConnection = {
+  generation: string
   channelId: string
   connectedBy: string
   workspaceId: string
 }
 
 export type ZoomSyncConnection = {
+  generation: string
   connectedBy: string
   workspaceId: string
   zoomConnectionId: string
@@ -80,13 +83,13 @@ async function collectUsableConnections<Row extends ActiveConnectionRow, Connect
 
 export function readActiveYouTubeConnections(): Promise<YouTubeConnectionRow[]> {
   return queryRows<QueryResultRow & YouTubeConnectionRow>(
-    "SELECT workspace_id, channel_id, connected_by FROM public.youtube_connections WHERE status='active'",
+    "SELECT workspace_id, channel_id, connected_by, public.integration_connection_generation('youtube', workspace_id) AS generation FROM public.youtube_connections WHERE status='active'",
   )
 }
 
 export function readActiveZoomConnections(): Promise<ZoomConnectionRow[]> {
   return queryRows<QueryResultRow & ZoomConnectionRow>(
-    "SELECT workspace_id, id, connected_by FROM public.zoom_connections WHERE status='active'",
+    "SELECT workspace_id, id, connected_by, public.integration_connection_generation('zoom', workspace_id) AS generation FROM public.zoom_connections WHERE status='active'",
   )
 }
 
@@ -104,6 +107,7 @@ export function listUsableYouTubeConnections(
   dependencies: ConnectionGateDependencies<YouTubeConnectionRow> = youTubeConnectionGate,
 ): Promise<UsableConnections<YouTubeSyncConnection>> {
   return collectUsableConnections(dependencies, (row) => ({
+    generation: row.generation,
     channelId: row.channel_id,
     connectedBy: row.connected_by,
     workspaceId: row.workspace_id,
@@ -114,6 +118,7 @@ export function listUsableZoomConnections(
   dependencies: ConnectionGateDependencies<ZoomConnectionRow> = zoomConnectionGate,
 ): Promise<UsableConnections<ZoomSyncConnection>> {
   return collectUsableConnections(dependencies, (row) => ({
+    generation: row.generation,
     connectedBy: row.connected_by,
     workspaceId: row.workspace_id,
     zoomConnectionId: row.id,

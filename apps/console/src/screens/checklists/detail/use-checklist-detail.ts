@@ -1,39 +1,47 @@
+import { useWorkspaceCacheLifecycle } from '@/hooks/use-workspace-cache-lifecycle'
 import { useCallback, useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useBreadcrumbOverride } from "@moc/ui/components/navigation/breadcrumb"
-import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
 import { useChecklists } from "@/features/checklists/checklists-provider"
 import { getChecklistCounts } from "@/features/checklists/checklist-content"
-import type { ChecklistAddRequest } from "@/features/checklists/checklist-types"
+import type { ChecklistAddRequest, ChecklistUpdate } from "@/features/checklists/checklist-types"
 import { routes } from "@/screens/console-routes"
-import type { Checklist } from "@moc/types/checklists"
-import { getCurrentWorkspaceGeneration } from "@/data/current-workspace";
 import { useWorkspace } from "@/lib/workspace-context";
+import { useChecklistDelete } from "@/features/checklists/use-checklist-delete"
+import type { Checklist } from "@moc/types/checklists"
+import { useChecklistPermissions } from "@/features/checklists/use-checklist-permissions";
+import { useCreateChecklistTemplate } from "@/features/checklists/use-create-checklist-template";
+import { useRecordWorkspaceLink } from "@/hooks/use-record-workspace-link"
 
 export function useChecklistDetail() {
   const { id } = useParams<{ id: string }>()
-  const { currentWorkspaceId } = useWorkspace()
-  const generation = getCurrentWorkspaceGeneration()
+  const { currentWorkspaceId, role } = useWorkspace()
+  const workspaceId = role?.can_read === false ? null : currentWorkspaceId
+  const { generation } = useWorkspaceCacheLifecycle()
   const {
     state: { checklists, checklistsError, isLoadingChecklists },
-    actions: { createChecklistTemplateFromRun, loadChecklists, retryChecklists, syncChecklist, removeChecklist },
+    actions: { loadChecklists, retryChecklists, updateChecklist },
   } = useChecklists()
-  const { toast } = useFeedback()
   const navigate = useNavigate()
   const [addRequest, setAddRequest] = useState<ChecklistAddRequest>(null)
-  const [deleteOpen, setDeleteOpen] = useState(false)
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
-  const currentKey = `${currentWorkspaceId ?? "none"}:${generation}:${id ?? "none"}`
+  const currentKey = `${workspaceId ?? "none"}:${generation}:${id ?? "none"}`
   const checklist = checklists.find((item) => item.id === id) ?? null
+  const isLoading = Boolean(!checklist && id && workspaceId && (isLoadingChecklists || loadedKey !== currentKey))
+  const error = loadedKey === currentKey ? checklistsError : null
+  const link = useRecordWorkspaceLink("checklist", id, !checklist && !isLoading && !error)
   const counts = checklist ? getChecklistCounts(checklist) : { total: 0, checked: 0 }
+  const permissions = useChecklistPermissions()
+  const templateCreation = useCreateChecklistTemplate(checklist)
+  const deletion = useChecklistDelete(checklist, closeDeletedChecklist)
 
   useBreadcrumbOverride(id ?? "", checklist?.name)
 
   useEffect(() => {
-    if (!id || !currentWorkspaceId) return
+    if (!id || !workspaceId) return
 
     let cancelled = false
-    const requestedKey = `${currentWorkspaceId}:${generation}:${id}`
+    const requestedKey = `${workspaceId}:${generation}:${id}`
 
     void loadChecklists().then(() => {
       if (!cancelled) setLoadedKey(requestedKey)
@@ -42,56 +50,29 @@ export function useChecklistDetail() {
     return () => {
       cancelled = true
     }
-  }, [currentWorkspaceId, generation, id, loadChecklists])
+  }, [workspaceId, generation, id, loadChecklists])
 
-  const update = useCallback(async (nextChecklist: Checklist) => {
-    try {
-      await syncChecklist(nextChecklist)
-    } catch (error) {
-      toast({ title: "Failed to save checklist", description: error instanceof Error ? error.message : "The checklist could not be saved.", variant: "error" })
-    }
-  }, [syncChecklist, toast])
+  const update = useCallback((change: ChecklistUpdate) => id && permissions.canEdit ? updateChecklist(id, change) : Promise.resolve(), [id, permissions.canEdit, updateChecklist])
 
   function updateName(name: string) {
-    if (checklist) void update({ ...checklist, name })
+    if (checklist) void update(current => ({ ...current, name }))
   }
 
   function updateDescription(description: string) {
-    if (checklist) void update({ ...checklist, description })
+    if (checklist) void update(current => ({ ...current, description }))
   }
 
 
-  async function remove() {
-    if (!id || !checklist) return
-    try {
-      await removeChecklist(id)
-      toast({ title: "Checklist deleted", variant: "success" })
-      navigate(`/${checklist.kind === "template" ? routes.checklistTemplates : routes.checklists}`)
-    } catch (error) {
-      toast({ title: "Failed to delete checklist", description: error instanceof Error ? error.message : "The checklist could not be deleted.", variant: "error" })
-    }
-  }
-
-  function openDelete() {
-    setDeleteOpen(true)
-  }
-
-  async function createTemplate() {
-    if (!checklist || checklist.kind !== "instance") return
-    try {
-      await createChecklistTemplateFromRun(checklist)
-      toast({ title: "Checklist template created", variant: "success" })
-    } catch (error) {
-      toast({ title: "Failed to create checklist template", description: error instanceof Error ? error.message : "The checklist template could not be created.", variant: "error" })
-    }
+  function closeDeletedChecklist(target: Checklist) {
+    navigate(`/${target.kind === "template" ? routes.checklistTemplates : routes.checklists}`)
   }
 
   function addItem() {
-    setAddRequest({ type: "item", target: "top" })
+    if (permissions.canEdit) setAddRequest({ type: "item", target: "top" })
   }
 
   function addSection() {
-    setAddRequest({ type: "section" })
+    if (permissions.canEdit) setAddRequest({ type: "section" })
   }
 
   function dismissAdd() {
@@ -99,14 +80,16 @@ export function useChecklistDetail() {
   }
 
   return {
-    state: { addRequest, deleteOpen },
-    actions: { setDeleteOpen, openDelete, createTemplate, addItem, addSection, dismissAdd, update, updateName, updateDescription, remove },
+    deleteDialog: deletion.dialog,
+    state: { addRequest, ...templateCreation.state },
+    actions: { openDelete: deletion.openDelete, ...templateCreation.actions, addItem, addSection, dismissAdd, update, updateName, updateDescription },
     meta: {
       checklist,
       counts,
-      error: loadedKey === currentKey ? checklistsError : null,
-      isLoading: Boolean(!checklist && id && currentWorkspaceId && (isLoadingChecklists || loadedKey !== currentKey)),
-      retry: retryChecklists,
+      error: error ?? link.error,
+      isLoading: isLoading || link.isLoading,
+      retry: link.error ? link.retry : retryChecklists,
+      ...permissions,
     },
   }
 }

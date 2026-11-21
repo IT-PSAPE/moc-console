@@ -1,3 +1,5 @@
+import { YOUTUBE_THUMBNAIL_MAX_SIZE_BYTES } from "@moc/types/streams/stream-constants"
+
 // Client-side blob reachability for images destined to become YouTube stream
 // thumbnails. YouTube has no "set thumbnail by URL" API — we must hold the
 // bytes and POST them — and a browser `fetch()` of a cross-origin image is
@@ -15,9 +17,9 @@ export const INVALID_THUMBNAIL_URL_MESSAGE =
 export const UNFETCHABLE_THUMBNAIL_MESSAGE =
   "We couldn't load an image from this link, so it can't be used as a thumbnail. Try a different link, or upload the image file directly."
 
-// Console selection/preset policy; independent of the provider's upload limit.
-export const THUMBNAIL_MAX_SIZE_BYTES = 10 * 1024 * 1024
-export const THUMBNAIL_TOO_LARGE_MESSAGE = "Choose an image up to 10 MB."
+// Every selectable image is provider-bound, including images restored from presets.
+export const THUMBNAIL_MAX_SIZE_BYTES = YOUTUBE_THUMBNAIL_MAX_SIZE_BYTES
+export const THUMBNAIL_TOO_LARGE_MESSAGE = "Choose an image up to 2 MB."
 
 // Proves an arbitrary URL's bytes are reachable WITHOUT downloading the whole
 // resource: start the fetch, read only the first chunk off the response body

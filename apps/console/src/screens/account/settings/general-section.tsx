@@ -5,10 +5,14 @@ import { Section } from "@moc/ui/components/display/section"
 import { SettingsRow } from "@moc/ui/components/display/settings-row"
 import { Paragraph } from "@moc/ui/components/display/text"
 import { Input } from "@moc/ui/components/form/input"
+import { Alert } from "@moc/ui/components/feedback/alert"
+import { UnsavedChangesDialog } from "@moc/ui/components/overlays/unsaved-changes-dialog"
+import { useUnsavedNavigationGuard } from "@/hooks/use-unsaved-navigation-guard"
 import { useWorkspaceSettings } from "./use-workspace-settings"
 
 export function GeneralSection() {
   const { state, actions, meta } = useWorkspaceSettings()
+  const guard = useUnsavedNavigationGuard({ isDirty: meta.hasChanges || state.isSaving, save: actions.save, discard: actions.discard })
 
   function handleNameChange(event: ChangeEvent<HTMLInputElement>) {
     actions.setName(event.target.value)
@@ -23,6 +27,7 @@ export function GeneralSection() {
       <Section.Header title="General" description="Workspace name and URL slug." />
 
       <Section.Body>
+        {state.saveError && <Alert variant="error" {...state.saveError} />}
         <DividedList>
           <SettingsRow label="Name">
             <Input
@@ -49,6 +54,15 @@ export function GeneralSection() {
           <Button onClick={actions.save} disabled={!meta.canSave}>{state.isSaving ? "Saving…" : "Save changes"}</Button>
         </div>
       )}
+      <UnsavedChangesDialog
+        open={guard.state.isBlocked}
+        onSave={meta.canManage ? guard.actions.saveAndContinue : undefined}
+        onDiscard={guard.actions.discardAndContinue}
+        onCancel={guard.actions.cancel}
+        isSaving={state.isSaving}
+        error={state.saveError}
+        message={meta.canManage ? "You have unsaved changes to the workspace name. Save them before leaving, or discard to continue." : undefined}
+      />
     </Section>
   )
 }

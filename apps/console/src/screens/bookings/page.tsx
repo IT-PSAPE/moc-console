@@ -8,8 +8,7 @@ import { BookingFilterDrawer } from "@/features/equipment/booking-filter-drawer"
 import { BookingListView } from "@/features/equipment/booking-list";
 import { BookingCalendarView } from "@/features/equipment/booking-calendar";
 import { BookingKanbanView } from "@/features/equipment/booking-kanban";
-import { Decision } from "@moc/ui/components/display/decision";
-import { EmptyState } from "@moc/ui/components/feedback/empty-state";
+import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
 import { useBookingsScreen } from "./use-bookings-screen";
 import { SplitPanel } from "@moc/ui/components/layout/split-panel";
 import { BookingPanelContent } from "@/features/equipment/booking-drawer";
@@ -20,8 +19,7 @@ export function BookingsScreen() {
   const { state, actions, meta } = useBookingsScreen();
   const { filters, activeView, isLandscape } = meta;
   const CollectionContent = activeView === "kanban" ? Page.CollectionContent : Page.Content;
-  const visibleBookings = activeView === "calendar" ? filters.calendarFiltered : filters.filtered;
-  const collectionState = activeView === "list" ? visibleBookings : activeView;
+  const visibleBookings = filters.filtered;
   if (meta.isInitialLoading) return <Page.Loading />;
 
   function handleSearch(event: ChangeEvent<HTMLInputElement>) {
@@ -38,7 +36,7 @@ export function BookingsScreen() {
         </Page.Heading>
         <Page.Controls>
           <Input aria-label="Search bookings" name="booking-search" autoComplete="off" icon={<Search />} placeholder="Search bookings…" value={filters.filters.search} onChange={handleSearch} />
-          <Drawer mobileSide="bottom">
+          <Drawer mobileSide="bottom" defaultSnapPoint={1}>
             <Drawer.Trigger>
               <CollectionToolbar.ActionButton icon={<FilterList />} variant="secondary" aria-label="Filter bookings">Filter</CollectionToolbar.ActionButton>
             </Drawer.Trigger>
@@ -58,20 +56,19 @@ export function BookingsScreen() {
       </CollectionToolbar>
 
       <CollectionContent className="flex flex-col gap-4">
-        {meta.error ? <ResourceLoadError title="Couldn't load equipment bookings" error={meta.error} onRetry={actions.retry} /> : <Decision value={collectionState}>
-          <Decision.Empty>
-            <EmptyState
-              icon={<TaskList />}
-              title={filters.filters.search.trim() ? "No bookings match your search" : "No bookings yet"}
-              description={filters.filters.search.trim() ? "Try a different search term or clear filters." : "Bookings appear here when equipment is checked out."}
-            />
-          </Decision.Empty>
-          <Decision.Data>
-            {activeView === "list" && <BookingListView bookings={visibleBookings} onSelect={actions.selectBooking} />}
-            {activeView === "kanban" && <BookingKanbanView bookings={visibleBookings} />}
-            {activeView === "calendar" && <BookingCalendarView bookings={visibleBookings} />}
-          </Decision.Data>
-        </Decision>}
+        {meta.error ? <ResourceLoadError title="Couldn't load equipment bookings" error={meta.error} onRetry={actions.retry} /> : <>
+          {visibleBookings.length === 0 && <CollectionEmptyState
+            icon={<TaskList />}
+            title="No bookings yet"
+            description="Bookings appear here when equipment is checked out."
+            filteredTitle="No bookings match your filters"
+            isFiltered={meta.isFiltered}
+            onReset={filters.hasResultFilters ? filters.reset : undefined}
+          />}
+          {activeView === "list" && visibleBookings.length > 0 && <BookingListView bookings={visibleBookings} onSelect={actions.selectBooking} />}
+          {activeView === "kanban" && <BookingKanbanView bookings={visibleBookings} />}
+          {activeView === "calendar" && <BookingCalendarView bookings={visibleBookings} />}
+        </>}
       </CollectionContent>
       </Page>
       </SplitPanel.Primary>

@@ -1,10 +1,11 @@
+import { resumeReviewedEventDestinations } from "../../../notifications/destination-review.js"
 import { announceMeetingCreated, NotificationStateError } from "../../../notifications/created-announcement.js"
 import { requireWorkspaceCreateOrEntityOwnership } from "../../../notifications/authorization.js"
 import { DestinationInputError, parseNotificationDestinations } from "../../../notifications/destination-input.js"
 import { allowAuthenticatedNotificationMutation } from "../../../notifications/mutation-rate-limit.js"
 import { queryRows } from "@moc/backend/database"
 import type { QueryResultRow } from "pg"
-import { requireAuthenticatedUser } from "../../../auth-guard.js"
+import { requireAuthenticatedUser, writeAuthServiceUnavailable } from "../../../auth-guard.js"
 import { applyCors } from "../../../cors.js"
 import { normaliseHeaders } from "../../../http.js"
 import type { ApiRequest, ApiResponse } from "../../../http.js"
@@ -23,7 +24,8 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   let userId: string
   try {
     userId = (await requireAuthenticatedUser(normaliseHeaders(request.headers))).userId
-  } catch {
+  } catch (error) {
+    if (writeAuthServiceUnavailable(response, error)) return
     response.status(401).json({ error: "Unauthorized" })
     return
   }
@@ -68,7 +70,7 @@ export default async function handler(request: ApiRequest, response: ApiResponse
 
   if (!await allowAuthenticatedNotificationMutation(response, userId, data.workspace_id)) return
 
-  let destinations
+  let destinations: ReturnType<typeof parseNotificationDestinations> = undefined
   try {
     destinations = parseNotificationDestinations(body.destinations)
   } catch (error) {
@@ -78,6 +80,7 @@ export default async function handler(request: ApiRequest, response: ApiResponse
 
   let result
   try {
+    if (destinations?.length) await resumeReviewedEventDestinations(userId, data.workspace_id, "meeting", data.id, destinations)
     result = await announceMeetingCreated({
       workspaceId: data.workspace_id,
       meetingId: data.id,

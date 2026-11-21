@@ -3,30 +3,37 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import type { UserPreferences } from '@moc/sdk/users'
 import { HookRuntime, createMockReactModule } from '../../../../broadcast/src/features/test-hook-runtime'
 import { deferred } from '../../../../../helpers/async'
+import { advanceWorkspaceCacheSession } from '../../../../../../apps/console/src/data/workspace-cache-scope'
 
 let preferences: UserPreferences | undefined
+let serverPreferences: UserPreferences
 let generation = 1
 let cachePresent = true
 const save = vi.fn()
 const toast = vi.fn()
 const invalidateQueries = vi.fn()
 const setQueryData = vi.fn((_key: readonly unknown[], updater: (current: UserPreferences | undefined) => UserPreferences | undefined) => { preferences = updater(preferences) })
+const fetchLatest = vi.fn(async () => serverPreferences)
+const fetchQuery = vi.fn(async (options: { queryFn: () => Promise<UserPreferences> }) => { preferences = await options.queryFn(); return preferences })
 vi.doMock('react', () => ({ ...React, ...createMockReactModule() }))
 vi.doMock('@tanstack/react-query', () => ({
   useQuery: () => ({ data: preferences, isPending: !preferences, error: null, refetch: vi.fn() }),
-  useQueryClient: () => ({ setQueryData, cancelQueries: vi.fn(), invalidateQueries, getQueryState: () => cachePresent ? {} : undefined }),
+  useQueryClient: () => ({ fetchQuery, setQueryData, cancelQueries: vi.fn(), invalidateQueries, getQueryState: () => cachePresent ? {} : undefined }),
 }))
 vi.doMock('../../../../../../apps/console/src/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'user' } }) }))
 vi.doMock('../../../../../../apps/console/src/data/current-workspace', () => ({ getCurrentWorkspaceGeneration: () => generation }))
-vi.doMock('../../../../../../apps/console/src/data/user-preferences', () => ({ fetchUserPreferences: vi.fn(), saveUserPreferences: save }))
+vi.doMock('../../../../../../apps/console/src/data/user-preferences', () => ({ fetchUserPreferences: fetchLatest, saveUserPreferences: save }))
 vi.doMock('@moc/ui/components/feedback/feedback-provider', () => ({ useFeedback: () => ({ toast }) }))
 const { useUserPreferencesState } = await import('../../../../../../apps/console/src/features/preferences/use-user-preferences-state')
 
 beforeEach(() => {
   preferences = { defaultCalendarView: 'week', overviewItemKinds: ['request', 'venue'] }
+  serverPreferences = { ...preferences }
+  advanceWorkspaceCacheSession()
   generation = 1
   cachePresent = true
-  save.mockReset().mockResolvedValue(undefined)
+  save.mockReset().mockImplementation(async (patch: Partial<UserPreferences>) => { serverPreferences = { ...serverPreferences, ...patch } })
+  fetchQuery.mockClear()
   setQueryData.mockClear()
   invalidateQueries.mockReset()
   toast.mockReset()
@@ -84,7 +91,7 @@ test('a completed save across a workspace switch refreshes the mounted user pref
   pending.resolve()
   await saving
   expect(setQueryData).not.toHaveBeenCalled()
-  expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['user', 'user', 'preferences'], exact: true })
+  expect(fetchQuery).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['user', 'user', 'preferences'], staleTime: 0 }))
   runtime.unmount()
 })
 
@@ -96,9 +103,11 @@ test('a completed save cannot recreate preferences after sign-out clears the cac
   const saving = runtime.rerender().actions.saveOverviewItemKinds()
   generation += 1
   cachePresent = false
+  advanceWorkspaceCacheSession()
   pending.resolve()
   await saving
   expect(setQueryData).not.toHaveBeenCalled()
   expect(invalidateQueries).not.toHaveBeenCalled()
+  expect(fetchQuery).not.toHaveBeenCalled()
   runtime.unmount()
 })

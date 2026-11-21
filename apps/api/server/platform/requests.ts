@@ -1,7 +1,8 @@
+import { deleteObservedRecord } from "./observed-delete.js"
 import type { Request, RequestCategoryDefinition, Status } from "@moc/types/requests"
 import { getCategoryLabel } from "@moc/types/requests"
 import type { PlatformOperation } from "./context.js"
-import { objectInput, optionalStringField, PlatformInputError, stringField, uuidField } from "./input.js"
+import { objectInput, optionalStringField, PlatformInputError, stringField, timestampField, uuidField } from "./input.js"
 
 type DbTimestamp = string | Date
 
@@ -22,7 +23,8 @@ type CategoryRow = {
 }
 
 const REQUEST_FIELDS = `requests.id, requests.title, requests.status, requests.category,
-  requests.created_at, requests.updated_at, requests.due_date, requests.requested_by, requests.who,
+  requests.created_at, to_char(requests.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at,
+  requests.due_date, requests.requested_by, requests.who,
   requests.what, requests.when_text, requests.where_text, requests.why, requests.how,
   requests.flow, request_categories.name AS category_name`
 
@@ -42,18 +44,25 @@ function mapCategory(row: CategoryRow): RequestCategoryDefinition {
     createdAt: isoTimestamp(row.created_at), updatedAt: isoTimestamp(row.updated_at) }
 }
 
-function requestInput(value: unknown): Request {
+function requestUpdateInput(value: unknown): Omit<Request, "createdAt" | "categoryName"> {
   const input = objectInput(value, ["id", "title", "status", "category", "categoryName", "createdAt", "updatedAt", "dueDate", "requestedBy", "who", "what", "when", "where", "why", "how", "flow"])
   const status = stringField(input, "status")
   if (!["not_started", "in_progress", "completed", "archived"].includes(status)) throw new PlatformInputError("Invalid status")
+  const updatedAt = timestampField(input, "updatedAt")
   return {
     id: uuidField(input, "id"), title: stringField(input, "title"),
-    status: status as Status, category: stringField(input, "category"), createdAt: stringField(input, "createdAt"),
-    updatedAt: stringField(input, "updatedAt"), dueDate: stringField(input, "dueDate"), requestedBy: stringField(input, "requestedBy"),
+    status: status as Status, category: stringField(input, "category"),
+    updatedAt, dueDate: stringField(input, "dueDate"), requestedBy: stringField(input, "requestedBy"),
     who: stringField(input, "who"), what: stringField(input, "what"), when: stringField(input, "when"),
     where: stringField(input, "where"), why: stringField(input, "why"), how: stringField(input, "how"),
     flow: optionalStringField(input, "flow"),
   }
+}
+
+async function throwRequestConflict(db: Parameters<PlatformOperation["run"]>[0]["db"], workspaceId: string, id: string): Promise<never> {
+  const existing = await db.query("SELECT 1 FROM requests WHERE id=$1 AND workspace_id=$2", [id, workspaceId])
+  if (!existing.rows[0]) throw Object.assign(new Error("Request not found"), { status: 404, code: "not_found" })
+  throw Object.assign(new Error("This request changed elsewhere. Review the latest details before trying again."), { status: 409, code: "stale_request" })
 }
 
 export const operations: Record<string, PlatformOperation> = {
@@ -94,63 +103,49 @@ export const operations: Record<string, PlatformOperation> = {
       ORDER BY assignment.request_id`, [workspaceId, userId])
     return result.rows.map((row) => row.id)
   } },
-  save: { permission: "can_write", run: async ({ db, workspaceId }, value) => {
+  save: { permission: "can_update", run: async ({ db, workspaceId }, value) => {
     const input = objectInput(value, ["request"])
-    const request = requestInput(input.request)
-    const result = await db.query<RequestRow>(`WITH saved AS (INSERT INTO requests
-      (id, workspace_id, title, status, category, created_at, updated_at, due_date, requested_by,
-       who, what, when_text, where_text, why, how, flow)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
-      ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title, status=EXCLUDED.status,
-       category=EXCLUDED.category, updated_at=now(), due_date=EXCLUDED.due_date, requested_by=EXCLUDED.requested_by,
-       who=EXCLUDED.who, what=EXCLUDED.what, when_text=EXCLUDED.when_text, where_text=EXCLUDED.where_text,
-       why=EXCLUDED.why, how=EXCLUDED.how, flow=EXCLUDED.flow,
-       created_at=EXCLUDED.created_at WHERE requests.workspace_id=$2
+    const request = requestUpdateInput(input.request)
+    const result = await db.query<RequestRow>(`WITH saved AS (UPDATE requests
+      SET title=$3, status=$4, category=$5, due_date=$6, requested_by=$7,
+          who=$8, what=$9, when_text=$10, where_text=$11, why=$12, how=$13, flow=$14
+      WHERE id=$1 AND workspace_id=$2 AND updated_at=$15::timestamptz
       RETURNING *) SELECT ${REQUEST_FIELDS} FROM saved AS requests
       LEFT JOIN request_categories ON request_categories.workspace_id=requests.workspace_id AND request_categories.key=requests.category`, [request.id, workspaceId, request.title, request.status,
-        request.category, request.createdAt, request.updatedAt, request.dueDate, request.requestedBy, request.who,
-        request.what, request.when, request.where, request.why, request.how, request.flow ?? null])
-    if (!result.rows[0]) throw new Error("Request could not be saved")
+        request.category, request.dueDate, request.requestedBy, request.who,
+        request.what, request.when, request.where, request.why, request.how, request.flow ?? null, request.updatedAt])
+    if (!result.rows[0]) await throwRequestConflict(db, workspaceId, request.id)
     return mapRequest(result.rows[0])
   } },
   setStatus: { permission: "can_update", run: async ({ db, workspaceId }, value) => {
-    const input = objectInput(value, ["id", "status"])
+    const input = objectInput(value, ["id", "status", "expectedUpdatedAt"])
     const id = uuidField(input, "id")
     const status = stringField(input, "status")
     if (!["not_started", "in_progress", "completed", "archived"].includes(status)) throw new PlatformInputError("Invalid status")
-    await db.query("UPDATE requests SET status=$3, updated_at=now() WHERE workspace_id=$1 AND id=$2", [workspaceId, id, status])
-    return null
+    const expectedUpdatedAt = timestampField(input, "expectedUpdatedAt")
+    const result = await db.query<RequestRow>(`WITH saved AS (
+      UPDATE requests SET status=$3 WHERE workspace_id=$1 AND id=$2 AND updated_at=$4::timestamptz RETURNING *
+    ) SELECT ${REQUEST_FIELDS} FROM saved AS requests
+      LEFT JOIN request_categories ON request_categories.workspace_id=requests.workspace_id AND request_categories.key=requests.category`, [workspaceId, id, status, expectedUpdatedAt])
+    if (!result.rows[0]) await throwRequestConflict(db, workspaceId, id)
+    return mapRequest(result.rows[0])
   } },
-  delete: { permission: "can_delete", run: async ({ db, workspaceId }, value) => {
-    const input = objectInput(value, ["id"])
-    await db.query("DELETE FROM requests WHERE workspace_id=$1 AND id=$2", [workspaceId, uuidField(input, "id")])
-    return null
-  } },
+  delete: {
+    permission: "can_delete",
+    run: (context, value) => deleteObservedRecord(context, objectInput(value, ["id", "expectedUpdatedAt"]), "requests", "request"),
+  },
   addAssignee: { permission: "can_write", run: async ({ db, workspaceId }, value) => {
     const input = objectInput(value, ["requestId", "userId", "duty"])
     const requestId = uuidField(input, "requestId")
     const userId = uuidField(input, "userId")
     const duty = stringField(input, "duty")
-    const existing = await db.query<{ id: string; duty: string }>(`SELECT assignment.id, assignment.duty FROM request_assignees AS assignment
-      JOIN requests ON requests.id=assignment.request_id
-      JOIN workspace_users AS member ON member.workspace_id=requests.workspace_id AND member.user_id=assignment.user_id
-      WHERE requests.workspace_id=$1 AND assignment.request_id=$2 AND assignment.user_id=$3 LIMIT 1 FOR UPDATE OF assignment`,
-      [workspaceId, requestId, userId])
-    if (existing.rows[0]) {
-      if (existing.rows[0].duty === duty) return false
-      await db.query("UPDATE request_assignees SET duty=$2 WHERE id=$1", [existing.rows[0].id, duty])
-      return true
-    }
-    const inserted = await db.query<{ id: string }>(`INSERT INTO request_assignees (request_id,user_id,duty)
-      SELECT requests.id,$3,$4 FROM requests WHERE requests.id=$2 AND requests.workspace_id=$1 AND EXISTS (
-        SELECT 1 FROM workspace_users AS member WHERE member.workspace_id=$1 AND member.user_id=$3)
-      ON CONFLICT (request_id,user_id,duty) DO NOTHING RETURNING id`, [workspaceId, requestId, userId, duty])
-    return inserted.rows.length > 0
+    const result = await db.query<{ changed: boolean }>(
+      "SELECT public.set_request_assignee($1, $2, $3, $4) AS changed", [workspaceId, requestId, userId, duty])
+    return result.rows[0].changed
   } },
   removeAssignee: { permission: "can_delete", run: async ({ db, workspaceId }, value) => {
     const input = objectInput(value, ["requestId", "userId"])
-    await db.query(`DELETE FROM request_assignees AS assignment USING requests
-      WHERE assignment.request_id=requests.id AND requests.workspace_id=$1 AND assignment.request_id=$2 AND assignment.user_id=$3`, [workspaceId, uuidField(input, "requestId"), uuidField(input, "userId")])
+    await db.query("SELECT public.remove_request_assignee($1, $2, $3)", [workspaceId, uuidField(input, "requestId"), uuidField(input, "userId")])
     return null
   } },
   listCategories: { permission: "can_read", run: async ({ db, workspaceId }) => {
@@ -158,14 +153,14 @@ export const operations: Record<string, PlatformOperation> = {
       FROM request_categories WHERE workspace_id=$1 ORDER BY sort_order ASC, name ASC`, [workspaceId])
     return result.rows.map(mapCategory)
   } },
-  createCategory: { permission: "can_create", run: async ({ db, workspaceId }, value) => {
+  createCategory: { permission: "can_manage_roles", run: async ({ db, workspaceId }, value) => {
     const input = objectInput(value, ["key", "name", "description", "workspaceId"])
     const result = await db.query<CategoryRow>(`INSERT INTO request_categories (workspace_id,key,name,description)
       VALUES ($1,$2,$3,$4) RETURNING id,workspace_id,key,name,description,active,sort_order,created_at,updated_at`,
       [workspaceId, stringField(input, "key"), stringField(input, "name"), optionalStringField(input, "description") ?? null])
     return mapCategory(result.rows[0])
   } },
-  updateCategory: { permission: "can_update", run: async ({ db, workspaceId }, value) => {
+  updateCategory: { permission: "can_manage_roles", run: async ({ db, workspaceId }, value) => {
     const input = objectInput(value, ["id", "name"])
     const result = await db.query<CategoryRow>(`UPDATE request_categories SET name=$3
       WHERE workspace_id=$1 AND id=$2 RETURNING id,workspace_id,key,name,description,active,sort_order,created_at,updated_at`,
@@ -173,13 +168,13 @@ export const operations: Record<string, PlatformOperation> = {
     if (!result.rows[0]) throw new Error("Request category not found")
     return mapCategory(result.rows[0])
   } },
-  setCategoryActive: { permission: "can_update", run: async ({ db, workspaceId }, value) => {
+  setCategoryActive: { permission: "can_manage_roles", run: async ({ db, workspaceId }, value) => {
     const input = objectInput(value, ["id", "active"])
     if (typeof input.active !== "boolean") throw new PlatformInputError("Invalid active")
     await db.query("UPDATE request_categories SET active=$3 WHERE workspace_id=$1 AND id=$2", [workspaceId, uuidField(input, "id"), input.active])
     return null
   } },
-  deleteCategory: { permission: "can_delete", run: async ({ db, workspaceId }, value) => {
+  deleteCategory: { permission: "can_manage_roles", run: async ({ db, workspaceId }, value) => {
     const input = objectInput(value, ["id"])
     try {
       await db.query("DELETE FROM request_categories WHERE workspace_id=$1 AND id=$2", [workspaceId, uuidField(input, "id")])

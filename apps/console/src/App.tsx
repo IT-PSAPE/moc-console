@@ -1,7 +1,10 @@
 import { lazy, Suspense } from 'react'
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router-dom'
-import { routes } from './screens/console-routes'
+import { createBrowserRouter, Link, matchPath, Navigate, Outlet, RouterProvider, useLocation } from 'react-router-dom'
+import { routes, workspaceLinkParam } from './screens/console-routes'
 import { Page } from '@moc/ui/components/layout/page'
+import { EmptyState } from '@moc/ui/components/feedback/empty-state'
+import { Button } from '@moc/ui/components/controls/button'
+import { Lock, Question as HelpCircle } from '@phosphor-icons/react'
 import { ErrorBoundary } from '@/components/feedback/error-boundary'
 import { useAuth } from './lib/auth-context'
 import { AppShell } from './features/app-shell'
@@ -21,6 +24,8 @@ import { ResourceLoadError } from './components/feedback/resource-load-error'
 import { WorkspaceAccessRequired } from './screens/auth/workspace-access-required'
 import { UserPreferencesProvider } from './features/preferences/user-preferences-provider'
 import { WorkspacePermissionRoute } from './components/routing/workspace-permission-route'
+import { useSignOut } from './hooks/use-sign-out'
+import { loginHref, readAuthReturnPath } from './lib/auth-return'
 
 const StreamsScreen = lazy(() => import('@/screens/streams/page').then((m) => ({ default: m.StreamsScreen })))
 const BroadcastsScreen = lazy(() => import('@/screens/broadcasts/page').then((m) => ({ default: m.BroadcastsScreen })))
@@ -55,37 +60,40 @@ const ScheduledMessagesLayout = lazy(() => import('./screens/scheduled-messages/
 const ScheduledMessagesScreen = lazy(() => import('./screens/scheduled-messages/page').then((m) => ({ default: m.ScheduledMessagesScreen })))
 const ScheduledMessageComposeScreen = lazy(() => import('./screens/scheduled-messages/compose/page').then((m) => ({ default: m.ScheduledMessageComposeScreen })))
 
+const workspaceLinkRoutes = [routes.requestsDetail, routes.equipmentDetail, routes.bookingDetail, routes.checklistDetail, routes.venueBookingDetail]
+
 function SuspenseRoute({ children }: { children: React.ReactNode }) {
     return <Suspense fallback={<Page.Loading />}>{children}</Suspense>
 }
 
 function RequireAuth() {
     const { session } = useAuth()
+    const { pathname, search, hash } = useLocation()
 
     if (!session) {
-        return <Navigate to={`/${routes.login}`} replace />
+        return <Navigate to={loginHref(`${pathname}${search}${hash}`, window.location.origin)} replace />
     }
 
+    const hasWorkspaceLink = !matchPath(routes.checklistTemplates, pathname) && workspaceLinkRoutes.some((path) => matchPath(path, pathname))
+    const linkedWorkspaceId = hasWorkspaceLink
+        ? new URLSearchParams(search).get(workspaceLinkParam)
+        : null
     return (
-        <UserPreferencesProvider key={session.user.id}><WorkspaceProvider>
+        <UserPreferencesProvider key={`${session.user.id}:${session.id}`}><WorkspaceProvider linkedWorkspaceId={linkedWorkspaceId}>
             <WorkspaceAccessGate />
         </WorkspaceProvider></UserPreferencesProvider>
     )
 }
 
 function WorkspaceAccessGate() {
-    const { currentWorkspaceId, loading, error, refresh } = useWorkspace()
-    const { signOut } = useAuth()
+    const { currentWorkspaceId, readAccessRevision, linkedWorkspaceStatus, loading, error, refresh } = useWorkspace()
+    const signOut = useSignOut()
 
     function retryWorkspaceAccess(): void {
         void refresh()
     }
 
-    function signOutUser() {
-        void signOut()
-    }
-
-    if (loading) {
+    if (loading || linkedWorkspaceStatus === 'switching') {
         return <Page.Loading />
     }
 
@@ -94,12 +102,12 @@ function WorkspaceAccessGate() {
     }
 
     if (!currentWorkspaceId) {
-        return <WorkspaceAccessRequired onSignOut={signOutUser} />
+        return <WorkspaceAccessRequired onSignOut={signOut.actions.signOut} isSigningOut={signOut.state.isSigningOut} />
     }
 
     return (
         <>
-            <RequestsProvider>
+            <RequestsProvider key={readAccessRevision}>
                 <EquipmentProvider>
                     <StreamsProvider>
                         <ChecklistsProvider>
@@ -110,7 +118,11 @@ function WorkspaceAccessGate() {
                                             <AppShell>
                                                 <RouteErrorBoundary>
                                                     <Suspense fallback={<Page.Loading />}>
-                                                        <Outlet />
+                                                        {linkedWorkspaceStatus === 'unavailable' ? (
+                                                            <Page><Page.Content width="standard" className="py-16">
+                                                                <EmptyState headingLevel="h1" icon={<Lock />} title="Workspace unavailable" description="This link requires access to the workspace where the record was shared." />
+                                                            </Page.Content></Page>
+                                                        ) : <Outlet />}
                                                     </Suspense>
                                                 </RouteErrorBoundary>
                                             </AppShell>
@@ -133,9 +145,10 @@ function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
 
 function RedirectIfAuth({ children }: { children: React.ReactNode }) {
     const { session } = useAuth()
+    const { search } = useLocation()
 
     if (session) {
-        return <Navigate to={`/${routes.overview}`} replace />
+        return <Navigate to={readAuthReturnPath(search, window.location.origin)} replace />
     }
 
     return children
@@ -148,12 +161,12 @@ function MembersRoute() {
 }
 
 function LegacyScheduleRoute() {
-    const { search } = useLocation()
-    return <Navigate to={`/${routes.work}${search}`} replace />
+    const { search, hash } = useLocation()
+    return <Navigate to={`/${routes.work}${search}${hash}`} replace />
 }
 
 const router = createBrowserRouter([
-    // Auth routes — redirect to overview if already signed in
+    // Auth routes
     { path: routes.login, element: <AuthSessionGate><RedirectIfAuth><SuspenseRoute><LoginScreen /></SuspenseRoute></RedirectIfAuth></AuthSessionGate> },
 
     // Public pages — no auth required
@@ -197,9 +210,25 @@ const router = createBrowserRouter([
             { path: routes.checklists, element: <ChecklistsScreen /> },
             { path: routes.checklistTemplates, element: <ChecklistTemplatesScreen /> },
             { path: routes.checklistDetail, element: <ChecklistDetailScreen /> },
+            { path: '*', element: (
+                <Page>
+                    <Page.Content width="standard" className="py-16">
+                        <EmptyState
+                            icon={<HelpCircle />}
+                            headingLevel="h1"
+                            title="Page not found"
+                            description="Check the link or return to your workspace overview."
+                            action={
+                                <Button.Link variant="secondary" render={<Link to={`/${routes.overview}`} />}>
+                                    Go to Overview
+                                </Button.Link>
+                            }
+                        />
+                    </Page.Content>
+                </Page>
+            ) },
         ],
     },
-    { path: '*', element: <Navigate to={`/${routes.login}`} replace /> },
 ])
 
 function App() {

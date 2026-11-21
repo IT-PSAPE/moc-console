@@ -2,14 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useChecklists } from "@/features/checklists/checklists-provider"
 import { randomId } from "@moc/utils/random-id"
 import type { Checklist } from "@moc/types/checklists"
+import { useChecklistPermissions } from "@/features/checklists/use-checklist-permissions"
+import { CreatedRecordReviewError } from "@/utils/created-record-review-error"
 
 export function useChecklistTemplates() {
   const {
-    state: { checklists, isLoadingChecklists, isInitialLoadingChecklists },
-    actions: { loadChecklists, syncChecklist },
+    state: { checklists, isLoadingChecklists, isInitialLoadingChecklists, checklistsError },
+    actions: { loadChecklists, retryChecklists, createChecklist },
   } = useChecklists()
   const [search, setSearch] = useState("")
   const [modalOpen, setModalOpen] = useState(false)
+  const permissions = useChecklistPermissions()
 
   useEffect(() => {
     void loadChecklists()
@@ -22,10 +25,11 @@ export function useChecklistTemplates() {
     return templates.filter((checklist) => checklist.name.toLowerCase().includes(query) || checklist.description.toLowerCase().includes(query))
   }, [search, templates])
 
-  const create = useCallback(async ({ name, description }: { name: string; description: string }) => {
+  const create = useCallback(async ({ name, description }: { name: string; description: string }, id?: string): Promise<void> => {
+    if (!permissions.canCreate) throw new Error("Creating checklist templates requires create permission.")
     const now = new Date().toISOString()
     const checklist: Checklist = {
-      id: randomId(),
+      id: id ?? randomId(),
       kind: "template",
       name,
       description,
@@ -34,9 +38,11 @@ export function useChecklistTemplates() {
       createdAt: now,
       updatedAt: now,
     }
-    await syncChecklist(checklist)
-    setModalOpen(false)
-  }, [syncChecklist])
+    const saved = await createChecklist(checklist)
+    if (saved.name !== name || saved.description !== description) {
+      throw new CreatedRecordReviewError("The earlier checklist template was created with different details. Review it before starting a new form.", `/checklists/${saved.id}`)
+    }
+  }, [createChecklist, permissions.canCreate])
 
   function openCreate() {
     setModalOpen(true)
@@ -44,7 +50,7 @@ export function useChecklistTemplates() {
 
   return {
     state: { search, modalOpen },
-    actions: { setSearch, setModalOpen, openCreate, create },
-    meta: { templates: filteredTemplates, isLoading: isLoadingChecklists, isInitialLoading: isInitialLoadingChecklists },
+    actions: { setSearch, setModalOpen, openCreate, create, retry: retryChecklists },
+    meta: { templates: filteredTemplates, isLoading: isLoadingChecklists, isInitialLoading: isInitialLoadingChecklists, error: checklistsError, ...permissions },
   }
 }

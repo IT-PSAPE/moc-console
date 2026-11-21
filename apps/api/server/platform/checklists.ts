@@ -1,8 +1,13 @@
+import { deleteObservedRecord } from "./observed-delete.js"
 import { setRecordRequest } from "./record-request.js"
+import { updateExistingChecklistStructure } from "./checklist-structure-updates.js"
+import { copyChecklist } from "@moc/utils/checklist-copy"
+import { withEntityCreationReceipt } from "./entity-creation-receipt.js"
 import type { Checklist, ChecklistItem, ChecklistSection } from "@moc/types/checklists"
 import type { PlatformOperation } from "./context.js"
 import { objectInput, optionalStringField, optionalUuidField, PlatformInputError, stringField, uuidField } from "./input.js"
 
+const updatedAtColumn = `to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
 type DbTimestamp = string | Date
 type HeaderRow = { id: string; workspace_id: string; name: string; description: string; created_at: DbTimestamp; updated_at: DbTimestamp; scheduled_at?: DbTimestamp | null; request_id?: string | null }
 type SectionRow = { id: string; checklist_id?: string; checklist_template_id?: string; name: string; sort_order: number }
@@ -32,7 +37,7 @@ function mapChecklist(header: HeaderRow, sections: SectionRow[], items: ItemRow[
 }
 
 async function loadOne(db: Parameters<PlatformOperation["run"]>[0]["db"], workspaceId: string, id: string): Promise<Checklist | undefined> {
-  const templateResult = await db.query<HeaderRow>(`SELECT id,workspace_id,name,description,created_at,updated_at
+  const templateResult = await db.query<HeaderRow>(`SELECT id,workspace_id,name,description,created_at,${updatedAtColumn} AS updated_at
     FROM checklist_templates WHERE workspace_id=$1 AND id=$2`, [workspaceId, id])
   if (templateResult.rows[0]) {
     const [sections, items] = await Promise.all([
@@ -41,7 +46,7 @@ async function loadOne(db: Parameters<PlatformOperation["run"]>[0]["db"], worksp
     ])
     return mapChecklist(templateResult.rows[0], sections.rows, items.rows, "template")
   }
-  const runResult = await db.query<HeaderRow>(`SELECT id,workspace_id,name,description,scheduled_at,request_id,created_at,updated_at
+  const runResult = await db.query<HeaderRow>(`SELECT id,workspace_id,name,description,scheduled_at,request_id,created_at,${updatedAtColumn} AS updated_at
     FROM checklists WHERE workspace_id=$1 AND id=$2`, [workspaceId, id])
   if (!runResult.rows[0]) return undefined
   const [sections, items] = await Promise.all([
@@ -53,8 +58,8 @@ async function loadOne(db: Parameters<PlatformOperation["run"]>[0]["db"], worksp
 
 async function loadAll(db: Parameters<PlatformOperation["run"]>[0]["db"], workspaceId: string): Promise<Checklist[]> {
   const [templates, runs] = await Promise.all([
-    db.query<HeaderRow>("SELECT id,workspace_id,name,description,created_at,updated_at FROM checklist_templates WHERE workspace_id=$1 ORDER BY created_at DESC", [workspaceId]),
-    db.query<HeaderRow>("SELECT id,workspace_id,name,description,scheduled_at,request_id,created_at,updated_at FROM checklists WHERE workspace_id=$1 ORDER BY scheduled_at ASC", [workspaceId]),
+    db.query<HeaderRow>(`SELECT id,workspace_id,name,description,created_at,${updatedAtColumn} AS updated_at FROM checklist_templates WHERE workspace_id=$1 ORDER BY created_at DESC`, [workspaceId]),
+    db.query<HeaderRow>(`SELECT id,workspace_id,name,description,scheduled_at,request_id,created_at,${updatedAtColumn} AS updated_at FROM checklists WHERE workspace_id=$1 ORDER BY scheduled_at ASC`, [workspaceId]),
   ])
   const templateIds = templates.rows.map((row) => row.id)
   const runIds = runs.rows.map((row) => row.id)
@@ -105,6 +110,19 @@ function toRpcStructure(checklist: Checklist): Record<string, unknown> {
 }
 
 export const operations: Record<string, PlatformOperation> = {
+  create: { permission: "can_create", run: async (context, value) => {
+    const input = objectInput(value, ["checklist"])
+    const checklist = parseChecklist(input.checklist)
+    return withEntityCreationReceipt(context, { kind: checklist.kind === "template" ? "checklist-template" : "checklist-run", id: checklist.id }, async () => {
+      if (await loadOne(context.db, context.workspaceId, checklist.id)) {
+        throw Object.assign(new Error("A checklist with this ID already exists."), { status: 409, code: "conflict" })
+      }
+      return operations.save.run(context, { checklist }) as Promise<Checklist>
+    }, async () => {
+      const saved = await loadOne(context.db, context.workspaceId, checklist.id)
+      return saved?.kind === checklist.kind ? saved : undefined
+    })
+  } },
   setRequest: { permission: "can_update", run: async (context, input) => { await setRecordRequest(context, "checklists", input); return null } },
   list: { permission: "can_read", run: async ({ db, workspaceId }) => loadAll(db, workspaceId) },
   getById: { permission: "can_read", run: async ({ db, workspaceId }, value) => {
@@ -121,46 +139,87 @@ export const operations: Record<string, PlatformOperation> = {
     return result.rows.map((row) => ({ id: row.id, name: row.name, completedItems: Number(row.completed_items), totalItems: Number(row.total_items) }))
   } },
   save: { permission: "can_write", run: async ({ db, workspaceId }, value) => {
-    const input = objectInput(value, ["checklist"])
+    const input = objectInput(value, ["checklist", "expectedUpdatedAt"])
     const checklist = parseChecklist(input.checklist)
+    const expectedUpdatedAt = optionalStringField(input, "expectedUpdatedAt") ?? null
+    const table = checklist.kind === "template" ? "checklist_templates" : "checklists"
+    const existing = await db.query<{ id: string; matches: boolean }>(
+      `SELECT id, ($3::timestamptz IS NULL OR updated_at=$3::timestamptz) AS matches FROM ${table} WHERE workspace_id=$1 AND id=$2 FOR UPDATE`,
+      [workspaceId, checklist.id, expectedUpdatedAt],
+    )
+    if (expectedUpdatedAt && !existing.rows[0]) throw new Error("Checklist not found")
+    if (existing.rows[0] && !existing.rows[0].matches) {
+      const conflict = new Error("This checklist changed elsewhere. Your changes are kept here. Discard and reload to review the saved version.")
+      Object.assign(conflict, { status: 409, code: "conflict" })
+      throw conflict
+    }
+    const current = existing.rows[0] ? await loadOne(db, workspaceId, checklist.id) : undefined
     if (checklist.kind === "template") {
-      const result = await db.query<{ id: string }>(`INSERT INTO checklist_templates (id,workspace_id,name,description,created_at,updated_at)
-        VALUES ($1,$2,$3,$4,$5,now()) ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,updated_at=now()
-        WHERE checklist_templates.workspace_id=$2 RETURNING id`, [checklist.id, workspaceId, checklist.name, checklist.description, checklist.createdAt])
+      const result = existing.rows[0]
+        ? await db.query<{ id: string }>("UPDATE checklist_templates SET name=$3,description=$4,updated_at=now() WHERE id=$1 AND workspace_id=$2 RETURNING id", [checklist.id, workspaceId, checklist.name, checklist.description])
+        : await db.query<{ id: string }>("INSERT INTO checklist_templates (id,workspace_id,name,description,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,now()) RETURNING id", [checklist.id, workspaceId, checklist.name, checklist.description, checklist.createdAt])
       if (!result.rows[0]) throw new Error("Checklist not found")
-      await db.query("SELECT public.save_template_checklist_structure($1::uuid,$2::jsonb)", [checklist.id, JSON.stringify(toRpcStructure(checklist))])
+      if (!await updateExistingChecklistStructure(db, current, checklist)) {
+        await db.query("SELECT public.save_template_checklist_structure($1::uuid,$2::jsonb)", [checklist.id, JSON.stringify(toRpcStructure(checklist))])
+      }
     } else {
       // Origin is set on creation or by setRequest. Ordinary content saves
       // preserve the stored link, including when the editor has a stale snapshot.
-      const existing = await db.query<{ id: string }>("SELECT id FROM checklists WHERE workspace_id=$1 AND id=$2", [workspaceId, checklist.id])
       const initialRequestId = existing.rows[0] ? null : checklist.requestId ?? null
       if (initialRequestId) {
         const request = await db.query<{ id: string }>("SELECT id FROM requests WHERE workspace_id=$1 AND id=$2", [workspaceId, initialRequestId])
         if (!request.rows[0]) throw new Error("Request not found")
       }
-      const result = await db.query<{ id: string }>(`INSERT INTO checklists (id,workspace_id,name,description,scheduled_at,request_id,created_at,updated_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,now()) ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,
-        scheduled_at=COALESCE(EXCLUDED.scheduled_at,checklists.scheduled_at),updated_at=now() WHERE checklists.workspace_id=$2 RETURNING id`,
-        [checklist.id, workspaceId, checklist.name, checklist.description, checklist.scheduledAt ?? null, initialRequestId, checklist.createdAt])
+      const result = existing.rows[0]
+        ? await db.query<{ id: string }>(`UPDATE checklists SET name=$3,description=$4,
+            scheduled_at=COALESCE($5::timestamptz,scheduled_at),updated_at=now()
+            WHERE id=$1 AND workspace_id=$2 RETURNING id`,
+          [checklist.id, workspaceId, checklist.name, checklist.description, checklist.scheduledAt ?? null])
+        : await db.query<{ id: string }>(`INSERT INTO checklists (id,workspace_id,name,description,scheduled_at,request_id,created_at,updated_at)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,now()) RETURNING id`,
+          [checklist.id, workspaceId, checklist.name, checklist.description, checklist.scheduledAt ?? null, initialRequestId, checklist.createdAt])
       if (!result.rows[0]) throw new Error("Checklist not found")
-      await db.query("SELECT public.save_checklist_structure($1::uuid,$2::jsonb)", [checklist.id, JSON.stringify(toRpcStructure(checklist))])
+      if (!await updateExistingChecklistStructure(db, current, checklist)) {
+        await db.query("SELECT public.save_checklist_structure($1::uuid,$2::jsonb)", [checklist.id, JSON.stringify(toRpcStructure(checklist))])
+      }
     }
     const saved = await loadOne(db, workspaceId, checklist.id)
     if (!saved) throw new Error("Saved checklist could not be reloaded")
     return saved
   } },
-  delete: { permission: "can_delete", run: async ({ db, workspaceId }, value) => {
-    const input = objectInput(value, ["id"])
-    const id = uuidField(input, "id")
-    await db.query("DELETE FROM checklist_templates WHERE workspace_id=$1 AND id=$2", [workspaceId, id])
-    await db.query("DELETE FROM checklists WHERE workspace_id=$1 AND id=$2", [workspaceId, id])
-    return null
+  delete: { permission: "can_delete", run: (context, value) => {
+    const input = objectInput(value, ["id", "kind", "expectedUpdatedAt"])
+    if (input.kind !== "template" && input.kind !== "instance") throw new PlatformInputError("Invalid checklist kind")
+    const table = input.kind === "template" ? "checklist_templates" : "checklists"
+    return deleteObservedRecord(context, input, table, "checklist")
   } },
-  createFromTemplate: { permission: "can_create", run: async ({ db, workspaceId }, value) => {
+  createFromTemplate: { permission: "can_create", run: async (context, value) => {
+    const { db, workspaceId } = context
     const input = objectInput(value, ["templateId", "overrides"])
     const templateId = uuidField(input, "templateId")
-    const overrides = objectInput(input.overrides, ["name", "description", "scheduledAt"])
+    const overrides = objectInput(input.overrides, ["id", "name", "description", "scheduledAt"])
+    const id = optionalUuidField(overrides, "id")
     const scheduledAt = optionalStringField(overrides, "scheduledAt")
+    if (id) {
+      return withEntityCreationReceipt(context, { kind: "checklist-run", id }, async () => {
+        if (await loadOne(db, workspaceId, id)) throw Object.assign(new Error("A checklist with this ID already exists."), { status: 409, code: "conflict" })
+        const template = await db.query<{ id: string }>("SELECT id FROM checklist_templates WHERE workspace_id=$1 AND id=$2 FOR SHARE", [workspaceId, templateId])
+        if (!template.rows[0]) throw new Error("Checklist template not found")
+        const source = await loadOne(db, workspaceId, templateId)
+        if (!source) throw new Error("Checklist template not found")
+        const checklist = copyChecklist(source, {
+          id, kind: "instance",
+          name: optionalStringField(overrides, "name") ?? source.name,
+          description: optionalStringField(overrides, "description") ?? source.description,
+          ...(scheduledAt ? { scheduledAt } : {}),
+        })
+        await operations.save.run(context, { checklist })
+        return id
+      }, async () => {
+        const saved = await loadOne(db, workspaceId, id)
+        return saved?.kind === "instance" ? saved.id : undefined
+      })
+    }
     const template = await db.query<{ id: string }>("SELECT id FROM checklist_templates WHERE workspace_id=$1 AND id=$2 FOR SHARE", [workspaceId, templateId])
     if (!template.rows[0]) throw new Error("Checklist template not found")
     const result = await db.query<{ id: string }>("SELECT public.create_checklist_from_template($1::uuid,$2::timestamptz,$3::text,$4::text) AS id",

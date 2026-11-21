@@ -1,5 +1,5 @@
 import { Pool } from 'pg'
-import { authConfigurationIssues } from '../../packages/backend/src/auth/configuration.js'
+import { authConfigurationIssues } from '../../packages/backend/src/auth/configuration.ts'
 
 const required = [
   'NEON_DATABASE_URL', 'NEON_PROJECT_ID',

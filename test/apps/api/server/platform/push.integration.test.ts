@@ -52,7 +52,7 @@ suite("Console push API against disposable PostgreSQL with production RLS", () =
       await pool.query('INSERT INTO moc_auth."user" (id,name,email) VALUES ($1,$2,$3)', [id, "Push Test", `${id}@example.test`])
       await pool.query("INSERT INTO public.users (id,name,surname,email) VALUES ($1,'Push','Tester',$2)", [id, `${id}@example.test`])
     }
-    await pool.query("INSERT INTO public.workspaces (id,name,slug) VALUES ($1,'Push Test Workspace',$2)", [workspaceId, `push-${workspaceId}`])
+    await pool.query("INSERT INTO public.workspaces (id,name,slug) VALUES ($1,$2,$3)", [workspaceId, `Push Test Workspace ${workspaceId}`, `push-${workspaceId}`])
     for (const id of [adaId, eliId]) {
       await pool.query("INSERT INTO public.workspace_users (workspace_id,user_id,role_id) SELECT $1,$2,id FROM public.roles WHERE name='admin'", [workspaceId, id])
     }

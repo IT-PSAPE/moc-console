@@ -1,29 +1,30 @@
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { useDetailReturn } from "@/hooks/use-detail-return"
 import { RequestLinkField } from "@/features/request-links/request-link-field"
-import { useCallback } from "react"
+import { useCallback, useRef } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { BookingDeleteModal } from "@/features/equipment/booking-delete-modal"
+import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { BookingItemsSection } from "@/features/equipment/booking-items-section"
+import { BookingScheduleFields } from "@/features/equipment/booking-schedule-fields"
 import { BookingScanModal } from "@/features/equipment/booking-scan-modal"
 import { BookingStatusSelect } from "@/features/equipment/booking-status-select"
 import { BookingThumbnail } from "@/features/equipment/booking-thumbnail"
 import { useBookingEditor } from "@/features/equipment/use-booking-editor"
-import { UnsavedChangesModal } from "@/features/requests/unsaved-changes-modal"
+import { UnsavedChangesDialog as UnsavedChangesModal } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import { TopBarActions } from "@/features/topbar"
 import { useUnsavedNavigationGuard } from "@/hooks/use-unsaved-navigation-guard"
 import { routes } from "@/screens/console-routes"
+import { Alert } from "@moc/ui/components/feedback/alert"
+import { EditConflictFeedback } from "@moc/ui/components/feedback/edit-conflict-feedback"
 import { Button } from "@moc/ui/components/controls/button"
 import { Header } from "@moc/ui/components/display/header"
 import { MetaRow } from "@moc/ui/components/display/meta-row"
 import { Paragraph } from "@moc/ui/components/display/text"
-import { DateTimeFields } from "@moc/ui/components/form/date-time-fields"
 import { Input } from "@moc/ui/components/form/input"
 import { DetailPage } from "@moc/ui/components/layout/detail-page"
 import { Page } from "@moc/ui/components/layout/page"
 import type { Booking } from "@moc/types/equipment"
-import { formatUtcIsoForBrowserDateTimeInput } from "@moc/utils/browser-date-time"
-import { Calendar, Clock, ArrowsClockwise as Refresh, FloppyDisk, QrCode as ScanQrCode, Trash, ArrowCounterClockwise as UndoAction, User } from '@phosphor-icons/react'
+import { Clock, ArrowsClockwise as Refresh, FloppyDisk, QrCode as ScanQrCode, Trash, ArrowCounterClockwise as UndoAction, User } from '@phosphor-icons/react'
 
 export function BookingDetailContent({ booking }: { booking: Booking }) {
   const back = useDetailReturn(`/${routes.bookings}`, "Back to bookings")
@@ -31,56 +32,58 @@ export function BookingDetailContent({ booking }: { booking: Booking }) {
   const handleDeleted = useCallback(() => navigate("/bookings"), [navigate])
   const editor = useBookingEditor(booking, handleDeleted)
   const { store, collection } = editor
-  const guard = useUnsavedNavigationGuard({ isDirty: store.state.isDirty, save: editor.actions.save, discard: store.actions.discard })
+  const saveRef = useRef<HTMLButtonElement>(null)
+  const backRef = useRef<HTMLAnchorElement>(null)
+  const guard = useUnsavedNavigationGuard({ isDirty: store.state.isDirty, save: editor.actions.save, discard: editor.actions.discard })
   const draft = store.state.draft
-
-  function openDelete() {
-    editor.actions.setDeleteOpen(true)
-  }
 
   return (
     <DetailPage>
-        <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
+        <DetailPage.Back render={<Link ref={backRef} to={back.href} />}>{back.label}</DetailPage.Back>
         <TopBarActions>
-          <Button variant="secondary" icon={<ScanQrCode />} onClick={collection.actions.openScanner} disabled={!collection.state.canScan}>
+          <Button variant="secondary" icon={<ScanQrCode />} onClick={collection.actions.openScanner} disabled={!collection.state.canScan || editor.allocation.state.isSaving}>
             {collection.state.isComplete ? "All scanned" : "Scan"}
           </Button>
           {store.state.isDirty && (
             <>
-              <Button variant="ghost" icon={<UndoAction />} onClick={store.actions.discard}>Discard</Button>
-              <Button icon={<FloppyDisk />} onClick={editor.actions.save} disabled={store.state.isSaving}>{store.state.isSaving ? "Saving…" : "Save"}</Button>
+              <Button variant="ghost" icon={<UndoAction />} onClick={editor.actions.discard} disabled={store.state.isSaving}>Discard</Button>
+              <Button icon={<FloppyDisk />} ref={saveRef} onClick={editor.actions.save} disabled={store.state.isSaving || store.state.hasConflicts || !editor.meta.canEdit}>{store.state.isSaving ? "Saving…" : "Save"}</Button>
             </>
           )}
-          <Button.Icon aria-label="Delete booking" variant="danger-secondary" icon={<Trash />} onClick={openDelete} />
+          {editor.meta.canDelete && <Button.Icon aria-label="Delete booking" variant="danger-secondary" icon={<Trash />} onClick={editor.actions.openDelete} />}
         </TopBarActions>
 
         <DetailPage.Header>
           <Header.Lead className="gap-3">
             <BookingThumbnail />
             <div className="min-w-0">
-              <Page.Title className="truncate">{draft.title}</Page.Title>
+              <Page.Title className="whitespace-normal [overflow-wrap:anywhere]">{draft.title}</Page.Title>
               <Paragraph.sm className="text-tertiary">{draft.trackingCode}</Paragraph.sm>
             </div>
           </Header.Lead>
         </DetailPage.Header>
 
+        <EditConflictFeedback {...editor.state.conflictFeedback} className="mx-page-gutter" focusOnResolved={store.state.isDirty ? saveRef : backRef} />
+        {editor.state.saveError && <Alert {...editor.state.saveError} variant="error" className="mx-page-gutter" />}
+
         <DetailPage.Section className="space-y-3">
-          <MetaRow icon={<Refresh />} label="Status"><BookingStatusSelect status={draft.status} onSelectStatus={editor.actions.selectStatus} /></MetaRow>
-          <MetaRow icon={<User />} label="Booked by"><Input aria-label="Booked by" name="booked-by" autoComplete="name" type="text" value={draft.bookedBy} onChange={editor.actions.changeBookedBy} placeholder="Enter name" style="ghost" /></MetaRow>
-          <MetaRow icon={<Calendar />} label="Checked out"><DateTimeFields ariaLabel="Checked out" name="checked-out" value={formatUtcIsoForBrowserDateTimeInput(draft.checkedOutDate)} onChange={editor.actions.changeCheckedOutDate} style="ghost" fieldLabels="hidden" required /></MetaRow>
-          <MetaRow icon={<Clock />} label="Expected return"><DateTimeFields ariaLabel="Expected return" name="expected-return" value={formatUtcIsoForBrowserDateTimeInput(draft.expectedReturnAt)} onChange={editor.actions.changeExpectedReturn} style="ghost" fieldLabels="hidden" required /></MetaRow>
-          <MetaRow icon={<Calendar />} label="Returned"><DateTimeFields ariaLabel="Returned" name="returned" value={draft.returnedDate ? formatUtcIsoForBrowserDateTimeInput(draft.returnedDate) : ""} onChange={editor.actions.changeReturnedDate} style="ghost" fieldLabels="hidden" /></MetaRow>
+          <MetaRow icon={<Refresh />} label="Status"><BookingStatusSelect status={draft.status} onSelectStatus={editor.actions.selectStatus} disabled={!editor.meta.canEdit} /></MetaRow>
+          <MetaRow icon={<User />} label="Booked by"><Input disabled={!editor.meta.canEdit} aria-label="Booked by" name="booked-by" autoComplete="name" type="text" value={draft.bookedBy} onChange={editor.actions.changeBookedBy} placeholder="Enter name" style="ghost" /></MetaRow>
+          <BookingScheduleFields
+            schedule={editor.state.schedule}
+            disabled={!editor.meta.canEdit}
+          />
           <MetaRow icon={<Clock />} label="Duration"><Paragraph.sm>{draft.duration}</Paragraph.sm></MetaRow>
           <RequestLinkField kind="booking" id={booking.id} />
         </DetailPage.Section>
 
         <DetailPage.Divider />
-        <DetailPage.Section><BookingItemsSection items={draft.items} scannedItemIds={collection.state.scannedItemIds} /></DetailPage.Section>
+        <DetailPage.Section><BookingItemsSection booking={draft} allocation={editor.allocation} scannedItemIds={collection.state.scannedItemIds} /></DetailPage.Section>
         <DetailPage.Divider />
         <DetailPage.Section><ItemDiscussionPanel kind="booking" itemId={booking.id} /></DetailPage.Section>
 
-        <UnsavedChangesModal open={guard.state.isBlocked} onSave={guard.actions.saveAndContinue} onDiscard={guard.actions.discardAndContinue} onCancel={guard.actions.cancel} isSaving={store.state.isSaving} />
-        <BookingDeleteModal open={editor.state.deleteOpen} isDeleting={editor.state.isDeleting} onConfirm={editor.actions.remove} onOpenChange={editor.actions.setDeleteOpen} />
+        <UnsavedChangesModal open={guard.state.isBlocked} onSave={editor.meta.canUpdate && !store.state.hasConflicts ? guard.actions.saveAndContinue : undefined} message={store.state.hasConflicts ? "Return to the editor to resolve conflicting edits before saving." : undefined} onDiscard={guard.actions.discardAndContinue} onCancel={guard.actions.cancel} isSaving={store.state.isSaving} error={editor.state.saveError} />
+        <ConfirmationDialog {...editor.deleteDialog} />
         <BookingScanModal
           open={collection.state.isOpen}
           isStarting={collection.state.isStarting}

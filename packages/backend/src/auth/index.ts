@@ -6,6 +6,7 @@ import { verifiedGoogleUserInfo } from "./google.js"
 import { acceptInvitations, canSignInWithEmail } from "./invitations.js"
 
 let authPool: PoolType | undefined
+type InvitationIdentity = { id: string; email: string; name: string; surname: string; image: string | null }
 
 function getAuthPool(): PoolType {
   if (authPool) return authPool
@@ -23,6 +24,19 @@ function getAuthPool(): PoolType {
     allowExitOnIdle: true,
   })
   return authPool
+}
+
+export async function admitGoogleSessionUser(userId: string): Promise<boolean> {
+  const result = await getAuthPool().query<InvitationIdentity>(
+    `SELECT u.id, u.email, u.name, u.surname, u.image FROM moc_auth."user" u
+     WHERE u.id = $1::uuid AND u.email_verified
+       AND EXISTS (SELECT 1 FROM moc_auth.account a WHERE a.user_id = u.id AND a.provider_id = 'google')`,
+    [userId],
+  )
+  const user = result.rows[0]
+  if (!user || !await canSignInWithEmail(user.email)) return false
+  await acceptInvitations(user)
+  return true
 }
 
 export function getAuth() {
@@ -81,11 +95,7 @@ export function getAuth() {
       session: {
         create: {
           async before(session, context) {
-            if (!context) return false
-            const user = await context.context.internalAdapter.findUserById(session.userId)
-            const accounts = await context.context.internalAdapter.findAccounts(session.userId)
-            if (!user?.emailVerified || !accounts.some((account) => account.providerId === "google")) return false
-            await acceptInvitations({ ...user, surname: "surname" in user && typeof user.surname === "string" ? user.surname : "" })
+            if (!context || !await admitGoogleSessionUser(session.userId)) return false
           },
         },
       },

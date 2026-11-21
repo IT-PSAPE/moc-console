@@ -83,11 +83,13 @@ export function createStorageClient(transport: MocTransport) {
     if (response.status !== 206) throw new MocApiError("Storage API did not honor the byte range", { status: response.status, code: "invalid_range_response" })
     const contentRange = response.headers.get("Content-Range")
     const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(contentRange ?? "")
-    if (!match || Number(match[1]) !== start || Number(match[2]) !== end) {
+    const rangeEnd = Number(match?.[2])
+    const total = Number(match?.[3])
+    if (!match || Number(match[1]) !== start || !Number.isSafeInteger(total) || total <= start || rangeEnd !== Math.min(end, total - 1)) {
       throw new MocApiError("Storage API returned a different byte range", { status: response.status, code: "invalid_range_response" })
     }
     const bytes = new Uint8Array(await response.arrayBuffer())
-    if (bytes.byteLength !== end - start + 1) throw new MocApiError("Storage API returned an incomplete byte range", { status: response.status, code: "invalid_range_response" })
+    if (bytes.byteLength !== rangeEnd - start + 1) throw new MocApiError("Storage API returned an incomplete byte range", { status: response.status, code: "invalid_range_response" })
     return bytes
   }
 

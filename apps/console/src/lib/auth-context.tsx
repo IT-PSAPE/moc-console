@@ -3,11 +3,13 @@ import type { ReactNode } from "react"
 import type { MoCSession, MoCUser } from "@moc/sdk/auth"
 import { MocApiError } from "@moc/sdk/error"
 import type { User as Profile } from "@moc/types/requests/assignee"
-import { routes } from "@/screens/console-routes"
 import { clearCurrentWorkspaceCache } from "@/data/current-workspace"
 import { moc } from "@/lib/moc-client"
-import { authCallbackError } from "@moc/sdk/auth"
 import { disableWebPush, reconcileWebPushOwner } from "@/data/web-push"
+import { googleCallbackUrls, readLoginCallbackError } from "./auth-return"
+import { subscribePlatformSessionFailure } from "./platform-session-failure"
+
+type SignOutOutcome = "signed-out" | "active" | "unverified" | "superseded"
 
 type AuthState = {
   session: MoCSession | null
@@ -19,7 +21,7 @@ type AuthState = {
   isRefreshingSession: boolean
   retrySession: () => void
   signInWithGoogle: () => Promise<{ error: Error | null }>
-  signOut: () => Promise<{ error: Error | null }>
+  signOut: () => Promise<SignOutOutcome>
   refreshProfile: () => Promise<void>
 }
 
@@ -32,12 +34,24 @@ function cleanAuthCallbackUrl(): void {
   const url = new URL(window.location.href)
   url.searchParams.delete("error")
   url.searchParams.delete("error_description")
-  url.hash = ""
-  window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`)
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`)
 }
 
-async function fetchProfile(): Promise<Profile | null> {
-  return moc.users.getProfile()
+function sameSession(first: MoCSession | null, second: MoCSession | null): boolean {
+  return first?.id === second?.id && first?.user.id === second?.user.id
+}
+
+async function readSession(): Promise<MoCSession | null> {
+  try {
+    return await moc.auth.getSession()
+  } catch (error) {
+    if (error instanceof MocApiError && (error.status === 401 || error.status === 403)) return null
+    throw error
+  }
+}
+
+function sessionCheckError(error: unknown): Error {
+  return error instanceof Error ? error : new Error("Couldn't check your sign-in status. Please try again.")
 }
 
 function notifyOtherTabs(): void {
@@ -49,72 +63,86 @@ function notifyOtherTabs(): void {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<MoCSession | null>(null)
-  const [user, setUser] = useState<MoCUser | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
-  const [callbackError, setCallbackError] = useState<string | null>(() => typeof window === "undefined" ? null : authCallbackError(new URL(window.location.href)))
+  const [callbackError, setCallbackError] = useState<string | null>(() => typeof window === "undefined" ? null : readLoginCallbackError(new URL(window.location.href)))
   const [loading, setLoading] = useState(true)
   const [restoreError, setRestoreError] = useState<Error | null>(null)
   const [isRefreshingSession, setIsRefreshingSession] = useState(false)
-  const sessionUserIdRef = useRef<string | null>(null)
+  const sessionRef = useRef<MoCSession | null>(null)
   const sessionRequestRef = useRef(0)
+  const unauthorizedCheckRef = useRef<number | null>(null)
+  const profileRequestRef = useRef(0)
   const signingOutRef = useRef(false)
+  const user = session?.user ?? null
   const userId = user?.id ?? null
+  const sessionId = session?.id ?? null
 
-  const refreshSession = useCallback(async () => {
+  const loadProfile = useCallback(async (owner: MoCSession): Promise<void> => {
+    const request = ++profileRequestRef.current
+    try {
+      const nextProfile = await moc.users.getProfile()
+      if (request === profileRequestRef.current && sameSession(sessionRef.current, owner)) setProfile(nextProfile)
+    } catch (error) {
+      if (import.meta.env.DEV) console.error("Failed to fetch user profile:", error)
+    }
+  }, [])
+
+  const refreshProfile = useCallback(async (): Promise<void> => {
+    const owner = sessionRef.current
+    if (owner && owner.id === sessionId && owner.user.id === userId) await loadProfile(owner)
+  }, [sessionId, userId, loadProfile])
+
+  const commitSession = useCallback((nextSession: MoCSession | null, reloadProfile = false): void => {
+    const changed = !sameSession(sessionRef.current, nextSession)
+    if (changed) {
+      profileRequestRef.current += 1
+      clearCurrentWorkspaceCache()
+      setProfile(null)
+    }
+    sessionRef.current = nextSession
+    setSession(nextSession)
+    setRestoreError(null)
+    if (nextSession && (changed || reloadProfile)) void loadProfile(nextSession)
+  }, [loadProfile])
+
+  const refreshSession = useCallback(async (source?: "operation-unauthenticated") => {
     if (signingOutRef.current) return
+    if (source === "operation-unauthenticated" && (!sessionRef.current || unauthorizedCheckRef.current === sessionRequestRef.current)) return
     const request = ++sessionRequestRef.current
+    if (source === "operation-unauthenticated") unauthorizedCheckRef.current = request
     setIsRefreshingSession(true)
     try {
-      const nextSession = await moc.auth.getSession()
+      const nextSession = await readSession()
       if (request !== sessionRequestRef.current) return
       const nextUserId = nextSession?.user.id ?? null
-      if (nextUserId !== sessionUserIdRef.current || nextUserId === null) {
-        await reconcileWebPushOwner(nextUserId).catch(() => undefined)
-        if (request !== sessionRequestRef.current) return
+      if (nextUserId !== sessionRef.current?.user.id || nextUserId === null) {
+        void reconcileWebPushOwner(nextUserId).catch(() => undefined)
       }
-      if (nextUserId !== sessionUserIdRef.current) {
-        clearCurrentWorkspaceCache()
-        setProfile(null)
-      }
-      setRestoreError(null)
-      sessionUserIdRef.current = nextUserId
-      setSession(nextSession)
-      setUser(nextSession?.user ?? null)
-      if (!nextSession?.user) setProfile(null)
+      // An operation 401 can itself come from the profile endpoint.
+      commitSession(nextSession, source !== "operation-unauthenticated")
     } catch (error) {
       if (request !== sessionRequestRef.current) return
       if (import.meta.env.DEV) console.error("Failed to restore authentication session:", error)
-      if (error instanceof MocApiError && (error.status === 401 || error.status === 403)) {
-        await reconcileWebPushOwner(null).catch(() => undefined)
-        if (request !== sessionRequestRef.current) return
-        sessionUserIdRef.current = null
-        clearCurrentWorkspaceCache()
-        setSession(null)
-        setUser(null)
-        setProfile(null)
-        setRestoreError(null)
-      } else {
-        // A failed check does not establish that the server revoked the session.
-        // Keep mounted drafts and cached data until a successful check says so.
-        setRestoreError(error instanceof Error ? error : new Error("Couldn't check your sign-in status. Please try again."))
-      }
+      // Keep mounted drafts and cached data until a successful check confirms revocation.
+      setRestoreError(sessionCheckError(error))
     } finally {
+      if (unauthorizedCheckRef.current === request) unauthorizedCheckRef.current = null
       if (request === sessionRequestRef.current) {
         setLoading(false)
         setIsRefreshingSession(false)
       }
     }
-  }, [])
+  }, [commitSession])
 
   const retrySession = useCallback((): void => {
-    if (!sessionUserIdRef.current) setLoading(true)
+    if (!sessionRef.current) setLoading(true)
     void refreshSession()
   }, [refreshSession])
 
   useEffect(() => {
     let active = true
     const initialize = async () => {
-      const callbackFailure = authCallbackError(new URL(window.location.href))
+      const callbackFailure = readLoginCallbackError(new URL(window.location.href))
       if (callbackFailure) {
         setCallbackError(callbackFailure)
         cleanAuthCallbackUrl()
@@ -128,40 +156,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (channel) channel.onmessage = () => { void refreshSession() }
     const refreshOnFocus = () => { void refreshSession() }
     window.addEventListener("focus", refreshOnFocus)
+    const unsubscribePlatformFailure = subscribePlatformSessionFailure(() => { void refreshSession("operation-unauthenticated") })
 
     return () => {
       active = false
       sessionRequestRef.current += 1
+      profileRequestRef.current += 1
       channel?.close()
       window.removeEventListener("focus", refreshOnFocus)
+      unsubscribePlatformFailure()
     }
   }, [refreshSession])
 
-  const refreshProfile = useCallback(async () => {
-    if (!userId) return
-    try {
-      const nextProfile = await fetchProfile()
-      if (sessionUserIdRef.current === userId) setProfile(nextProfile)
-    } catch (error) {
-      if (import.meta.env.DEV) console.error("Failed to fetch user profile:", error)
-    }
-  }, [userId])
-
-  useEffect(() => {
-    if (!user) return
-    const requestedUserId = user.id
-    let active = true
-    fetchProfile().then((nextProfile) => {
-      if (active && sessionUserIdRef.current === requestedUserId) setProfile(nextProfile)
-    }).catch((error: unknown) => {
-      if (active && import.meta.env.DEV) console.error("Failed to fetch user profile:", error)
-    })
-    return () => { active = false }
-  }, [user])
-
   async function signInWithGoogle() {
-    const callbackURL = new URL(`/${routes.overview}`, window.location.origin).toString()
-    const errorCallbackURL = new URL(`/${routes.login}`, window.location.origin).toString()
+    const { origin, search } = window.location
+    const { callbackURL, errorCallbackURL } = googleCallbackUrls(search, origin)
     const result = await moc.auth.signInWithGoogle(callbackURL, errorCallbackURL)
     if (result.error) return { error: result.error }
     if (!result.url) return { error: new Error("Google sign-in did not return an authorization URL") }
@@ -169,30 +178,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: null }
   }
 
-  async function signOut() {
+  async function signOut(): Promise<SignOutOutcome> {
+    if (signingOutRef.current) return "superseded"
     signingOutRef.current = true
-    sessionRequestRef.current += 1
-    let error: Error | null = null
-    await disableWebPush({ signingOut: true }).catch((cause) => {
+    const request = ++sessionRequestRef.current
+    const owner = sessionRef.current
+    const isCurrent = () => request === sessionRequestRef.current && sameSession(sessionRef.current, owner)
+    const cleanup = new AbortController()
+    void disableWebPush({ signingOut: true, signal: cleanup.signal }).catch((cause) => {
       if (import.meta.env.DEV) console.error("Failed to clean up web push during sign-out:", cause)
     })
     try {
-      const result = await moc.auth.signOut()
-      error = result.error
-    } catch (cause) {
-      error = cause instanceof Error ? cause : new Error("Sign-out failed")
+      const result = await moc.auth.signOut().catch(() => null).finally(() => cleanup.abort())
+      if (!isCurrent()) return "superseded"
+      if (!result || result.error) {
+        let confirmed: MoCSession | null
+        try {
+          confirmed = await moc.auth.getSession()
+        } catch (error) {
+          if (!isCurrent()) return "superseded"
+          void reconcileWebPushOwner(owner?.user.id ?? null).catch(() => undefined)
+          setRestoreError(sessionCheckError(error))
+          return "unverified"
+        }
+        if (!isCurrent()) return "superseded"
+        if (confirmed) {
+          void reconcileWebPushOwner(confirmed.user.id).catch(() => undefined)
+          commitSession(confirmed)
+          return sameSession(confirmed, owner) ? "active" : "superseded"
+        }
+      }
+      commitSession(null)
+      notifyOtherTabs()
+      return "signed-out"
+    } finally {
+      signingOutRef.current = false
+      if (request === sessionRequestRef.current) {
+        setLoading(false)
+        setIsRefreshingSession(false)
+      }
     }
-    clearCurrentWorkspaceCache()
-    sessionUserIdRef.current = null
-    setSession(null)
-    setUser(null)
-    setProfile(null)
-    setRestoreError(null)
-    setLoading(false)
-    setIsRefreshingSession(false)
-    signingOutRef.current = false
-    notifyOtherTabs()
-    return { error }
   }
 
   return (

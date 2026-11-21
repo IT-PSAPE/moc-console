@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import type { PoolClient } from 'pg'
+import { createSessionResolver, requireAuthenticatedUser } from '../../../../../apps/api/server/auth-guard'
 import { createPlatformHandler, type PlatformDependencies } from '../../../../../apps/api/server/platform/handler'
 import type { PlatformOperation } from '../../../../../apps/api/server/platform/context'
 
@@ -26,6 +27,32 @@ const workspaceId = '550e8400-e29b-41d4-a716-446655440001'
 const headers = { origin:'https://console.moc.test', 'x-moc-workspace':workspaceId }
 
 describe('MoC platform boundary', () => {
+  test.each([
+    { upstream: 503, platform: 503, code: 'auth_unavailable' },
+    { upstream: 401, platform: 401, code: 'unauthenticated' },
+    { upstream: 200, platform: 401, code: 'unauthenticated' },
+  ])('maps a session lookup with HTTP $upstream to HTTP $platform ($code)', async ({ upstream, platform, code }) => {
+    const { dependencies: deps, calls } = dependencies()
+    const { result, sink } = response()
+    const resolveSession = createSessionResolver({
+      functionUrl: 'https://auth.example.test', secret: 'fixture', trustedOrigins: [headers.origin],
+      fetch: async () => Response.json(null, { status: upstream }),
+    })
+    deps.authenticate = (requestHeaders) => requireAuthenticatedUser(requestHeaders, resolveSession)
+    const run = vi.fn()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const handle = createPlatformHandler({ equipment: { list: { permission: 'can_read', run } } }, deps)
+      await handle({ method: 'POST', query: { capability: 'equipment' }, headers: { ...headers, cookie: 'session=fixture' }, body: { operation: 'list' } }, sink)
+      expect(result.code).toBe(platform)
+      expect(result.body).toMatchObject({ error: { code } })
+      expect(calls).toEqual([])
+      expect(run).not.toHaveBeenCalled()
+    } finally {
+      log.mockRestore()
+    }
+  })
+
   test('rejects unknown capabilities and operations without invoking storage', async () => {
     const { dependencies: deps, calls } = dependencies(); const {result,sink}=response()
     await createPlatformHandler({requests:{}},deps)({method:'POST',query:{capability:'requests'},headers,body:{operation:'executeSql',input:{}}},sink)
@@ -66,4 +93,52 @@ describe('MoC platform boundary', () => {
       log.mockRestore()
     }
   })
+  test('afterCommit runs after commit and release, without a released transaction client', async () => {
+    const { dependencies: deps } = dependencies(); const { result, sink } = response()
+    const order: string[] = []; let held = 0
+    deps.withActor = async (_actor, work) => {
+      expect(held).toBe(0); held++; order.push('begin')
+      try { const value = await work({} as PoolClient); order.push('commit'); return value }
+      catch (error) { order.push('rollback'); throw error }
+      finally { held--; order.push('release') }
+    }
+    const operation: PlatformOperation = {
+      permission: 'can_manage_roles', async run() { order.push('run'); return { durable: 'pending' } },
+      async afterCommit(context, value) {
+        expect(held).toBe(0); expect(context).toEqual({ userId: '550e8400-e29b-41d4-a716-446655440000', workspaceId })
+        expect(value).toEqual({ durable: 'pending' }); order.push('afterCommit')
+        await deps.withActor({ userId: context.userId, workspaceId, role: 'moc_app' }, async () => undefined)
+        return { status: 'sent' }
+      },
+    }
+    await createPlatformHandler({ requests: { resume: operation } }, deps)({ method: 'POST', query: { capability: 'requests' }, headers, body: { operation: 'resume', input: {} } }, sink)
+    expect(result).toMatchObject({ code: 200, body: { status: 'sent' } })
+    expect(order).toEqual(['begin', 'run', 'commit', 'release', 'afterCommit', 'begin', 'commit', 'release'])
+  })
+  test('a rolled-back transaction never invokes afterCommit', async () => {
+    const { dependencies: deps } = dependencies(); const { result, sink } = response()
+    const afterCommit = vi.fn(); const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const order: string[] = []
+    deps.withActor = async (_actor, work) => {
+      try { return await work({} as PoolClient) }
+      catch (error) { order.push('rollback'); throw error }
+      finally { order.push('release') }
+    }
+    try {
+      const operation: PlatformOperation = { permission: 'can_manage_roles', async run() { throw new Error('database write failed') }, afterCommit }
+      await createPlatformHandler({ requests: { resume: operation } }, deps)({ method: 'POST', query: { capability: 'requests' }, headers, body: { operation: 'resume', input: {} } }, sink)
+      expect(result.code).toBe(500); expect(afterCommit).not.toHaveBeenCalled(); expect(order).toEqual(['rollback', 'release'])
+    } finally { log.mockRestore() }
+  })
+  test('an afterCommit failure cannot roll back the completed transaction', async () => {
+    const { dependencies: deps } = dependencies(); const { result, sink } = response()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined); const order: string[] = []
+    deps.withActor = async (_actor, work) => { const value = await work({} as PoolClient); order.push('commit', 'release'); return value }
+    try {
+      const operation: PlatformOperation = { permission: 'can_manage_roles', async run() { return 'durable' }, async afterCommit() { order.push('afterCommit'); throw new Error('post-commit unavailable') } }
+      await createPlatformHandler({ requests: { resume: operation } }, deps)({ method: 'POST', query: { capability: 'requests' }, headers, body: { operation: 'resume', input: {} } }, sink)
+      expect(result.code).toBe(500); expect(order).toEqual(['commit', 'release', 'afterCommit'])
+    } finally { log.mockRestore() }
+  })
+
 })

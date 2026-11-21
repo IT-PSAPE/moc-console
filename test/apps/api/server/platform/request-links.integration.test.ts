@@ -4,6 +4,9 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest"
 import type { Checklist } from "@moc/types/checklists"
 import { withActor } from "@moc/backend/database"
 import type { PlatformOperation } from "../../../../../apps/api/server/platform/context"
+import { createPlatformHandler } from "../../../../../apps/api/server/platform/handler"
+import { platformRegistry } from "../../../../../apps/api/server/platform/registry"
+import { requireWorkspacePermission } from "../../../../../apps/api/server/workspace-access"
 import { operations as checklists } from "../../../../../apps/api/server/platform/checklists"
 import { operations as bookings } from "../../../../../apps/api/server/platform/bookings"
 import { operations as venues } from "../../../../../apps/api/server/platform/venue-bookings"
@@ -12,15 +15,16 @@ import { operations as streams } from "../../../../../apps/api/server/platform/s
 const databaseUrl = process.env.MOC_TEST_DATABASE_URL
 const suite = databaseUrl ? describe : describe.skip
 const pool = databaseUrl ? new Pool({ connectionString: databaseUrl }) : null
-const userId = randomUUID(), viewerId = randomUUID(), workspaceId = randomUUID(), foreignWorkspaceId = randomUUID()
+const userId = randomUUID(), editorId = randomUUID(), viewerId = randomUUID(), workspaceId = randomUUID(), foreignWorkspaceId = randomUUID()
 const requestId = randomUUID(), foreignRequestId = randomUUID(), bookingId = randomUUID(), venueBookingId = randomUUID(), lifecycleVenueBookingId = randomUUID(), streamId = randomUUID(), meetingId = randomUUID()
+const otherRequestId = randomUUID()
 const checklistId = randomUUID()
 const cases = [
-  { table: "checklists", id: checklistId, set: checklists.setRequest, get: checklists.getById },
-  { table: "bookings", id: bookingId, set: bookings.setRequest, get: bookings.getById },
-  { table: "venue_bookings", id: venueBookingId, set: venues.setRequest, get: venues.getById },
-  { table: "streams", id: streamId, set: streams.setStreamRequest, get: streams.get },
-  { table: "zoom_meetings", id: meetingId, set: streams.setMeetingRequest, get: streams.getZoomMeeting },
+  { table: "checklists", id: checklistId, capability: "checklists", operation: "setRequest", set: checklists.setRequest, get: checklists.getById },
+  { table: "bookings", id: bookingId, capability: "bookings", operation: "setRequest", set: bookings.setRequest, get: bookings.getById },
+  { table: "venue_bookings", id: venueBookingId, capability: "venueBookings", operation: "setRequest", set: venues.setRequest, get: venues.getById },
+  { table: "streams", id: streamId, capability: "streams", operation: "setStreamRequest", set: streams.setStreamRequest, get: streams.get },
+  { table: "zoom_meetings", id: meetingId, capability: "streams", operation: "setMeetingRequest", set: streams.setMeetingRequest, get: streams.getZoomMeeting },
 ]
 
 async function run(operation: PlatformOperation, input: unknown, actorId = userId): Promise<unknown> {
@@ -31,18 +35,41 @@ async function fixture(text: string, values: unknown[]): Promise<unknown> {
   return withActor({ userId, workspaceId, role: "moc_worker" }, async (db) => db.query(text, values))
 }
 
+async function setLink(
+  { capability, operation, id }: typeof cases[number],
+  userId: string,
+  requestId: string | null,
+  expectedRequestId: string | null,
+): Promise<{ status: number; body: unknown }> {
+  const response = { status: 0, body: null as unknown }
+  const sink = {
+    status(code: number) { response.status = code; return sink },
+    json(body: unknown) { response.body = body },
+    setHeader() {},
+  }
+  const handle = createPlatformHandler(platformRegistry, {
+    isAllowedOrigin: () => true,
+    authenticate: async () => ({ userId, email: null }),
+    authorize: requireWorkspacePermission,
+    withActor,
+  })
+  await handle({ method: "POST", query: { capability }, headers: { "x-moc-workspace": workspaceId }, body: { operation, input: { id, requestId, expectedRequestId } } }, sink)
+  return response
+}
+
 suite("request relationships in disposable PostgreSQL with production RLS", () => {
   beforeAll(async () => {
     if (!pool) return
     process.env.DATABASE_URL = databaseUrl
-    for (const id of [userId, viewerId]) {
+    for (const id of [userId, editorId, viewerId]) {
       await pool.query('INSERT INTO moc_auth."user" (id,name,email) VALUES ($1,\'Link test\',$2)', [id, `${id}@example.test`])
       await pool.query("INSERT INTO public.users (id,name,surname,email) VALUES ($1,'Link','Test',$2)", [id, `${id}@example.test`])
     }
     for (const id of [workspaceId, foreignWorkspaceId]) await fixture("INSERT INTO public.workspaces (id,name,slug) VALUES ($1,$2,$2)", [id, `links-${id}`])
     await fixture("INSERT INTO public.workspace_users (workspace_id,user_id,role_id) SELECT $1,$2,id FROM public.roles WHERE name='admin'", [workspaceId, userId])
+    await fixture("INSERT INTO public.workspace_users (workspace_id,user_id,role_id) SELECT $1,$2,id FROM public.roles WHERE name='editor'", [workspaceId, editorId])
     await fixture("INSERT INTO public.workspace_users (workspace_id,user_id,role_id) SELECT $1,$2,id FROM public.roles WHERE name='viewer'", [workspaceId, viewerId])
-    for (const [id, workspace] of [[requestId, workspaceId], [foreignRequestId, foreignWorkspaceId]]) await fixture("INSERT INTO public.requests (id,workspace_id,title,requested_by,due_date,tracking_code,category,who,what,when_text,where_text,why,how) VALUES ($1,$2,'Same title','Requester',now(),$3,'event','','','','','','')", [id, workspace, `REQ-${id}`])
+    for (const [id, workspace] of [[requestId, workspaceId], [otherRequestId, workspaceId], [foreignRequestId, foreignWorkspaceId]]) await fixture("INSERT INTO public.requests (id,workspace_id,title,requested_by,due_date,tracking_code,category,who,what,when_text,where_text,why,how) VALUES ($1,$2,'Same title','Requester',now(),$3,'event','','','','','','')", [id, workspace, `REQ-${id}`])
     await fixture("INSERT INTO public.bookings (id,workspace_id,title,booked_by,tracking_code,checked_out_at,expected_return_at,status) VALUES ($1,$2,'Equipment','Borrower',$3,now(),now()+interval '1 day','checked_out')", [bookingId, workspaceId, `BKG-${bookingId}`])
     await fixture("INSERT INTO public.checklists (id,workspace_id,name,description,scheduled_at) VALUES ($1,$2,'Linked checklist','Keep description',now())", [checklistId, workspaceId])
     await fixture("INSERT INTO public.checklist_items (checklist_id,label,checked,sort_order) VALUES ($1,'Completed work',true,0)", [checklistId])
@@ -65,34 +92,70 @@ suite("request relationships in disposable PostgreSQL with production RLS", () =
 
   test.each(cases)("$table links, detaches, and preserves lifecycle fields", async ({ table, id, set, get }) => {
     const before = await pool!.query(`SELECT to_jsonb(record) - 'updated_at' - 'request_id' AS data FROM public.${table} record WHERE id=$1`, [id])
-    await run(set, { id, requestId })
+    await run(set, { id, requestId, expectedRequestId: null })
     expect(await run(get, { id })).toMatchObject({ id, requestId })
-    await run(set, { id, requestId: null })
+    await run(set, { id, requestId: null, expectedRequestId: requestId })
     expect(await run(get, { id })).toMatchObject({ id, requestId: table === "checklists" ? undefined : null })
     const after = await pool!.query(`SELECT to_jsonb(record) - 'updated_at' - 'request_id' AS data FROM public.${table} record WHERE id=$1`, [id])
     expect(after.rows).toEqual(before.rows)
   })
 
-  test.each(cases)("$table rejects foreign and unknown requests", async ({ id, set }) => {
-    await expect(run(set, { id, requestId: foreignRequestId })).rejects.toMatchObject({ status: 400 })
-    await expect(run(set, { id, requestId: randomUUID() })).rejects.toMatchObject({ status: 400 })
-    await expect(run(set, { id: randomUUID(), requestId })).rejects.toMatchObject({ status: 404 })
+  test.each(cases)("$table rejects competing attaches and stale unlinks through the platform route", async (entry) => {
+    const { id, get } = entry
+    const [adminView, editorView] = await Promise.all([run(get, { id }), run(get, { id }, editorId)]) as { requestId?: string | null }[]
+    const initial = [adminView.requestId ?? null, editorView.requestId ?? null]
+    expect(initial).toEqual([null, null])
+    const results = await Promise.all([setLink(entry, userId, requestId, initial[0]), setLink(entry, editorId, otherRequestId, initial[1])])
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 409])
+    expect(results.find(({ status }) => status === 409)?.body).toMatchObject({ error: { code: "stale_request_link" } })
+    const [winner, replacement] = results[0].status === 200 ? [requestId, otherRequestId] : [otherRequestId, requestId]
+    expect(await run(get, { id })).toMatchObject({ requestId: winner })
+
+    expect(await setLink(entry, editorId, replacement, winner)).toMatchObject({ status: 200 })
+    expect(await setLink(entry, userId, null, winner)).toMatchObject({ status: 409, body: { error: { code: "stale_request_link" } } })
+    expect(await run(get, { id })).toMatchObject({ requestId: replacement })
+    expect(await setLink(entry, userId, null, replacement)).toMatchObject({ status: 200 })
   })
 
-  test.each(cases)("$table rejects read-only actor mutations", async ({ table, id, set, get }) => {
-    await expect(run(set, { id, requestId: null }, viewerId)).rejects.toMatchObject({ status: 404 })
+  test.each(cases)("$table rejects foreign and unknown requests", async ({ id, set }) => {
+    await expect(run(set, { id, requestId: foreignRequestId, expectedRequestId: null })).rejects.toMatchObject({ status: 400 })
+    await expect(run(set, { id, requestId: randomUUID(), expectedRequestId: null })).rejects.toMatchObject({ status: 400 })
+    await expect(run(set, { id: randomUUID(), requestId, expectedRequestId: null })).rejects.toMatchObject({ status: 404 })
+  })
+
+  test.each(cases)("$table rejects read-only actor mutations", async (entry) => {
+    const { table, id, set, get } = entry
+    expect(await setLink(entry, viewerId, requestId, null)).toMatchObject({ status: 403 })
+    await expect(run(set, { id, requestId, expectedRequestId: null }, viewerId)).rejects.toMatchObject({ status: 404 })
     expect(await run(get, { id }, viewerId)).toMatchObject({ requestId: table === "checklists" ? undefined : null })
   })
 
   test("venue booking list and lifecycle transitions read request links under the migrated schema", async () => {
-    await run(venues.setRequest, { id: lifecycleVenueBookingId, requestId })
-    const before = await run(venues.list, null) as Array<{ id: string; requestId: string | null }>
-    expect(before.find((booking) => booking.id === lifecycleVenueBookingId)).toMatchObject({ requestId })
+    await run(venues.setRequest, { id: lifecycleVenueBookingId, requestId, expectedRequestId: null })
+    const before = await run(venues.list, null) as Array<{ id: string; requestId: string | null; updatedAt: string }>
+    const current = before.find((booking) => booking.id === lifecycleVenueBookingId)
+    expect(current).toMatchObject({ requestId })
 
-    const approved = await run(venues.approve, { id: lifecycleVenueBookingId }) as { status: string; requestId: string | null }
+    const approved = await run(venues.approve, { id: lifecycleVenueBookingId, expectedUpdatedAt: current?.updatedAt }) as { status: string; requestId: string | null }
     expect(approved).toMatchObject({ status: "approved", requestId })
     const after = await run(venues.list, null) as Array<{ id: string; status: string; requestId: string | null }>
     expect(after.find((booking) => booking.id === lifecycleVenueBookingId)).toMatchObject({ status: "approved", requestId })
+  })
+
+  test("the relationship guard permits independent status edits and respects observed deletion", async () => {
+    const id = randomUUID()
+    await fixture("INSERT INTO public.bookings (id,workspace_id,title,booked_by,tracking_code,checked_out_at,expected_return_at,status) VALUES ($1,$2,'Independent lifecycle','Borrower',$3,now(),now()+interval '1 day','checked_out')", [id, workspaceId, `BKG-${id}`])
+    const original = await run(bookings.getById, { id }) as { requestId: string | null; updatedAt: string }
+    await run(bookings.updateStatus, { id, status: "returned", expectedUpdatedAt: original.updatedAt })
+    const returned = await run(bookings.getById, { id }) as { updatedAt: string }
+
+    await run(bookings.setRequest, { id, requestId, expectedRequestId: original.requestId }, editorId)
+    const linked = await run(bookings.getById, { id }) as { updatedAt: string }
+    expect(linked).toMatchObject({ status: "returned", requestId })
+    await expect(run(bookings.delete, { id, expectedUpdatedAt: returned.updatedAt })).rejects.toMatchObject({ status: 409, code: "stale_delete" })
+    await run(bookings.delete, { id, expectedUpdatedAt: linked.updatedAt })
+    await expect(run(bookings.setRequest, { id, requestId: null, expectedRequestId: requestId }, editorId)).rejects.toMatchObject({ status: 404 })
+    expect(await run(bookings.getById, { id })).toBeNull()
   })
 
   test("database constraints enforce workspace even with a migration-owner connection", async () => {
@@ -101,10 +164,10 @@ suite("request relationships in disposable PostgreSQL with production RLS", () =
 
   test("a stale checklist content save preserves a link or detach made separately", async () => {
     const independent = await run(checklists.getById, { id: checklistId }) as Checklist
-    await run(checklists.setRequest, { id: checklistId, requestId })
+    await run(checklists.setRequest, { id: checklistId, requestId, expectedRequestId: null })
     const saved = await run(checklists.save, { checklist: { ...independent, name: "Changed after linking" } }) as Checklist
     expect(saved).toMatchObject({ requestId, name: "Changed after linking", items: [{ checked: true }] })
-    await run(checklists.setRequest, { id: checklistId, requestId: null })
+    await run(checklists.setRequest, { id: checklistId, requestId: null, expectedRequestId: requestId })
     const detached = await run(checklists.save, { checklist: { ...saved, name: "Changed after unlinking" } }) as Checklist
     expect(detached.requestId).toBeUndefined()
     expect(detached.items[0].checked).toBe(true)
@@ -141,7 +204,7 @@ suite("request relationships in disposable PostgreSQL with production RLS", () =
   })
 
   test("request deletion detaches all records without deleting them", async () => {
-    for (const { id, set } of cases) await run(set, { id, requestId })
+    for (const { id, set } of cases) await run(set, { id, requestId, expectedRequestId: null })
     await fixture("DELETE FROM public.requests WHERE id=$1", [requestId])
     for (const { table, id, get } of cases) expect(await run(get, { id })).toMatchObject({ id, requestId: table === "checklists" ? undefined : null })
   })

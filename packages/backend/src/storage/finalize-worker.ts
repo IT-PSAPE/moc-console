@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto"
-import { DeleteObjectsCommand } from "@aws-sdk/client-s3"
+import type { PoolClient } from "pg"
 import { withActor } from "../database.js"
-import { ASSEMBLY_PART_SIZE } from "./upload-protocol.js"
-import { abortMultipart, completeMultipart, deleteStorageObjects, getStorageClient, hashStorageObject, headStorageObject, listManagedMultipartUploads, listStagingObjects, putMultipartPart, readStagingObject, S3UploadObjectStore, startMultipart } from "./s3.js"
+import { lockUploadWritePermission } from "./postgres-upload-repository.js"
+import { ASSEMBLY_PART_SIZE, type UploadPurpose } from "./upload-protocol.js"
+import { abortMultipart, completeMultipart, deleteStorageObjects, hashStorageObject, headStorageObject, listManagedMultipartUploads, listStagingObjects, putMultipartPart, readStagingObject, S3UploadObjectStore, startMultipart } from "./s3.js"
 
 type FinalizeJob = {
   jobId: string
@@ -10,12 +11,12 @@ type FinalizeJob = {
   leaseToken: string
   ownerUserId: string
   workspaceId: string | null
+  purpose: UploadPurpose
   bucket: string
   objectPath: string
   contentType: string
   expectedSize: number
   expectedHash: string | null
-  status: string
   multipartUploadId: string | null
   completedParts: Array<{ PartNumber: number; ETag: string }>
 }
@@ -27,18 +28,31 @@ type ClaimedJob = {
   upload_id: string
   owner_user_id: string
   workspace_id: string | null
+  purpose: UploadPurpose
   bucket: string
   object_path: string
   content_type: string
   expected_size: number
   expected_sha256: string | null
-  upload_status: string
   multipart_upload_id: string | null
   completed_parts: Array<{ PartNumber: number; ETag: string }>
   lease_token: string
 }
 
-async function claimJob(): Promise<FinalizeJob | null> {
+async function abortRevokedJob(db: PoolClient, job: FinalizeJob): Promise<void> {
+  await db.query(
+    `WITH aborted AS (
+       UPDATE moc_private.storage_finalize_jobs SET state = 'aborted', last_error_code = 'forbidden',
+         lease_token = NULL, lease_until = NULL, updated_at = now()
+       WHERE id = $1 AND lease_token = $2 RETURNING upload_id
+     )
+     UPDATE moc_private.storage_uploads upload SET status = 'aborted', error_code = 'forbidden', updated_at = now()
+     FROM aborted WHERE upload.id = aborted.upload_id AND upload.status IN ('queued', 'processing')`,
+    [job.jobId, job.leaseToken],
+  )
+}
+
+async function claimJob(): Promise<FinalizeJob | "forbidden" | null> {
   return withActor({ userId: null, workspaceId: null, role: "moc_worker" }, async (db) => {
     const result = await db.query<ClaimedJob>(
       `WITH candidate AS (
@@ -55,31 +69,41 @@ async function claimJob(): Promise<FinalizeJob | null> {
        FROM candidate, moc_private.storage_uploads upload
        WHERE job.id = candidate.id AND upload.id = job.upload_id
        RETURNING job.id, job.upload_id, job.multipart_upload_id, job.completed_parts,
-         job.lease_token, upload.owner_user_id, upload.workspace_id, upload.bucket,
+         job.lease_token, upload.owner_user_id, upload.workspace_id, upload.purpose, upload.bucket,
          upload.object_path, upload.content_type, upload.expected_size,
-         upload.expected_sha256, upload.status AS upload_status`, [randomUUID()],
+         upload.expected_sha256`, [randomUUID()],
     )
     const row = result.rows[0]
     if (!row) return null
-    await db.query(
-      `UPDATE moc_private.storage_uploads SET status = 'processing', updated_at = now()
-       WHERE id = $1 AND status IN ('queued', 'processing')`, [row.upload_id],
-    )
-    return {
+    const job: FinalizeJob = {
       jobId: row.id,
       uploadId: row.upload_id,
       leaseToken: row.lease_token,
       ownerUserId: row.owner_user_id,
       workspaceId: row.workspace_id,
+      purpose: row.purpose,
       bucket: row.bucket,
       objectPath: row.object_path,
       contentType: row.content_type,
       expectedSize: Number(row.expected_size),
       expectedHash: row.expected_sha256,
-      status: row.upload_status,
       multipartUploadId: row.multipart_upload_id,
       completedParts: row.completed_parts ?? [],
     }
+    if (!await lockUploadWritePermission(db, job)) {
+      await abortRevokedJob(db, job)
+      return "forbidden"
+    }
+    const upload = await db.query(
+      `UPDATE moc_private.storage_uploads SET status = 'processing', updated_at = now()
+       WHERE id = $1 AND status IN ('queued', 'processing')`, [row.upload_id],
+    )
+    if (!upload.rowCount) {
+      await db.query(`UPDATE moc_private.storage_finalize_jobs SET state='aborted',lease_token=NULL,lease_until=NULL
+        WHERE id=$1 AND lease_token=$2`, [row.id, row.lease_token])
+      return null
+    }
+    return job
   })
 }
 
@@ -115,13 +139,19 @@ async function savePart(job: FinalizeJob, part: { PartNumber: number; ETag: stri
   })
 }
 
-async function finishJob(job: FinalizeJob, finalHash: string): Promise<void> {
-  await withActor({ userId: null, workspaceId: null, role: "moc_worker" }, async (db) => {
+async function finishJob(job: FinalizeJob, finalHash: string): Promise<boolean> {
+  return withActor({ userId: null, workspaceId: null, role: "moc_worker" }, async (db) => {
     const lease = await db.query(
-      `SELECT id FROM moc_private.storage_finalize_jobs
-       WHERE id = $1 AND state = 'processing' AND lease_token = $2 FOR UPDATE`, [job.jobId, job.leaseToken],
+      `SELECT job.id FROM moc_private.storage_finalize_jobs job
+       WHERE job.id = $1 AND job.state = 'processing' AND job.lease_token = $2
+         AND EXISTS (SELECT 1 FROM moc_private.storage_uploads upload WHERE upload.id=job.upload_id AND upload.status='processing')
+       FOR UPDATE OF job`, [job.jobId, job.leaseToken],
     )
     if (!lease.rowCount) throw new Error("upload_lease_lost")
+    if (!await lockUploadWritePermission(db, job)) {
+      await abortRevokedJob(db, job)
+      return false
+    }
     await db.query(
       `INSERT INTO moc_private.storage_objects
          (bucket, object_path, owner_user_id, workspace_id, purpose, byte_size, content_type, sha256, upload_id)
@@ -141,6 +171,7 @@ async function finishJob(job: FinalizeJob, finalHash: string): Promise<void> {
        WHERE id = $1 AND lease_token = $2`,
       [job.jobId, job.leaseToken],
     )
+    return true
   })
 }
 
@@ -165,7 +196,7 @@ async function recordFailure(job: FinalizeJob, error: unknown): Promise<void> {
   })
 }
 
-async function processJob(job: FinalizeJob): Promise<void> {
+async function processJob(job: FinalizeJob): Promise<boolean> {
   let existing = null
   try {
     existing = await headStorageObject(job.bucket, job.objectPath)
@@ -180,8 +211,7 @@ async function processJob(job: FinalizeJob): Promise<void> {
     if (stored.size !== job.expectedSize || stored.sha256 !== hash || (job.expectedHash && job.expectedHash !== hash)) {
       throw new Error("integrity_mismatch")
     }
-    await finishJob(job, hash)
-    return
+    return finishJob(job, hash)
   }
   if (existing) throw new Error("size_mismatch")
 
@@ -205,7 +235,7 @@ async function processJob(job: FinalizeJob): Promise<void> {
   await completeMultipart(job.bucket, job.objectPath, uploadId, parts)
   const stored = await headStorageObject(job.bucket, job.objectPath)
   if (stored.ContentLength !== job.expectedSize) throw new Error("size_mismatch")
-  await finishJob(job, hash)
+  return finishJob(job, hash)
 }
 
 async function hashChunks(
@@ -253,16 +283,23 @@ export async function processUploadJobs(batchSize = 1): Promise<{ processed: num
   for (let index = 0; index < Math.max(1, Math.min(batchSize, 4)); index += 1) {
     const job = await claimJob()
     if (!job) break
+    if (job === "forbidden") {
+      failed += 1
+      continue
+    }
     try {
-      await processJob(job)
+      if (!await processJob(job)) {
+        failed += 1
+        continue
+      }
       const chunks = await readChunks(job.uploadId)
       await withActor({ userId: null, workspaceId: null, role: "moc_worker" }, async (db) => {
         await db.query(`DELETE FROM moc_private.storage_upload_chunks WHERE upload_id = $1`, [job.uploadId])
       })
       for (const bucket of new Set(chunks.map((chunk) => chunk.staging_key.split("/", 1)[0]))) {
         if (!bucket) continue
-        const objects = chunks.filter((chunk) => chunk.staging_key.startsWith(`${bucket}/`)).map((chunk) => ({ Key: chunk.staging_key.slice(bucket.length + 1) }))
-        if (objects.length) await getStorageClient().send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: objects, Quiet: true } }))
+        const keys = chunks.filter((chunk) => chunk.staging_key.startsWith(`${bucket}/`)).map((chunk) => chunk.staging_key.slice(bucket.length + 1))
+        await deleteStorageObjects(bucket, keys)
       }
       processed += 1
     } catch (error) {
@@ -298,8 +335,13 @@ export async function cleanupExpiredUploads(batchSize = 100): Promise<number> {
   for (const upload of uploads) {
     const chunks = await readChunks(upload.id)
     await new S3UploadObjectStore().deleteStaging(chunks.map((chunk) => chunk.staging_key))
-    if (upload.multipart_upload_id) await abortMultipart(upload.bucket, upload.object_path, upload.multipart_upload_id).catch(() => undefined)
-    await new S3UploadObjectStore().deleteObject(upload.bucket, upload.object_path).catch(() => undefined)
+    if (upload.multipart_upload_id) {
+      try { await abortMultipart(upload.bucket, upload.object_path, upload.multipart_upload_id) }
+      catch (error) {
+        if ((error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode !== 404) throw error
+      }
+    }
+    await new S3UploadObjectStore().deleteObject(upload.bucket, upload.object_path)
     await withActor({ userId: null, workspaceId: null, role: "moc_worker" }, async (db) => {
       await db.query(`DELETE FROM moc_private.storage_upload_chunks WHERE upload_id = $1`, [upload.id])
       await db.query(`UPDATE moc_private.storage_finalize_jobs SET state = 'aborted', multipart_upload_id = NULL WHERE upload_id = $1`, [upload.id])
@@ -320,7 +362,11 @@ export async function cleanupOrphanStagingObjects(): Promise<number> {
       if (keys.length) {
         const active = await withActor({ userId: null, workspaceId: null, role: "moc_worker" }, async (db) => {
           const result = await db.query<{ staging_key: string }>(
-            `SELECT staging_key FROM moc_private.storage_upload_chunks WHERE staging_key = ANY($1::text[])`, [keys],
+            `SELECT candidate.staging_key FROM unnest($1::text[]) candidate(staging_key)
+             WHERE EXISTS (SELECT 1 FROM moc_private.storage_upload_chunks chunk WHERE chunk.staging_key=candidate.staging_key)
+                OR EXISTS (SELECT 1 FROM moc_private.storage_uploads upload
+                  WHERE upload.staging_prefix=concat_ws('/',split_part(candidate.staging_key,'/',1),split_part(candidate.staging_key,'/',2),split_part(candidate.staging_key,'/',3))
+                    AND upload.status IN ('uploading','queued','processing'))`, [keys.map((key) => `${bucket}/${key}`)],
           )
           return new Set(result.rows.map((row) => row.staging_key))
         })

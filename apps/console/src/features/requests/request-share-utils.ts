@@ -1,10 +1,13 @@
-import { routes } from '@/screens/console-routes'
+import { routes, workspaceLinkParam } from '@/screens/console-routes'
+import { cloneElementTree } from '@/utils/clone-element'
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 const XHTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'
 
-export function buildRequestShareUrl(requestId: string): string {
-  return `${window.location.origin}/${routes.requestsDetail.replace(':id', requestId)}`
+export function buildRequestShareUrl(requestId: string, workspaceId: string): string {
+  const url = new URL(`/${routes.requestsDetail.replace(':id', encodeURIComponent(requestId))}`, window.location.origin)
+  url.searchParams.set(workspaceLinkParam, workspaceId)
+  return url.href
 }
 
 export function buildRequestScreenshotFileName(title: string): string {
@@ -71,57 +74,6 @@ export async function captureElementAsPngBlob(element: HTMLElement): Promise<Blo
 export async function captureElementAsPngFile(element: HTMLElement, fileName: string): Promise<File> {
   const blob = await captureElementAsPngBlob(element)
   return new File([blob], fileName, { type: blob.type })
-}
-
-function cloneElementTree(source: HTMLElement): HTMLElement {
-  const clone = source.cloneNode(true) as HTMLElement
-  syncElementTree(source, clone)
-  return clone
-}
-
-function syncElementTree(source: Element, clone: Element) {
-  if (source instanceof HTMLElement && clone instanceof HTMLElement) {
-    copyComputedStyles(source, clone)
-    syncFormValues(source, clone)
-  }
-
-  const sourceChildren = Array.from(source.children)
-  const cloneChildren = Array.from(clone.children)
-
-  sourceChildren.forEach((sourceChild, index) => {
-    const cloneChild = cloneChildren[index]
-    if (cloneChild) {
-      syncElementTree(sourceChild, cloneChild)
-    }
-  })
-}
-
-function copyComputedStyles(source: HTMLElement, clone: HTMLElement) {
-  const computed = window.getComputedStyle(source)
-  const cssText = Array.from(computed)
-    .map((property) => `${property}:${computed.getPropertyValue(property)};`)
-    .join('')
-
-  clone.setAttribute('style', cssText)
-}
-
-function syncFormValues(source: HTMLElement, clone: HTMLElement) {
-  if (source instanceof HTMLInputElement && clone instanceof HTMLInputElement) {
-    clone.value = source.value
-    clone.setAttribute('value', source.value)
-    clone.checked = source.checked
-    return
-  }
-
-  if (source instanceof HTMLTextAreaElement && clone instanceof HTMLTextAreaElement) {
-    clone.value = source.value
-    clone.textContent = source.value
-    return
-  }
-
-  if (source instanceof HTMLSelectElement && clone instanceof HTMLSelectElement) {
-    clone.value = source.value
-  }
 }
 
 function getBackgroundColor(element: HTMLElement): string {

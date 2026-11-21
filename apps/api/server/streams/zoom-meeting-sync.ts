@@ -1,120 +1,64 @@
-import { ProviderUpstreamError } from "../provider-failure.js"
-import { announceAdoptedEntities } from "./announce-adopted.js"
-import { getZoomMeetingsToVerify, isCurrentOrUpcomingMeeting } from "./meeting-reconciliation.js"
-import { toZoomMeetingUpsertRow, type ZoomMeetingSyncRow, type ZoomMeetingUpsertRow } from "./meeting-row.js"
-import type { ZoomSyncConnection } from "./provider-connections.js"
-import { classifySyncFailure } from "./sync-failure.js"
-import { emptyProviderSyncResult, type ProviderSyncResult } from "./sync-summary.js"
-import { zoomSyncStore, type ZoomSyncDependencies } from "./zoom-sync-store.js"
+import { IntegrationConnectionChangedError } from '@moc/backend/integrations/connection-generation'
+import { assertZoomMeetingDetail } from '@moc/utils/zoom-meeting-fields'
+import { ProviderUpstreamError } from '../provider-failure.js'
+import { announceAdoptedEntities } from './announce-adopted.js'
+import { getZoomMeetingsToVerify, isCurrentOrUpcomingMeeting } from './meeting-reconciliation.js'
+import { toZoomMeetingUpsertRow, type ZoomMeetingSyncRow, type ZoomMeetingUpsertRow } from './meeting-row.js'
+import type { ZoomSyncConnection } from './provider-connections.js'
+import { classifySyncFailure, type SyncFailureReason } from './sync-failure.js'
+import { emptyProviderSyncResult, type ProviderSyncResult } from './sync-summary.js'
+import { zoomSyncStore, type ZoomSyncDependencies } from './zoom-sync-store.js'
 
-/**
- * Whether a failed lookup means the remaining lookups are pointless.
- *
- * The console swallows every non-`not_found` answer and keeps going. A sweep
- * cannot afford that: each request has its own timeout, nobody is watching, and
- * issuing dozens more lookups against a dead token or a rate-limited API only
- * burns the invocation. So the workspace's Zoom sync stops and the sweep
- * classifies the throw, leaving its rows exactly as they were.
- *
- * The sweep's own classifier decides, rather than a second list of error types
- * that drifted from it: a connection disconnected mid-sweep is quiet there but
- * was swallowed here, which spent one doomed lookup per remaining meeting and
- * then surfaced as an `unknown` failure when the upsert hit the deleted
- * connection's foreign key. Only a per-meeting answer — Zoom saying this one
- * meeting is gone, forbidden or unreadable — leaves the loop running.
- */
-function isTerminalLookupFailure(error: unknown): boolean {
-  const outcome = classifySyncFailure(error)
-  if (outcome.quiet || outcome.terminalForProvider) return true
-  return outcome.reason === "upstream_timed_out" || outcome.reason === "credentials_unavailable"
-}
-
-type MeetingVerification = {
-  cancelledMeetingRowIds: string[]
-  verifiedMeetings: ZoomMeetingSyncRow[]
-}
-
-/**
- * Confirms each tracked meeting that fell out of the upcoming list by id. Only a
- * meeting Zoom itself reports as gone is queued for deletion; one that still
- * exists is reconciled from its own record, and an inconclusive answer changes
- * nothing — an outage or a bad deployment must never read as a cancellation.
- */
-async function verifyMissingMeetings(
-  connection: ZoomSyncConnection,
-  targets: ReturnType<typeof getZoomMeetingsToVerify>,
-  dependencies: ZoomSyncDependencies,
-): Promise<MeetingVerification> {
-  const verification: MeetingVerification = { cancelledMeetingRowIds: [], verifiedMeetings: [] }
-
-  for (const target of targets) {
+/** Hydrate every list summary and verify missing tracked rows before changing any local row. */
+export async function syncWorkspaceZoomMeetings(connection: ZoomSyncConnection, dependencies: ZoomSyncDependencies = zoomSyncStore): Promise<ProviderSyncResult> {
+  const { connectedBy, workspaceId, zoomConnectionId, generation } = connection
+  const result = emptyProviderSyncResult()
+  const tracked = await dependencies.readTrackedMeetings(workspaceId)
+  const upcoming = await dependencies.fetchUpcomingMeetings(workspaceId, generation)
+  const versions = new Map(tracked.map(row => [row.zoom_meeting_id, row.updated_at]))
+  const byProvider = new Map(tracked.map(row => [row.zoom_meeting_id, row]))
+  const candidates = new Set(upcoming.map(meeting => meeting.id))
+  for (const missing of getZoomMeetingsToVerify(tracked, candidates, dependencies.now())) candidates.add(missing.zoomMeetingId)
+  const details: ZoomMeetingSyncRow[] = []
+  const cancelled: string[] = []
+  const detailFailures = new Map<SyncFailureReason, number>()
+  for (const id of candidates) {
     try {
-      verification.verifiedMeetings.push(await dependencies.lookUpMeeting(connection.workspaceId, target.zoomMeetingId))
+      const detail = await dependencies.lookUpMeeting(workspaceId, id, generation)
+      assertZoomMeetingDetail(detail, id)
+      details.push(detail)
     } catch (error) {
-      if (error instanceof ProviderUpstreamError && error.kind === "not_found") {
-        verification.cancelledMeetingRowIds.push(target.id)
+      if (error instanceof ProviderUpstreamError && error.kind === 'not_found') {
+        const previous = byProvider.get(id)
+        if (previous) cancelled.push(previous.id)
         continue
       }
-      if (isTerminalLookupFailure(error)) throw error
+      const outcome = classifySyncFailure(error)
+      if (error instanceof IntegrationConnectionChangedError || outcome.quiet || outcome.terminalForProvider || outcome.reason === 'upstream_timed_out' || outcome.reason === 'credentials_unavailable') throw error
+      detailFailures.set(outcome.reason, (detailFailures.get(outcome.reason) ?? 0) + 1)
     }
   }
-
-  return verification
-}
-
-/**
- * Server-side counterpart of the console's manual sync
- * (apps/console/src/data/zoom-meeting-sync.ts) with the same adopt, reconcile
- * and delete rules. It runs under the restricted worker database actor, so every
- * read, write and delete names the workspace explicitly, and deletes are
- * narrowed to the local row ids this run confirmed as cancelled.
- */
-export async function syncWorkspaceZoomMeetings(
-  connection: ZoomSyncConnection,
-  dependencies: ZoomSyncDependencies = zoomSyncStore,
-): Promise<ProviderSyncResult> {
-  const { connectedBy, workspaceId, zoomConnectionId } = connection
-  const result = emptyProviderSyncResult()
-
-  const [upcomingMeetings, trackedMeetings] = await Promise.all([
-    dependencies.fetchUpcomingMeetings(workspaceId),
-    dependencies.readTrackedMeetings(workspaceId),
-  ])
-  const existingCreators = new Map(trackedMeetings.map((row) => [row.zoom_meeting_id, row.created_by]))
-
-  const now = dependencies.now()
-  const targets = getZoomMeetingsToVerify(trackedMeetings, upcomingMeetings.map((meeting) => meeting.id), now)
-  const { cancelledMeetingRowIds, verifiedMeetings } = await verifyMissingMeetings(connection, targets, dependencies)
-
-  // Keyed by Zoom meeting id: one upsert may not touch the same row twice.
-  const payloads = new Map<number, ZoomMeetingUpsertRow>()
-  const adoptedMeetingIds = new Set<number>()
-  for (const meeting of [...upcomingMeetings, ...verifiedMeetings]) {
-    // An existing row keeps its author: the cron has no authenticated user and
-    // must never rewrite authorship on a reconcile. A newly adopted row is
-    // credited to whoever authorised the integration, which is durable.
-    const row = toZoomMeetingUpsertRow(meeting, workspaceId, zoomConnectionId, existingCreators.get(meeting.id) ?? connectedBy)
-    // A meeting already tracked is always reconciled. One not tracked is only
-    // taken on while its slot is still ahead of us.
-    if (existingCreators.has(meeting.id)) {
-      payloads.set(meeting.id, row)
-    } else if (isCurrentOrUpcomingMeeting(row, now)) {
-      payloads.set(meeting.id, row)
-      adoptedMeetingIds.add(meeting.id)
+  const payloads: ZoomMeetingUpsertRow[] = []
+  const adopted = new Set<number>()
+  for (const meeting of details) {
+    const previous = byProvider.get(meeting.id)
+    const row = toZoomMeetingUpsertRow(meeting, workspaceId, zoomConnectionId, previous?.created_by ?? connectedBy, { recurrenceRule: previous?.recurrence_rule, startTime: previous?.start_time, providerDetailsVerified: previous?.provider_details_verified })
+    if (previous || isCurrentOrUpcomingMeeting({ meeting_type: row.meeting_type ?? 'scheduled', start_time: row.start_time ?? null, duration: row.duration ?? 60 }, dependencies.now())) {
+      payloads.push({ ...row, expected_updated_at: versions.get(meeting.id) ?? null, generation })
+      if (!previous) adopted.add(meeting.id)
     }
   }
-  if (payloads.size > 0) await dependencies.upsertMeetings([...payloads.values()])
-  result.adopted = adoptedMeetingIds.size
-  result.reconciled = payloads.size - adoptedMeetingIds.size
-
-  if (cancelledMeetingRowIds.length > 0) {
-    await dependencies.deleteMeetings(workspaceId, cancelledMeetingRowIds)
-    result.deleted = cancelledMeetingRowIds.length
+  if (payloads.length) await dependencies.upsertMeetings(payloads)
+  result.reconciled = payloads.length - adopted.size
+  if (cancelled.length) {
+    await dependencies.deleteMeetings(workspaceId, cancelled, generation)
+    result.deleted = cancelled.length
   }
-
-  if (adoptedMeetingIds.size > 0) {
-    const adoptedRows = await dependencies.readAdoptedMeetings(workspaceId, [...adoptedMeetingIds])
-    await announceAdoptedEntities("zoom", workspaceId, adoptedRows, (row) => dependencies.announceMeeting(workspaceId, row), result)
+  if (adopted.size) {
+    const rows = await dependencies.readAdoptedMeetings(workspaceId, [...adopted], generation)
+    result.adopted = rows.length
+    await announceAdoptedEntities('zoom', workspaceId, rows, row => dependencies.announceMeeting(workspaceId, row), result)
   }
+  if (detailFailures.size) result.detailFailures = Array.from(detailFailures, ([reason, count]) => ({ reason, count }))
   return result
 }

@@ -1,6 +1,8 @@
+import { deleteObservedRecord } from "./observed-delete.js"
 import type { Equipment } from "@moc/types/equipment/equipment"
 import type { PlatformContext, PlatformOperation } from "./context.js"
-import { objectInput, PlatformInputError, stringField, uuidField } from "./input.js"
+import { withEntityCreationReceipt } from "./entity-creation-receipt.js"
+import { objectInput, PlatformInputError, stringField, timestampField, uuidField } from "./input.js"
 
 type EquipmentRow = {
   id: string
@@ -13,19 +15,20 @@ type EquipmentRow = {
   thumbnail_url: string | null
   booked_by: string | null
   checked_out_at: string | null
+  updated_at: string
 }
 
-const equipmentFields = ["id", "name", "serialNumber", "category", "status", "location", "lastActiveDate", "thumbnail"] as const
+const equipmentFields = ["id", "name", "serialNumber", "category", "status", "location", "lastActiveDate", "thumbnail", "updatedAt"] as const
 const categories: readonly Equipment["category"][] = ["camera", "lens", "lighting", "audio", "support", "monitor", "cable", "accessory"]
 const statuses: readonly Equipment["status"][] = ["available", "booked", "booked_out", "maintenance"]
 const SELECT = `id, name, serial_number, category, status, location, last_active_on::text AS last_active_on,
-  thumbnail_url,
+  thumbnail_url, to_char(e.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at,
   (SELECT b.booked_by FROM public.bookings b JOIN public.booking_items bi ON bi.booking_id = b.id
-   WHERE bi.equipment_id = e.id AND b.workspace_id = e.workspace_id AND b.status <> 'returned'
-   ORDER BY b.checked_out_at DESC LIMIT 1) AS booked_by,
-  (SELECT b.checked_out_at::text FROM public.bookings b JOIN public.booking_items bi ON bi.booking_id = b.id
-   WHERE bi.equipment_id = e.id AND b.workspace_id = e.workspace_id AND b.status <> 'returned'
-   ORDER BY b.checked_out_at DESC LIMIT 1) AS checked_out_at`
+   WHERE bi.equipment_id = e.id AND b.workspace_id = e.workspace_id AND b.status IN ('booked', 'checked_out')
+   ORDER BY COALESCE(b.actual_checked_out_at, b.checked_out_at) DESC LIMIT 1) AS booked_by,
+  (SELECT COALESCE(b.actual_checked_out_at, b.checked_out_at)::text FROM public.bookings b JOIN public.booking_items bi ON bi.booking_id = b.id
+   WHERE bi.equipment_id = e.id AND b.workspace_id = e.workspace_id AND b.status IN ('booked', 'checked_out')
+   ORDER BY COALESCE(b.actual_checked_out_at, b.checked_out_at) DESC LIMIT 1) AS checked_out_at`
 
 function mapEquipment(row: EquipmentRow): Equipment {
   return {
@@ -38,10 +41,11 @@ function mapEquipment(row: EquipmentRow): Equipment {
     lastActiveDate: row.last_active_on ?? row.checked_out_at ?? new Date().toISOString(),
     bookedBy: row.booked_by,
     thumbnail: row.thumbnail_url,
+    updatedAt: row.updated_at,
   }
 }
 
-function readEquipment(input: unknown): Equipment {
+function readEquipment(input: unknown): Omit<Equipment, "updatedAt" | "bookedBy"> {
   const record = objectInput(input, equipmentFields)
   const category = stringField(record, "category") as Equipment["category"]
   const status = stringField(record, "status") as Equipment["status"]
@@ -60,7 +64,6 @@ function readEquipment(input: unknown): Equipment {
     status,
     location: stringField(record, "location"),
     lastActiveDate: nullableString("lastActiveDate") ?? new Date().toISOString(),
-    bookedBy: null,
     thumbnail: nullableString("thumbnail"),
   }
 }
@@ -104,14 +107,20 @@ export const operations: Record<string, PlatformOperation> = {
     async run(context, input) {
       const { equipment: source } = objectInput(input, ["equipment"])
       const equipment = readEquipment(source)
-      await context.db.query(
+      async function create(): Promise<Equipment> {
+        await context.db.query(
         `INSERT INTO public.equipment (id, workspace_id, name, serial_number, category, status, location, last_active_on, thumbnail_url)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9)`,
         [equipment.id, context.workspaceId, equipment.name, equipment.serialNumber, equipment.category, equipment.status, equipment.location, equipment.lastActiveDate.slice(0, 10), equipment.thumbnail],
       )
-      const created = await findEquipment(context, equipment.id)
-      if (!created) throw notFound()
-      return created
+        const created = await findEquipment(context, equipment.id)
+        if (!created) throw notFound()
+        return created
+      }
+      async function read(): Promise<Equipment | undefined> {
+        return findEquipment(context, equipment.id)
+      }
+      return withEntityCreationReceipt(context, { kind: "equipment", id: equipment.id }, create, read)
     },
   },
   update: {
@@ -119,12 +128,17 @@ export const operations: Record<string, PlatformOperation> = {
     async run(context, input) {
       const { equipment: source } = objectInput(input, ["equipment"])
       const equipment = readEquipment(source)
+      const updatedAt = timestampField(objectInput(source), "updatedAt")
       const result = await context.db.query<EquipmentRow>(
         `UPDATE public.equipment SET name=$3, serial_number=$4, category=$5, status=$6, location=$7, last_active_on=$8::date, thumbnail_url=$9
-         WHERE workspace_id=$1 AND id=$2`,
-        [context.workspaceId, equipment.id, equipment.name, equipment.serialNumber, equipment.category, equipment.status, equipment.location, equipment.lastActiveDate.slice(0, 10), equipment.thumbnail],
+         WHERE workspace_id=$1 AND id=$2 AND updated_at=$10::timestamptz`,
+        [context.workspaceId, equipment.id, equipment.name, equipment.serialNumber, equipment.category, equipment.status, equipment.location, equipment.lastActiveDate.slice(0, 10), equipment.thumbnail, updatedAt],
       )
-      if (result.rowCount === 0) throw notFound()
+      if (result.rowCount === 0) {
+        const existing = await findEquipment(context, equipment.id)
+        if (!existing) throw notFound()
+        throw Object.assign(new Error("This equipment changed elsewhere. Review the latest details and save again."), { status: 409, code: "stale_equipment" })
+      }
       const updated = await findEquipment(context, equipment.id)
       if (!updated) throw notFound()
       return updated
@@ -138,16 +152,13 @@ export const operations: Record<string, PlatformOperation> = {
       if (!statuses.includes(status)) throw new PlatformInputError("Invalid equipment status")
       const result = await context.db.query("UPDATE public.equipment SET status=$3 WHERE workspace_id=$1 AND id=$2", [context.workspaceId, uuidField(record, "id"), status])
       if (result.rowCount === 0) throw notFound()
-      return null
+      const updated = await findEquipment(context, uuidField(record, "id"))
+      if (!updated) throw notFound()
+      return updated
     },
   },
   delete: {
     permission: "can_delete",
-    async run(context, input) {
-      const { id } = objectInput(input, ["id"])
-      const result = await context.db.query("DELETE FROM public.equipment WHERE workspace_id=$1 AND id=$2", [context.workspaceId, uuidField({ id }, "id")])
-      if (result.rowCount === 0) throw notFound()
-      return null
-    },
+    run: (context, value) => deleteObservedRecord(context, objectInput(value, ["id", "expectedUpdatedAt"]), "equipment", "equipment item"),
   },
 }

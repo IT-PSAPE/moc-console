@@ -1,8 +1,20 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { fetchImageBlob, imageDownloadUrl, INVALID_THUMBNAIL_URL_MESSAGE, THUMBNAIL_MAX_SIZE_BYTES, THUMBNAIL_TOO_LARGE_MESSAGE } from '../../../../packages/utils/src/blob-fetch'
+import { partitionFiles } from '../../../../packages/utils/src/file-constraints'
+import { prepareProviderBody } from '../../../../apps/api/server/provider-route-policy'
+import { YOUTUBE_ROUTES } from '../../../../apps/api/server/routes/youtube-proxy'
 
 beforeEach(() => vi.stubGlobal('location', { origin: 'https://console.example.test' }))
 afterEach(() => vi.unstubAllGlobals())
+
+test('a 3 MiB image is rejected before selection using the same 2 MiB limit enforced by the upload proxy', () => {
+  const file = new File([new Uint8Array(3 * 1024 * 1024)], 'large.jpg', { type: 'image/jpeg' })
+  expect(partitionFiles([file], { accept: 'image/jpeg,image/png', maxSizeBytes: THUMBNAIL_MAX_SIZE_BYTES }).acceptedFiles).toHaveLength(0)
+  const rule = YOUTUBE_ROUTES.find((route) => route.body === 'image')
+  expect(THUMBNAIL_MAX_SIZE_BYTES).toBe(2 * 1024 * 1024)
+  expect(rule?.maxBodyBytes).toBe(THUMBNAIL_MAX_SIZE_BYTES)
+  expect(() => prepareProviderBody({ image: Buffer.from(new Uint8Array(file.size)).toString('base64'), contentType: 'image/jpeg' }, 'image', rule?.maxBodyBytes ?? 0)).toThrow('too large')
+})
 
 test.each([
   'http://images.example.test/image.png',

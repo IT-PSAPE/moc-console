@@ -1,3 +1,4 @@
+import { ProviderCreateOutcomeError } from "@/data/provider-create-attempt"
 import { useCallback, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { createZoomMeeting, deleteZoomMeeting, syncZoomMeetings, updateZoomMeeting, type CreateMeetingParams } from "@/data/mutate-zoom"
@@ -6,6 +7,7 @@ import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
 import { getErrorMessage } from "@moc/utils/get-error-message"
 import type { ZoomMeeting } from "@moc/types/streams/zoom"
 import { useStreams } from "./streams-provider"
+import { useTaskLifetime } from "@/hooks/use-task-lifetime"
 import { useProviderSync } from "./use-provider-sync"
 import { useProviderFailure } from "./use-provider-failure"
 import { useZoomMeetingFilters } from "./use-zoom-meeting-filters"
@@ -15,6 +17,7 @@ export function useZoomMeetings(searchQuery: string) {
   const navigate = useNavigate()
   const { role, currentWorkspaceId } = useWorkspace()
   const { toast } = useFeedback()
+  const { start: startTask, finish: finishTask } = useTaskLifetime(currentWorkspaceId ?? "none")
   const {
     state: { zoomConnection, zoomMeetings, isLoadingZoomConnection, isLoadingZoomMeetings, isInitialLoadingZoomConnection, isInitialLoadingZoomMeetings, zoomConnectionError, zoomMeetingsError },
     actions: { loadZoomConnection, loadZoomMeetings, syncMeeting, removeMeeting, setZoomMeetings, setZoomConnection },
@@ -75,33 +78,37 @@ export function useZoomMeetings(searchQuery: string) {
   }, [needsReauth, toast])
 
   const create = useCallback(async (params: CreateMeetingParams) => {
-    if (guardReauthentication()) return
+    if (needsReauth) throw new Error("Reconnect the provider in Settings before creating this item.")
     if (!canCreate) {
-      toast({
-        title: "Additional permission required",
-        description: "Creating a Zoom meeting requires read and create permission for this workspace.",
-        variant: "error",
-      })
-      return
+      throw new Error("Creating a Zoom meeting requires read and create permission for this workspace.")
     }
     if (!currentWorkspaceId) throw new Error("Select a workspace before creating a meeting")
+    const controller = startTask(params.signal)
+    if (controller.signal.aborted) return
     try {
       const meeting = await createZoomMeeting(params, currentWorkspaceId)
       syncMeeting(meeting)
+      if (controller.signal.aborted) return
       providerFailure.actions.clear()
-      toast({ title: "Meeting scheduled", variant: "success" })
+      toast(meeting.reconciliationWarning
+        ? { title: "Meeting scheduled on Zoom", description: meeting.reconciliationWarning, variant: "warning" }
+        : { title: "Meeting scheduled", variant: "success" })
     } catch (error) {
+      if (controller.signal.aborted) throw controller.signal.reason
+      if (error instanceof ProviderCreateOutcomeError) throw error
       const message = actionableErrorMessage(error, "The meeting could not be scheduled.")
-      toast({ title: "Failed to schedule meeting", description: message, variant: "error" })
       throw new Error(message)
-    }
-  }, [actionableErrorMessage, canCreate, currentWorkspaceId, guardReauthentication, providerFailure.actions, syncMeeting, toast])
+    } finally { finishTask(controller) }
+  }, [actionableErrorMessage, canCreate, currentWorkspaceId, needsReauth, startTask, finishTask, providerFailure.actions, syncMeeting, toast])
 
   const update = useCallback(async (params: CreateMeetingParams) => {
-    if (!editingMeeting || guardReauthentication()) return
+    if (!editingMeeting || needsReauth) throw new Error("Choose an available meeting and reconnect Zoom before saving.")
+    const controller = startTask(params.signal)
+    if (controller.signal.aborted) return
     try {
-      const { meeting, reconciliationWarning } = await updateZoomMeeting({ ...editingMeeting, ...params })
+      const { meeting, reconciliationWarning } = await updateZoomMeeting(params.originalMeeting ?? editingMeeting, params)
       syncMeeting(meeting)
+      if (controller.signal.aborted) return
       providerFailure.actions.clear()
       setEditingMeeting(null)
       if (reconciliationWarning) {
@@ -110,11 +117,11 @@ export function useZoomMeetings(searchQuery: string) {
         toast({ title: "Meeting updated", variant: "success" })
       }
     } catch (error) {
+      if (controller.signal.aborted) throw controller.signal.reason
       const message = actionableErrorMessage(error, "The meeting could not be updated.")
-      toast({ title: "Failed to update meeting", description: message, variant: "error" })
       throw new Error(message)
-    }
-  }, [actionableErrorMessage, editingMeeting, guardReauthentication, providerFailure.actions, syncMeeting, toast])
+    } finally { finishTask(controller) }
+  }, [actionableErrorMessage, editingMeeting, needsReauth, startTask, finishTask, providerFailure.actions, syncMeeting, toast])
 
   const remove = useCallback(async (meeting: ZoomMeeting) => {
     if (guardReauthentication()) return

@@ -1,7 +1,9 @@
-import { validateScheduledAttendanceGroups, validateScheduledBody, type ScheduledAttendanceGroup, type ScheduledMessageType } from '@moc/notifications'
+import { validateScheduledAttendanceGroups, validateScheduledBody, type ScheduledAttendanceGroup, type ScheduledMessageType, type ScheduledMember } from '@moc/notifications'
+import { scheduledMessagePreview } from './scheduled-message-preview'
 import { scheduledTimestamp } from './scheduled-timestamps'
 
 export type NewMessageDraft = {
+    idempotencyKey?: string
     messageType: ScheduledMessageType
     body: string
     attendanceGroups: ScheduledAttendanceGroup[]
@@ -17,6 +19,7 @@ export type NewMessageDraft = {
 }
 
 type CommonPayload = {
+    idempotencyKey?: string
     messageType: ScheduledMessageType
     body: string
     attendanceGroups: ScheduledAttendanceGroup[]
@@ -39,7 +42,7 @@ export function followUpMinutes(amount: string, unit: 'hours' | 'days'): number 
     return minutes
 }
 
-export function createScheduledMessagePayload(draft: NewMessageDraft, timezone: string): ScheduledMessageCreatePayload {
+export function createScheduledMessagePayload(draft: NewMessageDraft, timezone: string, members?: ScheduledMember[]): ScheduledMessageCreatePayload {
     validateScheduledBody(draft.messageType, draft.body)
     if (!draft.body.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;|\u00a0/gi, ' ').trim()) throw new Error('Add message content')
     const attendance = draft.messageType === 'attendance'
@@ -47,11 +50,18 @@ export function createScheduledMessagePayload(draft: NewMessageDraft, timezone: 
     const attendeeIds = attendance ? [...draft.attendeeIds] : []
     if (attendance && attendeeIds.length === 0) throw new Error('Select at least one attendee')
     if (!draft.groupChatId) throw new Error('Choose a Telegram group')
+    if (members) {
+        for (const postRole of attendance ? ['primary', 'follow_up'] as const : ['primary'] as const) {
+            const preview = scheduledMessagePreview({ id: 'creation-preview', messageType: draft.messageType, body: draft.body, attendanceGroups, postRole, timezone }, members, attendeeIds)
+            if (preview.error) throw new Error(preview.error)
+        }
+    }
 
     const threadId = draft.threadId ? Number(draft.threadId) : null
     if (threadId !== null && !Number.isSafeInteger(threadId)) throw new Error('Choose a valid Telegram topic')
 
     const common: CommonPayload = {
+        ...(draft.idempotencyKey ? { idempotencyKey: draft.idempotencyKey } : {}),
         messageType: draft.messageType,
         body: draft.body,
         attendanceGroups,

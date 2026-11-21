@@ -1,9 +1,9 @@
 import { proxyZoomApiRequest, sanitizeZoomProxyResponseBody } from "../zoom-api.js"
-import { AuthError, requireAuthenticatedUser } from "../auth-guard.js"
+import { requireAuthenticatedUser } from "../auth-guard.js"
 import { writeCorsHeaders } from "../cors.js"
 import { requireWorkspacePermission } from "../workspace-access.js"
 import { authorizeProviderRoute, prepareProviderBody, type ProviderRouteRule } from "../provider-route-policy.js"
-import { providerFailure } from "../provider-failure.js"
+import { providerAuthFailure, providerFailure } from "../provider-failure.js"
 import { allowProviderProxyRequest } from "../provider-rate-limit.js"
 import { observeApiRequest } from "../observability.js"
 import {
@@ -65,8 +65,9 @@ async function handleZoomProxy(
     const user = await dependencies.authenticate(normaliseHeaders(request.headers))
     userId = user.userId
   } catch (error) {
-    response.statusCode = error instanceof AuthError ? 401 : 500
-    response.end(JSON.stringify({ error: error instanceof AuthError ? "Unauthorized" : "Authentication check failed" }))
+    const failure = providerAuthFailure(error)
+    response.statusCode = failure.status
+    response.end(JSON.stringify(failure.body))
     return
   }
 
@@ -92,7 +93,7 @@ async function handleZoomProxy(
 
   try {
     if (route.path === PROVIDER_RECORDS_PATH || route.path.startsWith(`${PROVIDER_RECORDS_PATH}?`)) {
-      const result = await resolveProviderRecordsResponse("zoom", route.path, workspaceId, dependencies.readRecords)
+      const result = await resolveProviderRecordsResponse("zoom", route.path, workspaceId, dependencies.readRecords, userId)
       response.statusCode = result.status
       response.end(JSON.stringify(result.body))
       return
@@ -105,6 +106,7 @@ async function handleZoomProxy(
       method: request.method ?? "GET",
       path: route.path,
       workspaceId,
+      generation: headerValue(request.headers, "x-moc-integration-generation") ?? undefined,
     })
 
     response.statusCode = proxyResponse.status

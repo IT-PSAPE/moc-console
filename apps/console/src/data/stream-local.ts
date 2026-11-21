@@ -22,6 +22,7 @@ export type LocalStreamInsertPayload = {
   stream_key?: string | null
   ingestion_url?: string | null
   category_id: string | null
+  pending_metadata?: Stream["pendingMetadata"]
   tags: string[]
   latency_preference: string
   enable_dvr: boolean
@@ -32,10 +33,10 @@ export type LocalStreamInsertPayload = {
   created_by: string
 }
 
-export async function insertLocalStream(payload: LocalStreamInsertPayload): Promise<void> {
+export async function insertLocalStream(payload: LocalStreamInsertPayload, generation?: string): Promise<void> {
   const { created_by: createdBy, ...record } = payload
   void createdBy
-  await moc.streams.insertStream(record, payload.workspace_id)
+  await moc.streams.insertStream(record, payload.workspace_id, generation)
 }
 
 export function mapLocalStreamPayload(payload: LocalStreamInsertPayload): Stream {
@@ -59,6 +60,7 @@ export function mapLocalStreamPayload(payload: LocalStreamInsertPayload): Stream
     streamKey: payload.stream_key ?? null,
     ingestionUrl: payload.ingestion_url ?? null,
     categoryId: payload.category_id,
+    pendingMetadata: payload.pending_metadata ?? null,
     tags: payload.tags,
     latencyPreference: payload.latency_preference as Stream["latencyPreference"],
     enableDvr: payload.enable_dvr,
@@ -72,8 +74,8 @@ export function mapLocalStreamPayload(payload: LocalStreamInsertPayload): Stream
   }
 }
 
-export function getLocalStreamUpdate(stream: Stream, thumbnailUrl: string | null) {
-  return {
+export function getLocalStreamUpdate(stream: Partial<Stream>, thumbnailUrl?: string | null) {
+  const values = {
     title: stream.title,
     description: stream.description,
     thumbnail_url: thumbnailUrl,
@@ -82,6 +84,7 @@ export function getLocalStreamUpdate(stream: Stream, thumbnailUrl: string | null
     scheduled_start_time: stream.scheduledStartTime,
     category_id: stream.categoryId,
     tags: stream.tags,
+    pending_metadata: stream.pendingMetadata,
     latency_preference: stream.latencyPreference,
     enable_dvr: stream.enableDvr,
     enable_embed: stream.enableEmbed,
@@ -89,9 +92,10 @@ export function getLocalStreamUpdate(stream: Stream, thumbnailUrl: string | null
     enable_auto_stop: stream.enableAutoStop,
     playlist_id: stream.playlistId,
   }
+  return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined))
 }
 
-export async function persistLocalStreamUpdate(streamId: string, values: ReturnType<typeof getLocalStreamUpdate>, workspaceId?: string): Promise<void> {
+export async function persistLocalStreamUpdate(streamId: string, values: ReturnType<typeof getLocalStreamUpdate>, workspaceId?: string, expectedUpdatedAt?: string, generation?: string): Promise<void> {
   const resolvedWorkspaceId = workspaceId ?? await getCurrentWorkspaceId()
-  await moc.streams.updateStream(streamId, values, resolvedWorkspaceId)
+  await moc.streams.updateStream(streamId, values, resolvedWorkspaceId, expectedUpdatedAt, generation)
 }

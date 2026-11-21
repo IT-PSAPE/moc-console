@@ -2,14 +2,16 @@ import { fetchArchivedRequests, fetchRequests } from '@/data/fetch-requests'
 import { fetchRequestCategories } from '@/data/fetch-request-categories'
 import { createRequestCategory, setRequestCategoryActive, updateRequestCategory } from '@/data/mutate-request-categories'
 import { queryClient } from "@/lib/query-client"
-import { setWorkspaceDetailData, workspaceResourceKey } from "@/data/workspace-resource-cache"
-import { getCurrentWorkspaceGeneration } from "@/data/current-workspace"
+import { loadWorkspaceResource, reconcileWorkspaceEntityData, setWorkspaceDetailData, workspaceResourceKey } from "@/data/workspace-resource-cache"
+import { isCurrentWorkspaceCacheScope } from '@/data/workspace-cache-scope'
+import { queueWorkspaceMutation } from '@/data/workspace-mutation-queue'
 import { useWorkspaceResource } from '@/hooks/use-workspace-resource'
 import { useWorkspace } from '@/lib/workspace-context'
 import type { Request, RequestCategoryDefinition } from '@moc/types/requests'
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
 import { useMatch } from 'react-router-dom'
 import { routes } from '@/screens/console-routes'
+import { useRequestRecords } from './use-request-records'
 
 type RequestsContextValue = {
     state: {
@@ -47,16 +49,6 @@ const RequestsContext = createContext<RequestsContextValue | null>(null)
 const emptyRequests: Request[] = []
 const emptyCategories: RequestCategoryDefinition[] = []
 
-function mergeRequests(previous: Record<string, Request>, requests: Request[]) {
-    const next = { ...previous }
-
-    for (const request of requests) {
-        next[request.id] = request
-    }
-
-    return next
-}
-
 function removeFromRequests(requests: Request[], id: string) {
     return requests.filter((request) => request.id !== id)
 }
@@ -75,11 +67,10 @@ function renameRequestCategoryLabels(requests: Request[], key: string, name: str
 export function RequestsProvider({ children }: { children: ReactNode }) {
     const { currentWorkspaceId } = useWorkspace()
     const refreshWhileVisible = Boolean(useMatch(routes.requests))
-    const { data: activeData, error: activeError, isLoading: isLoadingActive, isInitialLoading: isInitialLoadingActive, load: loadActiveResource, updateData: updateActive } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: emptyRequests, fetcher: fetchRequests, resource: 'requests:active', workspaceId: currentWorkspaceId, refreshWhileVisible })
+    const { data: activeData, error: activeError, isLoading: isLoadingActive, isInitialLoading: isInitialLoadingActive, load: loadActiveResource, updateData: updateActive, cacheScope } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: emptyRequests, fetcher: fetchRequests, resource: 'requests:active', workspaceId: currentWorkspaceId, refreshWhileVisible })
     const { data: archivedData, error: archivedError, isLoading: isLoadingArchived, isInitialLoading: isInitialLoadingArchived, load: loadArchivedResource, updateData: updateArchived } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: emptyRequests, fetcher: fetchArchivedRequests, resource: 'requests:archived', workspaceId: currentWorkspaceId, refreshWhileVisible })
-    const { data: requestCategories, error: categoriesError, isLoading: isLoadingCategories, isInitialLoading: isInitialLoadingCategories, load: loadCategoriesResource, updateData: updateCategories } = useWorkspaceResource({ emptyValue: emptyCategories, fetcher: fetchRequestCategories, resource: 'request-categories', workspaceId: currentWorkspaceId })
-    const generation = getCurrentWorkspaceGeneration()
-    const requestsById = useMemo(() => mergeRequests(mergeRequests({}, activeData), archivedData), [activeData, archivedData])
+    const { data: requestCategories, error: categoriesError, isLoading: isLoadingCategories, isInitialLoading: isInitialLoadingCategories, load: loadCategoriesResource, invalidate: invalidateCategories } = useWorkspaceResource({ emptyValue: emptyCategories, fetcher: fetchRequestCategories, resource: 'request-categories', workspaceId: currentWorkspaceId })
+    const requestsById = useRequestRecords(currentWorkspaceId, activeData, archivedData)
 
     const loadActiveRequests = useCallback(async () => {
         await Promise.all([loadActiveResource(), loadCategoriesResource()])
@@ -106,48 +97,55 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
     }, [loadCategoriesResource])
 
     const syncRequest = useCallback((request: Request) => {
-        if (!currentWorkspaceId || generation !== getCurrentWorkspaceGeneration()) return
-        setWorkspaceDetailData(currentWorkspaceId, 'requests', request.id, request)
-        updateActive((requests) => syncIntoRequests(requests, request, request.status !== 'archived'))
-        updateArchived((requests) => syncIntoRequests(requests, request, request.status === 'archived'))
-    }, [currentWorkspaceId, generation, updateActive, updateArchived])
+        if (!currentWorkspaceId || !cacheScope || !isCurrentWorkspaceCacheScope(cacheScope)) return
+        const latest = reconcileWorkspaceEntityData(currentWorkspaceId, 'requests', request, ['requests:active', 'requests:archived'])
+        if (!latest) return
+        setWorkspaceDetailData(currentWorkspaceId, 'requests', latest.id, latest)
+        updateActive((requests) => syncIntoRequests(requests, latest, latest.status !== 'archived'))
+        updateArchived((requests) => syncIntoRequests(requests, latest, latest.status === 'archived'))
+    }, [cacheScope, currentWorkspaceId, updateActive, updateArchived])
 
     const removeRequest = useCallback((id: string) => {
-        if (!currentWorkspaceId || generation !== getCurrentWorkspaceGeneration()) return
+        if (!currentWorkspaceId || !cacheScope || !isCurrentWorkspaceCacheScope(cacheScope)) return
         setWorkspaceDetailData(currentWorkspaceId, 'requests', id, null)
         updateActive((requests) => removeFromRequests(requests, id))
         updateArchived((requests) => removeFromRequests(requests, id))
-    }, [currentWorkspaceId, generation, updateActive, updateArchived])
+    }, [cacheScope, currentWorkspaceId, updateActive, updateArchived])
+
+    const saveCategory = useCallback(async (key: string, operation: (workspaceId: string) => Promise<RequestCategoryDefinition>): Promise<RequestCategoryDefinition> => {
+        if (!cacheScope) throw new Error('Choose a workspace before changing a request type.')
+        return queueWorkspaceMutation(cacheScope, `request-category:${key}`, async () => {
+            const saved = await operation(cacheScope.workspaceId)
+            if (!isCurrentWorkspaceCacheScope(cacheScope)) return saved
+            invalidateCategories()
+            const canonical = await loadWorkspaceResource(cacheScope.workspaceId, 'request-categories', fetchRequestCategories, true).catch(() => undefined)
+            return canonical?.find(category => category.id === saved.id) ?? saved
+        })
+    }, [cacheScope, invalidateCategories])
 
     const createRequestType = useCallback(async (name: string) => {
-        if (!currentWorkspaceId) throw new Error('Choose a workspace before creating a request type.')
-        const created = await createRequestCategory({ name, description: null }, currentWorkspaceId)
-        updateCategories((categories) => [...categories, created])
-        return created
-    }, [currentWorkspaceId, updateCategories])
+        return saveCategory('create', workspaceId => createRequestCategory({ name, description: null }, workspaceId))
+    }, [saveCategory])
 
     const renameRequestType = useCallback(async (category: RequestCategoryDefinition, name: string) => {
-        if (!currentWorkspaceId) throw new Error('Choose a workspace before renaming a request type.')
-        const updated = await updateRequestCategory(category.id, { name }, currentWorkspaceId)
-        updateCategories((categories) => categories.map((item) => item.id === updated.id ? updated : item))
+        const updated = await saveCategory(category.id, workspaceId => updateRequestCategory(category.id, { name }, workspaceId))
         updateActive((requests) => renameRequestCategoryLabels(requests, updated.key, updated.name))
         updateArchived((requests) => renameRequestCategoryLabels(requests, updated.key, updated.name))
-        if (generation === getCurrentWorkspaceGeneration()) {
+        if (currentWorkspaceId && cacheScope && isCurrentWorkspaceCacheScope(cacheScope)) {
             const queryKey = [...workspaceResourceKey(currentWorkspaceId, 'requests'), 'detail']
             void queryClient.cancelQueries({ queryKey })
             queryClient.setQueriesData<Request | null>({ queryKey }, (request) => request?.category === updated.key ? { ...request, categoryName: updated.name } : request)
             void queryClient.invalidateQueries({ queryKey })
         }
         return updated
-    }, [currentWorkspaceId, generation, updateActive, updateArchived, updateCategories])
+    }, [cacheScope, currentWorkspaceId, saveCategory, updateActive, updateArchived])
 
     const setRequestTypeActive = useCallback(async (category: RequestCategoryDefinition, active: boolean) => {
-        if (!currentWorkspaceId) throw new Error('Choose a workspace before changing a request type.')
-        await setRequestCategoryActive(category.id, active, currentWorkspaceId)
-        const updated = { ...category, active }
-        updateCategories((categories) => categories.map((item) => item.id === updated.id ? updated : item))
-        return updated
-    }, [currentWorkspaceId, updateCategories])
+        return saveCategory(category.id, async workspaceId => {
+            await setRequestCategoryActive(category.id, active, workspaceId)
+            return { ...category, active }
+        })
+    }, [saveCategory])
 
     const allRequests = useMemo(() => Object.values(requestsById), [requestsById])
     const activeRequests = useMemo(() => allRequests.filter((request) => request.status !== 'archived'), [allRequests])

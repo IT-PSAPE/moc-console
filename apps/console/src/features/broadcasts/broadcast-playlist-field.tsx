@@ -16,8 +16,10 @@ type BroadcastPlaylistFieldProps = {
   error?: string
   isChecking: boolean
   isLocked: boolean
+  isSaving: boolean
   items: BroadcastEditorItem[]
   kind: BroadcastKind
+  onCaptionsChange: (key: string, file: File | null) => void
   onFilesAdd: (batch: FilePartition) => void
   onItemReorder: (activeId: string, overId: string) => void
   onItemRemove: (key: string) => void
@@ -26,7 +28,7 @@ type BroadcastPlaylistFieldProps = {
   uploadProgress: { complete: number; total: number }
 }
 
-export function BroadcastPlaylistField({ error, isChecking, isLocked, items, kind, onFilesAdd, onItemReorder, onItemRemove, onRejectionsDismiss, rejections, uploadProgress }: BroadcastPlaylistFieldProps) {
+export function BroadcastPlaylistField({ error, isChecking, isLocked, isSaving, items, kind, onCaptionsChange, onFilesAdd, onItemReorder, onItemRemove, onRejectionsDismiss, rejections, uploadProgress }: BroadcastPlaylistFieldProps) {
   const mediaLabel = BROADCAST_KIND_LABELS[kind].toLowerCase()
   const itemIds = items.map((item) => item.key)
 
@@ -37,14 +39,14 @@ export function BroadcastPlaylistField({ error, isChecking, isLocked, items, kin
   function renderItem(item: BroadcastEditorItem) {
     return (
       <SortableList.Item key={item.key} id={item.key} aria-label={item.source === "existing" ? item.item.title : item.file.name}>
-        <BroadcastPlaylistItem isLocked={isLocked} item={item} kind={kind} onRemove={onItemRemove} />
+        <BroadcastPlaylistItem isLocked={isLocked} item={item} kind={kind} onRemove={onItemRemove} onCaptionsChange={onCaptionsChange} />
       </SortableList.Item>
     )
   }
 
   return (
     <FormField label="Playlist" required>
-      <div aria-busy={isLocked || isChecking || undefined} className="flex flex-col gap-3">
+      <div aria-busy={isSaving || isChecking || undefined} className="flex flex-col gap-3">
         <FileDropzone
           accept={BROADCAST_FILE_ACCEPT[kind]}
           maxSizeBytes={BROADCAST_MAX_FILE_BYTES[kind]}
@@ -66,7 +68,7 @@ export function BroadcastPlaylistField({ error, isChecking, isLocked, items, kin
         ) : (
           <Paragraph.xs className="text-quaternary">Files play top to bottom. Reorder them before saving.</Paragraph.xs>
         )}
-        {uploadProgress.total > 0 && isLocked ? (
+        {uploadProgress.total > 0 && isSaving ? (
           <div className="flex flex-col gap-1.5">
             <Progress aria-label="Upload progress" max={uploadProgress.total} value={uploadProgress.complete} />
             <Paragraph.xs role="status" aria-live="polite" className="text-quaternary">{`${uploadProgress.complete} of ${uploadProgress.total} new files uploaded`}</Paragraph.xs>

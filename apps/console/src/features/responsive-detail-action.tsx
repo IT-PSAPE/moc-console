@@ -2,7 +2,7 @@ import type { MouseEventHandler, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { InteractiveSurface } from '@moc/ui/components/controls/interactive-surface'
 import { useIsLandscape } from '@moc/ui/hooks/use-is-landscape'
-import { useDetailLinkState } from '@/hooks/use-detail-return'
+import { useResponsiveDetailLink } from '@/hooks/use-detail-return'
 
 type ResponsiveDetailActionProps = {
     children: ReactNode
@@ -13,18 +13,18 @@ type ResponsiveDetailActionProps = {
 
 function ResponsiveDetailActionRoot({ children, className, mobileHref, onActivate }: ResponsiveDetailActionProps) {
     const isLandscape = useIsLandscape()
-    const linkState = useDetailLinkState()
+    const link = useResponsiveDetailLink(mobileHref)
 
     if (isLandscape) {
         return (
-            <InteractiveSurface.Link render={<Link to={mobileHref} state={linkState} />} className={className}>
+            <InteractiveSurface.Link render={<Link {...link} />} className={className}>
                 {children}
             </InteractiveSurface.Link>
         )
     }
 
     return (
-        <InteractiveSurface className={className} onClick={onActivate}>
+        <InteractiveSurface className={className} onClick={onActivate} data-detail-trigger={mobileHref}>
             {children}
         </InteractiveSurface>
     )
@@ -32,13 +32,13 @@ function ResponsiveDetailActionRoot({ children, className, mobileHref, onActivat
 
 function ResponsiveDetailCardAction({ children, className, mobileHref, onActivate }: ResponsiveDetailActionProps) {
     const isLandscape = useIsLandscape()
-    const linkState = useDetailLinkState()
+    const link = useResponsiveDetailLink(mobileHref)
 
     if (isLandscape) {
-        return <InteractiveSurface.CardLink render={<Link to={mobileHref} state={linkState} />} className={className}>{children}</InteractiveSurface.CardLink>
+        return <InteractiveSurface.CardLink render={<Link {...link} />} className={className}>{children}</InteractiveSurface.CardLink>
     }
 
-    return <InteractiveSurface.Card className={className} onClick={onActivate}>{children}</InteractiveSurface.Card>
+    return <InteractiveSurface.Card className={className} onClick={onActivate} data-detail-trigger={mobileHref}>{children}</InteractiveSurface.Card>
 }
 
 export const ResponsiveDetailAction = Object.assign(ResponsiveDetailActionRoot, {

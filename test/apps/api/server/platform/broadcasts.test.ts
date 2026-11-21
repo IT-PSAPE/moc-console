@@ -20,7 +20,12 @@ function createMockDatabase(options: {
     async query(sql: string, values: unknown[] = []) {
       calls.push({ sql, values })
       if (sql.includes("FROM public.broadcasts") && sql.startsWith("SELECT")) {
-        return { rows: options.broadcastRows ?? [], rowCount: options.broadcastRows?.length ?? 0 }
+        const rows = (options.broadcastRows ?? []).map((row) => sql.includes("AS version_matches") ? { ...row, version_matches: row.updated_at === values[2] } : row)
+        return { rows: sql.includes("AS items") ? rows.map((row) => ({ ...row, items: options.itemRows ?? [] })) : rows, rowCount: rows.length }
+      }
+      if (sql.startsWith("DELETE FROM public.broadcasts")) {
+        const match = options.broadcastRows?.find((row) => row.id === values[0] && row.workspace_id === values[1] && row.updated_at === values[2])
+        return { rows: match ? [{ kind: match.kind, storage_paths: options.itemRows?.map((item) => item.storage_path) ?? [] }] : [] }
       }
       if (sql.includes("FROM public.broadcast_items") && sql.startsWith("SELECT")) {
         return { rows: options.itemRows ?? [], rowCount: options.itemRows?.length ?? 0 }
@@ -56,7 +61,7 @@ describe("broadcast platform operations", () => {
   test("creates a workspace-scoped playlist and records its first revision in the same operation", async () => {
     const database = createMockDatabase({
       broadcastRows: [broadcastRow()],
-      storageRows: [{ content_type: "audio/mpeg", byte_size: 100 }],
+      storageRows: [{ object_path: `${workspaceId}/${userId}/media.mp3`, content_type: "audio/mpeg", byte_size: 100 }],
     })
     const item = {
       id: null,
@@ -85,7 +90,9 @@ describe("broadcast platform operations", () => {
     const insert = database.calls.find((call) => call.sql.includes("INSERT INTO public.broadcasts"))
     expect(insert?.values).toEqual([broadcastId, workspaceId, userId, "Radio", "", "radio", "audio"])
     const itemInsert = database.calls.find((call) => call.sql.includes("INSERT INTO public.broadcast_items"))
-    expect(itemInsert?.values[6]).toBe(`/api/storage/broadcast-media/${item.storagePath.split("/").map(encodeURIComponent).join("/")}`)
+    expect(JSON.parse(String(itemInsert?.values[1]))).toMatchObject([
+      { public_url: `/api/storage/broadcast-media/${item.storagePath.split("/").map(encodeURIComponent).join("/")}` },
+    ])
     expect(database.calls.some((call) => call.sql.includes("record_broadcast_revision") && call.values[0] === broadcastId)).toBe(true)
   })
 
@@ -93,7 +100,7 @@ describe("broadcast platform operations", () => {
     const managedPath = `moc-uploads/${workspaceId}/${userId}/broadcast-media/managed-track.mp3`
     const database = createMockDatabase({
       broadcastRows: [broadcastRow()],
-      storageRows: [{ content_type: "audio/mpeg", byte_size: 100 }],
+      storageRows: [{ object_path: managedPath, content_type: "audio/mpeg", byte_size: 100 }],
     })
 
     await operations.create.run(database.context, {
@@ -110,13 +117,14 @@ describe("broadcast platform operations", () => {
     })
 
     const storageLookup = database.calls.find((call) => call.sql.includes("FROM moc_private.storage_objects"))
-    expect(storageLookup?.values).toEqual(["broadcast-media", managedPath, userId, workspaceId, "broadcast-audio"])
+    expect(storageLookup?.values).toEqual([[managedPath], userId, workspaceId, "broadcast-audio"])
+    expect(storageLookup?.sql).toContain('ORDER BY object_path COLLATE "C" FOR KEY SHARE')
     const itemInsert = database.calls.find((call) => call.sql.includes("INSERT INTO public.broadcast_items"))
-    expect(itemInsert?.values.slice(4, 10)).toEqual([
-      "broadcast-media", managedPath,
-      `/api/storage/broadcast-media/${managedPath.split("/").map(encodeURIComponent).join("/")}`,
-      "audio/mpeg", 100, 5,
-    ])
+    expect(JSON.parse(String(itemInsert?.values[1]))).toMatchObject([{
+      storage_bucket: "broadcast-media", storage_path: managedPath,
+      public_url: `/api/storage/broadcast-media/${managedPath.split("/").map(encodeURIComponent).join("/")}`,
+      mime_type: "audio/mpeg", file_size_bytes: 100, duration_seconds: 5,
+    }])
   })
 
   test("allows reordering existing items while preserving each item's exact media metadata", async () => {
@@ -156,12 +164,12 @@ describe("broadcast platform operations", () => {
       ],
     })
 
-    const inserts = database.calls.filter((call) => call.sql.includes("INSERT INTO public.broadcast_items"))
-    expect(inserts.map((call) => [call.values[0], call.values[3]])).toEqual([[second.id, 0], [first.id, 1]])
-    expect(inserts.map((call) => call.values.slice(4, 10))).toEqual([
-      [second.storage_bucket, second.storage_path, `/api/storage/broadcast-media/${second.storage_path.split("/").map(encodeURIComponent).join("/")}`, second.mime_type, second.file_size_bytes, second.duration_seconds],
-      [first.storage_bucket, first.storage_path, `/api/storage/broadcast-media/${first.storage_path.split("/").map(encodeURIComponent).join("/")}`, first.mime_type, first.file_size_bytes, first.duration_seconds],
+    const update = database.calls.find((call) => call.sql.startsWith("UPDATE public.broadcast_items"))
+    expect(JSON.parse(String(update?.values[1]))).toEqual([
+      { id: first.id, sort_order: 1, captions_path: null },
+      { id: second.id, sort_order: 0, captions_path: null },
     ])
+    expect(database.calls.some((call) => /^(INSERT INTO|DELETE FROM) public.broadcast_items/.test(call.sql))).toBe(false)
     expect(database.calls.some((call) => call.sql.includes("record_broadcast_revision($1, 'changed')"))).toBe(true)
   })
 
@@ -252,7 +260,7 @@ describe("broadcast platform operations", () => {
         durationSeconds: null,
         createdAt: null,
       }],
-    })).rejects.toMatchObject({ status: 409, code: "conflict" })
+    })).rejects.toMatchObject({ status: 409, code: "upload_unavailable" })
 
     expect(database.calls.some((call) => call.sql.includes("INSERT INTO public.broadcasts"))).toBe(false)
     expect(database.calls.some((call) => call.sql.includes("record_broadcast_revision"))).toBe(false)
@@ -273,10 +281,10 @@ describe("broadcast platform operations", () => {
     }
     const database = createMockDatabase({ broadcastRows: [broadcastRow()], itemRows: [item] })
 
-    const result = await operations.delete.run(database.context, { id: broadcastId, workspaceId })
+    const result = await operations.delete.run(database.context, { id: broadcastId, workspaceId, expectedUpdatedAt: updatedAt })
 
-    expect(result).toEqual({ storagePaths: [item.storage_path], kind: "audio" })
+    expect(result).toEqual({ storagePaths: [item.storage_path], kind: "audio", cleanupQueued: true })
     expect(database.calls.some((call) => call.sql.includes("record_broadcast_revision($1, 'deleted')"))).toBe(true)
-    expect(database.calls.find((call) => call.sql.startsWith("DELETE FROM public.broadcasts"))?.values).toEqual([broadcastId, workspaceId])
+    expect(database.calls.find((call) => call.sql.startsWith("DELETE FROM public.broadcasts"))?.values).toEqual([broadcastId, workspaceId, updatedAt])
   })
 })

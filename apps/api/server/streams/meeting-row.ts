@@ -1,56 +1,33 @@
-import { type ZoomMeetingType } from "./meeting-reconciliation.js"
-import { normalizeZoomStartTime } from "./zoom-start-time.js"
+import type { ZoomMeeting, ZoomProviderMeeting } from '@moc/types/streams/zoom'
+import { hasCompleteZoomCreateDetails, zoomMeetingFields, zoomMeetingPersistenceFields } from '@moc/utils/zoom-meeting-fields'
 
-/** Mirrors the response shape used by apps/console/src/data/zoom-meeting-sync.ts. */
-export type ZoomMeetingSyncRow = {
-  id: number
+/** Only full meeting details are mapped. List summaries are hydrated first. */
+export type ZoomMeetingSyncRow = ZoomProviderMeeting
+export type ZoomMeetingUpsertRow = {
+  expected_updated_at?: string | null
+  generation?: string
+  workspace_id: string
+  zoom_connection_id: string
+  zoom_meeting_id: number
   topic?: string
-  agenda?: string
-  type?: number
+  description?: string
+  meeting_type?: 'instant' | 'scheduled' | 'recurring_no_fixed' | 'recurring_fixed'
   start_time?: string | null
   duration?: number
   timezone?: string
   join_url?: string | null
-}
-
-export type ZoomMeetingUpsertRow = {
-  workspace_id: string
-  zoom_connection_id: string
-  zoom_meeting_id: number
-  topic: string
-  description: string
-  meeting_type: ZoomMeetingType
-  start_time: string | null
-  duration: number
-  timezone: string
-  join_url: string | null
   created_by: string
+  [field: string]: unknown
 }
 
-/**
- * Fields are named one by one rather than spread, so Zoom's host-only
- * `start_url` can never reach the database. `password`, `recurrence_*`,
- * `waiting_room`, `mute_on_entry` and `continuous_chat` are also deliberately
- * absent: those are set from the console and must survive a reconcile.
- */
-export function toZoomMeetingUpsertRow(
-  meeting: ZoomMeetingSyncRow,
-  workspaceId: string,
-  zoomConnectionId: string,
-  createdBy: string,
-): ZoomMeetingUpsertRow {
-  const timezone = meeting.timezone ?? "UTC"
+/** Explicit mapping excludes host-only start_url and preserves omitted fields. */
+export function toZoomMeetingUpsertRow(meeting: ZoomMeetingSyncRow, workspaceId: string, zoomConnectionId: string, createdBy: string, previous?: Partial<ZoomMeeting>): ZoomMeetingUpsertRow {
   return {
+    ...zoomMeetingPersistenceFields(zoomMeetingFields(meeting, previous)),
+    zoom_meeting_id: meeting.id,
     workspace_id: workspaceId,
     zoom_connection_id: zoomConnectionId,
-    zoom_meeting_id: meeting.id,
-    topic: meeting.topic ?? "Untitled",
-    description: meeting.agenda ?? "",
-    meeting_type: meeting.type === 8 ? "recurring_fixed" : "scheduled",
-    start_time: normalizeZoomStartTime(meeting.start_time ?? null, timezone),
-    duration: meeting.duration ?? 60,
-    timezone,
-    join_url: meeting.join_url ?? null,
     created_by: createdBy,
+    provider_details_verified: previous?.providerDetailsVerified === true || hasCompleteZoomCreateDetails(meeting),
   }
 }

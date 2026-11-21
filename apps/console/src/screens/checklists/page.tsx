@@ -14,10 +14,12 @@ import type { ChangeEvent } from 'react'
 import type { Checklist } from '@moc/types/checklists'
 import { SplitPanel } from '@moc/ui/components/layout/split-panel'
 import { ChecklistPanelContent } from '@/features/checklists/checklist-drawer-content'
+import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 
 export function ChecklistsScreen() {
     const { state, actions, meta } = useChecklistsScreen()
     if (state.isInitialLoading) return <Page.Loading />;
+    if (state.error) return <Page><Page.Content><ResourceLoadError title="Could not load checklists" error={state.error} onRetry={actions.retry} /></Page.Content></Page>;
 
     function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
         actions.setSearch(event.target.value)
@@ -44,7 +46,7 @@ export function ChecklistsScreen() {
                 </Page.Heading>
               <Page.Controls>
                 <Input aria-label="Search checklists" name="checklist-search" autoComplete="off" icon={<Search />} placeholder="Search checklists…" value={state.search} onChange={handleSearchChange} />
-                <Dropdown placement="bottom">
+                {meta.canCreate && <Dropdown placement="bottom">
                     <Dropdown.Trigger>
                         <Button.Icon aria-label="Create checklist" variant='secondary' icon={<Plus weight="regular" />} />
                     </Dropdown.Trigger>
@@ -61,7 +63,7 @@ export function ChecklistsScreen() {
                             Manage checklist templates
                         </Dropdown.Item>
                     </Dropdown.Panel>
-                </Dropdown>
+                </Dropdown>}
               </Page.Controls>
             </Page.Header>
 

@@ -40,7 +40,8 @@ export const EQUIPMENT_ACTIVITY_SOURCE = `(
   SELECT booking.id,booking.workspace_id,'equipment'::text,$3::uuid,NULL::uuid,'unknown'::text,
     booking.booked_by,'booking_recorded'::text,'[]'::jsonb,
     jsonb_strip_nulls(jsonb_build_object('booking_id',booking.id,'label',booking.title,'status',booking.status,
-      'checked_out_at',booking.checked_out_at,'expected_return_at',booking.expected_return_at,'returned_at',booking.returned_at)),
+      'checked_out_at',COALESCE(booking.actual_checked_out_at,booking.checked_out_at),
+      'expected_return_at',booking.expected_return_at,'returned_at',booking.returned_at)),
     NULL::text,booking.created_at
   FROM public.bookings AS booking
   WHERE booking.workspace_id=$1

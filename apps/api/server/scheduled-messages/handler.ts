@@ -1,5 +1,5 @@
 import { validateScheduledBody, validateScheduledAttendanceGroups, type ScheduledMessageType } from '@moc/notifications'
-import { requireAuthenticatedUser, AuthError } from '../auth-guard.js'
+import { requireAuthenticatedUser, AuthError, writeAuthServiceUnavailable } from '../auth-guard.js'
 import { applyCors, isAllowedOrigin } from '../cors.js'
 import { headerValue, normaliseHeaders, type ApiRequest, type ApiResponse } from '../http.js'
 import { queryRows } from '@moc/backend/database'
@@ -37,18 +37,17 @@ export function scheduledSnapshotView(value: unknown): 'active' | 'history' {
 export async function scheduledSnapshot(workspace: string,client?:PoolClient,materialize=true,view: 'active' | 'history'='active',cursor?:unknown): Promise<unknown> {
   const history=view==='history'?await listHistory(workspace,client,cursor):null
   const occurrences=history?.occurrences??await listActive(workspace,undefined,client,materialize)
-  const [timezoneRows,schedules,memberTypes,groups,members]=await Promise.all([
-    queryRows<QueryResultRow & { workspace_timezone: string }>('SELECT public.workspace_timezone($1) AS workspace_timezone',[workspace],client),
-    queryRows<QueryResultRow>('SELECT * FROM public.scheduled_message_schedules WHERE workspace_id=$1',[workspace],client),
-    queryRows<QueryResultRow>('SELECT * FROM public.workspace_member_types WHERE workspace_id=$1 ORDER BY name',[workspace],client),
-    queryRows<QueryResultRow & { topics: unknown[] }>(
+  // Metadata reads share the request client and must finish before its next query.
+  const timezoneRows=await queryRows<QueryResultRow & { workspace_timezone: string }>('SELECT public.workspace_timezone($1) AS workspace_timezone',[workspace],client)
+  const schedules=await queryRows<QueryResultRow>('SELECT * FROM public.scheduled_message_schedules WHERE workspace_id=$1',[workspace],client)
+  const memberTypes=await queryRows<QueryResultRow>('SELECT * FROM public.workspace_member_types WHERE workspace_id=$1 ORDER BY name',[workspace],client)
+  const groups=await queryRows<QueryResultRow & { topics: unknown[] }>(
       `SELECT g.chat_id,g.title,coalesce(jsonb_agg(jsonb_build_object('thread_id',t.thread_id,'name',t.name,'closed',t.closed)) FILTER (WHERE t.thread_id IS NOT NULL),'[]'::jsonb) AS topics
        FROM public.telegram_groups g LEFT JOIN public.telegram_group_topics t ON t.group_chat_id=g.chat_id
-       WHERE g.workspace_id=$1 AND g.active AND g.removed_at IS NULL GROUP BY g.chat_id,g.title`,[workspace],client),
-    queryRows<QueryResultRow & { user_id:string;member_type_id:string;name:string;surname:string }>(
+       WHERE g.workspace_id=$1 AND g.active AND g.removed_at IS NULL GROUP BY g.chat_id,g.title`,[workspace],client)
+  const members=await queryRows<QueryResultRow & { user_id:string;member_type_id:string;name:string;surname:string }>(
       `SELECT w.user_id,w.member_type_id,u.name,u.surname FROM public.workspace_users w JOIN public.users u ON u.id=w.user_id
-       WHERE w.workspace_id=$1 ORDER BY u.name,u.surname,w.user_id`,[workspace],client),
-  ])
+       WHERE w.workspace_id=$1 ORDER BY u.name,u.surname,w.user_id`,[workspace],client)
   const workspaceTimezone=timezoneRows[0]?.workspace_timezone
   if(!workspaceTimezone) throw new Error('Workspace timezone is unavailable')
   const normalizedGroups=groups.map(({ topics,...group })=>({...group,telegram_group_topics:topics}))
@@ -60,7 +59,7 @@ function rejectRemovedScheduleInputs(data: Record<string,unknown>): void {
   const removed=removedScheduleInputs.find(key=>Object.hasOwn(data,key))
   if(removed) throw new Error(`Unsupported scheduled message input: ${removed}`)
 }
-const createScheduleKeys=new Set(['messageType','body','attendeeIds','attendanceGroups','followUpMinutes','groupChatId','threadId','sendNow','startsOn','frequency','untilOn'])
+const createScheduleKeys=new Set(['idempotencyKey','messageType','body','attendeeIds','attendanceGroups','followUpMinutes','groupChatId','threadId','sendNow','startsOn','frequency','untilOn'])
 function rejectUnknownScheduleInputs(data: Record<string,unknown>): void {
   const unknown=Object.keys(data).find(key=>!createScheduleKeys.has(key))
   if(unknown) throw new Error(`Unsupported scheduled message input: ${unknown}`)
@@ -91,7 +90,8 @@ function createScheduleData(input: Record<string,unknown>): Record<string,unknow
   }
   string(input.groupChatId)
   if(input.threadId!==undefined && input.threadId!==null && (!Number.isSafeInteger(input.threadId) || Number(input.threadId)<1)) throw new Error('Invalid Telegram topic')
-  const common={messageType,body,groupChatId:input.groupChatId,threadId:input.threadId??null,attendanceGroups,attendeeIds,followUpMinutes:messageType==='attendance'?followUpMinutes:null}
+  const identity=input.idempotencyKey===undefined?{}:{idempotencyKey:uuid(input.idempotencyKey)}
+  const common={...identity,messageType,body,groupChatId:input.groupChatId,threadId:input.threadId??null,attendanceGroups,attendeeIds,followUpMinutes:messageType==='attendance'?followUpMinutes:null}
   if(input.sendNow===true) {
     if(['startsOn','frequency','untilOn'].some(key=>Object.hasOwn(input,key))) throw new Error('Send now cannot include schedule dates or recurrence')
     return {...common,sendNow:true}
@@ -103,36 +103,42 @@ function createScheduleData(input: Record<string,unknown>): Record<string,unknow
   if(input.untilOn!==undefined && input.untilOn!==null && (typeof input.untilOn!=='string' || !isCalendarDate(input.untilOn))) throw new Error('Invalid last recurring date')
   return {...common,startsOn,frequency:input.frequency,untilOn:input.untilOn??null}
 }
-export async function mutateScheduledMessages(actor: string,workspace: string,body: Record<string,unknown>,client?:PoolClient): Promise<void> {
+export async function mutateScheduledMessages(actor: string,workspace: string,body: Record<string,unknown>): Promise<void> {
   const data=object(body.data)
   if(body.op==='schedule.create') {
-    await scheduledRpc('create_scheduled_schedule',{p_actor:actor,p_workspace:workspace,p_data:createScheduleData(data)},client)
+    const payload=createScheduleData(data)
+    const scheduleId=await scheduledRpc('create_scheduled_schedule',{p_actor:actor,p_workspace:workspace,p_data:payload})
+    if(payload.sendNow===true && typeof scheduleId==='string') {
+      const [primary]=await queryRows<QueryResultRow & {id:string}>("SELECT id FROM public.scheduled_message_occurrences WHERE schedule_id=$1 AND post_role='primary' ORDER BY occurrence_on LIMIT 1",[scheduleId])
+      if(primary) await syncOccurrence(primary.id)
+    }
   } else if(body.op==='commands.sync') {
     const result=await syncManagementCommands(workspace)
     if(result.failed) throw new Error(`Telegram could not update ${result.failed} command menus. The daily worker will retry.`)
   } else {
     const id=uuid(data.id)
-    const occurrence=await getOccurrence(id,client)
+    const occurrence=await getOccurrence(id)
     if(occurrence.workspace_id!==workspace) throw new WorkspaceAccessError('Message belongs to another workspace')
     if(body.op==='occurrence.delete') {
       if(!Number.isInteger(data.revision)) throw new Error('Invalid revision')
       const scope=string(data.scope) as EditScope
       if(!['occurrence','future','series'].includes(scope)) throw new Error('Invalid delete scope')
-      const deleted=await deleteOccurrence(actor,id,data.revision as number,scope,client)
+      const deleted=await deleteOccurrence(actor,id,data.revision as number,scope)
       for(const target of deleted) await syncOccurrence(target)
       for(const target of deleted) {
-        const result=await getOccurrence(target,client)
+        const result=await getOccurrence(target)
         if(result.last_sync_error) throw new Error(`Message cancelled in Console; Telegram cleanup failed: ${result.last_sync_error}. Retry deletion.`)
       }
       return
     }
     if(body.op==='occurrence.send') {
       if(occurrence.post_role!=='primary') throw new Error('Only a primary message can be sent manually')
-      await sendOccurrence(actor,id,client)
+      if(!Number.isInteger(data.revision)) throw new Error('Invalid revision')
+      await sendOccurrence(actor,id,data.revision as number)
     }
     else if(body.op==='occurrence.resend') {
       if(!Number.isInteger(data.revision)) throw new Error('Invalid revision')
-      await resendOccurrence(actor,id,data.revision as number,client)
+      await resendOccurrence(actor,id,data.revision as number)
     }
     else if(body.op==='occurrence.edit') {
       if(!Number.isInteger(data.revision)) throw new Error('Invalid revision')
@@ -149,7 +155,7 @@ export async function mutateScheduledMessages(actor: string,workspace: string,bo
         if(occurrence.message_type!=='attendance'||occurrence.post_role!=='primary') throw new Error('Follow-up delay can only be changed on an Attendance message')
         if(!/^\d+$/.test(value)||Number(value)<1||Number(value)>525600) throw new Error('Follow-up must be 1 to 525600 minutes after the primary message')
       }
-      await changeOccurrence(actor,id,data.revision as number,field,value,scope,client)
+      await changeOccurrence(actor,id,data.revision as number,field,value,scope)
     } else throw new Error('Unknown operation')
     await syncOccurrence(id)
     if(body.op==='occurrence.edit') await syncWorkspace(workspace)
@@ -173,6 +179,7 @@ export async function handleScheduledMessages(request: ApiRequest,response: ApiR
     const view=request.method==='GET'?scheduledSnapshotView(request.query?.view):'active'
     response.status(200).json(await scheduledSnapshot(workspace,undefined,true,view,request.query?.cursor))
   } catch(error) {
+    if (writeAuthServiceUnavailable(response,error)) return
     const status=error instanceof AuthError?401:error instanceof WorkspaceAccessError||(error instanceof Error&&error.message==='Not authorised')?403:400
     response.status(status).json({error:error instanceof Error?error.message:'Scheduled message operation failed'})
   }

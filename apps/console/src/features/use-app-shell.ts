@@ -1,36 +1,43 @@
-import { useCallback, useEffect, useState } from "react"
-import { useLocation } from "react-router-dom"
-import { useAuth } from "@/lib/auth-context"
-import { routes } from "@/screens/console-routes"
-import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
+import { useEffect, useRef, useState } from "react"
+import { createPath, useLocation, type Location } from "react-router-dom"
 import { useSidebar } from "@moc/ui/components/navigation/sidebar"
+import { useSignOut } from "@/hooks/use-sign-out"
 import { useScheduledMessageAccess } from './scheduled-messages/use-scheduled-message-access'
+
+type NavigationFocusState = { focusMain?: boolean; returnTo?: string; returnFocus?: string } | null
 
 export function useAppShell() {
   const canManageScheduledMessages = useScheduledMessageAccess()
-  const { pathname } = useLocation()
-  const sidebar = useSidebar()
-  const { closeLandscape, setLandscapeOpen } = sidebar.actions
-  const { signOut } = useAuth()
-  const { toast } = useFeedback()
-  const [isSigningOut, setIsSigningOut] = useState(false)
+  const location: Location<NavigationFocusState> = useLocation()
+  const { state: sidebarState, actions: sidebarActions } = useSidebar()
+  const { closeLandscape, setLandscapeOpen } = sidebarActions
+  const previousLocation = useRef<Location<NavigationFocusState> | null>(null)
+  const signOut = useSignOut()
   const [profileOpen, setProfileOpen] = useState(false)
 
   useEffect(() => {
     closeLandscape()
-  }, [closeLandscape, pathname])
+  }, [closeLandscape, location.pathname])
 
-  const signOutUser = useCallback(async () => {
-    if (isSigningOut) return
-    setIsSigningOut(true)
-    try {
-      const result = await signOut()
-      closeLandscape()
-      if (result.error) toast({ title: "Logged out locally", description: result.error.message, variant: "info" })
-    } finally {
-      window.location.replace(`/${routes.login}`)
-    }
-  }, [closeLandscape, isSigningOut, signOut, toast])
+  useEffect(() => {
+    const previous = previousLocation.current
+    previousLocation.current = location
+    if (previous?.pathname === location.pathname) return
+    const returnFocus = previous?.state?.returnTo === createPath(location) ? previous.state.returnFocus : undefined
+    if (!returnFocus && !location.state?.focusMain) return
+
+    const frame = requestAnimationFrame(() => {
+      const main = document.getElementById('main-content')
+      if (!main) return
+      if (returnFocus) {
+        const trigger = main.querySelector<HTMLElement>(`[data-detail-trigger="${CSS.escape(returnFocus)}"]`)
+        trigger?.focus()
+        if (trigger === document.activeElement) return
+      }
+      main.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [location])
 
   function openProfile() {
     closeLandscape()
@@ -38,7 +45,7 @@ export function useAppShell() {
   }
 
   return {
-    state: { isSigningOut, profileOpen, landscapeSidebarOpen: sidebar.state.isLandscapeOpen, canManageScheduledMessages },
-    actions: { signOut: signOutUser, openProfile, setProfileOpen, closeLandscapeSidebar: closeLandscape, setLandscapeSidebarOpen: setLandscapeOpen },
+    state: { isSigningOut: signOut.state.isSigningOut, profileOpen, landscapeSidebarOpen: sidebarState.isLandscapeOpen, canManageScheduledMessages },
+    actions: { signOut: signOut.actions.signOut, openProfile, setProfileOpen, closeLandscapeSidebar: closeLandscape, setLandscapeSidebarOpen: setLandscapeOpen },
   }
 }

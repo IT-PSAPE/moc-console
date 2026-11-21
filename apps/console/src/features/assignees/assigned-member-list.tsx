@@ -8,14 +8,14 @@ import type { MouseEvent } from "react";
 
 type AssignedMemberListProps = {
   assignees: ResolvedAssignee[];
-  onRemove: (userId: string) => void;
+  onRemove?: (userId: string) => void;
   emptyLabel?: string;
 };
 
 export function AssignedMemberList({ assignees, onRemove, emptyLabel }: AssignedMemberListProps) {
   function handleRemove(event: MouseEvent<HTMLButtonElement>) {
     const userId = event.currentTarget.dataset.userId;
-    if (userId) onRemove(userId);
+    if (userId) onRemove?.(userId);
   }
 
   if (assignees.length === 0) {
@@ -31,7 +31,7 @@ export function AssignedMemberList({ assignees, onRemove, emptyLabel }: Assigned
             <ListItemCard.Title>{assignee.name} {assignee.surname}</ListItemCard.Title>
             {assignee.duty ? <ListItemCard.Subtitle>{assignee.duty}</ListItemCard.Subtitle> : null}
           </ListItemCard.Content>
-          <ListItemCard.Trailing className="@max-[36rem]/row:basis-auto @max-[36rem]/row:justify-end">
+          {onRemove && <ListItemCard.Trailing className="@max-[36rem]/row:basis-auto @max-[36rem]/row:justify-end">
             <Button.Icon
               aria-label={`Remove ${assignee.name} ${assignee.surname}`}
               icon={<Xmark weight="regular" />}
@@ -40,7 +40,7 @@ export function AssignedMemberList({ assignees, onRemove, emptyLabel }: Assigned
               data-user-id={assignee.id}
               onClick={handleRemove}
             />
-          </ListItemCard.Trailing>
+          </ListItemCard.Trailing>}
         </ListItemCard.Root>
       ))}
     </div>

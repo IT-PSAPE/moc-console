@@ -2,16 +2,17 @@ import type { SyncFailureReason } from "./sync-failure.js"
 
 export type SyncProvider = "youtube" | "zoom"
 
-/** What one workspace's sync of one provider changed. */
+/** Confirmed changes and any unresolved detail reads for one workspace. */
 export type ProviderSyncResult = {
   adopted: number
   announced: number
   announceFailed: number
   deleted: number
   reconciled: number
+  detailFailures?: { reason: SyncFailureReason; count: number }[]
 }
 
-export type ProviderSyncSummary = ProviderSyncResult & {
+export type ProviderSyncSummary = Omit<ProviderSyncResult, "detailFailures"> & {
   deferred: number
   failed: number
   skipped: number

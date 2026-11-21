@@ -1,6 +1,10 @@
 import { getIntegrationAccessToken, markIntegrationReauthRequiredForStoredToken } from "./integration-access.js"
 import { fetchProvider, providerRequestBody, type ProviderResponse } from "./provider-config.js"
 import { ProviderUpstreamError, type ProviderUpstreamFailureKind } from "./provider-failure.js"
+import { ZoomReauthRequiredError } from "./zoom-oauth.js"
+
+import { assertIntegrationGeneration, captureIntegrationGeneration } from "@moc/backend/integrations/connection-generation"
+import { withActor } from "@moc/backend/database"
 
 const ZOOM_API = "https://api.zoom.us/v2"
 
@@ -10,6 +14,7 @@ type ProxyZoomApiParams = {
   method: string
   path: string
   workspaceId: string
+  generation?: string
 }
 
 function isRateLimited(response: ProviderResponse, body: string): boolean {
@@ -39,9 +44,18 @@ export function isZoomNotFoundBody(status: number, body: string): boolean {
   }
 }
 
-async function classifyZoomFailure(response: ProviderResponse): Promise<ProviderUpstreamError> {
-  if (response.status === 401) return new ProviderUpstreamError("unauthorized")
+export function isZoomMissingScopeBody(status: number, body: string): boolean {
+  if (![400, 401, 403].includes(status)) return false
+  try {
+    const error = JSON.parse(body) as { code?: unknown; message?: unknown }
+    return [4700, 4711].includes(Number(error.code)) && typeof error.message === "string" && /does not contain scopes/i.test(error.message)
+  } catch { return false }
+}
+
+async function classifyZoomFailure(response: ProviderResponse): Promise<ProviderUpstreamError | ZoomReauthRequiredError> {
   const body = await response.text()
+  if (isZoomMissingScopeBody(response.status, body)) return new ZoomReauthRequiredError("Reconnect Zoom to grant meeting read access. The Zoom app must include meeting:read:meeting.")
+  if (response.status === 401) return new ProviderUpstreamError("unauthorized")
   if (isRateLimited(response, body)) return new ProviderUpstreamError("rate_limited")
   if (isZoomNotFoundBody(response.status, body)) return new ProviderUpstreamError("not_found")
   const kind: ProviderUpstreamFailureKind = response.status === 403 ? "forbidden" : "failed"
@@ -85,17 +99,24 @@ export function sanitizeZoomProxyResponseBody(body: Uint8Array): Buffer {
   }
 }
 
-export async function proxyZoomApiRequest({ body, contentType, method, path, workspaceId }: ProxyZoomApiParams): Promise<ProviderResponse> {
+export async function proxyZoomApiRequest({ body, contentType, method, path, workspaceId, generation }: ProxyZoomApiParams): Promise<ProviderResponse> {
   const requestUrl = `${ZOOM_API}${path}`
-  let accessToken = await getIntegrationAccessToken("zoom", workspaceId)
+  const expectedGeneration = generation ?? await captureIntegrationGeneration("zoom", workspaceId)
+  let accessToken = await getIntegrationAccessToken("zoom", workspaceId, { generation: expectedGeneration })
   let providerResponse = await fetchProvider(requestUrl, buildRequestInit(body, contentType, method, accessToken))
 
+  await withActor({ userId: null, workspaceId, role: "moc_worker" }, client => assertIntegrationGeneration("zoom", workspaceId, expectedGeneration, client))
   if (providerResponse.status === 401) {
-    accessToken = await getIntegrationAccessToken("zoom", workspaceId, { forceRefresh: true })
+    accessToken = await getIntegrationAccessToken("zoom", workspaceId, { forceRefresh: true, generation: expectedGeneration })
     providerResponse = await fetchProvider(requestUrl, buildRequestInit(body, contentType, method, accessToken))
-    if (providerResponse.status === 401) await markIntegrationReauthRequiredForStoredToken("zoom", workspaceId, accessToken)
+    if (providerResponse.status === 401) await markIntegrationReauthRequiredForStoredToken("zoom", workspaceId, accessToken, undefined, expectedGeneration)
   }
 
-  if (!providerResponse.ok) throw await classifyZoomFailure(providerResponse)
+  await withActor({ userId: null, workspaceId, role: "moc_worker" }, client => assertIntegrationGeneration("zoom", workspaceId, expectedGeneration, client))
+  if (!providerResponse.ok) {
+    const error = await classifyZoomFailure(providerResponse)
+    if (error instanceof ZoomReauthRequiredError) await markIntegrationReauthRequiredForStoredToken("zoom", workspaceId, accessToken, undefined, expectedGeneration)
+    throw error
+  }
   return providerResponse
 }

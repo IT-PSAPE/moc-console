@@ -1,11 +1,15 @@
 import { isNotificationEventKey, readTelegramActorFromPayload, type NotificationEventKey } from "@moc/notifications"
 import { queryRows } from "@moc/backend/database"
-import type { QueryResultRow } from "pg"
-import { resolveBaseUrl } from "../base-url.js"
+import type { PoolClient, QueryResultRow } from "pg"
+import { NotificationRetryError } from "./retry-error.js"
+import { consoleDetailUrl, resolveBaseUrl } from "../base-url.js"
 import { dispatchEvent, type EventPayloadMap, type NotifyDestination } from "./dispatch.js"
+import { notificationEntityExists } from "./delivery-eligibility.js"
+import { publishEntityFollowUp } from "./follow-ups.js"
 
 const MAX_ATTEMPTS = 5
 const CLAIM_TIMEOUT_MS = 5 * 60_000
+export const BOOKING_SCAN_EVENT = "booking.scan_completed"
 
 export type OutboxRow = {
   id: string
@@ -16,6 +20,7 @@ export type OutboxRow = {
   event_key: string
   payload: Record<string, unknown>
   attempt_count: number
+  claim_token?: string
 }
 
 type DbOutboxRow = QueryResultRow & OutboxRow
@@ -40,12 +45,12 @@ export function outboxRetryAt(attempt: number, now = Date.now()): string {
 
 export async function enqueueOutboxEvent(args: {
   workspaceId: string
-  eventType: NotificationEventKey
+  eventType: NotificationEventKey | typeof BOOKING_SCAN_EVENT
   entityType: string
   entityId: string
   eventKey: string
   payload: Record<string, unknown>
-}): Promise<void> {
+}, db?: PoolClient): Promise<void> {
   if (
     !args.workspaceId ||
     !args.eventType.trim() ||
@@ -65,6 +70,7 @@ export async function enqueueOutboxEvent(args: {
      ON CONFLICT (event_key) DO UPDATE
        SET payload = public.notification_outbox.payload || EXCLUDED.payload`,
     [args.workspaceId, args.eventType, args.entityType, args.entityId, args.eventKey, JSON.stringify(args.payload)],
+    db,
   )
 }
 
@@ -85,9 +91,9 @@ export async function claimPendingOutboxRow(
 ): Promise<OutboxRow | null> {
   const [row] = await runQuery(
     `UPDATE public.notification_outbox
-     SET status = 'processing', last_attempt_at = now()
-     WHERE id = $1 AND status = 'pending'
-     RETURNING id, workspace_id, event_type, entity_type, entity_id, event_key, payload, attempt_count`,
+     SET status = 'processing', last_attempt_at = now(), claim_token = gen_random_uuid()
+     WHERE id = $1 AND status = 'pending' AND next_attempt_at <= now()
+     RETURNING id, workspace_id, event_type, entity_type, entity_id, event_key, payload, attempt_count, claim_token`,
     [id],
   )
   return row ?? null
@@ -107,7 +113,7 @@ export function buildPayload(row: OutboxRow): EventPayloadMap[NotificationEventK
     throw new Error("Requester notification is missing its tracking snapshot")
   }
   const baseUrl = deletedByRequester ? "" : resolveBaseUrl()
-  if (!deletedByRequester && !baseUrl) throw new Error("CONSOLE_BASE_URL not configured")
+  if (baseUrl === null || (!deletedByRequester && !baseUrl)) throw new Error("CONSOLE_BASE_URL not configured")
 
   if (row.event_type.startsWith("request.")) {
     const title = text(payload.title)
@@ -119,7 +125,7 @@ export function buildPayload(row: OutboxRow): EventPayloadMap[NotificationEventK
       ...(trackingCode ? { trackingCode } : {}),
       ...(changeSummary ? { changeSummary } : {}),
       requestId: row.entity_id,
-      linkUrl: deletedByRequester ? "" : `${baseUrl}/requests/${encodeURIComponent(row.entity_id)}`,
+      linkUrl: deletedByRequester ? "" : consoleDetailUrl(baseUrl, "requests", row.entity_id, row.workspace_id),
     } as EventPayloadMap[NotificationEventKey]
   }
 
@@ -132,7 +138,7 @@ export function buildPayload(row: OutboxRow): EventPayloadMap[NotificationEventK
       requesterName: text(payload.requesterName),
       trackingCode,
       ...(changeSummary ? { changeSummary } : {}),
-      linkUrl: deletedByRequester ? "" : `${baseUrl}/bookings/${encodeURIComponent(row.entity_id)}`,
+      linkUrl: deletedByRequester ? "" : consoleDetailUrl(baseUrl, "bookings", row.entity_id, row.workspace_id),
     } as EventPayloadMap[NotificationEventKey]
   }
 
@@ -155,7 +161,7 @@ export function buildPayload(row: OutboxRow): EventPayloadMap[NotificationEventK
       ...(changeSummary ? { changeSummary } : {}),
       ...(text(payload.decision) ? { decision: text(payload.decision) } : {}),
       venueBookingId: row.entity_id,
-      linkUrl: deletedByRequester ? "" : `${baseUrl}/venues/${encodeURIComponent(row.entity_id)}`,
+      linkUrl: deletedByRequester ? "" : consoleDetailUrl(baseUrl, "venues", row.entity_id, row.workspace_id),
     } as EventPayloadMap[NotificationEventKey]
   }
 
@@ -217,37 +223,54 @@ async function dispatchClaimed(row: OutboxRow): Promise<OutboxRunResult> {
   const result = emptyResult()
   result.attempted = 1
   try {
-    if (!isNotificationEventKey(row.event_type)) throw new Error(`Unknown notification event: ${row.event_type}`)
-    const payload = buildPayload(row)
-    await dispatchEvent(row.workspace_id, row.event_type, payload as never, {
-      actor: readTelegramActorFromPayload(row.payload),
-      eventKey: row.event_key,
-      destinations: destinations(row.payload.destinations),
-      entityType: row.entity_type,
-      entityId: row.entity_id,
-    })
-    await queryRows(
+    await dispatchOutboxEvent(row)
+    const completed = await queryRows(
       `UPDATE public.notification_outbox
        SET status = 'dispatched', dispatched_at = now(), last_error = NULL
-       WHERE id = $1 AND status = 'processing'`,
-      [row.id],
+       WHERE id = $1 AND status = 'processing' AND claim_token = $2::uuid RETURNING id`,
+      [row.id, row.claim_token],
     )
-    result.dispatched = 1
+    result.dispatched = completed.length
     return result
   } catch (error) {
     const nextAttempt = row.attempt_count + 1
     const terminal = nextAttempt >= MAX_ATTEMPTS
     const message = error instanceof Error ? error.message : String(error)
-    await queryRows(
+    const retryAt = error instanceof NotificationRetryError && error.retryAfterSeconds !== null
+      ? new Date(Math.max(Date.parse(outboxRetryAt(nextAttempt)), Date.now() + error.retryAfterSeconds * 1_000)).toISOString()
+      : outboxRetryAt(nextAttempt)
+    const completed = await queryRows(
       `UPDATE public.notification_outbox
        SET status = $2, attempt_count = $3, next_attempt_at = $4::timestamptz, last_error = $5
-       WHERE id = $1 AND status = 'processing'`,
-      [row.id, terminal ? "failed" : "pending", nextAttempt, terminal ? new Date().toISOString() : outboxRetryAt(nextAttempt), message.slice(0, 2_000)],
+       WHERE id = $1 AND status = 'processing' AND claim_token = $6::uuid RETURNING id`,
+      [row.id, terminal ? "failed" : "pending", nextAttempt, terminal ? new Date().toISOString() : retryAt, message.slice(0, 2_000), row.claim_token],
     )
-    result.failed = 1
-    if (!terminal) result.pendingRetry = 1
+    result.failed = completed.length
+    if (!terminal) result.pendingRetry = completed.length
     return result
   }
+}
+
+async function dispatchOutboxEvent(row: OutboxRow): Promise<void> {
+  const actor = readTelegramActorFromPayload(row.payload)
+  if (row.event_type === BOOKING_SCAN_EVENT) {
+    if (!await notificationEntityExists(row.workspace_id, "booking", row.entity_id)) return
+    const note = text(row.payload.note)
+    if (!note) throw new Error("Booking scan notification is missing its summary")
+    await publishEntityFollowUp({
+      entityType: "booking", entityId: row.entity_id, eventKey: row.event_key, note, loud: true,
+      attribution: { ...actor, action: "updated" },
+    })
+    return
+  }
+  if (!isNotificationEventKey(row.event_type)) throw new Error(`Unknown notification event: ${row.event_type}`)
+  await dispatchEvent(row.workspace_id, row.event_type, buildPayload(row) as never, {
+    actor,
+    eventKey: row.event_key,
+    destinations: destinations(row.payload.destinations),
+    entityType: row.entity_type,
+    entityId: row.entity_id,
+  })
 }
 
 function mergeResult(total: OutboxRunResult, next: OutboxRunResult): void {

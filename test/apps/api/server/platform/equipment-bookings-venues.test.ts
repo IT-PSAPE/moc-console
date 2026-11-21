@@ -36,26 +36,28 @@ describe("equipment, bookings and venue booking platform operations", () => {
     expect(result[0]).toMatchObject({ bookedBy: "Craig", lastActiveDate: "2026-01-01T10:00:00.000Z" })
     expect(calls[0].text).toContain("WHERE e.workspace_id = $1")
     expect(calls[0].values).toEqual([context.workspaceId])
+    expect(calls[0].text).toContain("b.status IN ('booked', 'checked_out')")
     expect(calls[0].text).not.toMatch(/\bnotes\b/)
     expect(result[0]).not.toHaveProperty("notes")
   })
 
   test.each(["create", "update"])("equipment %s persists only current properties", async (operation) => {
-    const equipment = { id: "00000000-0000-4000-8000-000000000003", name: "Camera", serialNumber: "CAM-1", category: "camera", status: "available", location: "Shelf A", lastActiveDate: "2026-10-26T10:00:00.000Z", thumbnail: null }
-    const { context, calls } = createContext(async (text) => ({ rows: text.startsWith("SELECT") ? [{ id: equipment.id, name: equipment.name, serial_number: equipment.serialNumber, category: equipment.category, status: equipment.status, location: equipment.location, last_active_on: "2026-10-26", thumbnail_url: null, booked_by: null }] : [], rowCount: 1 }))
+    const equipment = { id: "00000000-0000-4000-8000-000000000003", name: "Camera", serialNumber: "CAM-1", category: "camera", status: "available", location: "Shelf A", lastActiveDate: "2026-10-26T10:00:00.000Z", thumbnail: null, updatedAt: "2026-10-26T10:00:00.123456Z" }
+    const { context, calls } = createContext(async (text) => ({ rows: text.startsWith("SELECT") && !text.includes('moc_private.entity_creation_receipts') ? [{ id: equipment.id, name: equipment.name, serial_number: equipment.serialNumber, category: equipment.category, status: equipment.status, location: equipment.location, last_active_on: "2026-10-26", thumbnail_url: null, booked_by: null }] : [], rowCount: 1 }))
     const result = await equipmentOperations[operation].run(context, { equipment })
     expect(result).not.toHaveProperty("notes")
-    expect(calls[0].text).not.toMatch(/\bnotes\b/)
-    expect(calls[0].values).toEqual(operation === "create"
+    const mutation = calls.find(call => call.text.startsWith('INSERT INTO public.equipment') || call.text.startsWith('UPDATE public.equipment'))
+    expect(mutation?.text).not.toMatch(/\bnotes\b/)
+    expect(mutation?.values).toEqual(operation === "create"
       ? [equipment.id, context.workspaceId, equipment.name, equipment.serialNumber, equipment.category, equipment.status, equipment.location, "2026-10-26", null]
-      : [context.workspaceId, equipment.id, equipment.name, equipment.serialNumber, equipment.category, equipment.status, equipment.location, "2026-10-26", null])
+      : [context.workspaceId, equipment.id, equipment.name, equipment.serialNumber, equipment.category, equipment.status, equipment.location, "2026-10-26", null, equipment.updatedAt])
   })
 
   test("booking update persists current properties and reads back without Notes", async () => {
-    const booking = { id: "00000000-0000-4000-8000-000000000003", bookedBy: "Craig", checkedOutDate: "2026-10-26T10:00:00.000Z", expectedReturnAt: "2026-10-26T12:00:00.000Z", returnedDate: null, status: "checked_out" }
+    const booking = { id: "00000000-0000-4000-8000-000000000003", bookedBy: "Craig", checkedOutDate: "2026-10-26T10:00:00.000Z", expectedReturnAt: "2026-10-26T12:00:00.000Z", returnedDate: null, status: "checked_out", updatedAt: "2026-10-26T10:00:00.123456Z" }
     const { context, calls } = createContext(async (text) => ({ rows: text.startsWith("SELECT") ? [{ id: booking.id, booked_by: booking.bookedBy, checked_out_at: booking.checkedOutDate, expected_return_at: booking.expectedReturnAt, returned_at: null, status: booking.status, items: [] }] : [], rowCount: 1 }))
     const result = await bookingOperations.update.run(context, { booking })
-    expect(calls[0].values).toEqual([context.workspaceId, booking.id, booking.bookedBy, booking.checkedOutDate, booking.expectedReturnAt, null, booking.status])
+    expect(calls[0].values).toEqual([context.workspaceId, booking.id, booking.bookedBy, booking.checkedOutDate, booking.expectedReturnAt, null, booking.status, booking.updatedAt])
     expect(calls.every((call) => !/\bnotes\b/.test(call.text))).toBe(true)
     expect(result).not.toHaveProperty("notes")
   })
@@ -63,16 +65,19 @@ describe("equipment, bookings and venue booking platform operations", () => {
   test.each(['list', 'getById', 'listByEquipmentId', 'update'])("booking %s payload supports entering the equipment's printed serial number", async (operation) => {
     const row = {
       id: "00000000-0000-4000-8000-000000000003", booked_by: "Craig", checked_out_at: "2026-10-26T10:00:00.000Z",
-      expected_return_at: "2026-10-26T12:00:00.000Z", returned_at: null, status: "booked",
+      expected_return_at: "2026-10-26T12:00:00.000Z", returned_at: null, status: "booked", updated_at: "2026-10-26T10:00:00.123456Z",
+      requested_equipment: ["Camera", "Mixer"], other_equipment: "Two microphone stands",
       items: [{ id: 'booking-item', equipment_id: 'equipment-id', name: 'Sony FX3', serial_number: 'FX3-001', category: 'camera', thumbnail_url: null }],
     }
     const { context, calls } = createContext(async text => ({ rows: text.startsWith('SELECT') ? [row] : [], rowCount: 1 }))
     const input = operation === 'update'
-      ? { booking: { id: row.id, bookedBy: row.booked_by, checkedOutDate: row.checked_out_at, expectedReturnAt: row.expected_return_at, returnedDate: null, status: row.status } }
+      ? { booking: { id: row.id, bookedBy: row.booked_by, checkedOutDate: row.checked_out_at, expectedReturnAt: row.expected_return_at, returnedDate: null, status: row.status, updatedAt: row.updated_at } }
       : operation === 'getById' ? { id: row.id } : operation === 'listByEquipmentId' ? { equipmentId: row.id } : null
     const response = await bookingOperations[operation].run(context, input) as Booking | Booking[]
     const booking = Array.isArray(response) ? response[0] : response
     const item = booking.items[0]
+    expect(booking.requestedEquipment).toEqual(["Camera", "Mixer"])
+    expect(booking.otherEquipment).toBe("Two microphone stands")
     expect(item.serialNumber).toBe('FX3-001')
     expect(findBookingItemFromScan(booking.items, '  FX3-001  ')).toEqual(item)
     expect(findBookingItemFromScan(booking.items, 'FX3-002')).toBeNull()
@@ -87,7 +92,22 @@ describe("equipment, bookings and venue booking platform operations", () => {
     }))
     const [booking] = await bookingOperations.list.run(context, null) as Booking[]
     expect(booking.items[0]).not.toHaveProperty('serialNumber')
+    expect(booking.requestedEquipment).toEqual([])
+    expect(booking.otherEquipment).toBeNull()
     expect(findBookingItemFromScan(booking.items, 'equipment-id')).toEqual(booking.items[0])
+  })
+
+  test("booking allocation delegates validated IDs and expected allocation to the workspace transaction", async () => {
+    const id = "00000000-0000-4000-8000-000000000003"
+    const equipmentId = "00000000-0000-4000-8000-000000000004"
+    const { context, calls } = createContext(async text => ({
+      rows: text.includes("FROM public.bookings") ? [{ id, checked_out_at: "2026-10-26T10:00:00.000Z", expected_return_at: "2026-10-26T12:00:00.000Z", items: [] }] : [], rowCount: 1,
+    }))
+    expect(bookingOperations.setEquipment.permission).toBe("can_update")
+    await bookingOperations.setEquipment.run(context, { id, equipmentIds: [equipmentId], expectedEquipmentIds: [] })
+    expect(calls[0].values).toEqual([context.workspaceId, id, [equipmentId], []])
+    expect(calls[0].text).toContain("public.set_booking_equipment")
+    await expect(bookingOperations.setEquipment.run(context, { id, equipmentIds: [equipmentId, equipmentId], expectedEquipmentIds: [] })).rejects.toThrow("Choose valid equipment")
   })
 
   test.each([
@@ -101,27 +121,37 @@ describe("equipment, bookings and venue booking platform operations", () => {
   })
 
   test("archiving a booking leaves its checkout and return timestamps intact", async () => {
-    const { context, calls } = createContext(async () => ({ rows: [], rowCount: 1 }))
-    await bookingOperations.updateStatus.run(context, { id: "00000000-0000-4000-8000-000000000003", status: "archived" })
+    const id = "00000000-0000-4000-8000-000000000003"
+    const expectedUpdatedAt = "2026-11-18T00:00:00.123456Z"
+    const { context, calls } = createContext(async text => ({
+      rows: text.includes("FOR UPDATE") ? [{ status: "returned", matches_version: true }] : text.startsWith("SELECT") ? [{ id, items: [] }] : [],
+      rowCount: 1,
+    }))
+    await bookingOperations.updateStatus.run(context, { id, status: "archived", expectedUpdatedAt })
 
-    expect(calls[0].text).toContain("returned_at=CASE WHEN $3::public.booking_status='returned' THEN $4::timestamptz ELSE returned_at END")
-    expect(calls[0].text).toContain("WHERE workspace_id=$1 AND id=$2")
-    expect(calls[0].values.slice(0, 3)).toEqual([context.workspaceId, "00000000-0000-4000-8000-000000000003", "archived"])
+    expect(calls[0].values).toEqual([context.workspaceId, id, expectedUpdatedAt])
+    expect(calls[1].text).toContain("returned_at=CASE WHEN $3::public.booking_status='returned' THEN clock_timestamp() ELSE returned_at END")
+    expect(calls[1].text).not.toContain("checked_out_at")
+    expect(calls[1].values).toEqual([context.workspaceId, id, "archived"])
   })
 
   test.each(["checked_out", "returned"])("retrying the already-applied %s status skips writes and preserves timestamps", async (status) => {
     const id = "00000000-0000-4000-8000-000000000003"
-    const { context, calls } = createContext(async (text) => text.startsWith("UPDATE") ? { rows: [], rowCount: 0 } : { rows: [{ id }], rowCount: 1 })
-    await expect(bookingOperations.updateStatus.run(context, { id, status })).resolves.toBeNull()
+    const { context, calls } = createContext(async (text) => ({
+      rows: text.includes("FOR UPDATE") ? [{ status, matches_version: true }] : [{ id }],
+      rowCount: 1,
+    }))
+    await expect(bookingOperations.updateStatus.run(context, { id, status, expectedUpdatedAt: "2026-11-18T00:00:00.123456Z" })).resolves.toMatchObject({ id })
 
-    expect(calls[0].text).toContain("AND status IS DISTINCT FROM $3::public.booking_status")
+    expect(calls[0].text).toContain("updated_at=$3::timestamptz")
     expect(calls).toHaveLength(2)
-    expect(calls[1]).toEqual({ text: "SELECT id FROM public.bookings WHERE workspace_id=$1 AND id=$2", values: [context.workspaceId, id] })
+    expect(calls[1].text).toContain("FROM public.bookings b WHERE b.workspace_id=$1 AND b.id=$2")
+    expect(calls[1].values).toEqual([context.workspaceId, id])
   })
 
   test("a skipped status update still reports missing or cross-workspace bookings", async () => {
     const { context } = createContext(async () => ({ rows: [], rowCount: 0 }))
-    await expect(bookingOperations.updateStatus.run(context, { id: "00000000-0000-4000-8000-000000000003", status: "returned" })).rejects.toMatchObject({ status: 404, code: "not_found" })
+    await expect(bookingOperations.updateStatus.run(context, { id: "00000000-0000-4000-8000-000000000003", status: "returned", expectedUpdatedAt: "2026-11-18T00:00:00.123456Z" })).rejects.toMatchObject({ status: 404, code: "not_found" })
   })
 
   test("cancellation records the verified actor and retains recurrence occurrence grouping", async () => {
@@ -149,10 +179,11 @@ describe("equipment, bookings and venue booking platform operations", () => {
       } },
     } as unknown as PlatformContext
 
-    const result = await venueOperations.cancel.run(context, { id: bookingRow.id, reason: " Change of plans " }) as { occurrences: unknown[]; cancelledBy: string }
+    const result = await venueOperations.cancel.run(context, { id: bookingRow.id, reason: " Change of plans ", expectedUpdatedAt: "2026-08-01T09:00:00.123456Z" }) as { occurrences: unknown[]; cancelledBy: string }
     expect(calls[0].values[0]).toBe(context.workspaceId)
     expect(calls[0].values[4]).toBe(context.userId)
     expect(calls[0].values[5]).toBe("Change of plans")
+    expect(calls[0].values[11]).toBe("2026-08-01T09:00:00.123456Z")
     expect(result.cancelledBy).toBe("Craig Person")
     expect(result.occurrences).toEqual([
       { index: 0, startsAt: "2026-09-01T10:00:00.000Z", endsAt: "2026-09-01T10:30:00.000Z" },
@@ -164,7 +195,7 @@ describe("equipment, bookings and venue booking platform operations", () => {
 
   test("restoring a booking turns a slot unique violation into the established conflict", async () => {
     const { context } = createContext(async () => { throw Object.assign(new Error("unique"), { code: "23505" }) })
-    await expect(venueOperations.restore.run(context, { id: "00000000-0000-4000-8000-000000000003" })).rejects.toMatchObject({
+    await expect(venueOperations.restore.run(context, { id: "00000000-0000-4000-8000-000000000003", expectedUpdatedAt: "2026-08-01T09:00:00.123456Z" })).rejects.toMatchObject({
       status: 409,
       code: "conflict",
       message: "Those times have since been booked by someone else.",

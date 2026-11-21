@@ -1,8 +1,7 @@
 import type { ChangeEvent } from "react"
 import { Button } from "@moc/ui/components/controls/button"
 import { Decision } from "@moc/ui/components/display/decision"
-import { Notification } from "@moc/ui/components/feedback/notification"
-import { RetryNotification } from "@moc/ui/components/feedback/retry-notification"
+import { Alert } from "@moc/ui/components/feedback/alert"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 import { Input } from "@moc/ui/components/form/input"
 import { CollectionToolbar } from "@moc/ui/components/layout/collection-toolbar"
@@ -94,7 +93,7 @@ export function StreamsCollection() {
 
       <Page.Content className="flex flex-col gap-4">
         {youtube.meta.isConnected && youtube.meta.needsReauth ? (
-          <Notification
+          <Alert
             variant="error"
             title="YouTube disconnected"
             description="Reconnect YouTube in Settings to resume syncing, creating, and editing streams."
@@ -102,24 +101,24 @@ export function StreamsCollection() {
           />
         ) : null}
         {zoom.meta.isConnected && zoom.meta.needsReauth ? (
-          <Notification
+          <Alert
             variant="error"
             title="Zoom disconnected"
             description="Reconnect Zoom in Settings to resume syncing, scheduling, and editing meetings."
             action={<Button variant="secondary" onClick={zoom.actions.openSettings}>Open settings</Button>}
           />
         ) : null}
-        {youtube.state.loadError ? (
-          <RetryNotification title="Could not load YouTube streams" description={youtube.state.loadError} onRetry={handleRetryYouTubeLoad} isRetrying={youtube.meta.isLoading} />
+        {youtube.state.loadError && meta.listEntries.length > 0 ? (
+          <Alert variant="error" title="Could not load YouTube streams" description={youtube.state.loadError} action={<Button variant="secondary" disabled={youtube.meta.isLoading} onClick={handleRetryYouTubeLoad}>Retry</Button>} />
         ) : null}
-        {zoom.state.loadError ? (
-          <RetryNotification title="Could not load Zoom meetings" description={zoom.state.loadError} onRetry={handleRetryZoomLoad} isRetrying={zoom.meta.isLoading} />
+        {zoom.state.loadError && meta.listEntries.length > 0 ? (
+          <Alert variant="error" title="Could not load Zoom meetings" description={zoom.state.loadError} action={<Button variant="secondary" disabled={zoom.meta.isLoading} onClick={handleRetryZoomLoad}>Retry</Button>} />
         ) : null}
         {youtube.state.syncError && !youtube.meta.needsReauth ? (
-          <RetryNotification title={providerFailureTitle("YouTube", youtube.meta.providerFailure, "YouTube sync failed")} description={youtube.state.syncError} onRetry={handleRetryYouTubeSync} retryLabel="Retry sync" isRetrying={youtube.state.isSyncing} />
+          <Alert variant="error" title={providerFailureTitle("YouTube", youtube.meta.providerFailure, "YouTube sync failed")} description={youtube.state.syncError} action={<Button variant="secondary" disabled={youtube.state.isSyncing} onClick={handleRetryYouTubeSync}>Retry sync</Button>} />
         ) : null}
         {zoom.state.syncError && !zoom.meta.needsReauth ? (
-          <RetryNotification title={providerFailureTitle("Zoom", zoom.meta.providerFailure, "Zoom sync failed")} description={zoom.state.syncError} onRetry={handleRetryZoomSync} retryLabel="Retry sync" isRetrying={zoom.state.isSyncing} />
+          <Alert variant="error" title={providerFailureTitle("Zoom", zoom.meta.providerFailure, "Zoom sync failed")} description={zoom.state.syncError} action={<Button variant="secondary" disabled={zoom.state.isSyncing} onClick={handleRetryZoomSync}>Retry sync</Button>} />
         ) : null}
         <Decision value={meta.isConnected ? collectionState : null}>
           <Decision.Empty>
@@ -153,10 +152,10 @@ export function StreamsCollection() {
         </Decision>
       </Page.Content>
 
-      <Drawer mobileSide="bottom" open={youtube.state.filterOpen} onOpenChange={youtube.actions.setFilterOpen}>
+      <Drawer mobileSide="bottom" defaultSnapPoint={1} open={youtube.state.filterOpen} onOpenChange={youtube.actions.setFilterOpen}>
         <StreamFilterDrawer filters={youtube.meta.filters} />
       </Drawer>
-      <Drawer mobileSide="bottom" open={zoom.state.filterOpen} onOpenChange={zoom.actions.setFilterOpen}>
+      <Drawer mobileSide="bottom" defaultSnapPoint={1} open={zoom.state.filterOpen} onOpenChange={zoom.actions.setFilterOpen}>
         <ZoomMeetingFilterDrawer filters={zoom.meta.filters} />
       </Drawer>
 

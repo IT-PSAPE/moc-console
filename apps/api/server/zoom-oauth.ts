@@ -33,6 +33,14 @@ type ZoomTokenResponse = {
   access_token: string
   refresh_token: string
   expires_in: number
+  scope?: string
+}
+
+export function requireZoomMeetingReadGrant(scope: string | undefined): void {
+  const granted = new Set(scope?.split(/\s+/) ?? [])
+  if (!["meeting:read:meeting", "meeting:read:meeting:admin", "meeting:read", "meeting:read:admin"].some((item) => granted.has(item))) {
+    throw new ZoomReauthRequiredError("The Zoom app needs meeting:read:meeting permission. Enable it in Zoom Marketplace, then reconnect Zoom.")
+  }
 }
 
 type ZoomUserInfo = {
@@ -127,6 +135,7 @@ export async function exchangeZoomCode(config: ZoomOAuthConfig, code: string, re
   }
 
   const tokens = await response.json() as ZoomTokenResponse
+  requireZoomMeetingReadGrant(tokens.scope)
   const userInfo = await fetchZoomUserInfo(tokens.access_token)
   return { ...tokens, userInfo }
 }

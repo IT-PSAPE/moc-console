@@ -120,6 +120,7 @@ describe('scheduled attendance Telegram flow',()=>{
   test('Attending always asks for an expected arrival time before saving the RSVP',async()=>{
     const f=createFixture()
     try {
+      f.primary.telegram_message_id='700'
       await f.answer('yes','occurrence-1',700)
       expect(f.rpcCalls.some(call=>call.name==='respond_scheduled_attendance')).toBe(false)
       expect(f.telegramCalls('sendMessage').map(call=>call.body.text).join('\n')).toContain('expected arrival time')
@@ -208,6 +209,18 @@ describe('scheduled attendance Telegram flow',()=>{
       await f.answer('yes','occurrence-1',700)
       expect(f.rpcCalls.some(call=>call.name==='respond_scheduled_attendance')).toBe(false)
       expect(f.telegramCalls('answerCallbackQuery').at(-1)?.body.show_alert).toBe(true)
+    } finally {f.teardown()}
+  })
+
+  test('rejects a different or missing primary message identity before opening an RSVP session',async()=>{
+    const f=createFixture()
+    try {
+      f.primary.telegram_message_id='700'
+      await f.answer('yes','occurrence-1',701)
+      await handleScheduledCallback({id:'missing-message-id',from:{id:456},data:'sa:yes:occurrence-1',message:{chat:{id:'-100123'}}})
+      expect(f.sessionRows.size).toBe(0)
+      expect(f.telegramCalls('sendMessage')).toHaveLength(0)
+      expect(f.telegramCalls('answerCallbackQuery').map(call=>call.body.show_alert)).toEqual([true,true])
     } finally {f.teardown()}
   })
 })

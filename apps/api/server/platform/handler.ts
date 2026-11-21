@@ -70,16 +70,20 @@ export function createPlatformHandler(registry: PlatformRegistry, dependencies: 
           await dependencies.authorize(userId, command.workspaceId, operation.permission)
         }
       }
-      const result = await dependencies.withActor({
+      let result = await dependencies.withActor({
         userId: userId || null,
         workspaceId: command.workspaceId || null,
         role: operation.permission === "public" ? "moc_public" : "moc_app",
       }, async (db) => operation.run({ db, userId, workspaceId: command.workspaceId }, command.input))
+      if (operation.afterCommit) result = await operation.afterCommit({ userId, workspaceId: command.workspaceId }, result)
       response.status(200).json(result ?? null)
     } catch (error) {
       const failure = platformFailure(error)
       if (failure.status >= 500) console.error(JSON.stringify({ event: "platform.operation.failed", requestId, ...commandMetadata, ...privateErrorDetails(error) }))
-      response.status(failure.status).json({ error: { code: failure.code, message: failure.message }, requestId })
+      response.status(failure.status).json({
+        error: { code: failure.code, message: failure.message, ...(failure.details && { details: failure.details }) },
+        requestId,
+      })
     }
   }
 }

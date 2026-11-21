@@ -18,7 +18,7 @@ import { VenueBookingCancelModal } from "./venue-booking-cancel-modal";
 import { VenueBookingRejectModal } from "./venue-booking-reject-modal";
 import { useVenueBookingCancel } from "./use-venue-booking-cancel";
 import { useVenueBookingDecision } from "./use-venue-booking-decision";
-import { getVenueBookingStatusFlags } from "./venue-booking-status-flags";
+import { useVenueBookingStatusFlags } from "./use-venue-booking-permissions";
 import { useVenueBookings } from "./venue-bookings-provider";
 
 export type VenueBookingDrawerProps = {
@@ -49,10 +49,10 @@ type VenueBookingPanelContentProps = {
 export function VenueBookingPanelContent({ booking, open, onClose }: VenueBookingPanelContentProps) {
   const linkState = useDetailLinkState()
   const { state: { at } } = useVenueBookings();
-  const cancel = useVenueBookingCancel();
-  const decision = useVenueBookingDecision();
+  const cancel = useVenueBookingCancel(open ? booking.id : "");
+  const decision = useVenueBookingDecision(open ? booking.id : "");
   const isCancelled = booking.status === "cancelled";
-  const { canApprove, canReject, canRestore } = getVenueBookingStatusFlags(booking);
+  const { canApprove, canReject, canRestore, canCancel, canManageBooking } = useVenueBookingStatusFlags(booking);
 
   function handleOpenCancel() {
     cancel.actions.openCancelModal(booking);
@@ -88,7 +88,7 @@ export function VenueBookingPanelContent({ booking, open, onClose }: VenueBookin
         <Button.Icon aria-label="Close booking" variant="ghost" size="sm" icon={<Xmark weight="regular" />} onClick={onClose} />
         <Button.IconLink aria-label="Open full page" variant="ghost" size="sm" icon={<Expand />} render={<Link state={linkState} to={`/${routes.venues}/${booking.id}`} />} />
         <div className="flex-1" />
-        <Dropdown placement="bottom">
+        {canManageBooking && <Dropdown placement="bottom">
           <Dropdown.Trigger>
             <Button.Icon aria-label="More booking actions" variant="secondary" size="sm" icon={<MoreVert weight="regular" />} />
           </Dropdown.Trigger>
@@ -112,18 +112,18 @@ export function VenueBookingPanelContent({ booking, open, onClose }: VenueBookin
                     <span className="text-error">Reject booking</span>
                   </Dropdown.Item>
                 )}
-                <Dropdown.Item onSelect={handleOpenCancel}>
+                {canCancel && <Dropdown.Item onSelect={handleOpenCancel}>
                   <Prohibition className="size-4 text-error" />
                   <span className="text-error">Cancel booking</span>
-                </Dropdown.Item>
+                </Dropdown.Item>}
               </>
             )}
           </Dropdown.Panel>
-        </Dropdown>
+        </Dropdown>}
       </SplitPanel.Header>
 
       <SplitPanel.Content>
-        <Label.md>{booking.title}</Label.md>
+        <Label.md className="[overflow-wrap:anywhere]">{booking.title}</Label.md>
 
         <VenueBookingMetaFields booking={booking} at={at} />
 
@@ -144,10 +144,14 @@ export function VenueBookingPanelContent({ booking, open, onClose }: VenueBookin
         onCancel={cancel.actions.closeCancelModal}
         onConfirm={handleCancelConfirm}
         isCancelling={cancel.state.isSubmitting}
+        needsRefresh={cancel.state.needsRefresh}
+        error={cancel.state.error}
       />
       <VenueBookingRejectModal
         open={decision.state.rejectTarget !== null}
         isRejecting={decision.state.isSubmitting}
+        needsRefresh={decision.state.needsRefresh}
+        error={decision.state.error}
         onOpenChange={handleRejectOpenChange}
         onConfirm={handleRejectConfirm}
       />

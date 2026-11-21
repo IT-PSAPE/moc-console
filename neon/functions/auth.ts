@@ -1,5 +1,5 @@
 import { queryRows } from "../../packages/backend/src/database.js"
-import { getAuth } from "../../packages/backend/src/auth/index.js"
+import { admitGoogleSessionUser, getAuth } from "../../packages/backend/src/auth/index.js"
 import { hasWorkspaceMembership } from "../../packages/backend/src/auth/invitations.js"
 import { isAuthPath, isAuthMethodAllowed, isGoogleSignInBody } from "../../packages/backend/src/auth/routes.js"
 import { verifyInternalAuthRequest } from "../../packages/backend/src/auth/internal-request.js"
@@ -11,6 +11,7 @@ type AuthFunctionOptions = {
   now?: () => number
   claimNonce?: (nonce: string, expiresAt: Date) => Promise<boolean>
   hasMembership?: (userId: string) => Promise<boolean>
+  admitUser?: (userId: string) => Promise<boolean>
   handleAuth?: (request: Request) => Promise<Response>
 }
 
@@ -38,12 +39,17 @@ async function handleConfiguredAuth(request: Request): Promise<Response> {
   return getAuth().handler(request)
 }
 
-async function admittedSession(response: Response, hasMembership: (userId: string) => Promise<boolean>): Promise<Response> {
+async function admittedSession(response: Response, hasMembership: (userId: string) => Promise<boolean>, admitUser: (userId: string) => Promise<boolean>): Promise<Response> {
   if (!response.ok) return response
   const result: unknown = await response.clone().json()
   if (!result || typeof result !== "object" || !("user" in result) || !result.user) return response
   const user = result.user
-  if (typeof user === "object" && "id" in user && typeof user.id === "string" && await hasMembership(user.id)) return response
+  if (typeof user === "object" && "id" in user && typeof user.id === "string") {
+    // A signed-in Google user can follow an invitation without creating a new
+    // auth session. Admit their live invitations before directory reads begin.
+    await admitUser(user.id)
+    if (await hasMembership(user.id)) return response
+  }
   // The API also resolves sessions through this endpoint, so old pending
   // accounts and removed members cannot use an otherwise valid session cookie.
   return Response.json(null, { headers: { "Cache-Control": "no-store" } })
@@ -55,6 +61,7 @@ export function createAuthFunctionHandler(options: AuthFunctionOptions) {
   const acceptNonce = options.claimNonce ?? claimNonce
   const handleAuth = options.handleAuth ?? handleConfiguredAuth
   const hasMembership = options.hasMembership ?? hasWorkspaceMembership
+  const admitUser = options.admitUser ?? admitGoogleSessionUser
 
   return async function handleInternalAuth(request: Request): Promise<Response> {
     const url = new URL(request.url)
@@ -90,7 +97,7 @@ export function createAuthFunctionHandler(options: AuthFunctionOptions) {
       redirect: "manual",
     })
     const response = await handleAuth(authRequest)
-    return url.pathname === "/api/auth/get-session" ? admittedSession(response, hasMembership) : response
+    return url.pathname === "/api/auth/get-session" ? admittedSession(response, hasMembership, admitUser) : response
   }
 }
 

@@ -2,7 +2,7 @@ import { setRecordRequest } from "./record-request.js"
 import type { VenueBooking, VenueBookingStatus } from "@moc/types/venues"
 import type { VenueRecurrence } from "@moc/types/venues/recurrence"
 import type { PlatformContext, PlatformOperation } from "./context.js"
-import { objectInput, stringField, uuidField } from "./input.js"
+import { objectInput, stringField, timestampField, uuidField } from "./input.js"
 
 type SlotRow = { occurrence_index: number; slot_start: string; slot_end: string }
 type VenueBookingRow = {
@@ -39,7 +39,8 @@ type VenueBookingRow = {
 
 const SELECT = `b.id, b.request_id, b.workspace_id, b.venue_id, b.event_id, b.event_other, b.tracking_code, b.title, b.requested_by,
   b.status, b.starts_at::text, b.ends_at::text, b.recurrence, b.cancelled_at::text, b.cancelled_by, b.cancel_reason,
-  b.approved_at::text, b.approved_by, b.rejected_at::text, b.rejected_by, b.created_at::text, b.updated_at::text,
+  b.approved_at::text, b.approved_by, b.rejected_at::text, b.rejected_by, b.created_at::text,
+  to_char(b.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at,
   v.name AS venue_name, v.description AS venue_description, e.name AS event_name,
   concat_ws(' ', cancel_user.name, cancel_user.surname) AS canceller_name,
   concat_ws(' ', approve_user.name, approve_user.surname) AS approver_name,
@@ -121,9 +122,13 @@ async function getBooking(context: PlatformContext, id: string): Promise<VenueBo
   return result.rows[0] ? mapBooking(result.rows[0]) : null
 }
 
-async function transition(context: PlatformContext, id: string, operation: "cancel" | "restore" | "approve" | "reject", reason?: string): Promise<VenueBooking> {
+async function transition(context: PlatformContext, input: unknown, operation: "cancel" | "restore" | "approve" | "reject"): Promise<VenueBooking> {
+  const record = objectInput(input, operation === "cancel" ? ["id", "expectedUpdatedAt", "reason"] : ["id", "expectedUpdatedAt"])
+  const id = uuidField(record, "id")
+  const expectedUpdatedAt = timestampField(record, "expectedUpdatedAt")
+  const reason = operation === "cancel" ? stringField(record, "reason").trim() : null
   const values: Record<string, unknown> = {
-    cancel: { status: "cancelled", cancelled_at: new Date().toISOString(), cancelled_by: context.userId, cancel_reason: reason?.trim() ?? "", approved_at: null, approved_by: null, where: ["auto", "approved"] },
+    cancel: { status: "cancelled", cancelled_at: new Date().toISOString(), cancelled_by: context.userId, cancel_reason: reason, approved_at: null, approved_by: null, where: ["auto", "approved"] },
     restore: { status: "auto", cancelled_at: null, cancelled_by: null, cancel_reason: null, approved_at: null, approved_by: null, rejected_at: null, rejected_by: null, where: ["cancelled", "rejected"] },
     approve: { status: "approved", approved_at: new Date().toISOString(), approved_by: context.userId, rejected_at: null, rejected_by: null, where: ["auto"] },
     reject: { status: "rejected", rejected_at: new Date().toISOString(), rejected_by: context.userId, approved_at: null, approved_by: null, where: ["auto", "approved"] },
@@ -131,16 +136,21 @@ async function transition(context: PlatformContext, id: string, operation: "canc
   const result = await context.db.query(
     `UPDATE public.venue_bookings SET status=$3, cancelled_at=$4, cancelled_by=$5, cancel_reason=$6,
        approved_at=$7, approved_by=$8, rejected_at=$9, rejected_by=$10
-     WHERE workspace_id=$1 AND id=$2 AND status = ANY($11::public.venue_booking_status[])`,
+     WHERE workspace_id=$1 AND id=$2 AND status = ANY($11::public.venue_booking_status[]) AND updated_at=$12::timestamptz`,
     [context.workspaceId, id, values.status, values.cancelled_at ?? null, values.cancelled_by ?? null, values.cancel_reason ?? null,
-      values.approved_at ?? null, values.approved_by ?? null, values.rejected_at ?? null, values.rejected_by ?? null, values.where],
+      values.approved_at ?? null, values.approved_by ?? null, values.rejected_at ?? null, values.rejected_by ?? null, values.where, expectedUpdatedAt],
   ).catch((error: unknown) => {
     if (error && typeof error === "object" && "code" in error && error.code === "23505") throw conflict()
     throw error
   })
   if (result.rowCount === 0) {
-    if (!(await getBooking(context, id))) throw notFound()
-    throw conflict("This venue booking can no longer be changed from its current status.")
+    const current = await context.db.query<{ matches_version: boolean }>(
+      "SELECT updated_at=$3::timestamptz AS matches_version FROM public.venue_bookings WHERE workspace_id=$1 AND id=$2",
+      [context.workspaceId, id, expectedUpdatedAt],
+    )
+    if (!current.rows[0]) throw notFound()
+    if (current.rows[0].matches_version) throw conflict("This venue booking can no longer be changed from its current status.")
+    throw Object.assign(new Error("This booking changed. Review its latest details before deciding."), { status: 409, code: "stale_venue_booking" })
   }
   const booking = await getBooking(context, id)
   if (!booking) throw notFound()
@@ -171,30 +181,18 @@ export const operations: Record<string, PlatformOperation> = {
   },
   cancel: {
     permission: "can_update",
-    async run(context, input) {
-      const record = objectInput(input, ["id", "reason"])
-      return transition(context, uuidField(record, "id"), "cancel", stringField(record, "reason"))
-    },
+    run: (context, input) => transition(context, input, "cancel"),
   },
   restore: {
     permission: "can_update",
-    async run(context, input) {
-      const { id } = objectInput(input, ["id"])
-      return transition(context, uuidField({ id }, "id"), "restore")
-    },
+    run: (context, input) => transition(context, input, "restore"),
   },
   approve: {
     permission: "can_update",
-    async run(context, input) {
-      const { id } = objectInput(input, ["id"])
-      return transition(context, uuidField({ id }, "id"), "approve")
-    },
+    run: (context, input) => transition(context, input, "approve"),
   },
   reject: {
     permission: "can_update",
-    async run(context, input) {
-      const { id } = objectInput(input, ["id"])
-      return transition(context, uuidField({ id }, "id"), "reject")
-    },
+    run: (context, input) => transition(context, input, "reject"),
   },
 }

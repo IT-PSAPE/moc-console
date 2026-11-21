@@ -14,6 +14,7 @@ const localDatabase = databaseHost.startsWith("/") || ["localhost", "127.0.0.1",
 const suite = databaseUrl && localDatabase ? describe : describe.skip
 const pool = databaseUrl && localDatabase ? new Pool({ connectionString: databaseUrl }) : null
 const workspaceId = randomUUID()
+const groupChat = `group-chat-${workspaceId}`
 const requestId = randomUUID()
 const unrelatedRequestId = randomUUID()
 const deliveryIds = Array.from({ length: 7 }, () => randomUUID())
@@ -23,27 +24,34 @@ suite("request follow-up originals in disposable PostgreSQL", () => {
   beforeAll(async () => {
     if (!pool) return
     process.env.DATABASE_URL = databaseUrl
-    await pool.query("INSERT INTO public.workspaces (id,name,slug) VALUES ($1,'Follow-up fixture',$2)", [workspaceId, `follow-ups-${workspaceId}`])
+    await pool.query("INSERT INTO public.workspaces (id,name,slug) VALUES ($1,$2,$3)", [workspaceId, `Follow-up fixture ${workspaceId}`, `follow-ups-${workspaceId}`])
     await pool.query('INSERT INTO moc_auth."user" (id,name,email) VALUES ($1,\'Follow-up\',$2)', [memberId, `${memberId}@example.test`])
-    await pool.query("INSERT INTO public.users (id,name,surname,email,telegram_chat_id) VALUES ($1,'Follow-up','Member',$2,'tg-follow-up-member')", [memberId, `${memberId}@example.test`])
+    await pool.query("INSERT INTO public.users (id,name,surname,email,telegram_chat_id) VALUES ($1,'Follow-up','Member',$2,$3)", [memberId, `${memberId}@example.test`, `tg-follow-up-member-${workspaceId}`])
     await pool.query("INSERT INTO public.workspace_users (workspace_id,user_id,role_id) SELECT $1,$2,id FROM public.roles WHERE name='admin'", [workspaceId, memberId])
+    await pool.query("INSERT INTO public.telegram_groups(chat_id,title,type,active,workspace_id) VALUES($1,'Follow-up fixture','supergroup',true,$2)", [groupChat, workspaceId])
+    for (const chatId of ["chat-legacy", "chat-linked"]) {
+      const assigneeId = randomUUID()
+      await pool.query('INSERT INTO moc_auth."user" (id,name,email) VALUES ($1,\'Assignee\',$2)', [assigneeId, `${assigneeId}@example.test`])
+      await pool.query("INSERT INTO public.users (id,name,surname,email,telegram_chat_id) VALUES ($1,'Fixture','Assignee',$2,$3)", [assigneeId, `${assigneeId}@example.test`, `${chatId}-${workspaceId}`])
+      await pool.query("INSERT INTO public.workspace_users (workspace_id,user_id,role_id) SELECT $1,$2,id FROM public.roles WHERE name='viewer'", [workspaceId, assigneeId])
+    }
     await withActor({ userId: null, workspaceId, role: "moc_worker" }, (db) => db.query(`INSERT INTO public.requests
       (id,workspace_id,title,requested_by,due_date,tracking_code,category,who,what,when_text,where_text,why,how)
       VALUES ($1,$2,'Follow-up request','Requester',now()+interval '1 day',$3,'event','','','','','','')`, [requestId, workspaceId, `REQ-${requestId}`]))
     await pool.query(`INSERT INTO public.notification_deliveries
-      (id,workspace_id,event_key,event_type,scope,destination_key,chat_id,text,payload,status,telegram_message_id,entity_type,entity_id,parent_delivery_id,telegram_deleted_at)
+      (id,workspace_id,event_key,event_type,scope,destination_key,chat_id,text,payload,status,telegram_message_id,entity_type,entity_id,parent_delivery_id,telegram_deleted_at,destination_origin)
       VALUES
-      ($1,$2,'assignment.request:legacy-dm',NULL,'dm','dm:legacy','chat-legacy','Legacy assignment','{"parentId":"${requestId}"}'::jsonb,'sent',101,NULL,NULL,NULL,NULL),
-      ($3,$2,'assignment.request:linked-dm',NULL,'dm','dm:linked','chat-linked','Linked assignment','{}'::jsonb,'sent',102,'request',$4,NULL,NULL),
-      ($5,$2,'request.created:group','request.created','group','group:copy','group-chat','Group announcement','{}'::jsonb,'sent',103,'request',$4,NULL,NULL),
-      ($6,$2,'assignment.checklist:excluded',NULL,'dm','dm:checklist','checklist-chat','Checklist assignment','{"parentId":"${requestId}"}'::jsonb,'sent',104,NULL,NULL,NULL,NULL),
-      ($7,$2,'assignment.request:unrelated',NULL,'dm','dm:unrelated','other-chat','Other request assignment','{"parentId":"${unrelatedRequestId}"}'::jsonb,'sent',105,NULL,NULL,NULL,NULL)`,
+      ($1,$2,'assignment.request:legacy-dm',NULL,'dm','dm:legacy-${workspaceId}','chat-legacy-${workspaceId}','Legacy assignment','{"parentId":"${requestId}"}'::jsonb,'sent',101,NULL,NULL,NULL,NULL,'explicit'),
+      ($3,$2,'assignment.request:linked-dm',NULL,'dm','dm:linked-${workspaceId}','chat-linked-${workspaceId}','Linked assignment','{}'::jsonb,'sent',102,'request',$4,NULL,NULL,'explicit'),
+      ($5,$2,'request.created:group','request.created','group','group:copy-${workspaceId}','${groupChat}','Group announcement','{}'::jsonb,'sent',103,'request',$4,NULL,NULL,'explicit'),
+      ($6,$2,'assignment.checklist:excluded',NULL,'dm','dm:checklist-${workspaceId}','checklist-chat','Checklist assignment','{"parentId":"${requestId}"}'::jsonb,'sent',104,NULL,NULL,NULL,NULL,'explicit'),
+      ($7,$2,'assignment.request:unrelated',NULL,'dm','dm:unrelated-${workspaceId}','other-chat','Other request assignment','{"parentId":"${unrelatedRequestId}"}'::jsonb,'sent',105,NULL,NULL,NULL,NULL,'explicit')`,
     [deliveryIds[0], workspaceId, deliveryIds[1], requestId, deliveryIds[2], deliveryIds[3], deliveryIds[4]])
     await pool.query(`INSERT INTO public.notification_deliveries
       (id,workspace_id,event_key,event_type,scope,destination_key,chat_id,text,payload,status,telegram_message_id,entity_type,entity_id,parent_delivery_id,telegram_deleted_at)
       VALUES
-      ($1,$2,'assignment.request:deleted','request.created','dm','dm:deleted','deleted-chat','Deleted message','{}'::jsonb,'sent',106,'request',$3,NULL,now()),
-      ($4,$2,'follow-up:reply','request.created','dm','dm:reply','reply-chat','Reply','{}'::jsonb,'sent',107,'request',$3,$5,NULL)`,
+      ($1,$2,'assignment.request:deleted','request.created','dm','dm:deleted-${workspaceId}','deleted-chat','Deleted message','{}'::jsonb,'sent',106,'request',$3,NULL,now()),
+      ($4,$2,'follow-up:reply','request.created','dm','dm:reply-${workspaceId}','reply-chat','Reply','{}'::jsonb,'sent',107,'request',$3,$5,NULL)`,
     [randomUUID(), workspaceId, requestId, randomUUID(), deliveryIds[1]])
   })
 
@@ -75,8 +83,8 @@ suite("request follow-up originals in disposable PostgreSQL", () => {
     })
     try {
       const callbackData = encodeActionCallback({ entityType: "request", entityId: requestId, action: "start" })
-      const assignmentMessage = { chat: { id: "chat-legacy" }, message_id: 101 }
-      await handleCallbackQuery({ id: "callback-from-legacy-assignment", from: { id: "tg-follow-up-member" }, data: callbackData, message: assignmentMessage })
+      const assignmentMessage = { chat: { id: `chat-legacy-${workspaceId}` }, message_id: 101 }
+      await handleCallbackQuery({ id: "callback-from-legacy-assignment", from: { id: `tg-follow-up-member-${workspaceId}` }, data: callbackData, message: assignmentMessage })
       expect((await pool.query("SELECT status FROM public.requests WHERE id=$1", [requestId])).rows[0].status).toBe("in_progress")
       expect(telegramCalls.some((call) => call.method === "answerCallbackQuery")).toBe(true)
       expectEditedOriginals(telegramCalls)
@@ -86,7 +94,7 @@ suite("request follow-up originals in disposable PostgreSQL", () => {
       telegramCalls.length = 0
       await handleCallbackQuery({
         id: "complete-from-legacy-assignment",
-        from: { id: "tg-follow-up-member" },
+        from: { id: `tg-follow-up-member-${workspaceId}` },
         data: encodeActionCallback({ entityType: "request", entityId: requestId, action: "complete" }),
         message: assignmentMessage,
       })
@@ -113,7 +121,7 @@ suite("request follow-up originals in disposable PostgreSQL", () => {
         telegramCalls.length = 0
         await handleCallbackQuery({
           id: `stale-${action}-from-assignment`,
-          from: { id: "tg-follow-up-member" },
+          from: { id: `tg-follow-up-member-${workspaceId}` },
           data: encodeActionCallback({ entityType: "request", entityId: requestId, action }),
           message: assignmentMessage,
         })
@@ -139,7 +147,7 @@ function expectEditedOriginals(calls: Array<{ method: string; body: Record<strin
   const edited = new Set(calls
     .filter((call) => ["editMessageText", "editMessageReplyMarkup"].includes(call.method))
     .map((call) => `${call.body.chat_id}:${call.body.message_id}`))
-  expect(edited).toEqual(new Set(["chat-legacy:101", "chat-linked:102", "group-chat:103"]))
+  expect(edited).toEqual(new Set([`chat-legacy-${workspaceId}:101`, `chat-linked-${workspaceId}:102`, `${groupChat}:103`]))
 }
 
 function expectNoInvalidActionCallbacks(calls: Array<{ method: string; body: Record<string, unknown> }>, status: "in_progress" | "completed"): void {

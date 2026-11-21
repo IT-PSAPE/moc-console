@@ -31,7 +31,7 @@ function createResponse() {
     },
     end() { ended = true },
   }
-  return { frames, response: response as unknown as ApiResponse & { write: (frame: string) => boolean; on: (event: "close", listener: () => void) => void; flushHeaders: () => void; writableEnded?: boolean; end: () => void }, get ended() { return ended } }
+  return { frames, response: response as unknown as ApiResponse & { write: (frame: string) => boolean; on: (event: "close", listener: () => void) => void; flushHeaders: () => void; writableEnded?: boolean; end: () => void }, close() { closeListener() }, get ended() { return ended } }
 }
 
 describe("public broadcast event stream", () => {
@@ -41,7 +41,7 @@ describe("public broadcast event stream", () => {
     replay = [{ revision: "6", change_type: "changed", created_at: "2026-10-04T10:00:00.000Z" }]
     queries.length = 0
     const target = createResponse()
-    const request: ApiRequest = { method: "GET", query: { id: "33333333-3333-4333-8333-333333333333" }, headers: { "Last-Event-ID": "5" } }
+    const request: ApiRequest = { method: "GET", query: { id: "33333333-3333-4333-8333-333333333333", after: "1" }, headers: { "Last-Event-ID": "5" } }
 
     setSqlFixture({ queryRows: async (sql) => {
       queries.push(sql)
@@ -72,6 +72,20 @@ describe("public broadcast event stream", () => {
     await handler(request, target.response)
 
     expect(target.frames[0]).toBe('id: 9\nevent: reset\ndata: {"revision":"9","type":"reset"}\n\n')
+    expect(target.ended).toBe(true)
+  })
+
+  test("skips the reset when the snapshot cursor matches the durable revision after history is pruned", async () => {
+    const target = createResponse()
+    const request: ApiRequest = { method: "GET", query: { id: "33333333-3333-4333-8333-333333333333", after: "9" } }
+    setSqlFixture({ queryRows: async (sql) => {
+      if (sql.includes("SELECT min(revision)")) return [{ oldest: null, latest: "9", latest_type: null }]
+      target.close()
+      return []
+    } })
+
+    await handler(request, target.response)
+    expect(target.frames).toEqual([])
     expect(target.ended).toBe(true)
   })
 })

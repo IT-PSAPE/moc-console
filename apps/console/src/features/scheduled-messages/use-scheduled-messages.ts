@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { DEFAULT_TIMEZONE, validateScheduledAttendanceGroups, validateScheduledBody, type ScheduledAttendanceGroup, type ScheduledEditScope, type ScheduledFrequency, type ScheduledOccurrence, type ScheduledSnapshot } from '@moc/notifications'
 import { useWorkspace } from '@/lib/workspace-context'
 import { getCurrentWorkspaceGeneration } from '@/data/current-workspace'
@@ -35,9 +35,11 @@ function parseEditGroups(value: string): ScheduledAttendanceGroup[] {
 }
 
 export function useScheduledMessages() {
-    const { currentWorkspaceId } = useWorkspace()
+    const { currentWorkspaceId, role } = useWorkspace()
     const { toast } = useFeedback()
     const navigate = useNavigate()
+    const composeOpen = useLocation().pathname === `/${routes.scheduledMessageNew}`
+    const destinationId = useId()
     const messageDrafts = useScheduledMessageDrafts(currentWorkspaceId)
     const { draft } = messageDrafts
     const updateDraft = messageDrafts.actions.update
@@ -68,7 +70,17 @@ export function useScheduledMessages() {
     const occurrenceLink = useScheduledOccurrenceLink({ occurrences: visibleSnapshot.occurrences, workspaceId: currentWorkspaceId, ready: hasData && loadedWorkspaceId === currentWorkspaceId, enabled: tab === 'upcoming' })
     const selectedData = tab === 'history' ? history.data : visibleSnapshot
     const workspaceTimezone = visibleSnapshot.workspaceTimezone
-    const view = createScheduledMessageViewModel(selectedData, draft, editing, occurrenceLink.occurrence ?? details, edit, deleting, frequencyItems, scopeItems, typeItems, offsetUnitItems)
+    const view = createScheduledMessageViewModel(selectedData, draft, editing, occurrenceLink.occurrence ?? details, edit, deleting, frequencyItems, scopeItems, typeItems, offsetUnitItems, visibleSnapshot)
+    const composerLoadError = Boolean(resource.error || resource.refreshError)
+    const destinationError = draft.groupChatId && !view.selectedDestination ? 'The saved Telegram group or topic is no longer available. Choose another destination.' : undefined
+    const canReviewDestination = Boolean(view.selectedDestination) && !composerLoadError && !resource.isFetching
+    const refreshDestinations = useCallback(() => reloadUpcoming(true), [reloadUpcoming])
+    useEffect(() => { if (composeOpen) void refreshDestinations() }, [composeOpen, refreshDestinations])
+    useEffect(() => {
+        if (!composeOpen || composerLoadError || !destinationError || !messageDrafts.isInitialized || loadedWorkspaceId !== currentWorkspaceId) return
+        const frame = requestAnimationFrame(() => document.getElementById(destinationId)?.focus())
+        return () => cancelAnimationFrame(frame)
+    }, [composeOpen, composerLoadError, currentWorkspaceId, destinationError, destinationId, loadedWorkspaceId, messageDrafts.isInitialized])
 
     useEffect(() => {
         setLoadedWorkspaceId(null)
@@ -127,7 +139,6 @@ export function useScheduledMessages() {
     }
 
     function startMessage(): void {
-        resetDraft(visibleSnapshot.workspaceTimezone)
         setError('')
     }
 
@@ -166,12 +177,11 @@ export function useScheduledMessages() {
     }
 
     function requestCreate(): void {
-        if (!currentWorkspaceId || loadedWorkspaceId !== currentWorkspaceId || !messageDrafts.isInitialized) return
-        setError('')
         const destination = view.selectedDestination
-        if (!destination) { setError('Choose an available Telegram group or topic'); return }
+        if (!destination || !canReviewDestination || busy) return
+        setError('')
         let payload
-        try { payload = createScheduledMessagePayload(draft, workspaceTimezone) }
+        try { payload = createScheduledMessagePayload(draft, workspaceTimezone, visibleSnapshot.members) }
         catch (reason) { setError(reason instanceof Error ? reason.message : 'Check message details'); return }
         const scheduledDescription = draft.sendMode === 'now'
             ? `${destination.label}. The primary message will be queued now${draft.messageType === 'attendance' ? `; its Attendance follow-up is due ${draft.followUpAmount} ${draft.followUpUnit} later` : ''}.`
@@ -271,6 +281,10 @@ export function useScheduledMessages() {
     async function confirm(): Promise<void> {
         if (!confirmation) return
         const op = confirmation.op
+        if (op === 'schedule.create') {
+            try { messageDrafts.actions.persist() }
+            catch (reason) { setConfirmation(null); setError(reason instanceof Error ? reason.message : 'Could not preserve this send attempt'); return }
+        }
         if (!await mutate(op, confirmation.data)) return
         setConfirmation(null)
         setEditing(null)
@@ -305,6 +319,7 @@ export function useScheduledMessages() {
         },
         actions: {
             reload,
+            refreshDestinations,
             setTab: changeTab,
             startMessage,
             changeDraft,
@@ -354,13 +369,19 @@ export function useScheduledMessages() {
             occurrenceLoading: selectedResource.isInitialLoading,
             hasMoreHistory: tab === 'history' && history.hasMore,
             destinationItems: view.destinationItems,
+            canManageTelegram: role?.can_manage_roles === true,
             destinationValue: view.selectedDestination?.value ?? '',
+            destinationId,
+            destinationError,
+            composerLoadError,
+            canReviewDestination,
             frequencyItems,
             typeItems,
             offsetUnitItems,
             scopeItems,
             editFieldItems: view.editFieldItems,
             workspaceTimezone,
+            creationPreviewError: view.creationPreviewError,
             primaryPreview: view.primaryPreview,
             followUpPreview: view.followUpPreview,
             editPreview: view.editPreview,

@@ -1,10 +1,12 @@
-import type { ChangeEvent } from "react"
+import { useRef, type ChangeEvent } from "react"
 import { AvatarCropperModal } from "@/features/account/avatar-cropper-modal"
 import { RemoveAvatarModal } from "@/features/account/remove-avatar-modal"
 import { Button } from "@moc/ui/components/controls/button"
 import { Avatar } from "@moc/ui/components/display/avatar"
+import { Alert } from "@moc/ui/components/feedback/alert"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
 import { FormField } from "@moc/ui/components/form/form-label"
+import { Fieldset } from "@moc/ui/components/form/fieldset"
 import { Input } from "@moc/ui/components/form/input"
 import { TextArea } from "@moc/ui/components/form/text-area"
 import { Toggle } from "@moc/ui/components/form/toggle"
@@ -24,6 +26,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
   const { state, actions, fileInputRef, meta } = useProfileSettings({ open, onOpenChange })
   const webPush = useWebPush(open)
   const { profile } = meta
+  const pickerButtonRef = useRef<HTMLButtonElement>(null)
 
   function handleNameChange(event: ChangeEvent<HTMLInputElement>) {
     actions.setName(event.target.value)
@@ -61,7 +64,8 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
           <Modal.Positioner>
             <Modal.FullScreenPanel className="max-w-lg">
               <Modal.Header><Label.md>Edit profile</Label.md></Modal.Header>
-              <Modal.Content>
+              <Modal.Content aria-busy={state.isSaving}>
+                <Fieldset disabled={state.isSaving}>
                 {profile ? (
                   <div className="flex flex-col gap-5">
                     <div className="flex flex-col items-center gap-2 py-2">
@@ -70,6 +74,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
                           ? <Avatar src={profile.avatarUrl} name={meta.initials} size="xl" />
                           : <Avatar.initials name={meta.initials} size="xl" />}
                         <Button.Icon
+                          ref={pickerButtonRef}
                           aria-label="Change profile photo"
                           variant="secondary"
                           icon={<Camera />}
@@ -137,8 +142,9 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
                     </FormField>
                   </div>
                 ) : <Paragraph.sm className="text-tertiary">Sign in to edit your profile.</Paragraph.sm>}
+                </Fieldset>
               </Modal.Content>
-              <Modal.Footer>
+              <Modal.Footer feedback={state.saveError && <Alert {...state.saveError} variant="error" />}>
                 <Button variant="secondary" onClick={actions.requestClose}>Cancel</Button>
                 <Button onClick={actions.save} disabled={!meta.canSave}>{state.isSaving ? "Saving…" : "Save"}</Button>
               </Modal.Footer>
@@ -147,9 +153,17 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
         </Modal.Portal>
       </Modal>
 
-      <UnsavedChangesDialog open={state.discardChangesOpen} onSave={actions.save} onDiscard={actions.close} onCancel={actions.cancelDiscardChanges} isSaving={state.isSaving} />
+      <UnsavedChangesDialog open={state.discardChangesOpen} onSave={actions.save} onDiscard={actions.close} onCancel={actions.cancelDiscardChanges} isSaving={state.isSaving} error={state.saveError} />
 
-      <AvatarCropperModal open={state.pendingAvatarFile !== null} file={state.pendingAvatarFile} onCancel={actions.cancelAvatarCrop} onConfirm={actions.uploadAvatar} />
+      <AvatarCropperModal
+        open={state.pendingAvatarFile !== null}
+        file={state.pendingAvatarFile}
+        onCancel={actions.cancelAvatarCrop}
+        onConfirm={actions.uploadAvatar}
+        onPickPhoto={actions.pickAvatar}
+        pickerButtonRef={pickerButtonRef}
+        error={state.avatarError}
+      />
       <RemoveAvatarModal open={state.removeAvatarOpen} onCancel={actions.closeRemoveAvatar} onConfirm={actions.removeAvatar} isRemoving={state.isUploadingAvatar} />
     </>
   )

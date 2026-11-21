@@ -1,11 +1,12 @@
 import { getCurrentWorkspaceGeneration } from '@/data/current-workspace'
 import { useIsFetching, useQueryClient, type QueryFilters } from '@tanstack/react-query'
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { useWorkspaceCacheLifecycle } from './use-workspace-cache-lifecycle'
 
 export function useWorkspaceRefreshRecovery(workspaceId: string | null) {
   const queryClient = useQueryClient()
   const cache = queryClient.getQueryCache()
-  const generation = getCurrentWorkspaceGeneration()
+  const { generation } = useWorkspaceCacheLifecycle()
   const filters = useMemo<QueryFilters>(() => ({
     queryKey: ['workspace', workspaceId],
     type: 'active',

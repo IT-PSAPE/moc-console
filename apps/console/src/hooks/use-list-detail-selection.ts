@@ -7,6 +7,7 @@ export function useListDetailSelection<Item extends { id: string }>(items: reado
     const selectedItem = useMemo(() => items.find((item) => item.id === selectedId) ?? null, [items, selectedId])
 
     const close = useCallback(() => {
+        if (!searchParams.has(queryKey)) return
         const nextSearchParams = new URLSearchParams(searchParams)
         nextSearchParams.delete(queryKey)
         setSearchParams(nextSearchParams, { replace: true })

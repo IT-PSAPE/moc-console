@@ -6,20 +6,21 @@ import { Divider } from "@moc/ui/components/display/divider";
 import { Label, Paragraph } from "@moc/ui/components/display/text";
 import { MetaRow } from "@moc/ui/components/display/meta-row";
 import { Input } from "@moc/ui/components/form/input";
-import { DateTimeFields } from "@moc/ui/components/form/date-time-fields";
-import { UnsavedChangesModal } from "@/features/requests/unsaved-changes-modal";
+import { UnsavedChangesDialog as UnsavedChangesModal } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import { useBookingEditor } from "./use-booking-editor";
 import { BookingItemsSection } from "./booking-items-section";
-import { BookingDeleteModal } from "./booking-delete-modal";
+import { BookingScheduleFields } from "./booking-schedule-fields";
+import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog";
 import { BookingScanModal } from "./booking-scan-modal";
 import { BookingStatusSelect } from "./booking-status-select";
 import { BookingThumbnail } from "./booking-thumbnail";
 import type { Booking } from "@moc/types/equipment";
-import { Calendar, Clock, ArrowsClockwise as Refresh, ArrowsOut as Expand, QrCode as ScanQrCode, Trash, User, X as Xmark } from '@phosphor-icons/react';
-import type { RefObject } from "react";
-import { formatUtcIsoForBrowserDateTimeInput } from "@moc/utils/browser-date-time";
+import { Clock, ArrowsClockwise as Refresh, ArrowsOut as Expand, QrCode as ScanQrCode, Trash, User, X as Xmark } from '@phosphor-icons/react';
+import { useRef, type RefObject } from "react";
 import { useDrawerClose } from "@/hooks/use-drawer-close";
 import { useDrawerEditorGuard } from "@/hooks/use-drawer-editor-guard";
+import { Alert } from "@moc/ui/components/feedback/alert";
+import { EditConflictFeedback } from "@moc/ui/components/feedback/edit-conflict-feedback";
 import { SplitPanel } from "@moc/ui/components/layout/split-panel";
 
 export type BookingDrawerProps = {
@@ -62,29 +63,27 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
   const editor = useBookingEditor(booking, onClose);
   const { store, collection } = editor;
 
-  const guard = useDrawerEditorGuard({ close: onClose, discard: store.actions.discard, href: `/bookings/${booking.id}`, isDirty: store.state.isDirty, isDirtyRef, requestCloseRef, save: editor.actions.save });
-
-  function handleDeleteRequest() {
-    editor.actions.setDeleteOpen(true);
-  }
+  const saveRef = useRef<HTMLButtonElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const guard = useDrawerEditorGuard({ close: onClose, discard: editor.actions.discard, href: `/bookings/${booking.id}`, isDirty: store.state.isDirty, isDirtyRef, requestCloseRef, save: editor.actions.save });
 
   const draft = store.state.draft;
 
   return (
     <>
       <SplitPanel.Header className="flex items-center gap-1">
-        <Button.Icon aria-label="Close booking" variant="ghost" size="sm" icon={<Xmark weight="regular" />} onClick={guard.actions.requestClose} />
+        <Button.Icon ref={closeRef} aria-label="Close booking" variant="ghost" size="sm" icon={<Xmark weight="regular" />} onClick={guard.actions.requestClose} />
         <div className="flex-1" />
         <Button.Icon
           variant="secondary"
           size="sm"
           aria-label={collection.state.isComplete ? "All items scanned" : "Scan booking items"}
-          disabled={!collection.state.canScan}
+          disabled={!collection.state.canScan || editor.allocation.state.isSaving}
           icon={<ScanQrCode />}
           onClick={collection.actions.openScanner}
         />
         <Button.Icon variant="ghost" size="sm" icon={<Expand />} onClick={guard.actions.openFullPage} aria-label="Open full page" />
-        <Button.Icon aria-label="Delete booking" variant="danger-secondary" size="sm" icon={<Trash />} onClick={handleDeleteRequest} />
+        {editor.meta.canDelete && <Button.Icon aria-label="Delete booking" variant="danger-secondary" size="sm" icon={<Trash />} onClick={editor.actions.openDelete} />}
       </SplitPanel.Header>
 
       <SplitPanel.Content>
@@ -97,11 +96,13 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
           </div>
         </div>
 
+        <EditConflictFeedback {...editor.state.conflictFeedback} focusOnResolved={store.state.isDirty ? saveRef : closeRef} />
+
         {/* Properties */}
         <div className="space-y-3">
           {/* Status */}
           <MetaRow icon={<Refresh />} label="Status">
-            <BookingStatusSelect status={draft.status} onSelectStatus={editor.actions.selectStatus} />
+            <BookingStatusSelect status={draft.status} onSelectStatus={editor.actions.selectStatus} disabled={!editor.meta.canEdit} />
           </MetaRow>
 
           {/* Booked By */}
@@ -111,6 +112,7 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
               name="booked-by"
               autoComplete="name"
               type="text"
+              disabled={!editor.meta.canEdit}
               value={draft.bookedBy}
               onChange={editor.actions.changeBookedBy}
               placeholder="Enter name"
@@ -118,43 +120,10 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
             />
           </MetaRow>
 
-          {/* Checked Out */}
-          <MetaRow icon={<Calendar />} label="Checked out">
-            <DateTimeFields
-              ariaLabel="Checked out"
-              name="checked-out"
-              value={formatUtcIsoForBrowserDateTimeInput(draft.checkedOutDate)}
-              onChange={editor.actions.changeCheckedOutDate}
-              style="ghost"
-              fieldLabels="hidden"
-              required
-            />
-          </MetaRow>
-
-          {/* Expected Return */}
-          <MetaRow icon={<Clock />} label="Expected return">
-            <DateTimeFields
-              ariaLabel="Expected return"
-              name="expected-return"
-              value={formatUtcIsoForBrowserDateTimeInput(draft.expectedReturnAt)}
-              onChange={editor.actions.changeExpectedReturn}
-              style="ghost"
-              fieldLabels="hidden"
-              required
-            />
-          </MetaRow>
-
-          {/* Returned */}
-          <MetaRow icon={<Calendar />} label="Returned">
-            <DateTimeFields
-              ariaLabel="Returned"
-              name="returned"
-              value={draft.returnedDate ? formatUtcIsoForBrowserDateTimeInput(draft.returnedDate) : ""}
-              onChange={editor.actions.changeReturnedDate}
-              style="ghost"
-              fieldLabels="hidden"
-            />
-          </MetaRow>
+          <BookingScheduleFields
+            schedule={editor.state.schedule}
+            disabled={!editor.meta.canEdit}
+          />
 
           {/* Duration — read-only */}
           <MetaRow icon={<Clock />} label="Duration">
@@ -167,16 +136,16 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
 
         <Divider className="my-0" />
         {/* Items */}
-        <BookingItemsSection items={draft.items} scannedItemIds={collection.state.scannedItemIds} onNavigate={onClose} />
+        <BookingItemsSection booking={draft} allocation={editor.allocation} scannedItemIds={collection.state.scannedItemIds} />
 
         <Divider className="my-0" />
         <ItemDiscussionPanel kind="booking" itemId={booking.id} enabled={open} />
       </SplitPanel.Content>
 
       {store.state.isDirty && (
-        <SplitPanel.Footer>
-          <Button variant="secondary" onClick={store.actions.discard}>Discard</Button>
-          <Button onClick={editor.actions.save} disabled={store.state.isSaving}>
+        <SplitPanel.Footer feedback={editor.state.saveError && <Alert {...editor.state.saveError} variant="error" />}>
+          <Button variant="secondary" onClick={editor.actions.discard} disabled={store.state.isSaving}>Discard</Button>
+          <Button ref={saveRef} onClick={editor.actions.save} disabled={store.state.isSaving || store.state.hasConflicts || !editor.meta.canEdit}>
             {store.state.isSaving ? "Saving…" : "Save"}
           </Button>
         </SplitPanel.Footer>
@@ -184,13 +153,15 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
 
       <UnsavedChangesModal
         open={guard.state.isPromptOpen}
-        onSave={guard.actions.saveAndClose}
+        onSave={editor.meta.canUpdate && !store.state.hasConflicts ? guard.actions.saveAndClose : undefined}
+        message={store.state.hasConflicts ? "Return to the editor to resolve conflicting edits before saving." : undefined}
         onDiscard={guard.actions.discardAndClose}
         onCancel={guard.actions.cancel}
         isSaving={store.state.isSaving}
+        error={editor.state.saveError}
       />
 
-      <BookingDeleteModal open={editor.state.deleteOpen} isDeleting={editor.state.isDeleting} onConfirm={editor.actions.remove} onOpenChange={editor.actions.setDeleteOpen} />
+      <ConfirmationDialog {...editor.deleteDialog} />
       <BookingScanModal
         open={collection.state.isOpen}
         isStarting={collection.state.isStarting}

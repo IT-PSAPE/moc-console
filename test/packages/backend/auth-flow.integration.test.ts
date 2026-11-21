@@ -4,6 +4,9 @@ import { Pool } from "pg"
 import type { ApiRequest, ApiResponse } from "../../../apps/api/server/http.js"
 import { createAuthProxyHandler } from "../../../apps/api/server/auth-proxy.js"
 import { createAuthFunctionHandler } from "../../../neon/functions/auth.js"
+import { withActor } from "../../../packages/backend/src/database.js"
+import { operations as workspaceOperations } from "../../../apps/api/server/platform/workspaces.js"
+import type { Workspace, WorkspaceMembership } from "../../../packages/types/src/workspace.js"
 import {
   createAuthTestWorkspace,
   createGoogleOAuthMock,
@@ -42,9 +45,15 @@ function header(reply: ApiReply, name: string): string | undefined {
   return Array.isArray(value) ? value.join(", ") : value
 }
 
+function readSessionCookie(reply: ApiReply): string | undefined {
+  return (header(reply, "set-cookie") ?? "").split(/,(?=[^;]+=[^;]+)/)
+    .map((value) => value.trim().split(";", 1)[0]).find((value) => value.includes("session_token="))
+}
+
 describe("Better Auth Google invitation callback against isolated Neon", { skip: !hasDatabase, timeout: 60_000 }, () => {
   const originalEnv = { ...process.env }
   const emails: string[] = []
+  const additionalWorkspaces: string[] = []
   let pool: Pool
   let workspaceId: string
   let google: Awaited<ReturnType<typeof createGoogleOAuthMock>>
@@ -66,9 +75,8 @@ describe("Better Auth Google invitation callback against isolated Neon", { skip:
     return response
   }
 
-  async function beginGoogleLogin(code: string, identity: GoogleIdentity): Promise<{ callback: ApiReply; cookie: string }> {
+  async function beginGoogleLogin(code: string, identity: GoogleIdentity, callbackURL = `${baseUrl}/login?auth=success`): Promise<{ callback: ApiReply; cookie: string }> {
     await google.addIdentity(code, identity)
-    const callbackURL = `${baseUrl}/login?auth=success`
     const started = await callApi("POST", "/api/auth/sign-in/social", {
       provider: "google",
       callbackURL,
@@ -142,6 +150,7 @@ describe("Better Auth Google invitation callback against isolated Neon", { skip:
   afterAll(async () => {
     if (pool) {
       await removeAuthTestData(pool, workspaceId, emails).catch(() => undefined)
+      for (const id of additionalWorkspaces) await pool.query("DELETE FROM public.workspaces WHERE id = $1", [id])
       await pool.end()
     }
     google?.restore()
@@ -205,15 +214,17 @@ describe("Better Auth Google invitation callback against isolated Neon", { skip:
   it("links Google to an existing verified member without changing their ID, role, or edited names", async () => {
     const email = newEmail("legacy-member")
     const userId = await createExistingMember(pool, workspaceId, email, "admin")
+    const destination = `${baseUrl}/requests/${randomUUID()}?workspace=${workspaceId}&filter=active#discussion`
     const { callback } = await beginGoogleLogin("legacy-link-code", {
       email,
       subject: `google-${randomUUID()}`,
       givenName: "Provider First",
       familyName: "Provider Last",
       name: "Provider First Provider Last",
-    })
+    }, destination)
 
     expect([302, 303]).toContain(callback.statusCode)
+    expect(header(callback, "location")).toBe(destination)
     const persisted = await pool.query<{ id: string; auth_name: string; auth_surname: string; profile_name: string; profile_surname: string; role: string; account_count: string }>(
       `SELECT auth_user.id, auth_user.name AS auth_name, auth_user.surname AS auth_surname,
          profile.name AS profile_name, profile.surname AS profile_surname, role.name AS role,
@@ -259,9 +270,7 @@ describe("Better Auth Google invitation callback against isolated Neon", { skip:
       email,
       subject: `google-${randomUUID()}`,
     })
-    const sessionCookie = (header(callback, "set-cookie") ?? "").split(/,(?=[^;]+=[^;]+)/)
-      .map((value) => value.trim().split(";", 1)[0])
-      .find((value) => value.includes("session_token="))
+    const sessionCookie = readSessionCookie(callback)
     expect(sessionCookie).toBeTruthy()
     const sessionBeforeRemoval = await callApi("GET", "/api/auth/get-session", undefined, sessionCookie)
     expect(sessionBeforeRemoval.statusCode).toBe(200)
@@ -270,5 +279,54 @@ describe("Better Auth Google invitation callback against isolated Neon", { skip:
     const sessionAfterRemoval = await callApi("GET", "/api/auth/get-session", undefined, sessionCookie)
     expect(sessionAfterRemoval.statusCode).toBe(200)
     expect(JSON.parse(sessionAfterRemoval.body)).toBeNull()
+  })
+
+  it("admits new invitations through an existing Google session before directory reads, once and without changing old roles", async () => {
+    const email = newEmail("existing-session-invited")
+    const userId = await createExistingMember(pool, workspaceId, email, "admin")
+    const { callback } = await beginGoogleLogin(`existing-session-${randomUUID()}`, { email, subject: `google-${randomUUID()}` })
+    const cookie = readSessionCookie(callback)
+    expect(cookie).toBeTruthy()
+    const extra = await Promise.all(["valid", "expired", "revoked"].map(state => createAuthTestWorkspace(pool, `existing-${state}-${randomUUID()}`)))
+    additionalWorkspaces.push(...extra)
+    await createInvitation(pool, workspaceId, email)
+    await createInvitation(pool, extra[0], email)
+    await createInvitation(pool, extra[1], email, "expired")
+    await createInvitation(pool, extra[2], email, "revoked")
+
+    const refreshes = await Promise.all([1, 2, 3].map(() => callApi("GET", "/api/auth/get-session", undefined, cookie)))
+    for (const response of refreshes) {
+      expect(response.statusCode).toBe(200)
+      expect(JSON.parse(response.body)).toHaveProperty("user.id", userId)
+    }
+    const directory = await withActor({ userId, workspaceId: null, role: "moc_app" }, db =>
+      workspaceOperations.directory.run({ db, userId, workspaceId: "" }, null)) as { workspaces: Workspace[]; memberships: WorkspaceMembership[] }
+    expect(new Set(directory.workspaces.map(workspace => workspace.id))).toEqual(new Set([workspaceId, extra[0]]))
+    expect(directory.memberships.find(member => member.workspaceId === workspaceId)?.role?.name).toBe("admin")
+    expect(directory.memberships.find(member => member.workspaceId === extra[0])?.role?.name).toBe("viewer")
+    const accepted = await pool.query<{ workspace_id: string; accepted: boolean }>(
+      "SELECT workspace_id, accepted_at IS NOT NULL AS accepted FROM public.workspace_invitations WHERE normalized_email = $1", [email])
+    expect(accepted.rows.filter(invite => invite.accepted).map(invite => invite.workspace_id).sort()).toEqual([workspaceId, extra[0]].sort())
+    const profile = await pool.query("SELECT name, surname FROM public.users WHERE id = $1", [userId])
+    expect(profile.rows).toEqual([{ name: "Edited First", surname: "Edited Surname" }])
+    expect((await pool.query("SELECT id FROM moc_auth.session WHERE user_id = $1", [userId])).rowCount).toBe(1)
+  })
+
+  it.each(["unverified", "without-google"])("does not admit new invitations for an existing session that is %s", async (state) => {
+    const email = newEmail(`existing-session-${state}`)
+    const userId = await createExistingMember(pool, workspaceId, email, "viewer")
+    const { callback } = await beginGoogleLogin(`security-${randomUUID()}`, { email, subject: `google-${randomUUID()}` })
+    const cookie = readSessionCookie(callback)
+    expect(cookie).toBeTruthy()
+    const invitedWorkspace = await createAuthTestWorkspace(pool, `not-admitted-${randomUUID()}`)
+    additionalWorkspaces.push(invitedWorkspace)
+    const inviteId = await createInvitation(pool, invitedWorkspace, email)
+    if (state === "unverified") await pool.query('UPDATE moc_auth."user" SET email_verified = false WHERE id = $1', [userId])
+    else await pool.query("DELETE FROM moc_auth.account WHERE user_id = $1", [userId])
+
+    const response = await callApi("GET", "/api/auth/get-session", undefined, cookie)
+    expect(response.statusCode).toBe(200)
+    expect((await pool.query("SELECT accepted_at FROM public.workspace_invitations WHERE id = $1", [inviteId])).rows).toEqual([{ accepted_at: null }])
+    expect((await pool.query("SELECT 1 FROM public.workspace_users WHERE workspace_id = $1 AND user_id = $2", [invitedWorkspace, userId])).rowCount).toBe(0)
   })
 })

@@ -10,14 +10,14 @@ const RPC_SQL: Record<string, (args: RpcArguments) => { sql: string; values: unk
   recover_scheduled_deliveries: () => ({ sql: 'SELECT public.recover_scheduled_deliveries()', values: [] }),
   prepare_scheduled_messages: () => ({ sql: 'SELECT public.prepare_scheduled_messages()', values: [] }),
   change_scheduled_occurrence: (a) => ({ sql: 'SELECT public.change_scheduled_occurrence($1::uuid,$2::uuid,$3::integer,$4::text,$5::text,$6::text)', values: [a.p_actor,a.p_id,a.p_revision,a.p_field,a.p_value,a.p_scope ?? 'occurrence'] }),
-  request_scheduled_send: (a) => ({ sql: 'SELECT public.request_scheduled_send($1::uuid,$2::uuid)', values: [a.p_actor,a.p_id] }),
+  request_scheduled_send: (a) => ({ sql: 'SELECT public.request_scheduled_send($1::uuid,$2::uuid,$3::integer)', values: [a.p_actor,a.p_id,a.p_revision] }),
   request_scheduled_resend: (a) => ({ sql: 'SELECT public.request_scheduled_resend($1::uuid,$2::uuid,$3::integer)', values: [a.p_actor,a.p_id,a.p_revision] }),
   delete_scheduled_occurrence: (a) => ({ sql: 'SELECT public.delete_scheduled_occurrence($1::uuid,$2::uuid,$3::integer,$4::text)', values: [a.p_actor,a.p_id,a.p_revision,a.p_scope] }),
   respond_scheduled_attendance: (a) => ({ sql: 'SELECT public.respond_scheduled_attendance($1::uuid,$2::uuid,$3::integer,$4::text,$5::text,$6::text,$7::text)', values: [a.p_actor,a.p_id,a.p_revision,a.p_status,a.p_arrival,a.p_group,a.p_reason] }),
   check_in_scheduled_attendance: (a) => ({ sql: 'SELECT public.check_in_scheduled_attendance($1::uuid,$2::uuid) AS result', values: [a.p_actor,a.p_id] }),
   create_scheduled_schedule: (a) => ({ sql: 'SELECT public.create_scheduled_schedule($1::uuid,$2::uuid,$3::jsonb)', values: [a.p_actor,a.p_workspace,JSON.stringify(a.p_data)] }),
-  begin_scheduled_delivery: (a) => ({ sql: 'SELECT public.begin_scheduled_delivery($1::uuid) AS result', values: [a.p_delivery] }),
-  finish_scheduled_delivery: (a) => ({ sql: 'SELECT public.finish_scheduled_delivery($1::uuid,$2::integer,$3::bigint,$4::text,$5::boolean)', values: [a.p_delivery,a.p_revision,a.p_message,a.p_error,a.p_ambiguous] }),
+  begin_scheduled_delivery: (a) => ({ sql: 'SELECT public.begin_scheduled_delivery($1::uuid,$2::uuid) AS result', values: [a.p_delivery,a.p_claim] }),
+  finish_scheduled_delivery: (a) => ({ sql: 'SELECT public.finish_scheduled_delivery($1::uuid,$2::integer,$3::bigint,$4::text,$5::boolean,$6::uuid,$7::boolean,$8::timestamptz) AS result', values: [a.p_delivery,a.p_revision,a.p_message,a.p_error,a.p_ambiguous,a.p_claim,a.p_terminal,a.p_retry_at] }),
 }
 
 /** Calls only named domain functions. API actor values come from authenticated sessions or Telegram identity lookup. */
@@ -91,8 +91,8 @@ function occurrenceRecord(row: Occurrence & { cursor_send_on: string }): Occurre
 export async function changeOccurrence(actor: string, id: string, revision: number, field: string, value: string, scope: EditScope, client?: PoolClient): Promise<void> {
   await scheduledRpc('change_scheduled_occurrence',{p_actor:actor,p_id:id,p_revision:revision,p_field:field,p_value:value,p_scope:scope},client)
 }
-export async function sendOccurrence(actor: string,id: string,client?: PoolClient): Promise<void> {
-  await scheduledRpc('request_scheduled_send',{p_actor:actor,p_id:id},client)
+export async function sendOccurrence(actor: string,id: string,revision: number,client?: PoolClient): Promise<void> {
+  await scheduledRpc('request_scheduled_send',{p_actor:actor,p_id:id,p_revision:revision},client)
 }
 export async function resendOccurrence(actor: string,id: string,revision: number,client?: PoolClient): Promise<void> {
   await scheduledRpc('request_scheduled_resend',{p_actor:actor,p_id:id,p_revision:revision},client)
@@ -101,7 +101,10 @@ export async function deleteOccurrence(actor: string,id: string,revision: number
   return await scheduledRpc('delete_scheduled_occurrence',{p_actor:actor,p_id:id,p_revision:revision,p_scope:scope},client) as string[]
 }
 export async function respondAttendance(actor: string,o: Occurrence,status: 'attending'|'not_attending',arrival: string|null,groupId: string|null,reason: string|null,client?: PoolClient): Promise<void> {
-  await scheduledRpc('respond_scheduled_attendance',{p_actor:actor,p_id:o.id,p_revision:o.revision,p_status:status,p_arrival:arrival,p_group:groupId,p_reason:reason},client)
+  await scheduledRpc('respond_scheduled_attendance',{p_actor:actor,p_id:o.id,p_revision:o.content_revision??o.revision,p_status:status,p_arrival:arrival,p_group:groupId,p_reason:reason},client)
+}
+export function matchesTelegramMessageId(stored: number|string|null, incoming: number|undefined): boolean {
+  return typeof incoming==='number' && Number.isSafeInteger(incoming) && incoming>0 && String(stored)===String(incoming)
 }
 export async function checkInAttendance(actor:string,childOccurrenceId:string,workspaceId:string,chatId:string,messageId:number|undefined):Promise<string|null> {
   return withActor({userId:actor,workspaceId,role:'moc_worker'},async client=>{
@@ -122,7 +125,7 @@ export async function checkInAttendance(actor:string,childOccurrenceId:string,wo
     if(target.parent_occurrence_id!==initial.parent_occurrence_id) throw new Error('This Attendance message is unavailable')
     if(target.workspace_id!==workspaceId||target.group_chat_id!==chatId) throw new Error('This Attendance message belongs to another workspace or group')
     if(target.post_role!=='follow_up'||target.message_type!=='attendance'||!target.parent_occurrence_id||target.state!=='sent'||target.legacy_closed) throw new Error('This Attendance message is no longer active')
-    if(messageId===undefined||String(target.telegram_message_id)!==String(messageId)) throw new Error('This button is not on the current Attendance message')
+    if(!matchesTelegramMessageId(target.telegram_message_id,messageId)) throw new Error('This button is not on the current Attendance message')
     const result=await scheduledRpc('check_in_scheduled_attendance',{p_actor:actor,p_id:childOccurrenceId},client)
     if(result instanceof Date) return result.toISOString()
     return typeof result==='string'?result:null

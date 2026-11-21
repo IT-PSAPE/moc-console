@@ -4,6 +4,8 @@ import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import { Paragraph } from '@moc/ui/components/display/text'
 import { Input } from '@moc/ui/components/form/input'
 import { LoadingSpinner } from '@moc/ui/components/feedback/spinner'
+import { Alert } from '@moc/ui/components/feedback/alert'
+import { Button } from '@moc/ui/components/controls/button'
 import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 import { useArchiveAutomations } from './use-archive-automations'
 
@@ -13,6 +15,7 @@ export function ArchiveAutomationsSection() {
         <Section>
             <Section.Header title="Auto-archive" description="Keep completed work out of active views after a set number of days." />
             <Section.Body>
+                {state.saveError && <Alert variant="error" title="Couldn't update archive automations" description={state.saveError.message} action={<Button variant="ghost" onClick={actions.retrySave} disabled={state.isSaving}>Retry</Button>} />}
                 {state.loadError ? <ResourceLoadError title="Couldn't load archive automations" error={state.loadError} onRetry={actions.retryLoad} isRetrying={state.isLoading} /> : state.isLoading ? <LoadingSpinner className="py-8" /> : (
                     <DividedList>
                         <ListItemCard.Root className="items-center">

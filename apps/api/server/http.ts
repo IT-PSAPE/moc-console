@@ -44,3 +44,14 @@ export function normaliseHeaders(
   }
   return out
 }
+
+/** Bounds both declared wire length and the decoded JSON's actual UTF8 size. */
+export function hasBoundedJsonBody(request: ApiRequest, maximum: number, body: unknown = request.body): boolean {
+  const contentLength = headerValue(request.headers, "content-length")
+  if (contentLength !== null && (!/^\d+$/.test(contentLength) || Number(contentLength) > maximum)) return false
+  try {
+    return Buffer.byteLength(JSON.stringify(body ?? null), "utf8") <= maximum
+  } catch {
+    return false
+  }
+}

@@ -4,8 +4,9 @@ type RequestTitleProps = {
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  disabled?: boolean;
 };
 
-export function RequestTitle({ value, onChange, className }: RequestTitleProps) {
-  return <InlineEditableText value={value} onSave={onChange} className={className} />;
+export function RequestTitle({ value, onChange, className, disabled }: RequestTitleProps) {
+  return <InlineEditableText wrap aria-label="Request title" disabled={disabled} value={value} onSave={onChange} className={className} />;
 }

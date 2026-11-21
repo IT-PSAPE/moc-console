@@ -4,6 +4,7 @@ export type LatencyPreference = "normal" | "low" | "ultraLow"
 export type ClosedCaptionsType = "closedCaptionsDisabled" | "closedCaptionsHttpPost" | "closedCaptionsEmbedded"
 
 export type Stream = {
+  pendingMetadata?: import("./youtube.js").PendingStreamMetadata | null
   /** Explicit origin request; records may also exist independently. */
   requestId?: string | null;
   id: string
@@ -61,6 +62,7 @@ export type StreamPreset = {
 export type YouTubeConnectionStatus = "active" | "reauth_required"
 
 export type YouTubeConnection = {
+  generation: string
   id: string
   workspaceId: string
   channelId: string

@@ -63,3 +63,32 @@ test('a background refresh error leaves a cached dirty draft editable', () => {
   expect(result.state.canSave).toBe(true)
   runtime.unmount()
 })
+
+
+test('a failed template save reports inline feedback and retains a retryable draft', async () => {
+  const { upsertNotificationTemplate } = await import('../../../../../../../../../apps/console/src/data/notification-templates')
+  vi.mocked(upsertNotificationTemplate).mockRejectedValueOnce(new Error('Offline'))
+  const runtime = new HookRuntime(useMessageTemplateEditor)
+  runtime.render('request.created')
+  runtime.rerender().actions.changeBody('Retry this body')
+  expect(await runtime.rerender().actions.save()).toBe(false)
+  expect(runtime.rerender().state).toMatchObject({ body: 'Retry this body', saving: false, saveError: { title: "Couldn't save template", description: 'Offline' } })
+  runtime.unmount()
+})
+
+test('pending template writes reject stale rich and source edits until their snapshot settles', async () => {
+  const { upsertNotificationTemplate } = await import('../../../../../../../../../apps/console/src/data/notification-templates')
+  let release: (template: NotificationTemplate) => void = () => undefined
+  vi.mocked(upsertNotificationTemplate).mockReturnValueOnce(new Promise(resolve => { release = resolve }))
+  const runtime = new HookRuntime(useMessageTemplateEditor)
+  runtime.render('request.created')
+  runtime.rerender().actions.changeBody('Submitted A')
+  const actions = runtime.rerender().actions
+  const pending = actions.save()
+  actions.changeBody('Rejected source B')
+  actions.changeRichBody('Rejected rich B')
+  expect(runtime.rerender().state).toMatchObject({ body: 'Submitted A', saving: true })
+  release({ ...templates[0]!, body: 'Submitted A' })
+  expect(await pending).toBe(true)
+  runtime.unmount()
+})

@@ -1,69 +1,13 @@
-import { useCallback } from "react"
-import { getCurrentWorkspaceId } from "@/data/current-workspace"
-import { exchangeZoomCodeForTokens } from "@/lib/zoom-client"
-import { generateOAuthState } from "@/lib/oauth-state"
+import { ZOOM_REQUIRED_SCOPES } from '@moc/types/streams/zoom-constants'
+import { useProviderOAuth } from './use-provider-oauth'
 
-const ZOOM_CLIENT_ID = import.meta.env.VITE_ZOOM_CLIENT_ID
-const REDIRECT_URI = import.meta.env.VITE_ZOOM_REDIRECT_URI
+const parameters = {
+  client_id: import.meta.env.VITE_ZOOM_CLIENT_ID ?? '',
+  redirect_uri: import.meta.env.VITE_ZOOM_REDIRECT_URI ?? '',
+  response_type: 'code',
+  scope: ZOOM_REQUIRED_SCOPES.join(' '),
+}
 
-const ZOOM_OAUTH_CODE_KEY = "zoom_oauth_code"
-const ZOOM_OAUTH_ERROR_KEY = "zoom_oauth_error"
-const ZOOM_OAUTH_PENDING_KEY = "zoom_oauth_pending"
-const ZOOM_OAUTH_STATE_KEY = "zoom_oauth_state"
-
-export function useZoomOAuth() {
-  const startOAuthFlow = useCallback(() => {
-    // Let the OAuth interceptor recognize the returning Zoom response.
-    sessionStorage.setItem(ZOOM_OAUTH_PENDING_KEY, "true")
-
-    const state = generateOAuthState()
-    sessionStorage.setItem(ZOOM_OAUTH_STATE_KEY, state)
-
-    const params = new URLSearchParams({
-      response_type: "code",
-      client_id: ZOOM_CLIENT_ID,
-      redirect_uri: REDIRECT_URI,
-      state,
-      scope: [
-        "meeting:read:list_meetings",
-        "meeting:write:meeting",
-        "meeting:update:meeting",
-        "meeting:delete:meeting",
-        "user:read:user",
-      ].join(" "),
-    })
-
-    window.location.href = `https://zoom.us/oauth/authorize?${params}`
-  }, [])
-
-  const handleOAuthCallback = useCallback(async (): Promise<{ connected: boolean; error: string | null }> => {
-    const oauthError = sessionStorage.getItem(ZOOM_OAUTH_ERROR_KEY)
-    if (oauthError) {
-      sessionStorage.removeItem(ZOOM_OAUTH_ERROR_KEY)
-      return { connected: false, error: oauthError }
-    }
-
-    const code = sessionStorage.getItem(ZOOM_OAUTH_CODE_KEY)
-
-    if (!code) {
-      return { connected: false, error: null }
-    }
-
-    sessionStorage.removeItem(ZOOM_OAUTH_CODE_KEY)
-
-    try {
-      const workspaceId = await getCurrentWorkspaceId()
-      await exchangeZoomCodeForTokens(code, REDIRECT_URI, workspaceId)
-
-      return { connected: true, error: null }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to connect Zoom"
-      if (import.meta.env.DEV) {
-        console.error("Zoom OAuth callback failed:", err)
-      }
-      return { connected: false, error: message }
-    }
-  }, [])
-
-  return { startOAuthFlow, handleOAuthCallback }
+export function useZoomOAuth(): ReturnType<typeof useProviderOAuth> {
+  return useProviderOAuth({ provider: 'zoom', label: 'Zoom', authorizeUrl: 'https://zoom.us/oauth/authorize', parameters })
 }

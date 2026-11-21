@@ -13,11 +13,11 @@ export type VenueBookingStatusFlags = {
  * 'auto', reject from 'auto' or 'approved', restore from 'cancelled' or
  * 'rejected'. Cancel applies to bookings that still hold their slots.
  */
-export function getVenueBookingStatusFlags(booking: VenueBooking): VenueBookingStatusFlags {
+export function getVenueBookingStatusFlags(booking: VenueBooking, canUpdate: boolean): VenueBookingStatusFlags {
     return {
-        canApprove: booking.status === "auto",
-        canReject: booking.status === "auto" || booking.status === "approved",
-        canCancel: booking.status === "auto" || booking.status === "approved",
-        canRestore: booking.status === "cancelled" || booking.status === "rejected",
+        canApprove: canUpdate && booking.status === "auto",
+        canReject: canUpdate && (booking.status === "auto" || booking.status === "approved"),
+        canCancel: canUpdate && (booking.status === "auto" || booking.status === "approved"),
+        canRestore: canUpdate && (booking.status === "cancelled" || booking.status === "rejected"),
     };
 }

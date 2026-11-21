@@ -166,6 +166,7 @@ export const operations: Record<string, PlatformOperation> = {
     permission: "authenticated",
     async run(context, input) {
       emptyInput(input)
+      await context.db.query("DELETE FROM public.telegram_link_tokens WHERE user_id = $1", [context.userId])
       await context.db.query("UPDATE public.users SET telegram_chat_id = NULL WHERE id = $1", [context.userId])
       return null
     },

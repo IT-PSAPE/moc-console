@@ -42,4 +42,11 @@ describe("providerFailure", () => {
     const failure = providerFailure("YouTube", new ProviderConfigError("Google OAuth", ["GOOGLE_CLIENT_ID"]))
     assert.match(failure.body.error, /GOOGLE_CLIENT_ID/)
   })
+
+  it("keeps a provider version conflict actionable rather than classifying it as an outage", () => {
+    assert.deepEqual(providerFailure("YouTube", new ProviderUpstreamError("conflict")), {
+      status: 409,
+      body: { code: "conflict", error: "YouTube changed while you were saving. Reopen the editor to review the latest settings." },
+    })
+  })
 })

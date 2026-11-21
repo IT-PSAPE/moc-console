@@ -7,13 +7,13 @@ import { scheduledRpc } from './store.js'
 import { deleteScheduledTelegramMessage } from './delete-telegram-message.js'
 import type { AttendanceResponse, Occurrence } from './types.js'
 
-export type ScheduledDelivery = { id: string; chat_id: string; thread_id: number|null; attempt_count: number; scheduled_operation: 'send'|'resend'|'edit'|'expire'|'delete' }
+export type ScheduledDelivery = { id: string; claim_token: string; chat_id: string; thread_id: number|null; attempt_count: number; scheduled_operation: 'send'|'resend'|'edit'|'expire'|'delete' }
 type DeliverySnapshot = { busy?: boolean; occurrence: Occurrence; responses: AttendanceResponse[]; workspaceTimezone: string }
 type DeliveryAttribution = QueryResultRow & { payload: unknown; original_actor: unknown; original_operation: string | null }
 
 async function beginDelivery(row: ScheduledDelivery): Promise<{ snapshot: DeliverySnapshot | null; attribution?: DeliveryAttribution }> {
   return withActor({ userId: null, workspaceId: null, role: 'moc_worker' }, async client => {
-    const snapshot = await scheduledRpc('begin_scheduled_delivery', { p_delivery: row.id }, client) as DeliverySnapshot | null
+    const snapshot = await scheduledRpc('begin_scheduled_delivery', { p_delivery: row.id, p_claim: row.claim_token }, client) as DeliverySnapshot | null
     if (!snapshot || snapshot.busy) return { snapshot }
     const occurrence = snapshot.occurrence
     // The occurrence is locked by begin_scheduled_delivery. Its revision may
@@ -51,17 +51,22 @@ export async function deliverScheduledMessage(row: ScheduledDelivery): Promise<D
     const description=error instanceof Error?error.message:'Delivery preparation failed'
     const terminal=description.includes('unavailable') || row.attempt_count>=4
     const [data]=await queryRows<QueryResultRow & { scheduled_occurrence_id:string|null }>(
-      `UPDATE public.notification_deliveries SET status=$2,last_error=$3,attempt_count=$4,next_attempt_at=$5 WHERE id=$1 RETURNING scheduled_occurrence_id`,
-      [row.id,terminal?'failed':'pending',description,row.attempt_count+1,new Date(Date.now()+60_000).toISOString()],
+      `UPDATE public.notification_deliveries SET status=$2,last_error=$3,attempt_count=$4,next_attempt_at=$5 WHERE id=$1 AND claim_token=$6::uuid AND status='processing' RETURNING scheduled_occurrence_id`,
+      [row.id,terminal?'failed':'pending',description,row.attempt_count+1,new Date(Date.now()+60_000).toISOString(),row.claim_token],
     )
-    if(data?.scheduled_occurrence_id) await queryRows('UPDATE public.scheduled_message_occurrences SET last_sync_error=$2 WHERE id=$1',[data.scheduled_occurrence_id,description])
-    total.failed=1
-    total.pendingRetry=terminal?0:1
+    if(data?.scheduled_occurrence_id) await queryRows(
+      `UPDATE public.scheduled_message_occurrences SET last_sync_error=$2 WHERE id=$1
+       AND (delivery_claim IS NULL OR delivery_claim=$4::uuid)
+       AND EXISTS(SELECT 1 FROM public.notification_deliveries WHERE id=$3 AND claim_token=$4::uuid AND status IN ('pending','failed'))`,
+      [data.scheduled_occurrence_id,description,row.id,row.claim_token],
+    )
+    total.failed=data?1:0
+    total.pendingRetry=data&&!terminal?1:0
     return total
   }
   if(!snapshot) return total
   if(snapshot.busy) {
-    await queryRows("UPDATE public.notification_deliveries SET status='pending',next_attempt_at=$2 WHERE id=$1",[row.id,new Date(Date.now()+10_000).toISOString()])
+    await queryRows("UPDATE public.notification_deliveries SET status='pending',next_attempt_at=$2 WHERE id=$1 AND claim_token=$3::uuid AND status='processing' RETURNING id",[row.id,new Date(Date.now()+10_000).toISOString(),row.claim_token])
     return total
   }
   const o=snapshot.occurrence
@@ -92,14 +97,14 @@ export async function deliverScheduledMessage(row: ScheduledDelivery): Promise<D
   const missingId=result.ok && postsMessage && !result.result?.message_id
   const error=result.ok ? (missingId?'Telegram accepted the send without a message ID':null) : result.description
   const ambiguous=postsMessage && (missingId || (!result.ok && result.errorCode===null && !('requestStarted' in result && result.requestStarted===false)))
-  await scheduledRpc('finish_scheduled_delivery',{p_delivery:row.id,p_revision:o.revision,p_message:result.ok?result.result?.message_id??null:null,p_error:error,p_ambiguous:ambiguous})
   const failed=error!==null
   const terminal=ambiguous || row.attempt_count>=4 || (!result.ok && [400,403,404].includes(result.errorCode??0))
-  await queryRows(
-    `UPDATE public.notification_deliveries SET status=$2,attempt_count=$3,last_error=$4,next_attempt_at=$5,
-     sent_at=CASE WHEN $6::boolean THEN now() ELSE NULL END,telegram_message_id=$7 WHERE id=$1`,
-    [row.id,failed?(terminal?'failed':'pending'):'sent',row.attempt_count+1,error,new Date(Date.now()+Math.max(60,(!result.ok?result.retryAfterSeconds:0)??0)*1000).toISOString(),!failed,result.ok?result.result?.message_id??o.telegram_message_id:null],
-  )
+  const completed = await scheduledRpc('finish_scheduled_delivery', {
+    p_delivery:row.id,p_revision:o.revision,p_message:result.ok?result.result?.message_id??null:null,
+    p_error:error,p_ambiguous:ambiguous,p_claim:row.claim_token,p_terminal:terminal,
+    p_retry_at:new Date(Date.now()+Math.max(120,(!result.ok?result.retryAfterSeconds:0)??0)*1000).toISOString(),
+  })
+  if (completed !== true) return total
   if(failed) {total.failed=1;total.pendingRetry=terminal?0:1} else total.sent=1
   return total
 }

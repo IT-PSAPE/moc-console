@@ -5,7 +5,7 @@ import { adminCallback, adminInput, showManagementList } from './admin-flow.js'
 import { attendanceCallback, attendanceInput, chooseAttendance, showAttendance } from './attendance-flow.js'
 import { createSession, ownedSession, replySession, trackSessionMessage } from './sessions.js'
 import type { MessageSession } from './types.js'
-import { authorizeManagement, checkInAttendance, getOccurrence, getSchedule, groupWorkspace, linkedUser } from './store.js'
+import { authorizeManagement, checkInAttendance, getOccurrence, getSchedule, groupWorkspace, linkedUser, matchesTelegramMessageId } from './store.js'
 import { syncOccurrence } from './worker.js'
 
 async function recordFollowUpAttendance(telegramId:string,chatId:string,childId:string,messageId:number|undefined):Promise<void> {
@@ -37,9 +37,9 @@ export async function handleScheduledCallback(query: TelegramCallbackQuery): Pro
         if(idOrAction!=='update' && idOrAction!=='yes' && idOrAction!=='no') throw new Error('Invalid attendance action')
         const actor=await linkedUser(telegramId)
         const o=await getOccurrence(actionOrId)
-        if(o.post_role!=='primary'||o.message_type!=='attendance'||o.legacy_closed) throw new Error('This attendance message is no longer active')
+        if(o.post_role!=='primary'||o.message_type!=='attendance'||o.state!=='sent'||o.legacy_closed) throw new Error('This attendance message is no longer active')
         const schedule=await getSchedule(o.schedule_id)
-        if(schedule.group_chat_id!==chatId || o.telegram_message_id!==query.message?.message_id) throw new Error('This button is not on the original message')
+        if(schedule.group_chat_id!==chatId || !matchesTelegramMessageId(o.telegram_message_id,query.message?.message_id)) throw new Error('This button is not on the original message')
         const workspace=await groupWorkspace(chatId)
         if(workspace!==o.workspace_id) throw new Error('Message unavailable')
         const s=await createSession({user_id:actor,telegram_user_id:telegramId,workspace_id:workspace,chat_id:chatId,thread_id:query.message?.message_thread_id??null,occurrence_id:o.id,kind:'attendance',data:{}})

@@ -10,8 +10,8 @@ import { MemberPickerPanel } from "./member-picker-panel";
 
 type MemberPickerProps = {
     assignees: ResolvedAssignee[];
-    onAdd: (userId: string) => void;
-    onRemove: (userId: string) => void;
+    onAdd?: (userId: string) => void;
+    onRemove?: (userId: string) => void;
     children: ReactElement;
     placement?: 'bottom' | 'bottom-start' | 'bottom-end' | 'top' | 'top-start' | 'top-end';
 };
@@ -28,7 +28,7 @@ export function MemberPicker({ assignees, onAdd, onRemove, children, placement =
                     <Modal.Positioner>
                         <Modal.Panel>
                             <Modal.Header>
-                                <Label.md className="flex-1">Assign member</Label.md>
+                                <Label.md className="flex-1">{onAdd ? "Assign member" : "Assigned members"}</Label.md>
                                 <Modal.Close>
                                     <Button.Icon aria-label="Close member picker" variant="ghost" icon={<Xmark weight="regular" />} />
                                 </Modal.Close>

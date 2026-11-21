@@ -34,7 +34,7 @@ See [ADR-0008](../../docs/adr/0008-extract-moc-api-app.md) for why this exists.
 
 Neon schedules the weekly archive (Mondays 00:00 UTC), notification maintenance
 (daily 01:00 UTC), provider sync (daily 09:00 UTC), and scheduled-message delivery
-and notification retries (hourly). These schedules stay disabled until
+and Console push processing (every minute). These schedules stay disabled until
 `MOC_ENABLE_PRODUCTION_JOBS` is enabled during cutover.
 Telegram calls exactly one webhook URL per bot, and that registration lives in
 Telegram, not in this repo or in Vercel. After the API changes host, or when
@@ -52,12 +52,13 @@ endpoints have the same record-derived boundary.
 
 ## Public submission management
 
-Tracking codes are bearer secrets: anyone holding a code can view, update, or
-delete that submission until its work has started or it reaches a terminal
-state. The public browser calls same-origin SDK routes; it never receives a
-backend service credential and cannot execute the tracking mutation RPCs
-directly. New codes contain 12 hexadecimal characters while existing
-6-character codes remain valid.
+Anyone holding a tracking code can view its submission. Requests stay editable
+and deletable until completed or archived. Equipment bookings can be changed
+while booked and before their planned checkout. Venue bookings can be changed
+while booked or approved and before their start. Editing an approved venue
+booking sends it for a new decision. The public browser calls same-origin SDK
+routes without a backend service credential. New codes contain 12 hexadecimal
+characters. Existing 6-character codes remain valid.
 
 `POST`, `PATCH`, and `DELETE /api/public/submissions` enforce exact request
 shapes, a 32 KiB body limit, exact-origin CORS, fail-closed rate limiting, and
@@ -140,8 +141,9 @@ origin is allowed. Telegram and Neon workers send no `Origin` and are unaffected
 Public submission management additionally requires an allowed `Origin`; it is
 intentionally a browser-only bearer-code boundary.
 
-**Deploy the API with both frontend origins listed before pointing the
-frontends at it**, or every call fails preflight.
+Set `ALLOWED_ORIGINS` to the exact deployed origins for Console, Request Portal,
+and Broadcast before pointing the apps at the API. Configure the Console
+sign-in origins separately through `MOC_AUTH_TRUSTED_ORIGINS`.
 
 ## Environment
 
@@ -216,11 +218,10 @@ unexpired occurrences, or accepts `template.save`, `template.delete`, `schedule.
 and attendance use the same service-only transactional RPCs. Participant
 responses require the sender's linked identity and snapshotted roster membership.
 
-The Neon scheduled-message worker runs hourly and materializes a 32-day future
-window, queues due calendar-date sends, cleans expired keyboards and retries
-edits. It does not offer time-of-day scheduling. Telegram bots cannot use
-Telegram's scheduled-message queue; use authorized Send now between cron runs.
-Expiry is checked on every read/write and does not wait for cron cleanup.
+The Neon scheduled-message worker runs every minute. It materializes an upcoming
+delivery window, queues messages due at the configured local date and time,
+cleans expired keyboards and retries edits. Workspace editors can also use Send
+now. Reads and writes enforce expiry immediately.
 
 Deploy only after the standalone Neon schema and worker configuration in
 [the deployment guide](../../docs/vercel-neon-migration.md) have been verified.

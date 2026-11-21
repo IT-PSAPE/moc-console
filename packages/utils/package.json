@@ -5,6 +5,27 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./zoom-meeting-fields": {
+      "node": {
+        "types": "./dist/zoom-meeting-fields.d.ts",
+        "default": "./dist/zoom-meeting-fields.js"
+      },
+      "default": "./src/zoom-meeting-fields.ts"
+    },
+    "./youtube-broadcast": {
+      "node": {
+        "types": "./dist/youtube-broadcast.d.ts",
+        "default": "./dist/youtube-broadcast.js"
+      },
+      "default": "./src/youtube-broadcast.ts"
+    },
+    "./checklist-copy": {
+      "node": {
+        "types": "./dist/checklist-copy.d.ts",
+        "default": "./dist/checklist-copy.js"
+      },
+      "default": "./src/checklist-copy.ts"
+    },
     "./*": "./src/*.ts"
   },
   "dependencies": {

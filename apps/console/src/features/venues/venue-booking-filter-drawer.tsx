@@ -1,7 +1,7 @@
 import type { ChangeEvent } from "react";
 import { Label } from "@moc/ui/components/display/text";
+import { FormField } from "@moc/ui/components/form/form-field";
 import { Checkbox } from "@moc/ui/components/form/checkbox";
-import { FormLabel } from "@moc/ui/components/form/form-label";
 import { Input } from "@moc/ui/components/form/input";
 import { Radio, RadioGroup } from "@moc/ui/components/form/radio";
 import { Tabs } from "@moc/ui/components/layout/tabs";
@@ -87,7 +87,7 @@ export function VenueBookingFilterDrawer({ filters }: VenueBookingFilterDrawerPr
                                         value={group.key}
                                         onChange={handlePhaseChange}
                                     >
-                                        <FormLabel label={group.label} />
+                                        {group.label}
                                     </Checkbox>
                                 ))}
                             </FilterDrawer.Options>
@@ -112,8 +112,7 @@ export function VenueBookingFilterDrawer({ filters }: VenueBookingFilterDrawerPr
                         </FilterDrawer.Group>
                         <FilterDrawer.Group label="Timeline">
                             <FilterDrawer.Options>
-                                <label className="space-y-1 *:odd:ml-1">
-                                    <FormLabel label="Start Date" />
+                                <FormField label="Start date">
                                     <Input
                                         aria-label="Booking timeline start date"
                                         name="venue-booking-timeline-start"
@@ -121,9 +120,8 @@ export function VenueBookingFilterDrawer({ filters }: VenueBookingFilterDrawerPr
                                         value={state.dateRange.start}
                                         onChange={handleStartDateChange}
                                     />
-                                </label>
-                                <label className="space-y-1 *:odd:ml-1">
-                                    <FormLabel label="End Date" />
+                                </FormField>
+                                <FormField label="End date">
                                     <Input
                                         aria-label="Booking timeline end date"
                                         name="venue-booking-timeline-end"
@@ -131,7 +129,7 @@ export function VenueBookingFilterDrawer({ filters }: VenueBookingFilterDrawerPr
                                         value={state.dateRange.end}
                                         onChange={handleEndDateChange}
                                     />
-                                </label>
+                                </FormField>
                             </FilterDrawer.Options>
                         </FilterDrawer.Group>
                     </Tabs.Panel>
@@ -145,40 +143,40 @@ export function VenueBookingFilterDrawer({ filters }: VenueBookingFilterDrawerPr
                             <FilterDrawer.Group label="Booking time">
                                 <FilterDrawer.Options>
                                     <Radio value="startsAt-asc">
-                                        <FormLabel label="Earliest first" />
+                                        Earliest first
                                     </Radio>
                                     <Radio value="startsAt-desc">
-                                        <FormLabel label="Latest first" />
+                                        Latest first
                                     </Radio>
                                 </FilterDrawer.Options>
                             </FilterDrawer.Group>
                             <FilterDrawer.Group label="Venue">
                                 <FilterDrawer.Options>
                                     <Radio value="venueName-asc">
-                                        <FormLabel label="A-Z" />
+                                        A-Z
                                     </Radio>
                                     <Radio value="venueName-desc">
-                                        <FormLabel label="Z-A" />
+                                        Z-A
                                     </Radio>
                                 </FilterDrawer.Options>
                             </FilterDrawer.Group>
                             <FilterDrawer.Group label="Title">
                                 <FilterDrawer.Options>
                                     <Radio value="title-asc">
-                                        <FormLabel label="A-Z" />
+                                        A-Z
                                     </Radio>
                                     <Radio value="title-desc">
-                                        <FormLabel label="Z-A" />
+                                        Z-A
                                     </Radio>
                                 </FilterDrawer.Options>
                             </FilterDrawer.Group>
                             <FilterDrawer.Group label="Created date">
                                 <FilterDrawer.Options>
                                     <Radio value="createdAt-asc">
-                                        <FormLabel label="Ascending" />
+                                        Ascending
                                     </Radio>
                                     <Radio value="createdAt-desc">
-                                        <FormLabel label="Descending" />
+                                        Descending
                                     </Radio>
                                 </FilterDrawer.Options>
                             </FilterDrawer.Group>

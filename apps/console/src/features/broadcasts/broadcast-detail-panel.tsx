@@ -9,6 +9,7 @@ import { Paragraph, Title } from "@moc/ui/components/display/text"
 import { InlineEditableText } from "@moc/ui/components/form/inline-editable-text"
 import { SplitPanel } from "@moc/ui/components/layout/split-panel"
 import { Check, Clock, Copy, Link, Playlist, Trash, Upload } from '@phosphor-icons/react'
+import type { ReactNode } from "react"
 import type { BroadcastEditorItem } from "./broadcast-editor-types"
 import { BroadcastPlaylistItem } from "./broadcast-playlist-item"
 import { BroadcastUploadModal } from "./broadcast-upload-modal"
@@ -31,13 +32,27 @@ export function BroadcastDetailPanel({ broadcast, canDelete, onDelete }: Broadca
     onDelete(state.broadcast)
   }
 
+  function handleCaptionsChange(key: string, file: File | null): void {
+    void actions.changeCaptions(key, file)
+  }
+
+  function renderTitle(field: ReactNode) {
+    return <Title.h6 aria-label={state.broadcast.title || "Untitled"}>{field}</Title.h6>
+  }
+
+  function renderDescription(field: ReactNode) {
+    return <Paragraph.sm className="text-tertiary">{field}</Paragraph.sm>
+  }
+
   function renderItem(item: BroadcastEditorItem) {
     return (
       <SortableList.Item key={item.key} id={item.key} aria-label={item.source === "existing" ? item.item.title : item.file.name}>
         <BroadcastPlaylistItem
           item={item}
           kind={state.broadcast.kind}
-          isLocked={state.isSaving || state.items.length === 1}
+          isLocked={state.isSaving}
+          canRemove={state.items.length > 1}
+          onCaptionsChange={meta.canEdit ? handleCaptionsChange : undefined}
           onRemove={meta.canEdit ? actions.removeItem : undefined}
         />
       </SortableList.Item>
@@ -54,17 +69,13 @@ export function BroadcastDetailPanel({ broadcast, canDelete, onDelete }: Broadca
       </SplitPanel.Header>
 
       <SplitPanel.Content>
-        <div className="flex flex-col gap-1">
-          <Title.h6>
-            {meta.canEdit ? (
-              <InlineEditableText aria-label="Broadcast title" value={state.broadcast.title} onSave={actions.saveTitle} disabled={state.isSaving} className="w-full" />
-            ) : state.broadcast.title}
-          </Title.h6>
+        <div className="flex flex-col gap-1 [overflow-wrap:anywhere]">
           {meta.canEdit ? (
-            <Paragraph.sm className="text-tertiary">
-              <InlineEditableText aria-label="Broadcast description" value={state.broadcast.description} onSave={actions.saveDescription} allowEmpty disabled={state.isSaving} placeholder="Add description" className="w-full whitespace-normal" />
-            </Paragraph.sm>
-          ) : state.broadcast.description ? <Paragraph.sm className="text-tertiary">{state.broadcast.description}</Paragraph.sm> : null}
+            <InlineEditableText aria-label="Broadcast title" value={state.broadcast.title} onSave={actions.saveTitle} renderField={renderTitle} disabled={state.isSaving} wrap className="w-full" />
+          ) : renderTitle(state.broadcast.title)}
+          {meta.canEdit ? (
+            <InlineEditableText aria-label="Broadcast description" value={state.broadcast.description} onSave={actions.saveDescription} renderField={renderDescription} allowEmpty disabled={state.isSaving} placeholder="Add description" wrap className="w-full" />
+          ) : state.broadcast.description ? renderDescription(state.broadcast.description) : null}
         </div>
 
         <div className="flex flex-col gap-3">
@@ -88,7 +99,7 @@ export function BroadcastDetailPanel({ broadcast, canDelete, onDelete }: Broadca
         </Section>
         <ItemDiscussionPanel kind="broadcast" itemId={broadcast.id} />
       </SplitPanel.Content>
-      <BroadcastUploadModal broadcast={broadcast} open={state.uploadOpen} onOpenChange={actions.changeUploadOpen} onSubmit={actions.submitUploads} />
+      <BroadcastUploadModal broadcast={broadcast} disabled={!meta.canEdit} open={state.uploadOpen} onOpenChange={actions.changeUploadOpen} onSubmit={actions.submitUploads} />
     </>
   )
 }

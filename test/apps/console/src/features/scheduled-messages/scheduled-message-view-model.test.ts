@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ScheduledOccurrence, ScheduledSnapshot } from '@moc/notifications'
-import { canSendScheduledOccurrence, createScheduledMessageViewModel } from '@/features/scheduled-messages/scheduled-message-view-model'
+import { canSendScheduledOccurrence, createScheduledMessageViewModel, editValueForOccurrence } from '@/features/scheduled-messages/scheduled-message-view-model'
 import { createScheduledMessageDraft, type ScheduledMessageDraft } from '@/features/scheduled-messages/scheduled-message-drafts'
 import { createScheduledMessagePayload } from '@/features/scheduled-messages/scheduled-message-payload'
 
@@ -73,4 +73,13 @@ describe('scheduled message destinations', () => {
         expect(destinationModel(destinationGroups, { groupChatId: '-1001', threadId: '43' }).view.selectedDestination).toBeUndefined()
         expect(destinationModel(destinationGroups, { groupChatId: '-1003', threadId: '42' }).view.selectedDestination).toBeUndefined()
     })
+})
+
+
+it('reopens the follow-up editor with the effective selected occurrence delay', () => {
+    const primary = scheduledOccurrence('primary')
+    const child = { ...scheduledOccurrence('follow_up'), send_on: '2026-10-27T12:00:00.000Z' }
+    const snapshot: ScheduledSnapshot = { workspaceTimezone: 'UTC', schedules: [], occurrences: [primary, child], memberTypes: [], members: [], groups: [] }
+    expect(editValueForOccurrence('followUpMinutes', primary, snapshot)).toBe('120')
+    expect(editValueForOccurrence('followUpMinutes', { ...primary, follow_up_minutes: 180 }, snapshot)).toBe('180')
 })

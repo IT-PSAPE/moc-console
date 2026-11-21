@@ -5,6 +5,9 @@ import { useWorkspace } from "@/lib/workspace-context"
 import { useWorkspaceResource } from "@/hooks/use-workspace-resource"
 import { useCallback, useMemo } from "react"
 import { useMemberTypes } from "./use-member-types"
+import { isCurrentWorkspaceCacheScope } from '@/data/workspace-cache-scope'
+import { loadWorkspaceResource } from '@/data/workspace-resource-cache'
+import { queueWorkspaceMutation } from '@/data/workspace-mutation-queue'
 
 type UsersSnapshot = { users: UserWithRole[]; invitations: WorkspaceInvitation[]; roles: Role[] }
 const emptyUsers: UsersSnapshot = { users: [], invitations: [], roles: [] }
@@ -44,50 +47,49 @@ export function useUsersState(): UsersContextValue {
     ])
     return { users, invitations, roles }
   }, [canManage])
-  const resource = useWorkspaceResource({ emptyValue: emptyUsers, fetcher, resource: `users:${canManage ? "managed" : "member"}`, workspaceId: currentWorkspaceId })
-  const { data, isLoading, isInitialLoading, error, load, updateData } = resource
-
-  const onTypeAssigned = useCallback((userId: string, typeId: string) => {
-    updateData((current) => ({ ...current, users: current.users.map((user) => user.id === userId ? { ...user, memberTypeId: typeId } : user) }))
-  }, [updateData])
-  const memberTypes = useMemberTypes(onTypeAssigned)
+  const resourceId = `users:${canManage ? "managed" : "member"}`
+  const resource = useWorkspaceResource({ emptyValue: emptyUsers, fetcher, resource: resourceId, workspaceId: currentWorkspaceId })
+  const { data, isLoading, isInitialLoading, error, load, cacheScope, invalidate } = resource
+  const refreshUsers = useCallback(async (): Promise<void> => {
+    if (!cacheScope || !isCurrentWorkspaceCacheScope(cacheScope)) return
+    invalidate()
+    await loadWorkspaceResource(cacheScope.workspaceId, resourceId, fetcher, true).catch(() => undefined)
+  }, [cacheScope, fetcher, invalidate, resourceId])
+  const memberTypes = useMemberTypes(refreshUsers)
   const loadUsers = useCallback(() => load(), [load])
   const retryUsers = useCallback(() => load(true), [load])
 
-  const updateProfile = useCallback(async (userId: string, fields: { name?: string; surname?: string }) => {
-    await updateUserProfile(userId, fields)
-    updateData((current) => ({ ...current, users: current.users.map((user) => user.id === userId ? { ...user, ...fields } : user) }))
-  }, [updateData])
+  const mutate = useCallback(async <T,>(key: string, operation: (workspaceId: string) => Promise<T>): Promise<T> => {
+    if (!cacheScope) throw new Error('No workspace selected')
+    return queueWorkspaceMutation(cacheScope, key, async () => {
+      const result = await operation(cacheScope.workspaceId)
+      await refreshUsers()
+      return result
+    })
+  }, [cacheScope, refreshUsers])
+
+  const updateProfile = useCallback(async (userId: string, fields: { name?: string; surname?: string }): Promise<void> => {
+    await mutate(`profile:${userId}`, () => updateUserProfile(userId, fields))
+  }, [mutate])
 
   const changeRole = useCallback(async (userId: string, roleId: string) => {
-    if (!currentWorkspaceId) throw new Error("No workspace selected")
-    await assignUserRole(currentWorkspaceId, userId, roleId)
-    await refresh()
-    updateData((current) => {
-      const newRole = current.roles.find((item) => item.id === roleId) ?? null
-      return { ...current, users: current.users.map((user) => user.id === userId ? { ...user, role: newRole } : user) }
+    await mutate(`role:${userId}`, async workspaceId => {
+      await assignUserRole(workspaceId, userId, roleId)
+      if (cacheScope && isCurrentWorkspaceCacheScope(cacheScope)) await refresh()
     })
-  }, [currentWorkspaceId, refresh, updateData])
+  }, [cacheScope, mutate, refresh])
 
   const invite = useCallback(async (email: string) => {
-    if (!currentWorkspaceId) throw new Error("No workspace selected")
-    const result = await inviteWorkspaceEmail(currentWorkspaceId, email)
-    updateData((current) => ({ ...current, invitations: [result.invitation, ...current.invitations.filter((item) => item.id !== result.invitation.id)] }))
-    return result
-  }, [currentWorkspaceId, updateData])
+    return mutate(`invitation:${email}`, workspaceId => inviteWorkspaceEmail(workspaceId, email))
+  }, [mutate])
 
   const resendInvitation = useCallback(async (invitationId: string) => {
-    if (!currentWorkspaceId) throw new Error("No workspace selected")
-    const result = await resendWorkspaceInvitation(currentWorkspaceId, invitationId)
-    updateData((current) => ({ ...current, invitations: current.invitations.map((item) => item.id === invitationId ? result.invitation : item) }))
-    return result
-  }, [currentWorkspaceId, updateData])
+    return mutate(`invitation:${invitationId}`, workspaceId => resendWorkspaceInvitation(workspaceId, invitationId))
+  }, [mutate])
 
   const revokeInvitation = useCallback(async (invitationId: string) => {
-    if (!currentWorkspaceId) throw new Error("No workspace selected")
-    await revokeWorkspaceInvitation(currentWorkspaceId, invitationId)
-    updateData((current) => ({ ...current, invitations: current.invitations.filter((item) => item.id !== invitationId) }))
-  }, [currentWorkspaceId, updateData])
+    await mutate(`invitation:${invitationId}`, workspaceId => revokeWorkspaceInvitation(workspaceId, invitationId))
+  }, [mutate])
 
   return useMemo(() => ({
     state: { users: data.users, invitations: data.invitations, roles: data.roles, isLoading, isInitialLoading, error, memberTypes: memberTypes.state },

@@ -13,7 +13,7 @@ export function useVenueBookingsScreen() {
   const isLandscape = useIsLandscape()
   const activeView = isLandscape && view === "kanban" ? "list" : view
   const {
-    state: { bookings, isLoading, isInitialLoading, error },
+    state: { bookings, isInitialLoading, error },
     actions: { loadBookings, retryBookings },
   } = useVenueBookings()
   const filters = useVenueBookingFilters(bookings)
@@ -39,7 +39,7 @@ export function useVenueBookingsScreen() {
       filters,
       activeView,
       isLandscape,
-      isLoading,
+      isFiltered: filters.hasResultFilters || bookings.length > 0,
       isInitialLoading,
       error,
     },

@@ -1,6 +1,6 @@
 import { Label } from "@moc/ui/components/display/text"
 import { Checkbox } from "@moc/ui/components/form/checkbox"
-import { FormField, FormLabel } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-label"
 import { Input } from "@moc/ui/components/form/input"
 import { Radio, RadioGroup } from "@moc/ui/components/form/radio"
 import { Tabs } from "@moc/ui/components/layout/tabs"
@@ -80,7 +80,7 @@ export function StreamFilterDrawer({ filters }: StreamFilterDrawerProps) {
                         value={status}
                         onChange={handleStatusChange}
                       >
-                        <FormLabel label={streamStatusLabel[status]} />
+                        {streamStatusLabel[status]}
                       </Checkbox>
                     ))}
                   </FilterDrawer.Options>
@@ -94,7 +94,7 @@ export function StreamFilterDrawer({ filters }: StreamFilterDrawerProps) {
                         value={privacy}
                         onChange={handlePrivacyChange}
                       >
-                        <FormLabel label={streamPrivacyLabel[privacy]} />
+                        {streamPrivacyLabel[privacy]}
                       </Checkbox>
                     ))}
                   </FilterDrawer.Options>
@@ -129,7 +129,7 @@ export function StreamFilterDrawer({ filters }: StreamFilterDrawerProps) {
                       checked={state.showCompleted}
                       onChange={handleShowCompletedChange}
                     >
-                      <FormLabel label="Show completed streams" />
+                      Show completed streams
                     </Checkbox>
                   </div>
                 </FilterDrawer.Group>
@@ -144,40 +144,40 @@ export function StreamFilterDrawer({ filters }: StreamFilterDrawerProps) {
                 <FilterDrawer.Group label="Title">
                   <FilterDrawer.Options>
                     <Radio value="title-asc">
-                      <FormLabel label="A–Z" />
+                      A–Z
                     </Radio>
                     <Radio value="title-desc">
-                      <FormLabel label="Z–A" />
+                      Z–A
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
                 <FilterDrawer.Group label="Scheduled Date">
                   <FilterDrawer.Options>
                     <Radio value="scheduledStartTime-asc">
-                      <FormLabel label="Earliest first" />
+                      Earliest first
                     </Radio>
                     <Radio value="scheduledStartTime-desc">
-                      <FormLabel label="Latest first" />
+                      Latest first
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
                 <FilterDrawer.Group label="Created Date">
                   <FilterDrawer.Options>
                     <Radio value="createdAt-asc">
-                      <FormLabel label="Oldest first" />
+                      Oldest first
                     </Radio>
                     <Radio value="createdAt-desc">
-                      <FormLabel label="Newest first" />
+                      Newest first
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
                 <FilterDrawer.Group label="Status">
                   <FilterDrawer.Options>
                     <Radio value="status-asc">
-                      <FormLabel label="A–Z" />
+                      A–Z
                     </Radio>
                     <Radio value="status-desc">
-                      <FormLabel label="Z–A" />
+                      Z–A
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>

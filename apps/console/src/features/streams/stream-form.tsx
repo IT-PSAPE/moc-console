@@ -1,7 +1,10 @@
+import { ProviderCreateRecovery } from "./provider-create-recovery"
 import { Accordion } from "@moc/ui/components/display/accordion"
 import { Paragraph } from "@moc/ui/components/display/text"
 import { Button } from "@moc/ui/components/controls/button"
 import { Checkbox } from "@moc/ui/components/form/checkbox"
+import { Alert } from "@moc/ui/components/feedback/alert"
+import { Fieldset } from "@moc/ui/components/form/fieldset"
 import { Modal } from "@moc/ui/components/overlays/modal"
 import { UnsavedChangesDialog } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import type { Stream, StreamPreset } from "@moc/types/streams/stream"
@@ -28,13 +31,18 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
     ? meta.isEditing ? "Updating…" : "Creating…"
     : meta.isEditing ? "Update stream" : "Create stream"
 
+  const feedback = <ProviderCreateRecovery error={state.saveError} resetError={state.creation.error} reviewHref={state.creation.reviewHref} canReset={state.creation.canReset} isReviewing={state.creation.isReviewing} onReset={actions.resetAfterReview} />
+
   return (
     <>
-      <Modal.Content>
+      <Modal.Content aria-busy={state.isSubmitting}>
+        <Fieldset disabled={state.isSubmitting || state.creation.isReviewing}>
+        {meta.stream?.pendingMetadata && <Alert title="Some YouTube metadata still needs to be applied" description={meta.stream.pendingMetadata.message} variant="warning" />}
         <StreamBasicFields
           title={state.title}
           description={state.description}
           scheduledStartTime={state.scheduledStartTime}
+          startTimeError={state.startTimeError}
           privacyStatus={state.privacyStatus}
           isForKids={state.isForKids}
           onTitleChange={actions.updateTitle}
@@ -74,11 +82,10 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
         <Accordion type="multiple">
           <StreamOptionsSection
             categoryId={state.categoryId}
-            categories={state.categories}
             tags={state.tags}
             tagInput={state.tagInput}
             playlistId={state.playlistId}
-            playlists={state.playlists}
+            options={state.options}
             onCategoryChange={actions.updateCategoryId}
             onTagInputChange={actions.updateTagInput}
             onTagKeyDown={actions.handleTagKeyDown}
@@ -99,13 +106,14 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
             onAutoStopChange={actions.updateEnableAutoStop}
           />
         </Accordion>
+        </Fieldset>
       </Modal.Content>
 
-      <Modal.Footer>
+      <Modal.Footer feedback={feedback}>
         <Button variant="secondary" onClick={actions.requestClose}>Cancel</Button>
         <Button disabled={!meta.canSubmit} onClick={actions.handleSubmit}>{submitLabel}</Button>
       </Modal.Footer>
-      <UnsavedChangesDialog open={state.discardChangesOpen} onSave={actions.handleSubmit} onDiscard={actions.discardChanges} onCancel={actions.cancelDiscardChanges} isSaving={state.isSubmitting} />
+      <UnsavedChangesDialog open={state.discardChangesOpen} onSave={actions.handleSubmit} onDiscard={actions.discardChanges} onCancel={actions.cancelDiscardChanges} isSaving={state.isSubmitting} feedback={feedback} />
     </>
   )
 }

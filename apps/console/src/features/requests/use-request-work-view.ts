@@ -1,3 +1,4 @@
+import { useCurrentTime } from "@moc/ui/hooks/use-current-time";
 import { useCallback, useEffect } from "react";
 import { fetchAssignedRequestIds } from "@/data/fetch-assigned-request-ids";
 import { useWorkspaceResource } from "@/hooks/use-workspace-resource";
@@ -11,6 +12,7 @@ const workViews = ["all", "assigned", "due-soon", "attention"] as const;
 const emptyIds: string[] = [];
 
 export function useRequestWorkView(requests: Request[]) {
+  const today = useCurrentTime("day");
   const { currentWorkspaceId } = useWorkspace();
   const { user } = useAuth();
   const [requestedView, setView] = useViewQuery(workViews, "all", "workView");
@@ -31,7 +33,7 @@ export function useRequestWorkView(requests: Request[]) {
     await load(true);
   }, [load]);
 
-  const visibleRequests = filterRequestsForWorkView(requests, view, new Set(assignedIds));
+  const visibleRequests = filterRequestsForWorkView(requests, view, new Set(assignedIds), today);
   const loadingState = getRequestWorkViewLoadingState(view, isLoading, isInitialLoading);
 
   return {

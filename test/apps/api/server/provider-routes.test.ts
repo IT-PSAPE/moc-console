@@ -20,6 +20,8 @@ const YOUTUBE_CALLS: Array<[string, string, string]> = [
   // Reconciling tracked streams by id, the way the sync settles a finished one.
   ["GET", "/api/youtube/v3/liveBroadcasts?part=snippet%2Cstatus%2CcontentDetails&id=abc%2Cdef", "/liveBroadcasts?part=snippet%2Cstatus%2CcontentDetails&id=abc%2Cdef"],
   ["POST", "/api/youtube/v3/playlistItems?part=snippet", "/playlistItems?part=snippet"],
+  ["GET", "/api/youtube/v3/playlistItems?part=id&playlistId=playlist&videoId=video&maxResults=50", "/playlistItems?part=id&playlistId=playlist&videoId=video&maxResults=50"],
+  ["DELETE", "/api/youtube/v3/playlistItems?id=membership", "/playlistItems?id=membership"],
   ["PUT", "/api/youtube/v3/videos?part=snippet", "/videos?part=snippet"],
   // Nested, and therefore collapsed by the console before it is sent.
   ["POST", "/api/youtube/v3/_proxy?id=abc&part=id%2CcontentDetails&streamId=xyz&providerPath=liveBroadcasts%2Fbind", "/liveBroadcasts/bind?id=abc&part=id%2CcontentDetails&streamId=xyz"],

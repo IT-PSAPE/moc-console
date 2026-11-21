@@ -8,7 +8,7 @@ type BroadcastRejectedFilesProps = {
   rejections: FileRejection[]
 }
 
-// Rejected files stay listed with their reason after the toast has gone, so a
+// Rejected files stay listed with their reason, so a
 // user who dropped a folder of sidecar files can see exactly what was skipped
 // and why rather than silently ending up with a shorter playlist.
 export function BroadcastRejectedFiles({ onDismiss, rejections }: BroadcastRejectedFilesProps) {

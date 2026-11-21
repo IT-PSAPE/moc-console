@@ -1,7 +1,6 @@
 import { moc } from "@/lib/moc-client"
 import { DEFAULT_DATE_FORMAT, DEFAULT_TIMEZONE } from "@moc/notifications"
-import type { DateFormatPreset } from "@moc/notifications"
-import type { NotificationSettings } from "@moc/sdk/notification-settings"
+import type { AutoArchiveDaysUpdate, MessageFormatUpdate, NotificationSettings } from "@moc/sdk/notification-settings"
 
 export const DEFAULT_AUTO_ARCHIVE_COMPLETED_REQUESTS_DAYS = 7
 export const DEFAULT_AUTO_ARCHIVE_RETURNED_BOOKINGS_DAYS = 7
@@ -19,10 +18,10 @@ export async function fetchNotificationSettings(workspaceId: string): Promise<No
   }
 }
 
-export function updateAutoArchiveDays(workspaceId: string, completedRequestsDays: number, returnedBookingsDays: number): Promise<void> {
-  return moc.notificationSettings.updateAutoArchiveDays(workspaceId, completedRequestsDays, returnedBookingsDays)
+export function updateAutoArchiveDays(workspaceId: string, updates: AutoArchiveDaysUpdate): Promise<NotificationSettings> {
+  return moc.notificationSettings.updateAutoArchiveDays(workspaceId, updates)
 }
 
-export function updateMessageFormat(workspaceId: string, timezone: string, dateFormat: DateFormatPreset): Promise<void> {
-  return moc.notificationSettings.updateMessageFormat(workspaceId, timezone, dateFormat)
+export function updateMessageFormat(workspaceId: string, updates: MessageFormatUpdate): Promise<NotificationSettings> {
+  return moc.notificationSettings.updateMessageFormat(workspaceId, updates)
 }

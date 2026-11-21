@@ -25,7 +25,7 @@ async function requestOccurrenceAction(options: ActionOptions = {}) {
         queryActor:async(text:string,values:readonly unknown[]=[])=>{
             if(text.includes('SELECT EXISTS('))return [{allowed:options.permitted!==false}]
             const name=text.match(/public\.([a-z_]+)\s*\(/)?.[1]??'unknown'
-            if(name.startsWith('request_scheduled_')||name==='delete_scheduled_occurrence')calls.push({name,body:{p_actor:values[0],p_id:values[1],...(name==='request_scheduled_resend'?{p_revision:values[2]}:{}),...(name==='delete_scheduled_occurrence'?{p_revision:values[2],p_scope:values[3]}:{})}})
+            if(name.startsWith('request_scheduled_')||name==='delete_scheduled_occurrence')calls.push({name,body:{p_actor:values[0],p_id:values[1],p_revision:values[2],...(name==='delete_scheduled_occurrence'?{p_scope:values[3]}:{})}})
             if(name==='delete_scheduled_occurrence')return [{delete_scheduled_occurrence:[occurrence]}]
             return [{[name]:null}]
         },
@@ -90,6 +90,16 @@ it('reports a Telegram cleanup failure so the confirmed delete can be retried', 
 })
 it('rejects manual sends for linked follow-up occurrences', async () => {
     const result = await requestOccurrenceAction({ op: 'occurrence.send', postRole: 'follow_up' })
+    assert.equal(result.status, 400)
+    assert.equal(result.calls.length, 0)
+})
+it('passes the revision observed by the caller for a manual send', async () => {
+    const result = await requestOccurrenceAction({ op: 'occurrence.send', revision: 6 })
+    assert.equal(result.status, 200)
+    assert.deepEqual(result.calls, [{ name: 'request_scheduled_send', body: { p_actor: '20000000-0000-4000-8000-000000000002', p_id: occurrence, p_revision: 6 } }])
+})
+it('rejects a non-numeric manual-send revision', async () => {
+    const result = await requestOccurrenceAction({ op: 'occurrence.send', revision: '7' })
     assert.equal(result.status, 400)
     assert.equal(result.calls.length, 0)
 })

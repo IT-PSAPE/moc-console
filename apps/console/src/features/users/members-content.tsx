@@ -1,6 +1,7 @@
 import { MagnifyingGlass as Search } from '@phosphor-icons/react'
 import { DividedList } from '@moc/ui/components/display/divided-list'
 import { Section } from '@moc/ui/components/display/section'
+import { Alert } from '@moc/ui/components/feedback/alert'
 import { LoadingSpinner } from '@moc/ui/components/feedback/spinner'
 import { Input } from '@moc/ui/components/form/input'
 import { Button } from '@moc/ui/components/controls/button'
@@ -16,7 +17,7 @@ export function MembersContent() {
   const { state, actions, meta } = useMembersScreen()
 
   function renderInvitation(invitation: (typeof meta.invitations)[number]) {
-    return <InvitationRow key={invitation.id} email={invitation.email} formattedExpiry={invitation.formattedExpiry} busyAction={invitation.busyAction} disabled={invitation.disabled} onResend={invitation.onResend} onRevoke={invitation.onRevoke} />
+    return <InvitationRow key={invitation.id} email={invitation.email} formattedExpiry={invitation.formattedExpiry} busyAction={invitation.busyAction} disabled={invitation.disabled} error={invitation.error} onResend={invitation.onResend} onRevoke={invitation.onRevoke} />
   }
 
   if (meta.isInitialLoading) return <Page.Loading />
@@ -44,9 +45,10 @@ export function MembersContent() {
                   <form onSubmit={actions.submitInvitation} className="flex flex-col gap-2">
                     <Label.sm>Email address</Label.sm>
                     <div className="flex flex-wrap gap-2">
-                      <Input id="member-invite-email" aria-label="Email address to invite" name="invite-email" autoComplete="email" type="email" placeholder="person@example.com" value={state.email} onChange={actions.changeEmail} required className="min-w-56 flex-1" />
-                      <Button type="submit" disabled={state.isInviting}>{state.isInviting ? "Sending…" : "Invite"}</Button>
+                      <Input id="member-invite-email" aria-label="Email address to invite" name="invite-email" autoComplete="email" type="email" placeholder="person@example.com" disabled={state.isBusy} value={state.email} onChange={actions.changeEmail} required className="min-w-56 flex-1" />
+                      <Button type="submit" disabled={state.isBusy}>{state.isInviting ? "Sending…" : "Invite"}</Button>
                     </div>
+                    {state.invitationError && <Alert {...state.invitationError} variant="error" />}
                   </form>
                   {meta.invitations.length > 0
                     ? <DividedList>{meta.invitations.map(renderInvitation)}</DividedList>

@@ -21,7 +21,7 @@ function configureSqlFixture():void {
   const queryActor = async(text:string,values:readonly unknown[]=[])=>{
     calls.push({text,values})
     if(text.includes('begin_scheduled_delivery'))return [{result:beginSnapshot}]
-    if(text.includes('finish_scheduled_delivery'))return [{finish_scheduled_delivery:null}]
+    if(text.includes('finish_scheduled_delivery'))return [{result:true}]
     return []
   }
   setSqlFixture({queryRows,queryActor})
@@ -34,7 +34,7 @@ function setup(): void {
   calls.length = 0
   attributionRow = undefined
   deliveryRow = {
-    id:'delivery-1',workspace_id:'workspace-1',event_key:'scheduled:occurrence-1',event_type:null,scope:'group',route_id:null,
+    id:'delivery-1',claim_token:'claim-1',workspace_id:'workspace-1',event_key:'scheduled:occurrence-1',event_type:null,scope:'group',route_id:null,
     recipient_user_id:null,destination_key:'group:-1001:42',chat_id:'-1001',thread_id:42,text:'unused',payload:{telegramActor:{source:'member',name:'Morgan Sender'}},attempt_count:0,
     entity_type:null,entity_id:null,reply_markup:null,parent_delivery_id:null,scheduled_operation:'send',
   }
@@ -54,8 +54,7 @@ test('scheduled send with no returned Telegram message ID is marked ambiguous an
     await expect(processPendingDeliveries()).resolves.toEqual({attempted:1,sent:0,failed:1,pendingRetry:0})
     const finish=calls.find(call=>call.text.includes('finish_scheduled_delivery'))
     expect(finish?.values[4]).toBe(true)
-    const update=calls.find(call=>call.text.includes("UPDATE public.notification_deliveries SET status=$2"))
-    expect(update?.values[1]).toBe('failed')
+    expect(finish?.values[6]).toBe(true)
   } finally {
     globalThis.fetch=previousFetch
     if(previousToken===undefined) delete process.env.TELEGRAM_BOT_TOKEN
@@ -75,7 +74,7 @@ test('scheduled send claims and finalizes through named SQL functions with the o
     expect(calls.some(call=>call.text.includes('UPDATE public.notification_deliveries SET status=\'processing\'') && call.text.includes('RETURNING'))).toBe(true)
     const begin=calls.find(call=>call.text.includes('begin_scheduled_delivery'))
     const finish=calls.find(call=>call.text.includes('finish_scheduled_delivery'))
-    expect(begin?.values).toEqual(['delivery-1'])
+    expect(begin?.values).toEqual(['delivery-1','claim-1'])
     expect(finish?.values.slice(0,3)).toEqual(['delivery-1',3,901])
     expect(postedBody).toContain('Sent by Morgan Sender')
   } finally {
@@ -166,8 +165,7 @@ test('a resend with an ambiguous Telegram result is terminal and never queued fo
     await expect(processPendingDeliveries()).resolves.toEqual({attempted:1,sent:0,failed:1,pendingRetry:0})
     const finish=calls.find(call=>call.text.includes('finish_scheduled_delivery'))
     expect(finish?.values[4]).toBe(true)
-    const update=calls.find(call=>call.text.includes('UPDATE public.notification_deliveries SET status=$2'))
-    expect(update?.values[1]).toBe('failed')
+    expect(finish?.values[6]).toBe(true)
   } finally {
     globalThis.fetch=previousFetch
     if(previousToken===undefined)delete process.env.TELEGRAM_BOT_TOKEN

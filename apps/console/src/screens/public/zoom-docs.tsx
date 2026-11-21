@@ -43,9 +43,10 @@ export function ZoomDocsScreen() {
           <Card>
             <ScopeRow scope="user:read:user" reason="Identify the Zoom host (user ID, email, display name) after you authorize the app." />
             <ScopeRow scope="meeting:read:list_meetings" reason="List your scheduled meetings after connection and when you refresh the Streams screen." />
+            <ScopeRow scope="meeting:read:meeting" reason="Read each scheduled meeting's details during sync and verify meetings missing from the list." />
             <ScopeRow scope="meeting:write:meeting" reason="Create a new meeting when you schedule it in MOC Console." />
             <ScopeRow scope="meeting:update:meeting" reason="Update an existing meeting when you edit it in MOC Console." />
-            <ScopeRow scope="meeting:delete:meeting" reason="Delete a meeting when you remove it from the MOC Console schedule." last />
+            <ScopeRow scope="meeting:delete:meeting" reason="Delete a meeting when you remove it from the MOC Console schedule." />
           </Card>
         </Step>
         <Step number={4} title="You're connected">

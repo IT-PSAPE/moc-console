@@ -35,16 +35,14 @@ const categoryItems = allCategories.map((category) => ({ label: equipmentCategor
 
 type EquipmentPropertiesSectionProps = {
   draft: Equipment;
+  disabled?: boolean;
   onUpdateField: <K extends keyof Equipment>(
     field: K,
     value: Equipment[K],
   ) => void;
 };
 
-export function EquipmentPropertiesSection({
-  draft,
-  onUpdateField,
-}: EquipmentPropertiesSectionProps) {
+export function EquipmentPropertiesSection({ draft, onUpdateField, disabled }: EquipmentPropertiesSectionProps) {
   function handleLocationChange(event: ChangeEvent<HTMLInputElement>) {
     onUpdateField("location", event.target.value);
   }
@@ -67,19 +65,19 @@ export function EquipmentPropertiesSection({
 
   return (
     <div className="space-y-3">
-      <MetaRow icon={<Hashtag />} label="Serial Number">
+      <MetaRow icon={<Hashtag />} label="Serial number">
         <Paragraph.sm>{draft.serialNumber}</Paragraph.sm>
       </MetaRow>
 
       <MetaRow icon={<Label />} label="Category">
-        <Select.Root name="equipment-category" items={categoryItems} value={draft.category} onValueChange={handleCategoryChange}>
+        <Select.Root disabled={disabled} name="equipment-category" items={categoryItems} value={draft.category} onValueChange={handleCategoryChange}>
           <Select.Trigger aria-label="Equipment category" style="ghost" />
           <Select.Content>{allCategories.map(renderCategory)}</Select.Content>
         </Select.Root>
       </MetaRow>
 
       <MetaRow icon={<Refresh />} label="Status">
-        <Select.Root name="equipment-status" items={statusItems} value={draft.status} onValueChange={handleStatusChange}>
+        <Select.Root disabled={disabled} name="equipment-status" items={statusItems} value={draft.status} onValueChange={handleStatusChange}>
           <Select.Trigger aria-label="Equipment status" style="ghost" />
           <Select.Content>{allStatuses.map(renderStatus)}</Select.Content>
         </Select.Root>
@@ -87,6 +85,7 @@ export function EquipmentPropertiesSection({
 
       <MetaRow icon={<MapPin />} label="Location">
         <Input
+          disabled={disabled}
           aria-label="Equipment location"
           name="equipment-location"
           autoComplete="off"
@@ -98,7 +97,7 @@ export function EquipmentPropertiesSection({
         />
       </MetaRow>
 
-      <MetaRow icon={<User />} label="Booked By">
+      <MetaRow icon={<User />} label="Booked by">
         <Paragraph.sm>{draft.bookedBy ?? "—"}</Paragraph.sm>
       </MetaRow>
     </div>

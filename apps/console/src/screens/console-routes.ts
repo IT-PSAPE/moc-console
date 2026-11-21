@@ -32,3 +32,5 @@ export const routes = {
     zoomDocs: 'docs/zoom',
     zoomReviewTestPlan: 'docs/zoom-review-test-plan',
 } as const
+
+export const workspaceLinkParam = 'workspace'

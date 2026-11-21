@@ -1,7 +1,7 @@
 import { useDetailLinkState } from "./use-detail-return";
-import { useCallback, useEffect, useState, type RefObject } from "react";
+import { useCallback, useEffect, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
-import { useBeforeUnloadWarning } from "./use-before-unload-warning";
+import { useUnsavedNavigationGuard } from "./use-unsaved-navigation-guard";
 
 type DrawerEditorGuardOptions = {
   close: () => void;
@@ -16,48 +16,28 @@ type DrawerEditorGuardOptions = {
 export function useDrawerEditorGuard({ close, discard, href, isDirty, isDirtyRef, requestCloseRef, save }: DrawerEditorGuardOptions) {
   const navigate = useNavigate();
   const linkState = useDetailLinkState();
-  const [isPromptOpen, setPromptOpen] = useState(false);
-  useBeforeUnloadWarning(isDirty);
+  const guard = useUnsavedNavigationGuard({ isDirty, save, discard });
+  const { requestContinue } = guard.actions;
 
   useEffect(() => {
     if (isDirtyRef) isDirtyRef.current = isDirty;
+    return () => { if (isDirtyRef) isDirtyRef.current = false; };
   }, [isDirty, isDirtyRef]);
 
+  const requestClose = useCallback(() => requestContinue(close), [close, requestContinue]);
+
   useEffect(() => {
-    if (requestCloseRef) requestCloseRef.current = () => setPromptOpen(true);
+    if (requestCloseRef) requestCloseRef.current = requestClose;
     return () => { if (requestCloseRef) requestCloseRef.current = null; };
-  }, [requestCloseRef]);
+  }, [requestClose, requestCloseRef]);
 
-  const requestClose = useCallback(() => {
-    if (isDirty) setPromptOpen(true);
-    else close();
-  }, [close, isDirty]);
-
-  function openFullPage() {
-    if (isDirty) {
-      setPromptOpen(true);
-      return;
-    }
-    close();
+  function navigateFullPage() {
     navigate(href, { state: linkState });
   }
 
-  async function saveAndClose() {
-    const result = await save();
-    if (result === false) return;
-    setPromptOpen(false);
-    close();
+  function openFullPage() {
+    requestContinue(navigateFullPage);
   }
 
-  function discardAndClose() {
-    discard();
-    setPromptOpen(false);
-    close();
-  }
-
-  function cancel() {
-    setPromptOpen(false);
-  }
-
-  return { state: { isPromptOpen }, actions: { cancel, discardAndClose, openFullPage, requestClose, saveAndClose } };
+  return { state: { isPromptOpen: guard.state.isBlocked }, actions: { cancel: guard.actions.cancel, discardAndClose: guard.actions.discardAndContinue, openFullPage, requestClose, saveAndClose: guard.actions.saveAndContinue } };
 }

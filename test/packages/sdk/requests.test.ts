@@ -38,4 +38,18 @@ describe("requests SDK", () => {
     await expect(client.updateCategory("type-1", { name: "Production gear" }, "workspace-1"))
       .resolves.toMatchObject({ id: "type-1", key: "custom_equipment", name: "Production gear", description: "Existing description" })
   })
+
+  test("returns the server version after a status change", async () => {
+    const expectedUpdatedAt = "2026-11-18T10:00:00.123455Z"
+    const saved = { id: "request", status: "in_progress", updatedAt: "2026-11-18T10:00:00.123456Z" }
+    const transport = {
+      call: async (_capability: string, operation: string, input: unknown, workspaceId: string) => {
+        expect(operation).toBe("setStatus")
+        expect(input).toEqual({ id: "request", status: "in_progress", expectedUpdatedAt })
+        expect(workspaceId).toBe("workspace")
+        return saved
+      },
+    } as MocTransport
+    expect(await createRequestsClient(transport).setStatus("request", "in_progress", expectedUpdatedAt, "workspace")).toBe(saved)
+  })
 })

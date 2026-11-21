@@ -12,6 +12,7 @@ type StreamBasicFieldsProps = {
   title: string
   description: string
   scheduledStartTime: string
+  startTimeError?: string
   privacyStatus: StreamPrivacy
   isForKids: boolean
   onTitleChange: (value: string) => void
@@ -21,18 +22,7 @@ type StreamBasicFieldsProps = {
   onIsForKidsChange: (value: boolean) => void
 }
 
-export function StreamBasicFields({
-  title,
-  description,
-  scheduledStartTime,
-  privacyStatus,
-  isForKids,
-  onTitleChange,
-  onDescriptionChange,
-  onScheduledStartChange,
-  onPrivacyChange,
-  onIsForKidsChange,
-}: StreamBasicFieldsProps) {
+export function StreamBasicFields({ title, description, scheduledStartTime, startTimeError, privacyStatus, isForKids, onTitleChange, onDescriptionChange, onScheduledStartChange, onPrivacyChange, onIsForKidsChange }: StreamBasicFieldsProps) {
   const fieldId = useId()
   const titleId = `${fieldId}-title`
   const descriptionId = `${fieldId}-description`
@@ -89,6 +79,7 @@ export function StreamBasicFields({
         optional
         value={scheduledStartTime}
         onChange={handleScheduledStartChange}
+        errorText={startTimeError}
         helperText={!scheduledStartTime ? "Leave empty to start immediately when going live." : undefined}
       />
 

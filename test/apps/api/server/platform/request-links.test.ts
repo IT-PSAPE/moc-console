@@ -17,38 +17,40 @@ function context(query: ReturnType<typeof vi.fn>): PlatformContext {
 describe.each(linkedOperations)("request relationship operations", (operation) => {
   test("uses explicit IDs and requires update permission", async () => {
     const query = vi.fn().mockResolvedValueOnce({ rows: [{ id: requestId }] }).mockResolvedValueOnce({ rowCount: 1 })
-    await operation.run(context(query), { id, requestId })
+    await operation.run(context(query), { id, requestId, expectedRequestId: null })
     expect(operation.permission).toBe("can_update")
     expect(query.mock.calls[0][1]).toEqual([workspaceId, requestId])
-    expect(query.mock.calls[1][1]).toEqual([workspaceId, id, requestId])
-    expect(query.mock.calls[1][0]).toContain("SET request_id=$3 WHERE workspace_id=$1 AND id=$2")
+    expect(query.mock.calls[1][1]).toEqual([workspaceId, id, requestId, null])
+    expect(query.mock.calls[1][0]).toContain("request_id IS NOT DISTINCT FROM $4::uuid")
   })
 
   test("rejects invalid request identity without executing SQL", async () => {
     const query = vi.fn()
-    await expect(operation.run(context(query), { id, requestId: "Sunday service" })).rejects.toMatchObject({ status: 400 })
+    await expect(operation.run(context(query), { id, requestId: "Sunday service", expectedRequestId: null })).rejects.toMatchObject({ status: 400 })
+    await expect(operation.run(context(query), { id, requestId, expectedRequestId: "Sunday service" })).rejects.toMatchObject({ status: 400 })
     expect(query).not.toHaveBeenCalled()
   })
 
   test("rejects missing or other-workspace request before changing the record", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] })
-    await expect(operation.run(context(query), { id, requestId })).rejects.toThrow("Request not found in this workspace")
+    await expect(operation.run(context(query), { id, requestId, expectedRequestId: null })).rejects.toThrow("Request not found in this workspace")
     expect(query).toHaveBeenCalledTimes(1)
   })
 
   test("null detaches the link without changing lifecycle or provider data", async () => {
     const query = vi.fn().mockResolvedValue({ rowCount: 1 })
-    await operation.run(context(query), { id, requestId: null })
+    await operation.run(context(query), { id, requestId: null, expectedRequestId: requestId })
     expect(query).toHaveBeenCalledTimes(1)
-    expect(query.mock.calls[0][1]).toEqual([workspaceId, id, null])
+    expect(query.mock.calls[0][1]).toEqual([workspaceId, id, null, requestId])
     expect(query.mock.calls[0][0]).not.toMatch(/status=|starts_at=|returned_at=|topic=|title=/)
   })
 
   test("requires an explicit detach and scopes child identity", async () => {
-    const query = vi.fn().mockResolvedValue({ rowCount: 0 })
-    await expect(operation.run(context(query), { id })).rejects.toMatchObject({ status: 400 })
+    const query = vi.fn().mockResolvedValue({ rowCount: 0, rows: [] })
+    await expect(operation.run(context(query), { id, expectedRequestId: null })).rejects.toMatchObject({ status: 400 })
+    await expect(operation.run(context(query), { id, requestId: null })).rejects.toMatchObject({ status: 400 })
     expect(query).not.toHaveBeenCalled()
-    await expect(operation.run(context(query), { id, requestId: null })).rejects.toMatchObject({ status: 404 })
+    await expect(operation.run(context(query), { id, requestId: null, expectedRequestId: requestId })).rejects.toMatchObject({ status: 404 })
   })
 })
 

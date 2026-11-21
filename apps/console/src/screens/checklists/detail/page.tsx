@@ -19,10 +19,11 @@ import { useChecklistDetail } from "./use-checklist-detail"
 import { ChecklistEditorContent } from "@/features/checklists/checklist-editor-content"
 import { RequestLinkField } from "@/features/request-links/request-link-field"
 import { ResourceLoadError } from "@/components/feedback/resource-load-error"
+import { ChecklistSaveError } from "@/features/checklists/checklist-save-error"
 
 export function ChecklistDetailScreen() {
   const back = useDetailReturn(`/${routes.checklists}`, "Back to checklists")
-  const { state, actions, meta } = useChecklistDetail()
+  const { state, actions, meta, deleteDialog } = useChecklistDetail()
   const { checklist, counts } = meta
 
   if (meta.isLoading && !checklist) return <Page.Loading />;
@@ -50,9 +51,9 @@ export function ChecklistDetailScreen() {
     <DetailPage>
         <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
         <TopBarActions>
-          <Button.Icon aria-label="Delete checklist" variant="danger-secondary" icon={<Trash />} onClick={actions.openDelete} />
-          {checklist.kind === "instance" && <Button.Icon aria-label="Save as checklist template" variant="secondary" icon={<MultiplePagesPlus />} onClick={actions.createTemplate} />}
-          <Dropdown placement="bottom">
+          {meta.canDelete && <Button.Icon aria-label="Delete checklist" variant="danger-secondary" icon={<Trash />} onClick={actions.openDelete} />}
+          {meta.canCreate && checklist.kind === "instance" && <Button.Icon aria-label="Save as checklist template" variant="secondary" icon={<MultiplePagesPlus />} onClick={actions.createTemplate} disabled={state.isCreatingTemplate} />}
+          {meta.canEdit && meta.canCreate && <Dropdown placement="bottom">
             <Dropdown.Trigger>
               <Button.Icon aria-label="Add checklist content" variant="secondary" icon={<Plus weight="regular" />} />
             </Dropdown.Trigger>
@@ -60,19 +61,19 @@ export function ChecklistDetailScreen() {
               <Dropdown.Item onSelect={actions.addItem}><PlusSquare className="size-4" />Item</Dropdown.Item>
               <Dropdown.Item onSelect={actions.addSection}><FolderPlus className="size-4" />Section</Dropdown.Item>
             </Dropdown.Panel>
-          </Dropdown>
+          </Dropdown>}
         </TopBarActions>
 
         <DetailPage.Header>
-          <Header.Lead className="gap-2">
-            <Page.Title><InlineEditableText value={checklist.name} onSave={actions.updateName} className="title-h6" /></Page.Title>
+          <Header.Lead className="w-full min-w-0 gap-2">
+            <Page.Title aria-label={checklist.name || 'Untitled'} className="min-w-0 w-full whitespace-normal break-words [overflow-wrap:anywhere]">{meta.canEdit ? <InlineEditableText value={checklist.name} onSave={actions.updateName} ariaLabel="Checklist name" wrap className="title-h6 w-full" /> : checklist.name}</Page.Title>
           </Header.Lead>
         </DetailPage.Header>
 
         <DetailPage.Section className="flex items-center gap-3 pb-0 pt-2">
           <Badge label={`${counts.checked}/${counts.total}`} icon={<TaskList />} color={counts.checked === counts.total && counts.total > 0 ? "green" : "gray"} />
-          <Paragraph.sm className="text-tertiary">
-            <InlineEditableText value={checklist.description} onSave={actions.updateDescription} className="paragraph-sm text-tertiary" placeholder="Add description" />
+          <Paragraph.sm className="min-w-0 flex-1 text-tertiary whitespace-normal break-words [overflow-wrap:anywhere]">
+            {meta.canEdit ? <InlineEditableText value={checklist.description} onSave={actions.updateDescription} ariaLabel="Checklist description" allowEmpty wrap className="paragraph-sm text-tertiary w-full" placeholder="Add description" /> : checklist.description}
           </Paragraph.sm>
         </DetailPage.Section>
 
@@ -85,6 +86,7 @@ export function ChecklistDetailScreen() {
         <DetailPage.Divider className="my-6" />
 
         <DetailPage.Section className="pb-8">
+          <ChecklistSaveError checklistId={checklist.id} />
           <Label.sm className="block pb-3 text-primary">Items</Label.sm>
           <Card className="px-5 landscape:px-2">
             <ChecklistEditorContent checklist={checklist} onUpdate={actions.update} addRequest={state.addRequest} onAddRequestDismiss={actions.dismissAdd} />
@@ -94,14 +96,7 @@ export function ChecklistDetailScreen() {
         <DetailPage.Divider />
         <DetailPage.Section><ItemDiscussionPanel kind="checklist" itemId={checklist.id} /></DetailPage.Section>
 
-        <ConfirmationDialog
-          open={state.deleteOpen}
-          onOpenChange={actions.setDeleteOpen}
-          title="Delete checklist?"
-          description="This permanently deletes the checklist and cannot be undone."
-          confirmLabel="Delete checklist"
-          onConfirm={actions.remove}
-        />
+        <ConfirmationDialog {...deleteDialog} />
     </DetailPage>
   )
 }

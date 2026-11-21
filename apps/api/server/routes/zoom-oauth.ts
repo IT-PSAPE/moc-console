@@ -5,8 +5,9 @@ import webhook from "../handlers/zoom/oauth/webhook.js"
 import { dispatchNamedRoute, routeParameterValue, type ApiHandler } from "../route-dispatch.js"
 import type { ApiRequest, ApiResponse } from "../http.js"
 import { observeApiRequest } from "../observability.js"
+import { createIntegrationOAuthStartHandler } from '../integration-oauth-start.js'
 
-const routes: Readonly<Record<string, ApiHandler>> = { exchange, refresh, revoke, webhook }
+const routes: Readonly<Record<string, ApiHandler>> = { start: createIntegrationOAuthStartHandler('zoom'), exchange, refresh, revoke, webhook }
 
 export function createZoomOAuthHandler(webhookHandler: ApiHandler = webhook): ApiHandler {
   const routeHandlers = { ...routes, webhook: webhookHandler }

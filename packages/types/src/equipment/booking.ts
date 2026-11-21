@@ -18,11 +18,17 @@ export type Booking = {
   trackingCode: string;
   title: string;
   bookedBy: string;
+  /** Scheduled checkout, including on bookings that already checked out. */
   checkedOutDate: string;
+  actualCheckedOutAt?: string | null;
   expectedReturnAt: string;
   returnedDate: string | null;
   duration: string;
   status: BookingStatus;
+  requestedEquipment?: string[];
+  otherEquipment?: string | null;
   items: BookingItem[];
   createdAt: string;
+  /** Server version for conflict-safe staff edits. Older cached records reload before saving. */
+  updatedAt?: string;
 };

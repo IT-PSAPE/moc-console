@@ -42,3 +42,11 @@ export function optionalUuidField(input: Record<string, unknown>, name: string):
   if (input[name] === undefined || input[name] === null) return undefined
   return uuidField(input, name)
 }
+
+export function timestampField(input: Record<string, unknown>, name: string): string {
+  const value = stringField(input, name)
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/i.test(value) || !Number.isFinite(Date.parse(value))) {
+    throw new PlatformInputError(`Invalid ${name}`)
+  }
+  return value
+}

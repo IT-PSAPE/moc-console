@@ -12,7 +12,7 @@ export type DailyQuote = {
   updatedAt: string
 }
 
-export type DailyQuoteDraft = { id?: string; text: string; attribution?: string | null; imagePath?: string | null; active?: boolean }
+export type DailyQuoteDraft = { id?: string; creationId?: string; text: string; attribution?: string | null; imagePath?: string | null; active?: boolean }
 export type DailyQuoteSelection = { quote: DailyQuote | null; date: string; timezone: string; overridden: boolean }
 
 export function createDailyQuotesClient(transport: MocTransport) {

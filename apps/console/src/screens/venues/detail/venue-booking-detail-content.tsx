@@ -9,7 +9,7 @@ import { VenueBookingCancelModal } from "@/features/venues/venue-booking-cancel-
 import { VenueBookingRejectModal } from "@/features/venues/venue-booking-reject-modal"
 import { useVenueBookingCancel } from "@/features/venues/use-venue-booking-cancel"
 import { useVenueBookingDecision } from "@/features/venues/use-venue-booking-decision"
-import { getVenueBookingStatusFlags } from "@/features/venues/venue-booking-status-flags"
+import { useVenueBookingStatusFlags } from "@/features/venues/use-venue-booking-permissions"
 import { useVenueBookings } from "@/features/venues/venue-bookings-provider"
 import { TopBarActions } from "@/features/topbar"
 import { routes } from "@/screens/console-routes"
@@ -27,10 +27,10 @@ type VenueBookingDetailContentProps = {
 export function VenueBookingDetailContent({ booking }: VenueBookingDetailContentProps) {
   const back = useDetailReturn(`/${routes.venues}`, "Back to venue bookings")
   const { state: { at } } = useVenueBookings()
-  const cancel = useVenueBookingCancel()
-  const decision = useVenueBookingDecision()
+  const cancel = useVenueBookingCancel(booking.id)
+  const decision = useVenueBookingDecision(booking.id)
   const isCancelled = booking.status === "cancelled"
-  const { canApprove, canReject, canRestore } = getVenueBookingStatusFlags(booking)
+  const { canApprove, canReject, canRestore, canCancel, canManageBooking } = useVenueBookingStatusFlags(booking)
 
   function handleOpenCancel() {
     cancel.actions.openCancelModal(booking)
@@ -65,7 +65,7 @@ export function VenueBookingDetailContent({ booking }: VenueBookingDetailContent
       <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
 
       <TopBarActions>
-        <Dropdown placement="bottom">
+        {canManageBooking && <Dropdown placement="bottom">
           <Dropdown.Trigger><Button.Icon aria-label="More booking actions" variant="secondary" icon={<MoreVert weight="regular" />} /></Dropdown.Trigger>
           <Dropdown.Panel>
             {canRestore ? (
@@ -74,11 +74,11 @@ export function VenueBookingDetailContent({ booking }: VenueBookingDetailContent
               <>
                 {canApprove && <Dropdown.Item onSelect={handleApprove}><Check weight="regular" className="size-4 text-success" /><span className="text-success">Approve booking</span></Dropdown.Item>}
                 {canReject && <Dropdown.Item onSelect={handleOpenReject}><Xmark weight="regular" className="size-4 text-error" /><span className="text-error">Reject booking</span></Dropdown.Item>}
-                <Dropdown.Item onSelect={handleOpenCancel}><Prohibition className="size-4 text-error" /><span className="text-error">Cancel booking</span></Dropdown.Item>
+                {canCancel && <Dropdown.Item onSelect={handleOpenCancel}><Prohibition className="size-4 text-error" /><span className="text-error">Cancel booking</span></Dropdown.Item>}
               </>
             )}
           </Dropdown.Panel>
-        </Dropdown>
+        </Dropdown>}
       </TopBarActions>
 
       <DetailPage.Header><Header.Lead className="gap-2"><Page.Title>{booking.title}</Page.Title></Header.Lead></DetailPage.Header>
@@ -98,10 +98,14 @@ export function VenueBookingDetailContent({ booking }: VenueBookingDetailContent
         onCancel={cancel.actions.closeCancelModal}
         onConfirm={handleCancelConfirm}
         isCancelling={cancel.state.isSubmitting}
+        needsRefresh={cancel.state.needsRefresh}
+        error={cancel.state.error}
       />
       <VenueBookingRejectModal
         open={decision.state.rejectTarget !== null}
         isRejecting={decision.state.isSubmitting}
+        needsRefresh={decision.state.needsRefresh}
+        error={decision.state.error}
         onOpenChange={handleRejectOpenChange}
         onConfirm={handleRejectConfirm}
       />

@@ -6,10 +6,10 @@ import { Page } from "@moc/ui/components/layout/page";
 import { Input } from "@moc/ui/components/form/input";
 import { Calendar, Columns as ViewColumns3, Archive as DrawerIcon, List, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@phosphor-icons/react';
 import type { ChangeEvent } from "react";
-import { EmptyState } from "@moc/ui/components/feedback/empty-state";
+import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
+import { LoadingSpinner } from "@moc/ui/components/feedback/spinner";
 import { Drawer } from "@moc/ui/components/overlays/drawer";
 import { RequestFilterDrawer } from "@/features/requests/request-filter-drawer";
-import { Decision } from "@moc/ui/components/display/decision";
 import { useRequestsScreen } from "./use-requests-screen";
 import { SplitPanel } from "@moc/ui/components/layout/split-panel";
 import { RequestPanelContent } from "@/features/requests/request-drawer";
@@ -22,7 +22,6 @@ export function RequestsScreen() {
   const { filters, activeView, isLandscape } = meta;
   const CollectionContent = activeView === "kanban" ? Page.CollectionContent : Page.Content;
   const visibleRequests = meta.workViewRequests;
-  const collectionState = activeView === "list" ? visibleRequests : activeView;
   if (meta.isInitialLoading) return <Page.Loading />;
 
   function handleSearch(event: ChangeEvent<HTMLInputElement>) {
@@ -39,7 +38,7 @@ export function RequestsScreen() {
         </Page.Heading>
         <Page.Controls>
           <Input aria-label="Search requests" name="request-search" autoComplete="off" icon={<Search />} placeholder="Search requests…" value={filters.filters.search} onChange={handleSearch} />
-          <Drawer mobileSide="bottom">
+          <Drawer mobileSide="bottom" defaultSnapPoint={1}>
             <Drawer.Trigger>
               <CollectionToolbar.ActionButton icon={<FilterList />} variant="secondary" aria-label="Filter requests">Filter</CollectionToolbar.ActionButton>
             </Drawer.Trigger>
@@ -61,20 +60,20 @@ export function RequestsScreen() {
       {meta.categoriesError && !meta.collectionError && <RetryNotification title="Couldn't load request types" description={meta.categoriesError.message} onRetry={actions.retryCategories} />}
 
       <CollectionContent>
-      {meta.collectionError ? <ResourceLoadError title={meta.collectionErrorTitle} error={meta.collectionError} onRetry={actions.retryCollection} /> : <Decision value={collectionState}>
-        <Decision.Empty>
-          <EmptyState
-            icon={<DrawerIcon />}
-            title="No requests found"
-            description="No requests match this work view and your current filters."
-          />
-        </Decision.Empty>
-        <Decision.Data>
-          {activeView === "list" && <RequestListView requests={visibleRequests} onSelect={actions.selectRequest} />}
-          {activeView === "kanban" && <RequestKanbanView requests={visibleRequests} />}
-          {activeView === "calendar" && <RequestCalendarView requests={visibleRequests} />}
-        </Decision.Data>
-      </Decision>}
+      {meta.collectionError ? <ResourceLoadError title={meta.collectionErrorTitle} error={meta.collectionError} onRetry={actions.retryCollection} /> : <>
+        {meta.isLoadingArchived && <LoadingSpinner className="py-8" />}
+        {!meta.isLoadingArchived && visibleRequests.length === 0 && <CollectionEmptyState
+          icon={<DrawerIcon />}
+          title="No requests found"
+          description="Requests submitted to this workspace appear here."
+          filteredTitle="No requests match your filters"
+          isFiltered={meta.isFiltered}
+          onReset={meta.canResetResultFilters ? actions.resetFilters : undefined}
+        />}
+        {activeView === "list" && visibleRequests.length > 0 && <RequestListView requests={visibleRequests} onSelect={actions.selectRequest} />}
+        {activeView === "kanban" && <RequestKanbanView requests={visibleRequests} />}
+        {activeView === "calendar" && <RequestCalendarView requests={visibleRequests} />}
+      </>}
       </CollectionContent>
       </Page>
       </SplitPanel.Primary>

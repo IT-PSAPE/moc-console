@@ -122,7 +122,7 @@ describe("storage upload lifetimes", () => {
     const storage = createStorageClient(createMocTransport("https://api.example.test", { fetchImpl }))
     const pending = storage.upload({ purpose: "avatar", file })
     await vi.advanceTimersByTimeAsync(400)
-    await expect(pending).resolves.toEqual(result)
+    await expect(pending).resolves.toEqual({ ...result, uploadId: created.id })
     expect(polls).toBe(2)
     expect(vi.getTimerCount()).toBe(0)
   })

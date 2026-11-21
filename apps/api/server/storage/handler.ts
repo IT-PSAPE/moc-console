@@ -10,7 +10,7 @@ import { PostgresUploadRepository } from "@moc/backend/storage/postgres-upload-r
 import { S3UploadObjectStore } from "@moc/backend/storage/s3"
 import { StorageUploadService, UploadServiceError, type UploadManifest } from "@moc/backend/storage/upload-service"
 import { withActor } from "@moc/backend/database"
-import { AuthError, requireAuthenticatedUser } from "../auth-guard.js"
+import { AuthError, AuthServiceUnavailableError, requireAuthenticatedUser } from "../auth-guard.js"
 import { applyCors, isAllowedOrigin } from "../cors.js"
 import { headerValue, normaliseHeaders, type ApiRequest, type ApiResponse } from "../http.js"
 import { canReadStorageObject } from "./read-access.js"
@@ -39,11 +39,7 @@ function errorResponse(response: ApiResponse, error: unknown): void {
     writeJson(response, 401, { error: { code: "unauthenticated", message: "Sign in required" }, requestId: randomUUID() })
     return
   }
-  if (error instanceof UploadServiceError) {
-    writeJson(response, error.status, { error: { code: error.code, message: error.message }, requestId: randomUUID() })
-    return
-  }
-  if (error instanceof ApiStorageError) {
+  if (error instanceof AuthServiceUnavailableError || error instanceof UploadServiceError || error instanceof ApiStorageError) {
     writeJson(response, error.status, { error: { code: error.code, message: error.message }, requestId: randomUUID() })
     return
   }
@@ -108,7 +104,7 @@ async function withUploadContext<T>(userId: string, workspaceId: string | null, 
   return withActor({ userId, workspaceId, role: "moc_app" }, work)
 }
 
-async function assertWorkspacePermission(db: PoolClient, userId: string, workspaceId: string, permission: "can_create" | "can_delete" | "can_manage_roles"): Promise<void> {
+async function assertWorkspacePermission(db: PoolClient, userId: string, workspaceId: string, permission: "can_delete" | "can_manage_roles"): Promise<void> {
   const result = await db.query<{ allowed: boolean } & QueryResultRow>(
     `SELECT EXISTS (
        SELECT 1 FROM public.workspace_users wu JOIN public.roles r ON r.id = wu.role_id
@@ -149,7 +145,6 @@ async function createUpload(request: BinaryRequest, response: ApiResponse, userI
   const fileName = stringField(input, "fileName")
   if (purpose !== "avatar" && !workspaceId) throw new ApiStorageError("invalid_input", "Workspace is required", 400)
   const result = await withUploadContext(userId, workspaceId, async (db) => {
-    if (workspaceId) await assertWorkspacePermission(db, userId, workspaceId, purpose === "quote-image" ? "can_manage_roles" : "can_create")
     const service = new StorageUploadService(new PostgresUploadRepository(db), new S3UploadObjectStore())
     return service.create({ ownerUserId: userId, workspaceId, purpose, size, contentType, fileName })
   })
@@ -180,41 +175,36 @@ async function handleUploadSession(request: BinaryRequest, response: ApiResponse
     const result = await db.query<{ workspace_id: string | null } & QueryResultRow>(
       `SELECT workspace_id FROM moc_private.storage_uploads WHERE id = $1 AND owner_user_id = $2`, [id, userId],
     )
-    return result.rows[0]?.workspace_id ?? null
+    const upload = result.rows[0]
+    if (!upload) throw new ApiStorageError("not_found", "Upload session not found", 404)
+    return upload.workspace_id
   })
-  await withUploadContext(userId, dbWorkspace, async (db) => {
+  const selectedWorkspace = headerValue(request.headers, "x-moc-workspace")
+  if (dbWorkspace && selectedWorkspace && selectedWorkspace.toLowerCase() !== dbWorkspace) {
+    throw new ApiStorageError("not_found", "Upload session not found", 404)
+  }
+  const result = await withUploadContext(userId, dbWorkspace, async (db) => {
     const service = new StorageUploadService(new PostgresUploadRepository(db), new S3UploadObjectStore())
     if (segments[2] === "chunks" && segments.length === 4 && request.method === "PUT") {
       const index = Number(segments[3])
       if (!Number.isSafeInteger(index) || index < 0) throw new ApiStorageError("invalid_input", "Invalid chunk index", 400)
       const body = await readChunk(request)
       const contentType = headerValue(request.headers, "content-type") ?? ""
-      const result = await service.putChunk(userId, id, index, body, contentType)
-      writeJson(response, 200, result)
-      return
+      return { status: 200, body: await service.putChunk(userId, id, index, body, contentType) }
     }
     if (segments.length === 3 && request.method === "POST" && segments[2] === "finalize") {
-      const result = await service.finalize(userId, id)
-      writeJson(response, 202, result)
-      return
+      return { status: 202, body: await service.finalize(userId, id) }
     }
     if (segments.length === 2 && request.method === "GET") {
-      const result = await service.status(userId, id)
-      writeJson(response, 200, {
-        id: result.id,
-        status: result.status,
-        errorCode: result.errorCode,
-        result: result.result,
-      })
-      return
+      const upload = await service.status(userId, id)
+      return { status: 200, body: { id: upload.id, status: upload.status, errorCode: upload.errorCode, result: upload.result } }
     }
     if (segments.length === 2 && request.method === "DELETE") {
-      const result = await service.abort(userId, id)
-      writeJson(response, 200, result)
-      return
+      return { status: 200, body: await service.abort(userId, id) }
     }
     throw new ApiStorageError("not_found", "Storage operation not found", 404)
   })
+  writeJson(response, result.status, result.body)
 }
 
 async function removeObjects(request: BinaryRequest, response: ApiResponse, userId: string, bucket: string): Promise<void> {
@@ -226,12 +216,13 @@ async function removeObjects(request: BinaryRequest, response: ApiResponse, user
   if (!Array.isArray(paths) || paths.length < 1 || paths.length > 100 || paths.some((path) => typeof path !== "string" || path.length > 512)) {
     throw new ApiStorageError("invalid_input", "Invalid storage paths", 400)
   }
-  await withUploadContext(userId, workspaceId, async (db) => {
+  const records = await withUploadContext(userId, workspaceId, async (db) => {
     if (workspaceId) await assertWorkspacePermission(db, userId, workspaceId, purpose === "quote-image" ? "can_manage_roles" : "can_delete")
-    const records = await db.query<{ object_path: string; purpose: string; byte_size: number } & QueryResultRow>(
-      `SELECT object_path, purpose, byte_size FROM moc_private.storage_objects
+    const records = await db.query<{ object_path: string } & QueryResultRow>(
+      `SELECT object_path FROM moc_private.storage_objects
        WHERE bucket = $1 AND object_path = ANY($2::text[]) AND owner_user_id = $3
-         AND purpose = $4 AND workspace_id IS NOT DISTINCT FROM $5${purpose === "quote-image" ? " FOR UPDATE" : ""}`,
+         AND purpose = $4 AND workspace_id IS NOT DISTINCT FROM $5
+       ORDER BY object_path COLLATE "C" FOR UPDATE`,
       [bucket, paths, userId, purpose, workspaceId],
     )
     if (records.rows.length !== paths.length) throw new ApiStorageError("not_found", "Storage object not found", 404)
@@ -243,12 +234,24 @@ async function removeObjects(request: BinaryRequest, response: ApiResponse, user
       )
       if (references.rows.length) throw new ApiStorageError("conflict", "This image is still attached to a daily quote", 409)
     }
-    for (const record of records.rows) await getStorageClient().send(new DeleteObjectCommand({ Bucket: bucket, Key: record.object_path }))
+    if (bucket === "broadcast-media") {
+      const references = await db.query(
+        `SELECT 1 FROM public.broadcast_items
+         WHERE (storage_bucket=$1 AND storage_path=ANY($2::text[])) OR ($1='broadcast-media' AND captions_path=ANY($2::text[]))
+         LIMIT 1`,
+        [bucket, paths],
+      )
+      if (references.rows.length) throw new ApiStorageError("conflict", "This media is still attached to a broadcast", 409)
+      await db.query("SELECT moc_private.queue_owned_broadcast_media_cleanup($1,$2::text[])", [workspaceId, paths])
+    }
     await db.query(
       `DELETE FROM moc_private.storage_objects WHERE bucket = $1 AND object_path = ANY($2::text[]) AND owner_user_id = $3`,
       [bucket, paths, userId],
     )
+    return records.rows
   })
+  // Committed metadata removal prevents a partial byte cleanup from reattaching missing media.
+  for (const record of records) await getStorageClient().send(new DeleteObjectCommand({ Bucket: bucket, Key: record.object_path }))
   writeJson(response, 200, { removed: paths.length })
 }
 
@@ -266,7 +269,8 @@ async function authorizeObjectRead(bucket: StorageBucket, path: string, viewerUs
     } & QueryResultRow>(
       `SELECT object.content_type, object.byte_size, object.sha256, object.owner_user_id, object.workspace_id,
          EXISTS (SELECT 1 FROM public.broadcast_items item
-                 WHERE item.storage_bucket = object.bucket AND item.storage_path = object.object_path) AS public_broadcast_item,
+                 WHERE (item.storage_bucket=object.bucket AND item.storage_path=object.object_path)
+                    OR (object.bucket='broadcast-media' AND item.captions_path=object.object_path)) AS public_broadcast_item,
          EXISTS (SELECT 1 FROM public.workspace_users actor
                  JOIN public.workspace_users profile ON profile.workspace_id = actor.workspace_id
                  WHERE actor.user_id = $3 AND profile.user_id = object.owner_user_id

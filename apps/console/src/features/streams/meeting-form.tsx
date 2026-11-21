@@ -1,3 +1,4 @@
+import { ProviderCreateRecovery } from "./provider-create-recovery"
 import { Button } from "@moc/ui/components/controls/button"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
@@ -7,6 +8,8 @@ import { FormField } from "@moc/ui/components/form/form-label"
 import { Input } from "@moc/ui/components/form/input"
 import { Select } from "@moc/ui/components/form/select"
 import { TextArea } from "@moc/ui/components/form/text-area"
+import { Alert } from "@moc/ui/components/feedback/alert"
+import { Fieldset } from "@moc/ui/components/form/fieldset"
 import { Modal } from "@moc/ui/components/overlays/modal"
 import { UnsavedChangesDialog } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import type { ZoomMeeting, ZoomRecurrenceType } from "@moc/types/streams/zoom"
@@ -39,9 +42,12 @@ export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitl
 
   const recurrenceTypes = Object.keys(zoomRecurrenceLabel) as ZoomRecurrenceType[]
 
+  const feedback = <ProviderCreateRecovery error={state.saveError} resetError={state.creation.error} reviewHref={state.creation.reviewHref} canReset={state.creation.canReset} isReviewing={state.creation.isReviewing} onReset={actions.resetAfterReview} />
+
   return (
     <>
-      <Modal.Content>
+      <Modal.Content aria-busy={state.isSubmitting}>
+        <Fieldset disabled={state.isSubmitting || state.creation.isReviewing}>
         <FormField label="Topic" htmlFor="meeting-topic" required>
           <Input id="meeting-topic" aria-label="Meeting topic" name="meeting-topic" autoComplete="off" value={state.topic} onChange={actions.changeTopic} placeholder="Meeting topic" />
         </FormField>
@@ -50,7 +56,9 @@ export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitl
           <TextArea id="meeting-description" aria-label="Meeting description" name="meeting-description" value={state.description} onChange={actions.changeDescription} placeholder="Meeting agenda…" rows={3} />
         </FormField>
 
-        <DateTimeFields label="Start" name="meeting-start" required value={state.startTime} onChange={actions.setStartTime} />
+        {meta.requiresProviderRefresh && <Alert title="Refresh Zoom details before changing meeting settings" description="Close this form and refresh meetings to load the verified schedule and settings. Topic and description can still be edited." variant="warning" />}
+        <Fieldset disabled={meta.requiresProviderRefresh}>
+        <DateTimeFields label="Start" name="meeting-start" required value={state.startTime} onChange={actions.setStartTime} errorText={state.startTimeError} />
 
         <FormField label="Duration (minutes)" htmlFor="meeting-duration">
           <Input id="meeting-duration" aria-label="Meeting duration in minutes" name="meeting-duration" type="number" value={String(state.duration)} onChange={actions.changeDuration} min="1" />
@@ -88,14 +96,16 @@ export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitl
           <Checkbox checked={state.continuousChat} onChange={actions.changeContinuousChat}><Paragraph.sm>Allow continuous chat</Paragraph.sm></Checkbox>
         </div>
 
+        </Fieldset>
         {!meta.isEditing ? <NotifyDestinationField value={state.notifyDestinations} onChange={actions.setNotifyDestinations} /> : null}
+        </Fieldset>
       </Modal.Content>
 
-      <Modal.Footer>
+      <Modal.Footer feedback={feedback}>
         <Button variant="secondary" onClick={actions.requestClose}>Cancel</Button>
         <Button variant="primary" disabled={!state.canSubmit} onClick={actions.submit}>{meta.submitLabel}</Button>
       </Modal.Footer>
-      <UnsavedChangesDialog open={state.discardChangesOpen} onSave={actions.submit} onDiscard={actions.close} onCancel={actions.cancelDiscardChanges} isSaving={state.isSubmitting} />
+      <UnsavedChangesDialog open={state.discardChangesOpen} onSave={actions.submit} onDiscard={actions.close} onCancel={actions.cancelDiscardChanges} isSaving={state.isSubmitting} feedback={feedback} />
     </>
   )
 }

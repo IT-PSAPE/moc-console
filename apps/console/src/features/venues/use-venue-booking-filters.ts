@@ -1,10 +1,11 @@
-import { useMemo, useState, type SetStateAction } from "react";
+import { useMemo } from "react";
 import type { VenueBooking, VenueBookingPhase } from "@moc/types/venues";
-import { deriveVenueBookingSeriesPhase } from "@moc/types/venues";
+import { deriveVenueBookingPhase, deriveVenueBookingSeriesPhase, venueBookingPhaseColor, venueBookingPhaseGroups } from "@moc/types/venues";
+import type { CalendarEvent } from "@moc/ui/components/display/calendar";
 import { areSetsEqual } from "@/utils/sets";
-import { useQueryText } from "@/hooks/use-query-text";
+import { readFilterDateRange, readFilterSet, readFilterSort, toggleFilterValue, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 import { useVenueBookings } from "./venue-bookings-provider";
-import { venueBookingOverlapsDateRange } from "./venue-booking-date-range";
+import { venueBookingOverlapsDateRange, venueBookingWindowOverlapsDateRange } from "./venue-booking-date-range";
 import { useWorkspace } from "@/lib/workspace-context";
 import { useManagedVenueEventOptions, useManagedVenueOptions } from "./use-managed-venue-option-resource";
 import { matchesVenueBookingOptions } from "./venue-booking-option-filter";
@@ -33,6 +34,26 @@ const defaultFilters: VenueBookingFilters = {
     sortField: "startsAt",
     sortDirection: "asc",
 };
+const phases = venueBookingPhaseGroups.map(({ key }) => key);
+const sortFields: SortField[] = ["startsAt", "createdAt", "title", "venueName"];
+const filterKeys = ["venue", "event", "phase", "start", "end", "sort"];
+
+function toFilteredCalendarEvents(bookings: VenueBooking[], filters: VenueBookingFilters, at: Date): CalendarEvent<VenueBooking>[] {
+    return bookings.flatMap((booking) => {
+        const occurrences = booking.occurrences.length > 0 ? booking.occurrences : [booking];
+        return occurrences.flatMap((occurrence, index) => {
+            const phase = deriveVenueBookingPhase(booking.status, occurrence.startsAt, occurrence.endsAt, at);
+            if (!filters.phases.has(phase) || !venueBookingWindowOverlapsDateRange(occurrence, filters.dateRange)) return [];
+            return [{
+                id: `${booking.id}:${index}`,
+                date: new Date(occurrence.startsAt),
+                label: booking.title,
+                color: venueBookingPhaseColor[phase],
+                data: booking,
+            }];
+        });
+    });
+}
 
 // ─── Hook ──────────────────────────────────────────────
 
@@ -42,18 +63,15 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
     const canManageOptions = role?.can_manage_roles === true;
     const venues = useManagedVenueOptions();
     const events = useManagedVenueEventOptions();
-    const [filterStateByWorkspace, setFilterStateByWorkspace] = useState<Record<string, VenueBookingFilters>>({});
-    const workspaceKey = currentWorkspaceId ?? "none";
-    const filterState = filterStateByWorkspace[workspaceKey] ?? defaultFilters;
-    function setFilters(nextFilterState: SetStateAction<VenueBookingFilters>) {
-        setFilterStateByWorkspace((current) => {
-            const currentFilters = current[workspaceKey] ?? defaultFilters;
-            const next = typeof nextFilterState === "function" ? nextFilterState(currentFilters) : nextFilterState;
-            return { ...current, [workspaceKey]: next };
-        });
-    }
-    const [search, setSearchQuery] = useQueryText();
-    const filters = useMemo(() => ({ ...filterState, search }), [filterState, search]);
+    const { filterParams, search, setSearch, update } = useCollectionFilterQuery(filterKeys, currentWorkspaceId ?? "none");
+    const filters = useMemo(() => ({
+        search,
+        venueId: filterParams.get("venue") || null,
+        eventId: filterParams.get("event") || null,
+        phases: readFilterSet(filterParams.get("phase"), phases, defaultFilters.phases),
+        dateRange: readFilterDateRange(filterParams),
+        ...readFilterSort(filterParams.get("sort"), sortFields, defaultFilters),
+    }), [filterParams, search]);
 
     const results = useMemo(() => {
         let result = bookings;
@@ -93,59 +111,52 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         });
 
         return {
-            calendarFiltered: result,
+            calendarEvents: toFilteredCalendarEvents(result, filters, at),
             filtered: result.filter((booking) => filters.phases.has(deriveVenueBookingSeriesPhase(booking.status, booking.occurrences, at, booking))),
         };
     }, [at, bookings, filters]);
 
     // ─── Actions ───────────────────────────────────────
 
-    function setSearch(search: string) {
-        setSearchQuery(search);
-    }
-
     function togglePhase(phase: VenueBookingPhase) {
-        setFilters((f) => {
-            const next = new Set(f.phases);
-            if (next.has(phase)) next.delete(phase);
-            else next.add(phase);
-            return { ...f, phases: next };
-        });
+        update({ phase: toggleFilterValue(filters.phases, phase, defaultFilters.phases) });
     }
 
     function setDateRange(start: string, end: string) {
-        setFilters((f) => ({ ...f, dateRange: { start, end } }));
+        update({ start: start || null, end: end || null });
     }
 
     function setVenueId(venueId: string | null) {
-        setFilters((current) => ({ ...current, venueId }));
+        update({ venue: venueId });
     }
 
     function setEventId(eventId: string | null) {
-        setFilters((current) => ({ ...current, eventId }));
+        update({ event: eventId });
     }
 
     function setSort(field: SortField, direction: SortDirection) {
-        setFilters((f) => ({ ...f, sortField: field, sortDirection: direction }));
+        update({ sort: writeFilterSort(field, direction, defaultFilters) });
     }
 
     function reset() {
-        setFilters(defaultFilters);
-        setSearchQuery("");
+        update({ q: null, venue: null, event: null, phase: null, start: null, end: null, sort: null });
     }
 
-    const hasActiveFilters =
+    const hasResultFilters =
+        Boolean(filters.search.trim()) ||
         !areSetsEqual(filters.phases, defaultFilters.phases) ||
         filters.venueId !== null ||
         filters.eventId !== null ||
         filters.dateRange.start !== "" ||
         filters.dateRange.end !== "";
+    const hasActiveFilters = hasResultFilters || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection;
 
     return {
         filters,
         filtered: results.filtered,
-        calendarFiltered: results.calendarFiltered,
+        calendarEvents: results.calendarEvents,
         hasActiveFilters,
+        hasResultFilters,
         setSearch,
         togglePhase,
         setDateRange,

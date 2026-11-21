@@ -1,3 +1,4 @@
+import { ProviderCreateOutcomeError } from "@/data/provider-create-attempt"
 import { createStreamPreset } from "./stream-preset"
 import { useCallback, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -91,19 +92,18 @@ export function useYouTubeStreams(searchQuery: string) {
   }, [needsReauth, toast])
 
   const create = useCallback(async (params: StreamFormData) => {
-    if (guardReauthentication()) return
+    if (needsReauth) throw new Error("Reconnect the provider in Settings before creating this item.")
     if (!canCreate) {
       const message = "Creating a YouTube stream requires read, create, and update permission for this workspace."
-      toast({ title: "Additional permission required", description: message, variant: "error" })
       throw new Error(message)
     }
     if (!currentWorkspaceId) throw new Error("Select a workspace before creating a stream")
     const controller = startTask(params.signal)
     try {
       controller.signal.throwIfAborted()
-      const { stream, thumbnailError } = await createStream(params, currentWorkspaceId)
-      controller.signal.throwIfAborted()
+      const { stream, thumbnailError, reconciliationWarning } = await createStream(params, currentWorkspaceId)
       syncStream(stream)
+      controller.signal.throwIfAborted()
       providerFailure.actions.clear()
       if (params.savePreset) {
         const thumbnailUrl = await getPresetThumbnailUrl(params.thumbnail, currentWorkspaceId, controller.signal)
@@ -111,29 +111,30 @@ export function useYouTubeStreams(searchQuery: string) {
         await saveStreamPreset(createStreamPreset(params, thumbnailUrl), { workspaceId: currentWorkspaceId, signal: controller.signal }).catch(() => undefined)
         controller.signal.throwIfAborted()
       }
-      toast(thumbnailError
-        ? { title: "Stream created, but the thumbnail wasn't applied", description: thumbnailError, variant: "warning" }
+      toast(reconciliationWarning
+        ? { title: "Stream created on YouTube", description: reconciliationWarning, variant: "warning" }
+        : thumbnailError ? { title: "Stream created, but the thumbnail wasn't applied", description: thumbnailError, variant: "warning" }
         : { title: "Stream created", variant: "success" })
     } catch (error) {
       if (controller.signal.aborted) throw controller.signal.reason
+      if (error instanceof ProviderCreateOutcomeError) throw error
       const message = actionableErrorMessage(error, "The stream could not be created.")
-      toast({ title: "Failed to create stream", description: message, variant: "error" })
       throw new Error(message)
     } finally {
       finishTask(controller)
     }
-  }, [actionableErrorMessage, canCreate, currentWorkspaceId, finishTask, guardReauthentication, providerFailure.actions, startTask, syncStream, toast])
+  }, [actionableErrorMessage, canCreate, currentWorkspaceId, finishTask, needsReauth, providerFailure.actions, startTask, syncStream, toast])
 
   const update = useCallback(async (params: StreamFormData) => {
-    if (!editingStream || guardReauthentication()) return
+    if (!editingStream || needsReauth) throw new Error("Choose an available stream and reconnect YouTube before saving.")
     const controller = startTask(params.signal)
     try {
       controller.signal.throwIfAborted()
-      const { thumbnail, signal, ...fields } = params
+      const { thumbnail, signal, originalStream, ...fields } = params
       void signal
-      const { stream, thumbnailError, reconciliationWarning } = await updateStream({ ...editingStream, ...fields }, thumbnail)
-      controller.signal.throwIfAborted()
+      const { stream, thumbnailError, reconciliationWarning } = await updateStream(originalStream ?? editingStream, fields, thumbnail)
       syncStream(stream)
+      controller.signal.throwIfAborted()
       providerFailure.actions.clear()
       setEditingStream(null)
       if (reconciliationWarning) {
@@ -146,12 +147,11 @@ export function useYouTubeStreams(searchQuery: string) {
     } catch (error) {
       if (controller.signal.aborted) throw controller.signal.reason
       const message = actionableErrorMessage(error, "The stream could not be updated.")
-      toast({ title: "Failed to update stream", description: message, variant: "error" })
       throw new Error(message)
     } finally {
       finishTask(controller)
     }
-  }, [actionableErrorMessage, editingStream, finishTask, guardReauthentication, providerFailure.actions, startTask, syncStream, toast])
+  }, [actionableErrorMessage, editingStream, finishTask, needsReauth, providerFailure.actions, startTask, syncStream, toast])
 
   const remove = useCallback(async (stream: Stream) => {
     if (guardReauthentication()) return

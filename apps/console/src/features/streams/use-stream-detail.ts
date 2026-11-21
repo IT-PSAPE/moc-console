@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { deleteLocalStreamRecord, deleteStream, updateStream } from "@/data/mutate-streams";
 import { fetchStreamById } from "@/data/fetch-streams";
+import { useTaskLifetime } from "@/hooks/use-task-lifetime";
 import { useWorkspaceDetail } from "@/hooks/use-workspace-detail";
 import { useCopyFeedback } from "@/hooks/use-copy-feedback";
 import { useWorkspace } from "@/lib/workspace-context";
@@ -17,6 +18,7 @@ export function useStreamDetail(id: string | undefined) {
   const { actions: { syncStream, removeStream } } = useStreams();
   const detail = useWorkspaceDetail({ resource: "streams", fetcher: fetchStreamById, id, workspaceId: currentWorkspaceId });
   const [editOpen, setEditOpen] = useState(false);
+  const { start: startTask, finish: finishTask } = useTaskLifetime(`${currentWorkspaceId}:${id}:${editOpen}`);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [localDeleteOpen, setLocalDeleteOpen] = useState(false);
@@ -32,10 +34,13 @@ export function useStreamDetail(id: string | undefined) {
 
   const update = useCallback(async (params: StreamFormData) => {
     if (!stream) return;
+    const controller = startTask(params.signal);
+    if (controller.signal.aborted) return;
     try {
-      const { thumbnail, ...fields } = params;
-      const { stream: updated, thumbnailError, reconciliationWarning } = await updateStream({ ...stream, ...fields }, thumbnail);
+      const { thumbnail, originalStream, ...fields } = params;
+      const { stream: updated, thumbnailError, reconciliationWarning } = await updateStream(originalStream ?? stream, fields, thumbnail);
       syncStream(updated);
+      if (controller.signal.aborted) return;
       if (reconciliationWarning) {
         toast({ title: "Stream updated on YouTube", description: reconciliationWarning, variant: "warning" });
       } else {
@@ -44,11 +49,11 @@ export function useStreamDetail(id: string | undefined) {
           : { title: "Stream updated", variant: "success" });
       }
     } catch (error) {
+      if (controller.signal.aborted) return;
       const message = getErrorMessage(error, "The stream could not be updated.");
-      toast({ title: "Failed to update stream", description: message, variant: "error" });
       throw new Error(message);
-    }
-  }, [stream, syncStream, toast]);
+    } finally { finishTask(controller); }
+  }, [startTask, finishTask, stream, syncStream, toast]);
 
   const remove = useCallback(async () => {
     if (!stream) return;

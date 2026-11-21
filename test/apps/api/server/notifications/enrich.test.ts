@@ -29,6 +29,31 @@ describe("enrichRequest", () => {
 })
 
 describe("booking enrichment", () => {
+  it("counts physical allocations rather than booking rows", async () => {
+    queryRows.mockResolvedValueOnce([{ booked_by: "Craig", status: "booked", tracking_code: "BKG-ABC123",
+      equipment_names: ["Camera", "Camera", "Mixer"], requested_equipment: ["Camera"], other_equipment: "Stands" }])
+    const tokens = await enrichBooking("BKG-ABC123", "workspace-1")
+    assert.equal(tokens.itemCount, "3")
+    assert.equal(tokens.equipmentNames, "Camera, Camera, Mixer")
+  })
+
+  it("includes the requested gear before inventory is allocated", async () => {
+    queryRows.mockResolvedValueOnce([{ booked_by: "Craig", status: "booked", tracking_code: "BKG-ABC123",
+      equipment_names: null, equipment_name: null, requested_equipment: ["Camera", "Mixer"], other_equipment: "Two stands" }])
+    const tokens = await enrichBooking("BKG-ABC123", "workspace-1")
+    assert.equal(tokens.itemCount, "3")
+    assert.equal(tokens.equipmentName, "Camera")
+    assert.equal(tokens.equipmentNames, "Camera, Mixer, Two stands")
+  })
+
+  it("reports zero items for a booking with no allocated or requested gear", async () => {
+    queryRows.mockResolvedValueOnce([{ booked_by: "Craig", status: "booked", tracking_code: "BKG-ABC123",
+      equipment_names: null, equipment_name: null, requested_equipment: [], other_equipment: null }])
+    const tokens = await enrichBooking("BKG-ABC123", "workspace-1")
+    assert.equal(tokens.itemCount, "0")
+    assert.equal(tokens.equipmentNames, "")
+  })
+
   it("retains equipment facts after booking notes have been removed", async () => {
     queryRows.mockImplementationOnce(async (sql: string) => {
       if (/booking\.notes\b/.test(sql)) throw new Error("Column no longer exists")

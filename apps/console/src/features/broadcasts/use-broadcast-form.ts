@@ -1,6 +1,8 @@
 import type { BroadcastKind } from "@moc/types/broadcast/broadcast"
-import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
+import { BroadcastCreationPendingError } from "@/data/create-broadcast"
+import { useSaveFeedback } from "@/hooks/use-save-feedback"
+import { useBroadcastAttempt } from "./use-broadcast-attempt"
 import { useTaskLifetime } from "@/hooks/use-task-lifetime"
 import { useWorkspace } from "@/lib/workspace-context"
 import type { BroadcastEditorErrors, BroadcastFormSubmit } from "./broadcast-editor-types"
@@ -10,9 +12,9 @@ import { useBroadcastFiles } from "./use-broadcast-files"
 type BroadcastFormOptions = { onOpenChange: (open: boolean) => void; onSubmit: (params: BroadcastFormSubmit) => Promise<void>; open: boolean }
 
 export function useBroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormOptions) {
-  const { toast } = useFeedback()
   const { currentWorkspaceId } = useWorkspace()
-  const tasks = useTaskLifetime(`${currentWorkspaceId}:${open}`)
+  const scope = `${currentWorkspaceId}:${open}`
+  const tasks = useTaskLifetime(scope)
   const submittingRef = useRef<AbortController | null>(null)
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
@@ -20,7 +22,11 @@ export function useBroadcastForm({ onOpenChange, onSubmit, open }: BroadcastForm
   const [errors, setErrors] = useState<BroadcastEditorErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [discardChangesOpen, setDiscardChangesOpen] = useState(false)
-  const files = useBroadcastFiles({ kind, open })
+  const files = useBroadcastFiles({ kind, scope })
+  const getAttempt = useBroadcastAttempt(scope, currentWorkspaceId, kind)
+  const feedback = useSaveFeedback({ save: onSubmit, discard: files.actions.reset, scope, errorTitle: "Broadcast not created", errorMessage: "The broadcast could not be created." })
+  const isReconciling = feedback.state.cause instanceof BroadcastCreationPendingError
+  const isEditingLocked = isSubmitting || isReconciling
   const isDirty = useMemo(() => title.trim().length > 0 || description.trim().length > 0 || files.state.items.length > 0, [description, files.state.items.length, title])
 
   useEffect(() => {
@@ -35,21 +41,24 @@ export function useBroadcastForm({ onOpenChange, onSubmit, open }: BroadcastForm
   }, [currentWorkspaceId, open])
 
   function changeTitle(event: ChangeEvent<HTMLInputElement>) {
+    if (isEditingLocked) return
     setTitle(event.target.value)
     setErrors((current) => ({ ...current, title: undefined }))
   }
 
-  function changeDescription(event: ChangeEvent<HTMLTextAreaElement>) { setDescription(event.target.value) }
+  function changeDescription(event: ChangeEvent<HTMLTextAreaElement>) {
+    if (!isEditingLocked) setDescription(event.target.value)
+  }
 
   function changeKind(value: string) {
-    if (value === kind) return
+    if (isEditingLocked || value === kind) return
     setKind(value as BroadcastKind)
     files.actions.reset()
     setErrors((current) => ({ ...current, playlist: undefined }))
   }
 
   async function submit() {
-    if (submittingRef.current) return
+    if (!open || submittingRef.current || files.state.isChecking) return
     const nextErrors = getBroadcastEditorErrors({ itemCount: files.state.items.length, title })
     setErrors(nextErrors)
     if (nextErrors.playlist || nextErrors.title) return
@@ -59,13 +68,10 @@ export function useBroadcastForm({ onOpenChange, onSubmit, open }: BroadcastForm
     files.actions.markUploadsQueued()
     setIsSubmitting(true)
     try {
-      await onSubmit({ description: description.trim(), items: files.state.items, kind, onUploadStatusChange: files.actions.updateUploadStatus, title: title.trim(), signal: controller.signal })
-      if (controller.signal.aborted) return
+      const saved = await feedback.actions.save({ attempt: getAttempt(), description: description.trim(), items: files.state.items, kind, onUploadStatusChange: files.actions.captureUploadStatus(), title: title.trim(), signal: controller.signal })
+      if (controller.signal.aborted || !saved) return
       setDiscardChangesOpen(false)
       onOpenChange(false)
-    } catch (error) {
-      if (controller.signal.aborted) return
-      toast({ title: "Broadcast not created", description: error instanceof Error ? error.message : "The broadcast could not be created.", variant: "error" })
     } finally {
       tasks.finish(controller)
       if (submittingRef.current === controller) {
@@ -81,12 +87,12 @@ export function useBroadcastForm({ onOpenChange, onSubmit, open }: BroadcastForm
     onOpenChange(false)
   }
 
-  function discardChanges() { setDiscardChangesOpen(false); onOpenChange(false) }
+  function discardChanges() { feedback.actions.discard(); setDiscardChangesOpen(false); onOpenChange(false) }
   function cancelDiscardChanges() { setDiscardChangesOpen(false) }
 
   return {
-    state: { ...files.state, description, discardChangesOpen, errors, isSubmitting, items: files.state.items, kind, title, uploadProgress: files.state.uploadProgress },
+    state: { ...files.state, description, discardChangesOpen, errors, saveError: feedback.state.error, isEditingLocked, isReconciling, isSubmitting, items: files.state.items, kind, title, uploadProgress: files.state.uploadProgress },
     actions: { ...files.actions, changeDescription, changeKind, changeTitle, discardChanges, requestClose, cancelDiscardChanges, submit },
-    meta: { submitLabel: isSubmitting ? "Creating…" : "Create broadcast" },
+    meta: { submitLabel: isSubmitting ? "Creating…" : isReconciling ? "Retry previous save" : "Create broadcast" },
   }
 }

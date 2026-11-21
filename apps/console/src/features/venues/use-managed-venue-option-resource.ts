@@ -6,6 +6,9 @@ import { createVenue, setVenueActive, updateVenue } from "@/data/mutate-venues"
 import { createVenueEvent, setVenueEventActive, updateVenueEvent } from "@/data/mutate-venue-events"
 import { useWorkspace } from "@/lib/workspace-context"
 import { useWorkspaceResource } from "@/hooks/use-workspace-resource"
+import { isCurrentWorkspaceCacheScope } from '@/data/workspace-cache-scope'
+import { loadWorkspaceResource } from '@/data/workspace-resource-cache'
+import { queueWorkspaceMutation } from '@/data/workspace-mutation-queue'
 
 type ManagedVenueOption = Venue | VenueEvent
 
@@ -41,30 +44,25 @@ const eventApi: VenueOptionApi<VenueEvent> = {
 
 function useManagedVenueOptionResource<Option extends ManagedVenueOption>(api: VenueOptionApi<Option>) {
     const { currentWorkspaceId } = useWorkspace()
-    const { data: options, error, isLoading, isInitialLoading, load, updateData } = useWorkspaceResource({ emptyValue: [] as Option[], fetcher: api.fetch, resource: api.resource, workspaceId: currentWorkspaceId })
+    const { data: options, error, isLoading, isInitialLoading, load, cacheScope, invalidate } = useWorkspaceResource({ emptyValue: [] as Option[], fetcher: api.fetch, resource: api.resource, workspaceId: currentWorkspaceId })
 
     useEffect(() => { void load() }, [load])
 
-    async function create(name: string) {
-        if (!currentWorkspaceId) throw new Error("Choose a workspace before creating an option.")
-        const created = await api.create(name, currentWorkspaceId)
-        updateData((current) => [...current, created])
-        return created
+    async function mutate(key: string, operation: (workspaceId: string) => Promise<Option>): Promise<Option> {
+        if (!cacheScope) throw new Error('Choose a workspace before changing an option.')
+        const scope = cacheScope
+        return queueWorkspaceMutation(scope, `${api.resource}:${key}`, async () => {
+            const saved = await operation(scope.workspaceId)
+            if (!isCurrentWorkspaceCacheScope(scope)) return saved
+            invalidate()
+            const canonical = await loadWorkspaceResource(scope.workspaceId, api.resource, api.fetch, true).catch(() => undefined)
+            return canonical?.find(item => item.id === saved.id) ?? saved
+        })
     }
 
-    async function rename(option: Option, name: string) {
-        if (!currentWorkspaceId) throw new Error("Choose a workspace before renaming an option.")
-        const updated = await api.rename(option, name, currentWorkspaceId)
-        updateData((current) => current.map((item) => item.id === updated.id ? updated : item))
-        return updated
-    }
-
-    async function changeActive(option: Option, active: boolean) {
-        if (!currentWorkspaceId) throw new Error("Choose a workspace before changing an option.")
-        const updated = await api.setActive(option, active, currentWorkspaceId)
-        updateData((current) => current.map((item) => item.id === updated.id ? updated : item))
-        return updated
-    }
+    function create(name: string): Promise<Option> { return mutate('create', workspaceId => api.create(name, workspaceId)) }
+    function rename(option: Option, name: string): Promise<Option> { return mutate(option.id, workspaceId => api.rename(option, name, workspaceId)) }
+    function changeActive(option: Option, active: boolean): Promise<Option> { return mutate(option.id, workspaceId => api.setActive(option, active, workspaceId)) }
 
     return { workspaceId: currentWorkspaceId, options, error, isLoading, isInitialLoading, load, create, rename, changeActive }
 }

@@ -1,10 +1,8 @@
 import { fetchVenueBookingById } from "@/data/fetch-venue-bookings"
-import { useWorkspaceDetail } from "@/hooks/use-workspace-detail"
-import { useWorkspace } from "@/lib/workspace-context"
+import { useSharedWorkspaceDetail } from "@/hooks/use-workspace-detail"
 
 export function useVenueBookingDetail(id: string | undefined) {
-  const { currentWorkspaceId } = useWorkspace()
-  const detail = useWorkspaceDetail({ resource: "venue-bookings", fetcher: fetchVenueBookingById, id, workspaceId: currentWorkspaceId })
+  const detail = useSharedWorkspaceDetail("venue-booking", { resource: "venue-bookings", fetcher: fetchVenueBookingById, id })
 
   return {
     state: { booking: detail.data, error: detail.error, isLoading: detail.isLoading },

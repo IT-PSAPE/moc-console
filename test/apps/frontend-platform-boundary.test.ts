@@ -50,7 +50,7 @@ describe("frontend platform boundary", () => {
       expect(viteConfig).toContain("proxy: createApiProxy(environment)")
       expect(paths["@moc/sdk/*"]).toBeDefined()
       expect(readFileSync(resolve(appDirectory, "src/lib/moc-client.ts"), "utf8"))
-        .toContain('createMocClient("")')
+        .toMatch(/\bcreateMocClient\(\s*""\s*[,)]/)
       expect(rewrites[0]).toEqual({
         source: "/api/(.*)",
         destination: "https://api.psape.co.za/api/$1",

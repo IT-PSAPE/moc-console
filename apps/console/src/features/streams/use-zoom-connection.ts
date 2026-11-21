@@ -1,34 +1,19 @@
-import { useCallback, useState } from "react"
+import { useCallback } from "react"
 import { disconnectZoom } from "@/data/mutate-zoom"
 import { useWorkspace } from "@/lib/workspace-context"
-import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
-import { getErrorMessage } from "@moc/utils/get-error-message"
 import { useStreams } from "./streams-provider"
 import { useZoomOAuth } from "./use-zoom-oauth"
+import { useProviderDisconnect } from './use-provider-disconnect'
 
 export function useZoomConnection() {
   const { role } = useWorkspace()
-  const { toast } = useFeedback()
   const {
     state: { zoomConnection, isLoadingZoomConnection },
     actions: { setZoomConnection, setZoomMeetings },
   } = useStreams()
   const { startOAuthFlow } = useZoomOAuth()
-  const [isDisconnecting, setIsDisconnecting] = useState(false)
-
-  const disconnect = useCallback(async () => {
-    setIsDisconnecting(true)
-    try {
-      await disconnectZoom()
-      setZoomConnection(null)
-      setZoomMeetings([])
-      toast({ title: "Zoom disconnected", variant: "success" })
-    } catch (error) {
-      toast({ title: "Failed to disconnect Zoom", description: getErrorMessage(error, "The Zoom connection could not be removed."), variant: "error" })
-    } finally {
-      setIsDisconnecting(false)
-    }
-  }, [setZoomConnection, setZoomMeetings, toast])
+  const clearConnection = useCallback(() => { setZoomConnection(null); setZoomMeetings([]) }, [setZoomConnection, setZoomMeetings])
+  const { isDisconnecting, disconnect } = useProviderDisconnect({ connection: zoomConnection, provider: 'Zoom', resource: 'zoom-connection', request: disconnectZoom, onDisconnected: clearConnection })
 
   return {
     state: { isDisconnecting },

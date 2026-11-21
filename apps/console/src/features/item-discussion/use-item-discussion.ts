@@ -1,3 +1,4 @@
+import { useWorkspaceCacheLifecycle } from '@/hooks/use-workspace-cache-lifecycle'
 import { useCallback, useRef, useState } from 'react'
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import type { DiscussionPage, ItemActivity, ItemComment, ItemKind } from '@moc/types/discussion'
@@ -13,7 +14,7 @@ import { useDiscussionCommentScroll } from './use-discussion-comment-scroll'
 export function useItemDiscussion(kind: ItemKind, itemId: string, enabled: boolean) {
     const { currentWorkspaceId, role } = useWorkspace()
     const client = useQueryClient()
-    const generation = getCurrentWorkspaceGeneration()
+    const { generation } = useWorkspaceCacheLifecycle()
     const [tab, setTab] = useState('activity')
     const [draft, setDraft] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)

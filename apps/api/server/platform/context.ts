@@ -10,4 +10,5 @@ export type PlatformContext = {
 export type PlatformOperation = {
   permission: WorkspacePermission | "can_write" | "authenticated" | "public"
   run: (context: PlatformContext, input: unknown) => Promise<unknown>
+  afterCommit?: (context: Pick<PlatformContext, "userId" | "workspaceId">, result: unknown) => Promise<unknown>
 }

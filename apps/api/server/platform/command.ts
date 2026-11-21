@@ -1,4 +1,6 @@
-import { headerValue, type ApiRequest } from "../http.js"
+import { MAX_BROADCAST_COMMAND_BYTES } from "@moc/types/broadcast/broadcast-constants"
+import { MAX_PUBLIC_SUBMISSION_BODY_BYTES } from "../public-submissions/input.js"
+import { hasBoundedJsonBody, headerValue, type ApiRequest } from "../http.js"
 import { objectInput, PlatformInputError, stringField, uuidField } from "./input.js"
 
 export type PlatformCommand = {
@@ -13,7 +15,12 @@ export function parseCommand(request: ApiRequest): PlatformCommand {
   if (typeof body === "string") {
     try { body = JSON.parse(body) as unknown } catch { throw new PlatformInputError("Invalid JSON") }
   }
-  if (Buffer.byteLength(JSON.stringify(body) ?? "", "utf8") > 64 * 1024) {
+  const publicSubmission = request.query?.capability === "publicSubmissions"
+    && body !== null && typeof body === "object" && "operation" in body
+    && ["submitRequest", "submitBooking", "submitVenueBooking"].includes(String(body.operation))
+  const maxBodyBytes = publicSubmission ? MAX_PUBLIC_SUBMISSION_BODY_BYTES
+    : request.query?.capability === "broadcasts" ? MAX_BROADCAST_COMMAND_BYTES : 64 * 1024
+  if (!hasBoundedJsonBody(request, maxBodyBytes, body)) {
     throw Object.assign(new PlatformInputError("Request body too large"), { status: 413 })
   }
   const command = objectInput(body, ["operation", "input"])

@@ -1,9 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DndContext } from '@dnd-kit/core'
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { Accordion } from '@moc/ui/components/display/accordion'
 import { OverlayProvider } from '@moc/ui/components/overlays/overlay-provider'
 import { SectionRow } from '../../../../../apps/console/src/features/checklists/section-row'
+import { ChecklistEditorContent } from '../../../../../apps/console/src/features/checklists/checklist-editor-content'
+
+const role = vi.hoisted(() => ({ can_create: true, can_read: true, can_update: true, can_delete: true }))
+vi.mock('../../../../../apps/console/src/lib/workspace-context', () => ({ useWorkspace: () => ({ role }) }))
+beforeEach(() => { role.can_create = true; role.can_update = true; role.can_delete = true })
 
 test('checklist section collapse and rename render as separate named controls', () => {
   const markup = renderToStaticMarkup(
@@ -30,6 +35,8 @@ test('checklist section collapse and rename render as separate named controls', 
   expect(markup).toContain('aria-label="Toggle section Lighting"')
   expect(markup).toContain('aria-label="Edit Section name: Lighting"')
   expect(markup).toContain('aria-expanded="true"')
+  expect(markup).toContain('aria-label="Add item"')
+  expect(markup).toContain('aria-label="Delete section"')
 
   let buttonDepth = 0
   for (const match of markup.matchAll(/<\/?button\b[^>]*>/g)) {
@@ -37,4 +44,20 @@ test('checklist section collapse and rename render as separate named controls', 
     expect(buttonDepth, 'interactive controls must not be nested inside a button').toBeLessThanOrEqual(1)
   }
   expect(buttonDepth).toBe(0)
+})
+
+test('a viewer sees readable template tasks without completion, rename, reorder, add, or delete controls', () => {
+  role.can_create = false; role.can_update = false; role.can_delete = false
+  const markup = renderToStaticMarkup(<ChecklistEditorContent
+    checklist={{ id: 'template-1', kind: 'template', name: 'Production checks', description: '', items: [], sections: [{ id: 'section-1', name: 'Lighting', items: [{ id: 'task-1', label: 'Confirm the stage lighting is ready', checked: false }] }], createdAt: 'created', updatedAt: 'updated' }}
+    onUpdate={vi.fn()}
+    addRequest={null}
+    onAddRequestDismiss={vi.fn()}
+  />)
+  expect(markup).toContain('Lighting')
+  expect(markup).toContain('Confirm the stage lighting is ready')
+  expect(markup).toContain('Incomplete')
+  expect(markup).not.toContain('<button')
+  expect(markup).not.toContain('role="checkbox"')
+  expect(markup).not.toContain('type="checkbox"')
 })

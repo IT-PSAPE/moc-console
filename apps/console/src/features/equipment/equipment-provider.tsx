@@ -6,6 +6,7 @@ import type { Equipment } from "@moc/types/equipment/equipment";
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { useMatch } from "react-router-dom";
 import { routes } from "@/screens/console-routes";
+import { reconcileWorkspaceEntityData } from "@/data/workspace-resource-cache";
 
 type EquipmentContextValue = {
   state: {
@@ -40,33 +41,35 @@ const emptyBookings: Booking[] = [];
 export function EquipmentProvider({ children }: { children: ReactNode }) {
   const { currentWorkspaceId } = useWorkspace();
   const refreshWhileVisible = Boolean(useMatch(routes.bookings));
-  const { data: equipment, error: equipmentError, isLoading: isLoadingEquipment, isInitialLoading: isInitialLoadingEquipment, load: loadEquipmentResource, updateData: updateEquipment } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: emptyEquipment, fetcher: fetchEquipment, resource: "equipment", workspaceId: currentWorkspaceId });
+  const { data: equipment, error: equipmentError, isLoading: isLoadingEquipment, isInitialLoading: isInitialLoadingEquipment, load: loadEquipmentResource, updateData: updateEquipment, setDetailData: setEquipmentDetail, publishEntity: syncEquipment } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: emptyEquipment, fetcher: fetchEquipment, resource: "equipment", workspaceId: currentWorkspaceId });
   const { data: bookings, error: bookingsError, isLoading: isLoadingBookings, isInitialLoading: isInitialLoadingBookings, load: loadBookingsResource, updateData: updateBookings, setDetailData: setBookingDetail } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: emptyBookings, fetcher: fetchBookings, resource: "bookings", workspaceId: currentWorkspaceId, refreshWhileVisible });
 
   const addEquipment = useCallback((newItem: Equipment) => {
-    updateEquipment((current) => [newItem, ...current]);
-  }, [updateEquipment]);
-
-  const syncEquipment = useCallback((updated: Equipment) => {
-    updateEquipment((current) => current.map((item) => item.id === updated.id ? updated : item));
-  }, [updateEquipment]);
+    const latest = currentWorkspaceId && reconcileWorkspaceEntityData(currentWorkspaceId, 'equipment', newItem);
+    if (!latest) return;
+    setEquipmentDetail(latest.id, latest);
+    updateEquipment((current) => [latest, ...current.filter((item) => item.id !== latest.id)]);
+  }, [currentWorkspaceId, setEquipmentDetail, updateEquipment]);
 
   const removeEquipment = useCallback((id: string) => {
+    setEquipmentDetail(id, null);
     updateEquipment((current) => current.filter((item) => item.id !== id));
-  }, [updateEquipment]);
+  }, [setEquipmentDetail, updateEquipment]);
 
   const syncBooking = useCallback((updated: Booking) => {
+    const latest = currentWorkspaceId && reconcileWorkspaceEntityData(currentWorkspaceId, 'bookings', updated);
+    if (!latest) return;
+    setBookingDetail(latest.id, latest);
     updateBookings((current) => {
-      const exists = current.some((booking) => booking.id === updated.id);
-      if (!exists) return [updated, ...current];
-      return current.map((booking) => booking.id === updated.id ? updated : booking);
+      const exists = current.some((booking) => booking.id === latest.id);
+      if (!exists) return [latest, ...current];
+      return current.map((booking) => booking.id === latest.id ? latest : booking);
     });
-    setBookingDetail(updated.id, updated);
-  }, [setBookingDetail, updateBookings]);
+  }, [currentWorkspaceId, setBookingDetail, updateBookings]);
 
   const removeBooking = useCallback((id: string) => {
-    updateBookings((current) => current.filter((booking) => booking.id !== id));
     setBookingDetail(id, null);
+    updateBookings((current) => current.filter((booking) => booking.id !== id));
   }, [setBookingDetail, updateBookings]);
 
   const removeBookingItemsByEquipmentId = useCallback((equipmentId: string) => {

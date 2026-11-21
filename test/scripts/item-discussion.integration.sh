@@ -25,7 +25,7 @@ psql "$discussion_database" --quiet --no-psqlrc --single-transaction -v ON_ERROR
 psql "$discussion_database" --quiet --no-psqlrc -v ON_ERROR_STOP=1 -f "$root_dir/test/neon/sql/item-discussion-scheduled.sql"
 psql "$discussion_database" --quiet --no-psqlrc -v ON_ERROR_STOP=1 -f "$root_dir/test/neon/sql/item-discussion-public.sql"
 psql "$discussion_database" --quiet --no-psqlrc -v ON_ERROR_STOP=1 -f "$root_dir/neon/database/verify-item-discussion.sql"
-psql "$discussion_database" --quiet --no-psqlrc -v ON_ERROR_STOP=1 -f "$root_dir/neon/database/verify-final-state.sql"
+psql "$discussion_database" --quiet --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 -f "$root_dir/neon/database/current-contract.sql"
 cd "$root_dir"
 MOC_TEST_DATABASE_URL="$discussion_database" DATABASE_URL="$discussion_database" npm test -- test/neon/database.test.ts test/apps/api/server/platform/discussion.integration.test.ts test/apps/api/server/platform/equipment-venue-bookings.integration.test.ts test/apps/api/server/platform/request-links.integration.test.ts
 createdb --host="$discussion_dir/socket" --port=5432 discussion_fresh

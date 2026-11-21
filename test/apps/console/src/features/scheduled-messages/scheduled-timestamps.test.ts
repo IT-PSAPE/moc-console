@@ -11,3 +11,7 @@ test('rejects incomplete controls, impossible dates, invalid zones and nonexiste
     expect(() => scheduledTimestamp('2026-03-08T02:30', 'America/New_York')).toThrow()
     expect(() => scheduledTimestamp('2026-10-04T18:30', 'Bad/Zone')).toThrow()
 })
+
+test('retains the established offset selection for ambiguous new schedules', () => {
+    expect(scheduledTimestamp('2031-11-02T01:30', 'America/New_York')).toBe('2031-11-02T05:30:00.000Z')
+})

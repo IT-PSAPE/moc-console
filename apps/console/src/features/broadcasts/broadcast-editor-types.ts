@@ -1,4 +1,4 @@
-import type { BroadcastUploadStatus, BroadcastUploadStatusChange } from "@/data/mutate-broadcasts"
+import type { BroadcastMutationAttempt, BroadcastUploadStatus, BroadcastUploadStatusChange } from "@/data/mutate-broadcasts"
 import type { BroadcastItem, BroadcastKind } from "@moc/types/broadcast/broadcast"
 
 export type BroadcastEditorExistingItem = {
@@ -8,6 +8,7 @@ export type BroadcastEditorExistingItem = {
 }
 
 export type BroadcastEditorUploadItem = {
+  captionFile?: File | null
   error?: string
   file: File
   key: string
@@ -23,6 +24,7 @@ export type BroadcastEditorErrors = {
 }
 
 export type BroadcastFormSubmit = {
+  attempt?: BroadcastMutationAttempt
   description: string
   items: BroadcastEditorItem[]
   kind: BroadcastKind
@@ -32,6 +34,7 @@ export type BroadcastFormSubmit = {
 }
 
 export type BroadcastUploadSubmit = {
+  attempt?: BroadcastMutationAttempt
   items: BroadcastEditorItem[]
   onUploadStatusChange: BroadcastUploadStatusChange
   signal?: AbortSignal

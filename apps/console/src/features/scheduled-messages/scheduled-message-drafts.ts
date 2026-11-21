@@ -6,6 +6,7 @@ export type ScheduledMessageDraftCache = ReadonlyMap<string, ScheduledMessageDra
 
 export function createScheduledMessageDraft(timezone: string): ScheduledMessageDraft {
     return {
+        idempotencyKey: crypto.randomUUID(),
         messageType: 'announcement',
         body: '<p></p>',
         attendanceGroups: [],

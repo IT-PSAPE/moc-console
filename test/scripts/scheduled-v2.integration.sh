@@ -29,6 +29,7 @@ if [ "$activity_before" != "$activity_after" ]; then
   echo 'Scheduled-message migration emitted synthetic item activity.' >&2
   exit 1
 fi
+psql "$v2_database" --quiet --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 -f "$root_dir/neon/database/current-contract.sql"
 psql "$v2_database" --quiet --no-psqlrc -v ON_ERROR_STOP=1 -f "$root_dir/test/neon/sql/scheduled-v2.sql"
 psql "$v2_database" --quiet --no-psqlrc -v ON_ERROR_STOP=1 -f "$root_dir/test/neon/sql/scheduled-v2-app.sql"
 psql "$v2_database" --quiet --no-psqlrc -v ON_ERROR_STOP=1 -f "$root_dir/neon/database/verify-item-discussion.sql"

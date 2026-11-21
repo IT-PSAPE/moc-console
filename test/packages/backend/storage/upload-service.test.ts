@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { StorageUploadService, type UploadManifest, type UploadRepository, type UploadObjectStore } from "../../../../packages/backend/src/storage/upload-service"
 import { MAX_CHUNK_SIZE } from "../../../../packages/backend/src/storage/upload-protocol"
 
@@ -7,6 +7,7 @@ class MemoryUploads implements UploadRepository {
   readonly manifests = new Map<string, UploadManifest>()
   readonly chunks = new Map<string, Map<number, { key: string; size: number; sha256: string }>>()
   readonly queued = new Set<string>()
+  async assertWritable() {}
   async create(manifest: UploadManifest) { this.manifests.set(manifest.id, manifest); this.chunks.set(manifest.id, new Map()) }
   async get(id: string) { return this.manifests.get(id) ?? null }
   async chunksFor(id: string) { return [...(this.chunks.get(id)?.entries() ?? [])].map(([index, value]) => ({ index, ...value })) }
@@ -56,6 +57,20 @@ describe("storage upload service", () => {
     expect(session.bucket).toBe("broadcast-media")
   })
 
+  test.each(["audio/flac", "audio/x-flac"])("stages and queues broadcast audio with MIME type %s", async (contentType) => {
+    const { service } = setup()
+    const bytes = new Uint8Array([0x66, 0x4c, 0x61, 0x43])
+    const input = { ownerUserId: "owner", workspaceId: "workspace", purpose: "broadcast-audio", size: bytes.length, fileName: "track.flac" }
+
+    await expect(service.create({ ...input, contentType: "application/octet-stream" })).rejects.toMatchObject({ code: "invalid_upload" })
+    await expect(service.create({ ...input, purpose: "broadcast-video", contentType })).rejects.toMatchObject({ code: "invalid_upload" })
+    const upload = await service.create({ ...input, contentType })
+    expect(upload).toMatchObject({ contentType, objectPath: expect.stringMatching(/\.flac$/) })
+    await expect(service.putChunk(input.ownerUserId, upload.id, 0, bytes, "audio/wav")).rejects.toMatchObject({ code: "invalid_upload" })
+    await expect(service.putChunk(input.ownerUserId, upload.id, 0, bytes, contentType)).resolves.toEqual({ duplicate: false })
+    await expect(service.finalize(input.ownerUserId, upload.id)).resolves.toEqual({ status: "queued" })
+  })
+
   test("creates quote images in workspace media and enforces image types", async () => {
     const { service } = setup()
     const input = { ownerUserId: "owner-a", purpose: "quote-image", size: 8, contentType: "image/webp", fileName: "field.webp" }
@@ -69,6 +84,18 @@ describe("storage upload service", () => {
     })
   })
 
+  test("validates the UTF-8 WebVTT header before staging caption bytes", async () => {
+    const { service, objects } = setup()
+    const caption = new TextEncoder().encode("\uFEFFWEBVTT\r\n\r\n00:00.000 --> 00:01.000\r\nAn authored cue")
+    const upload = await service.create({ ownerUserId: "owner", workspaceId: "workspace", purpose: "broadcast-captions",
+      size: caption.length, contentType: "text/vtt", fileName: "captions.vtt" })
+    expect(upload.objectPath.endsWith(".vtt")).toBe(true)
+    await expect(service.putChunk("owner", upload.id, 0, new Uint8Array(caption.length), "text/vtt")).rejects.toMatchObject({ code: "invalid_upload" })
+    expect(objects.staging.size).toBe(0)
+    await expect(service.putChunk("owner", upload.id, 0, caption, "text/vtt")).resolves.toEqual({ duplicate: false })
+    await expect(service.finalize("owner", upload.id)).resolves.toEqual({ status: "queued" })
+  })
+
   test("accepts identical chunk retries and rejects conflicting bytes for an index", async () => {
     const { service, repository, objects } = setup()
     const session = await service.create({ ownerUserId: "owner-a", purpose: "avatar", size: 4, contentType: "image/png", fileName: "face.png" })
@@ -79,6 +106,35 @@ describe("storage upload service", () => {
     await expect(service.putChunk("owner-a", session.id, 0, new Uint8Array([4, 3, 2, 1]), "image/png")).rejects.toMatchObject({ code: "conflict" })
     expect(repository.chunks.get(session.id)?.get(0)?.sha256).toBe(digest(chunk))
     expect(objects.staging.size).toBe(1)
+  })
+
+  test("preserves a referenced chunk when recording its identical retry fails", async () => {
+    const { service, repository, objects } = setup()
+    const session = await service.create({ ownerUserId: "owner-a", purpose: "avatar", size: 4, contentType: "image/png", fileName: "face.png" })
+    const bytes = new Uint8Array([1, 2, 3, 4])
+    await service.putChunk("owner-a", session.id, 0, bytes, "image/png")
+    vi.spyOn(repository, "addChunk").mockRejectedValueOnce(new Error("Database connection reset"))
+
+    await expect(service.putChunk("owner-a", session.id, 0, bytes, "image/png")).rejects.toMatchObject({ code: "storage_unavailable", status: 503 })
+    const chunk = repository.chunks.get(session.id)?.get(0)
+    expect(objects.staging.get(chunk!.key)).toEqual(bytes)
+    await expect(service.putChunk("owner-a", session.id, 0, bytes, "image/png")).resolves.toEqual({ duplicate: true })
+  })
+
+  test("preserves ambiguously recorded bytes so the same chunk can be retried", async () => {
+    const { service, repository, objects } = setup()
+    const session = await service.create({ ownerUserId: "owner-a", purpose: "avatar", size: 4, contentType: "image/png", fileName: "face.png" })
+    const bytes = new Uint8Array([1, 2, 3, 4])
+    const addChunk = repository.addChunk.bind(repository)
+    vi.spyOn(repository, "addChunk").mockImplementationOnce(async (...args) => {
+      await addChunk(...args)
+      throw new Error("Connection lost after recording chunk")
+    })
+
+    await expect(service.putChunk("owner-a", session.id, 0, bytes, "image/png")).rejects.toMatchObject({ code: "storage_unavailable", status: 503 })
+    const chunk = repository.chunks.get(session.id)?.get(0)
+    expect(objects.staging.get(chunk!.key)).toEqual(bytes)
+    await expect(service.putChunk("owner-a", session.id, 0, bytes, "image/png")).resolves.toEqual({ duplicate: true })
   })
 
   test("requires a complete integrity-checked manifest before durable finalization", async () => {

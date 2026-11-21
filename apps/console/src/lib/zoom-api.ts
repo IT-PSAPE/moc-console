@@ -4,9 +4,12 @@ import { checkProviderApiResponse } from "./provider-request-error"
 import { moc } from "@/lib/moc-client"
 
 /** Make an authenticated Zoom API call through the server-side token proxy. */
-export async function zoomApiFetch(path: string, options: ProviderRequestOptions & { workspaceId: string }): Promise<Response> {
+export async function zoomApiFetch(path: string, options: ProviderRequestOptions & { workspaceId: string; generation?: string }): Promise<Response> {
   if (!options.workspaceId) throw new Error("Select a workspace before contacting Zoom")
-  const response = await moc.integrations.zoomRequest(providerProxyPath(path), options)
+  const { generation, ...request } = options
+  const headers = new Headers(request.headers)
+  if (generation) headers.set("X-MOC-Integration-Generation", generation)
+  const response = await moc.integrations.zoomRequest(providerProxyPath(path), { ...request, headers })
   return checkProviderApiResponse(response)
 }
 

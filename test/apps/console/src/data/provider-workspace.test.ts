@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Stream } from '@moc/types/streams/stream'
 import type { ZoomMeeting } from '@moc/types/streams/zoom'
+import { ProviderRequestError } from '../../../../../apps/console/src/lib/provider-request-error'
 import { fixture, fixtureMoc, holdNextProviderRequest, resetProviderFixture, scopedCalls, WORKSPACE_A, WORKSPACE_B } from './provider-workspace-fixture'
 
 vi.doMock('../../../../../apps/console/src/lib/moc-client', () => ({ moc: fixtureMoc }))
@@ -26,10 +27,25 @@ const meeting = { ...meetingParams, id: 'meeting-a', workspaceId: WORKSPACE_A, z
 beforeEach(resetProviderFixture)
 afterEach(() => vi.unstubAllGlobals())
 
+test('typed provider failures survive a failed cleanup so the consumer can require reconnection', async () => {
+  fixture.failYouTubeStreamCreation = true
+  fixture.failYouTubeCleanup = true
+  const failure = await createStream(streamParams, WORKSPACE_A).catch((error: unknown) => error)
+  expect(failure).toBeInstanceOf(ProviderRequestError)
+  expect(failure).toMatchObject({ code: 'reauth_required', status: 401, needsConnection: true })
+  expect((failure as Error).message).toContain('Cleanup could not remove every created YouTube resource')
+})
+
+test('a newly recurring Zoom meeting explicitly requests no recurrence end', async () => {
+  await createZoomMeeting({ ...meetingParams, recurrenceType: 'weekly', recurrenceInterval: 2, recurrenceDays: '2,4' }, WORKSPACE_A)
+  const call = scopedCalls().find((entry) => entry.method === 'POST' && entry.path.includes('users%2Fme%2Fmeetings'))
+  expect(call?.body?.recurrence).toEqual({ type: 2, repeat_interval: 2, weekly_days: '2,4', end_times: 0 })
+})
+
 test('YouTube create pins provider helpers, local persistence and confirmation reads across a workspace switch', async () => {
   const release = holdNextProviderRequest()
   const creating = createStream(streamParams)
-  await vi.waitFor(() => expect(scopedCalls()).toHaveLength(1))
+  await vi.waitFor(() => expect(scopedCalls().some(call => /youtube|zoom/.test(call.path) && call.method === 'POST')).toBe(true))
   fixture.selectedWorkspace = WORKSPACE_B
   release()
   const result = await creating
@@ -41,16 +57,16 @@ test('YouTube create pins provider helpers, local persistence and confirmation r
   expect(notification?.body?.streamId).toBe(result.stream.id)
 })
 
-test('YouTube rollback stays in its originating workspace after local insertion fails', async () => {
+test('YouTube keeps known resources in their originating workspace after an ambiguous local insertion failure', async () => {
   const release = holdNextProviderRequest()
   fixture.failInsert = true
   const creating = createStream(streamParams)
-  const rejected = expect(creating).rejects.toThrow('Connection lost')
-  await vi.waitFor(() => expect(scopedCalls()).toHaveLength(1))
+  const rejected = expect(creating).rejects.toThrow('local save could not be confirmed')
+  await vi.waitFor(() => expect(scopedCalls().some(call => /youtube|zoom/.test(call.path) && call.method === 'POST')).toBe(true))
   fixture.selectedWorkspace = WORKSPACE_B
   release()
   await rejected
-  expect(scopedCalls().filter(call => call.method === 'DELETE')).toHaveLength(2)
+  expect(scopedCalls().filter(call => call.method === 'DELETE')).toHaveLength(0)
   expect(scopedCalls().every(call => call.workspaceId === WORKSPACE_A)).toBe(true)
 })
 
@@ -63,36 +79,39 @@ test('a lost insert acknowledgement confirms the committed row in the original w
   expect(scopedCalls().every(call => call.workspaceId === WORKSPACE_A)).toBe(true)
 })
 
-test('Zoom create and rollback retain the selected workspace while a provider response is pending', async () => {
+test('Zoom keeps known resources in the selected workspace after an ambiguous local save', async () => {
   fixture.failInsert = true
   const release = holdNextProviderRequest()
   const creating = createZoomMeeting(meetingParams)
-  const rejected = expect(creating).rejects.toThrow('Connection lost')
-  await vi.waitFor(() => expect(scopedCalls()).toHaveLength(1))
+  const rejected = expect(creating).rejects.toThrow('local save is unconfirmed')
+  await vi.waitFor(() => expect(scopedCalls().some(call => call.method === 'POST' && call.path.includes('users%2Fme%2Fmeetings'))).toBe(true))
   fixture.selectedWorkspace = WORKSPACE_B
   release()
   await rejected
-  expect(scopedCalls().filter(call => call.method === 'DELETE')).toHaveLength(1)
+  expect(scopedCalls().filter(call => call.method === 'DELETE')).toHaveLength(0)
   expect(scopedCalls().every(call => call.workspaceId === WORKSPACE_A)).toBe(true)
 })
 
 test('editing and deleting existing provider records uses the records workspace rather than the current selection', async () => {
   fixture.selectedWorkspace = WORKSPACE_B
-  await updateStream(stream)
+  fixture.currentStream = stream
+  fixture.currentMeeting = meeting
+  await updateStream(stream, { title: 'Updated title' })
   await deleteStream(stream)
-  await updateZoomMeeting(meeting)
+  await updateZoomMeeting(meeting, { topic: 'Updated topic' })
   await deleteZoomMeeting(meeting)
   expect(scopedCalls().length).toBeGreaterThan(6)
   expect(scopedCalls().every(call => call.workspaceId === WORKSPACE_A)).toBe(true)
 })
 
-test('YouTube local-update recovery sync is pinned to the edited record workspace', async () => {
+test('YouTube local-update recovery retries only changed fields in the edited record workspace', async () => {
   fixture.selectedWorkspace = WORKSPACE_B
+  fixture.currentStream = stream
   fixture.failNextStreamUpdate = true
-  const result = await updateStream(stream)
+  const result = await updateStream(stream, { title: 'Updated title' })
   expect(result.reconciliationWarning).toBeNull()
   expect(scopedCalls().filter(call => call.body?.operation === 'updateStream')).toHaveLength(2)
-  expect(scopedCalls().some(call => call.path.includes('broadcastStatus='))).toBe(true)
+  expect(scopedCalls().filter(call => call.body?.operation === 'updateStream').every(call => (call.body?.input as { record: unknown }).record && Object.keys((call.body?.input as { record: object }).record).join() === 'title')).toBe(true)
   expect(scopedCalls().every(call => call.workspaceId === WORKSPACE_A)).toBe(true)
 })
 

@@ -7,7 +7,10 @@ export async function saveStreamPreset(preset: StreamPreset, options: { workspac
   options.signal?.throwIfAborted()
   const workspaceId = options.workspaceId ?? await getCurrentWorkspaceId()
   options.signal?.throwIfAborted()
-  await moc.streams.updateYouTubePresets(preset, workspaceId)
+  const connection = await moc.streams.getYouTubeConnection(workspaceId)
+  if (!connection) throw new Error("YouTube is not connected for this workspace")
+  options.signal?.throwIfAborted()
+  await moc.streams.updateYouTubePresets(preset, workspaceId, connection.generation)
 }
 
 export async function disconnectYouTube(): Promise<void> {

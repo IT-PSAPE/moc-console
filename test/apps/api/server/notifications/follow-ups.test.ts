@@ -36,8 +36,12 @@ function fakeIo(overrides: Partial<FollowUpIO> = {}): { io: FollowUpIO; calls: R
     persistKeyboard: [],
     markDeleted: [],
   }
+  const fetchOriginals = overrides.fetchOriginals ?? (async () => [original()])
   const io: FollowUpIO = {
-    fetchOriginals: async () => [original()],
+    fetchOriginals,
+    isOriginalCurrent: async () => true,
+    queueOriginalCleanup: async () => undefined,
+    fetchOriginalsForCleanup: fetchOriginals,
     resolveTemplate: async () => "Hello {{title}}",
     fetchFormatSettings: async () => ({ timezone: "Africa/Harare", dateFormat: "day-month-time" }),
     buildFreshEntityTokens: async () => ({ title: "Fresh title" }),
@@ -178,13 +182,13 @@ describe("publishEntityFollowUp", () => {
     assert.equal(first.threadId, second.threadId)
   })
 
-  it("never throws — a failure from IO is logged and swallowed", async () => {
+  it("propagates a failure so the durable outbox can retry", async () => {
     const { io } = fakeIo({
       fetchOriginals: async () => {
         throw new Error("boom")
       },
     })
-    await assert.doesNotReject(() =>
+    await assert.rejects(() =>
       publishEntityFollowUp({ entityType: "request", entityId: "req-1", eventKey: "k", note: "n", loud: false }, io),
     )
   })
@@ -213,6 +217,27 @@ describe("deleteEntityOriginals", () => {
     assert.equal(calls.editOriginal.length, 1)
     assert.equal(calls.markDeleted.length, 1)
   })
+
+  it("retains a live original when deletion and its safe fallback both fail", async () => {
+    const { io, calls } = fakeIo({
+      deleteOriginal: async () => ({ ok: false, errorCode: 400, description: "message cannot be deleted" }),
+      editOriginal: async () => ({ ok: false, errorCode: 429, description: "Retry later", retryAfterSeconds: 600 }),
+    })
+    await assert.rejects(() => deleteEntityOriginals({ entityType: "request", entityId: "req-1", eventKey: "delete" }, io),
+      (error: unknown) => error instanceof Error && "retryAfterSeconds" in error && error.retryAfterSeconds === 600)
+    assert.equal(calls.markDeleted.length, 0)
+  })
+
+  it("preserves deletion retry-after without attempting a fallback during provider backoff", async () => {
+    const { io, calls } = fakeIo({
+      deleteOriginal: async () => ({ ok: false, errorCode: 429, description: "Retry later", retryAfterSeconds: 600 }),
+    })
+    await assert.rejects(() => deleteEntityOriginals({ entityType: "request", entityId: "req-1", eventKey: "delete" }, io),
+      (error: unknown) => error instanceof Error && "retryAfterSeconds" in error && error.retryAfterSeconds === 600)
+    assert.equal(calls.editOriginal.length, 0)
+    assert.equal(calls.markDeleted.length, 0)
+  })
+
 })
 
 describe("refreshEntityOriginals", () => {

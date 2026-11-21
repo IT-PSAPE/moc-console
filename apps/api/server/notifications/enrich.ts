@@ -111,19 +111,28 @@ type BookingRow = QueryResultRow & {
   equipment_location: string | null;
   equipment_serial_number: string | null;
   equipment_names: string[] | null;
+  requested_equipment?: string[] | null;
+  other_equipment?: string | null;
 };
 
-// A tracking_code can cover a batch of bookings (non-unique by design),
-// so aggregate: first row drives the scalar fields, all rows feed the
-// equipment list + count.
+function bookingEquipmentNames(row: BookingRow): string[] {
+  if (row.equipment_names?.length) return row.equipment_names;
+  if (row.equipment_name) return [row.equipment_name];
+  return [...(row.requested_equipment ?? []), ...(row.other_equipment ? [row.other_equipment] : [])];
+}
+
+// Older tracking codes may span rows. Count allocated inventory when present,
+// otherwise count requested choices, with a free-text equipment request as one entry.
 export async function enrichBooking(
   trackingCode: string,
   workspaceId: string,
 ): Promise<TokenValues> {
   try {
     const rows = await queryRows<BookingRow>(
-       `SELECT booking.booked_by, booking.status, booking.checked_out_at, booking.expected_return_at,
-         booking.returned_at, booking.tracking_code, equipment.name AS equipment_name,
+       `SELECT booking.booked_by, booking.status,
+         COALESCE(booking.actual_checked_out_at, booking.checked_out_at) AS checked_out_at, booking.expected_return_at,
+         booking.returned_at, booking.tracking_code, booking.requested_equipment, booking.other_equipment,
+         equipment.name AS equipment_name,
          equipment.category AS equipment_category, equipment.location AS equipment_location,
          equipment.serial_number AS equipment_serial_number, equipment.names AS equipment_names
        FROM public.bookings AS booking
@@ -142,7 +151,7 @@ export async function enrichBooking(
     );
     if (rows.length === 0) return {};
     const first = rows[0];
-    const names = rows.flatMap((row) => row.equipment_names ?? []);
+    const names = rows.flatMap(bookingEquipmentNames);
     return {
       status: telegramStatusLabel("booking", first.status),
       requesterName: first.booked_by,
@@ -151,8 +160,8 @@ export async function enrichBooking(
       expectedReturnAt: fmtDate(first.expected_return_at),
       returnedAt: fmtDate(first.returned_at),
       trackingCode: first.tracking_code,
-      itemCount: String(rows.length),
-      equipmentName: first.equipment_name ?? "",
+      itemCount: String(names.length),
+      equipmentName: names[0] ?? "",
       equipmentNames: names.join(", "),
       equipmentCategory: first.equipment_category ?? "",
       equipmentLocation: first.equipment_location ?? "",

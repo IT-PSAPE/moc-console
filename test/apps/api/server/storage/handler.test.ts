@@ -3,18 +3,16 @@ import type { QueryResultRow } from "pg"
 import { runWithSqlFixture, setSqlFixture } from "../sql-fixture.js"
 import type { ApiRequest, ApiResponse } from "../../../../../apps/api/server/http"
 
-const queryTexts: string[] = []
-let linkedToBroadcast = false
-let objectOwner = "22222222-2222-4222-8222-222222222222"
-
 const { handleStorageRequest } = await import("../../../../../apps/api/server/storage/handler")
+const objectOwner = "22222222-2222-4222-8222-222222222222"
 
-function setStorageSqlFixture(): void {
-  const query = async (sql: string): Promise<QueryResultRow[]> => {
-    queryTexts.push(sql)
+function setStorageSqlFixture({ linkedToBroadcast = false, contentType = "image/png" } = {}): { sql: string; values: readonly unknown[] }[] {
+  const queries: { sql: string; values: readonly unknown[] }[] = []
+  const query = async (sql: string, values: readonly unknown[]): Promise<QueryResultRow[]> => {
+    queries.push({ sql, values })
     if (sql.includes("FROM moc_private.storage_objects object")) {
       return [{
-        content_type: "image/png",
+        content_type: contentType,
         byte_size: 3,
         sha256: "a".repeat(64),
         owner_user_id: objectOwner,
@@ -27,6 +25,7 @@ function setStorageSqlFixture(): void {
     return []
   }
   setSqlFixture({ queryRows: query, queryActor: query })
+  return queries
 }
 
 const mediaReader = {
@@ -131,8 +130,8 @@ describe("storage media handler authorization", () => {
   test("checks quote-management permission rather than general create permission for image uploads", async () => {
     await withStorageSession(async () => {
       let canManage = false
-      const query = vi.fn(async (sql: string): Promise<QueryResultRow[]> => {
-        if (sql.includes("public.workspace_users wu")) return [{ allowed: sql.includes("r.can_manage_roles = true") && canManage }]
+      const query = vi.fn(async (sql: string, values: readonly unknown[]): Promise<QueryResultRow[]> => {
+        if (sql.includes("moc_private.storage_upload_write_allowed")) return [{ allowed: values[2] === "quote-image" && canManage }]
         return []
       })
       setSqlFixture({ queryRows: query })
@@ -152,6 +151,26 @@ describe("storage media handler authorization", () => {
       await handleStorageRequest(request, allowed.response, mediaReader)
       expect(allowed.status).toBe(201)
       expect(allowed.body).toMatchObject({ bucket: "media", path: expect.stringContaining(`${workspaceId}/${userId}/daily-quote-images/`) })
+    })
+  })
+
+  test("keeps an existing workspace upload scoped to its recorded workspace", async () => {
+    await withStorageSession(async () => {
+      const query = vi.fn(async (sql: string): Promise<QueryResultRow[]> => {
+        if (sql.includes("SELECT workspace_id FROM moc_private.storage_uploads")) return [{ workspace_id: workspaceId }]
+        return []
+      })
+      setSqlFixture({ queryRows: query })
+      const target = responseCapture()
+      await handleStorageRequest({
+        method: "POST",
+        url: "/api/storage/uploads/22222222-2222-4222-8222-222222222222/finalize",
+        headers: { cookie: "session=test", origin: "https://console.example.test", "x-moc-workspace": "11111111-1111-4111-8111-111111111111" },
+      } as ApiRequest & AsyncIterable<Uint8Array | string>, target.response, mediaReader)
+
+      expect(target.status).toBe(404)
+      expect(target.body).toMatchObject({ error: { code: "not_found" } })
+      expect(query).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -175,6 +194,35 @@ describe("storage media handler authorization", () => {
       expect(target.status).toBe(409)
       expect(query).toHaveBeenCalledWith(expect.stringContaining("FOR UPDATE"), expect.anything())
       expect(query).toHaveBeenCalledWith(expect.stringContaining("FROM public.daily_quotes"), [workspaceId, [quoteImagePath]])
+      expect(query).not.toHaveBeenCalledWith(expect.stringContaining("DELETE FROM moc_private.storage_objects"), expect.anything())
+    })
+  })
+
+  test.each(["broadcast-audio", "broadcast-video"])("blocks deletion of attached %s before deleting its bytes", async (purpose) => {
+    await withStorageSession(async () => {
+      const path = "moc-uploads/workspace/owner/broadcast-media/published"
+      const query = vi.fn(async (sql: string): Promise<QueryResultRow[]> => {
+        if (sql.includes("r.can_delete = true")) return [{ allowed: true }]
+        if (sql.includes("FROM moc_private.storage_objects")) return [{ object_path: path }]
+        if (sql.includes("FROM public.broadcast_items")) return [{ "?column?": 1 }]
+        return []
+      })
+      setSqlFixture({ queryRows: query })
+      const target = responseCapture()
+      await handleStorageRequest({
+        method: "DELETE",
+        url: "/api/storage/objects/broadcast-media",
+        headers: { cookie: "session=test", origin: "https://console.example.test", "x-moc-workspace": workspaceId },
+        body: { workspaceId, purpose, paths: [path] },
+      } as ApiRequest & AsyncIterable<Uint8Array | string>, target.response, mediaReader)
+
+      expect(target.status).toBe(409)
+      expect(target.body).toMatchObject({ error: { code: "conflict", message: "This media is still attached to a broadcast" } })
+      const lock = query.mock.calls.findIndex(([sql]) => sql.includes('ORDER BY object_path COLLATE "C" FOR UPDATE'))
+      const reference = query.mock.calls.findIndex(([sql]) => sql.includes("FROM public.broadcast_items"))
+      expect(lock).toBeGreaterThanOrEqual(0)
+      expect(reference).toBeGreaterThan(lock)
+      expect(query).toHaveBeenCalledWith(expect.stringContaining("FROM public.broadcast_items"), ["broadcast-media", [path]])
       expect(query).not.toHaveBeenCalledWith(expect.stringContaining("DELETE FROM moc_private.storage_objects"), expect.anything())
     })
   })
@@ -204,35 +252,41 @@ describe("storage media handler authorization", () => {
 
   test("does not serve an unlinked private avatar to an anonymous caller", async () => {
     await runWithSqlFixture(async () => {
-      setStorageSqlFixture()
-      linkedToBroadcast = false
-      objectOwner = "22222222-2222-4222-8222-222222222222"
-      queryTexts.length = 0
+      const queries = setStorageSqlFixture()
       const target = responseCapture()
 
       await handleStorageRequest({ method: "HEAD", url: "/api/storage/avatars/profile/avatar.png", headers: {} } as ApiRequest & AsyncIterable<Uint8Array | string>, target.response, mediaReader)
 
       expect(target.status).toBe(404)
       expect((target.body as { error: { code: string } }).error.code).toBe("not_found")
-      expect(queryTexts.some((sql) => sql.includes("FROM public.broadcast_items item"))).toBe(true)
+      expect(queries.some(({ sql }) => sql.includes("FROM public.broadcast_items item"))).toBe(true)
       expect(target.headers.get("Location")).toBeUndefined()
     })
   })
 
-  test("allows anonymous HEAD only when a broadcast item references the exact object", async () => {
+  test.each([
+    ["media/object.mp4", "video/mp4", true, 200],
+    ["media/captions.vtt", "text/vtt", true, 200],
+    ["media/unattached.vtt", "text/vtt", false, 404],
+  ])("authorizes anonymous HEAD for %s using the exact object reference", async (path, contentType, linkedToBroadcast, status) => {
     await runWithSqlFixture(async () => {
-      setStorageSqlFixture()
-      linkedToBroadcast = true
-      objectOwner = "22222222-2222-4222-8222-222222222222"
-      queryTexts.length = 0
+      const queries = setStorageSqlFixture({ linkedToBroadcast, contentType })
       const target = responseCapture()
 
-      await handleStorageRequest({ method: "HEAD", url: "/api/storage/broadcast-media/media/object.mp4", headers: {} } as ApiRequest & AsyncIterable<Uint8Array | string>, target.response, mediaReader)
+      await handleStorageRequest({ method: "HEAD", url: `/api/storage/broadcast-media/${path}`, headers: {} } as ApiRequest & AsyncIterable<Uint8Array | string>, target.response, mediaReader)
 
-      expect(target.status).toBe(200)
-      expect(target.ended).toBe(true)
-      expect(target.headers.get("Cache-Control")).toBe("public, max-age=3600")
-      expect(queryTexts.some((sql) => sql.includes("item.storage_bucket = object.bucket AND item.storage_path = object.object_path"))).toBe(true)
+      expect(target.status).toBe(status)
+      const authorization = queries.find(({ sql }) => sql.includes("FROM public.broadcast_items item"))
+      expect(authorization?.values).toEqual(["broadcast-media", path, null, null])
+      expect(authorization?.sql).toMatch(/item\.storage_bucket\s*=\s*object\.bucket AND item\.storage_path\s*=\s*object\.object_path/)
+      expect(authorization?.sql).toMatch(/object\.bucket\s*=\s*'broadcast-media' AND item\.captions_path\s*=\s*object\.object_path/)
+      if (linkedToBroadcast) {
+        expect(target.ended).toBe(true)
+        expect(target.headers.get("Content-Type")).toBe(contentType)
+        expect(target.headers.get("Cache-Control")).toBe("public, max-age=3600")
+      } else {
+        expect(target.body).toMatchObject({ error: { code: "not_found" } })
+      }
     })
   })
 })

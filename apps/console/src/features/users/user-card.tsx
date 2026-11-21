@@ -1,4 +1,5 @@
 import type { UserWithRole } from "@/data/fetch-users"
+import { FormField } from "@moc/ui/components/form/form-field"
 import { Badge } from "@moc/ui/components/display/badge"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
 import { UserAvatar } from "@moc/ui/components/display/user-avatar"
@@ -53,11 +54,14 @@ export function UserCard({ user, roles, canManage, onRoleChange }: UserCardProps
         </div>
         <ListItemCard.Subtitle>{user.email}</ListItemCard.Subtitle>
       </ListItemCard.Content>
-      <ListItemCard.Trailing>
+      <ListItemCard.Trailing className="items-start">
+        <FormField label="Role">
         {canManage
           ? <UserRoleSelect userId={user.id} role={user.role} roles={roles} onChange={onRoleChange} />
           : <Badge label={user.role?.name ?? "No role"} color={getRoleColor(user.role?.name)} icon={<Shield />} />
         }
+        </FormField>
+        <FormField label="Member type">
         {memberType.meta.canEdit
           ? <ManagedOptionPicker.Root key={memberType.meta.workspaceId} options={memberType.meta.types} value={memberType.meta.selected?.id ?? null} onValueChange={handleMemberTypeChange} getOptionKey={getMemberTypeKey} getOptionLabel={getMemberTypeLabel} onCreate={memberType.actions.create} onRename={memberType.actions.rename} label={`Member type for ${user.name}`} placeholder="Choose member type">
               <ManagedOptionPicker.Field size="sm" className="w-48 capitalize" />
@@ -65,6 +69,7 @@ export function UserCard({ user, roles, canManage, onRoleChange }: UserCardProps
             </ManagedOptionPicker.Root>
           : <Badge label={memberType.meta.name} color="gray" />
         }
+        </FormField>
       </ListItemCard.Trailing>
     </ListItemCard.Root>
   )

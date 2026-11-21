@@ -11,4 +11,5 @@ export type Equipment = {
   lastActiveDate: string;
   bookedBy: string | null;
   thumbnail: string | null;
+  updatedAt: string;
 };

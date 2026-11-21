@@ -9,6 +9,7 @@ import { operations as bookings } from "../../../../../apps/api/server/platform/
 import { operations as equipment } from "../../../../../apps/api/server/platform/equipment"
 import { operations as venueBookings } from "../../../../../apps/api/server/platform/venue-bookings"
 import type { Booking } from "@moc/types/equipment/booking"
+import type { Equipment } from "@moc/types/equipment/equipment"
 
 const databaseUrl = process.env.MOC_TEST_DATABASE_URL
 const suite = databaseUrl ? describe : describe.skip
@@ -126,8 +127,9 @@ suite("item discussion API against disposable PostgreSQL with production RLS", (
 
   test("equipment and booking operations run against the schema after Notes is removed", async () => {
     const record = { id: randomUUID(), name: "Camera", serialNumber: `DISCUSSION-${randomUUID()}`, category: "camera", status: "available", location: "Shelf A", lastActiveDate: "2026-10-26T10:00:00.000Z", thumbnail: null }
-    await expect(run(equipment.create, { equipment: record })).resolves.toMatchObject({ id: record.id, location: "Shelf A" })
-    const updated = await run(equipment.update, { equipment: { ...record, location: "Shelf B" } })
+    const created = await run<Equipment>(equipment.create, { equipment: record })
+    expect(created).toMatchObject({ id: record.id, location: "Shelf A" })
+    const updated = await run(equipment.update, { equipment: { ...record, location: "Shelf B", updatedAt: created.updatedAt } })
     expect(updated).toMatchObject({ id: record.id, location: "Shelf B" })
     expect(updated).not.toHaveProperty("notes")
     const booking = await run<Booking>(bookings.getById, { id: bookingId })
@@ -140,10 +142,12 @@ suite("item discussion API against disposable PostgreSQL with production RLS", (
   })
 
   test.each(["checked_out", "returned"])("repeating booking status %s preserves timestamps and activity count", async (status) => {
-    await run(bookings.updateStatus, { id: bookingId, status })
-    const before = await pool!.query("SELECT checked_out_at::text,returned_at::text,(SELECT count(*)::int FROM public.item_activity WHERE item_kind='booking' AND item_id=$1) AS count FROM public.bookings WHERE id=$1", [bookingId])
-    await run(bookings.updateStatus, { id: bookingId, status })
-    const after = await pool!.query("SELECT checked_out_at::text,returned_at::text,(SELECT count(*)::int FROM public.item_activity WHERE item_kind='booking' AND item_id=$1) AS count FROM public.bookings WHERE id=$1", [bookingId])
+    const original = await run<Booking>(bookings.getById, { id: bookingId })
+    const saved = await run<Booking>(bookings.updateStatus, { id: bookingId, status, expectedUpdatedAt: original.updatedAt })
+    const sql = "SELECT checked_out_at::text,actual_checked_out_at::text,returned_at::text,(SELECT count(*)::int FROM public.item_activity WHERE item_kind='booking' AND item_id=$1) AS count FROM public.bookings WHERE id=$1"
+    const before = await pool!.query(sql, [bookingId])
+    await run(bookings.updateStatus, { id: bookingId, status, expectedUpdatedAt: saved.updatedAt })
+    const after = await pool!.query(sql, [bookingId])
     expect(after.rows).toEqual(before.rows)
   })
 })

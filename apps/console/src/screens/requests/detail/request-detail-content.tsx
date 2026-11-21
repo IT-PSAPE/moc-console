@@ -1,9 +1,10 @@
+import { useUnsavedNavigationGuard } from "@/hooks/use-unsaved-navigation-guard"
 import { useDetailReturn } from "@/hooks/use-detail-return"
 import { RequestLinkedRecords } from "@/features/request-links/request-linked-records"
 import { useRef } from "react"
 import { Link } from "react-router-dom"
 import { Archive, UploadSimple as UploadSquare, DotsThreeVertical as MoreVert, FloppyDisk, Trash, ArrowCounterClockwise as UndoAction } from '@phosphor-icons/react'
-import { DeleteRequestModal } from "@/features/requests/delete-request-modal"
+import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { RequestAssigneeList } from "@/features/requests/request-assignee-list"
 import { RequestFiveW } from "@/features/requests/request-five-w"
 import { RequestFlow } from "@/features/requests/request-flow"
@@ -11,10 +12,12 @@ import { RequestMetaFields } from "@/features/requests/request-meta-fields"
 import { RequestShareActions } from "@/features/requests/request-share-actions"
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { RequestTitle } from "@/features/requests/request-title"
-import { UnsavedChangesModal } from "@/features/requests/unsaved-changes-modal"
+import { UnsavedChangesDialog as UnsavedChangesModal } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import { useRequestDetail } from "@/features/requests/use-request-detail"
 import { TopBarActions } from "@/features/topbar"
 import { routes } from "@/screens/console-routes"
+import { Alert } from "@moc/ui/components/feedback/alert"
+import { EditConflictFeedback } from "@moc/ui/components/feedback/edit-conflict-feedback"
 import { Button } from "@moc/ui/components/controls/button"
 import { Header } from "@moc/ui/components/display/header"
 import { DetailPage } from "@moc/ui/components/layout/detail-page"
@@ -33,7 +36,10 @@ export function RequestDetailContent({ request, syncRequest }: RequestDetailCont
   const shareTargetRef = useRef<HTMLDivElement | null>(null)
   const { state: { requestCategories } } = useRequests()
   const detail = useRequestDetail({ request, syncRequest })
-  const { blockerState, isDeleting, showDeleteModal, store } = detail
+  const { store } = detail
+  const saveRef = useRef<HTMLButtonElement>(null)
+  const backRef = useRef<HTMLAnchorElement>(null)
+  const guard = useUnsavedNavigationGuard({ isDirty: store.state.isDirty, save: detail.actions.handleSave, discard: detail.actions.discard })
   const actions = detail.actions
 
   function handleTitleChange(value: string) {
@@ -42,35 +48,38 @@ export function RequestDetailContent({ request, syncRequest }: RequestDetailCont
 
   return (
     <DetailPage>
-        <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
+        <DetailPage.Back render={<Link ref={backRef} to={back.href} />}>{back.label}</DetailPage.Back>
         <RequestShareActions.Root request={store.state.draft} targetRef={shareTargetRef}>
           <TopBarActions>
             {store.state.isDirty && (
               <>
-                <Button variant="ghost" icon={<UndoAction />} onClick={store.actions.discard}>Discard</Button>
-                <Button icon={<FloppyDisk />} onClick={actions.handleSave} disabled={store.state.isSaving}>{store.state.isSaving ? "Saving…" : "Save"}</Button>
+                <Button variant="ghost" icon={<UndoAction />} onClick={actions.discard} disabled={store.state.isSaving}>Discard</Button>
+                {detail.meta.canUpdate && <Button icon={<FloppyDisk />} ref={saveRef} onClick={actions.handleSave} disabled={store.state.isSaving || store.state.hasConflicts || !detail.meta.canEdit}>{store.state.isSaving ? "Saving…" : "Save"}</Button>}
               </>
             )}
             <RequestShareActions.LinkButton />
             <RequestShareActions.ScreenshotButton />
             <RequestShareActions.CopyButton />
-            <Dropdown placement="bottom">
+            {(detail.meta.canEdit || detail.meta.canDelete) && <Dropdown placement="bottom">
               <Dropdown.Trigger><Button.Icon aria-label="More request actions" variant="secondary" icon={<MoreVert weight="regular" />} /></Dropdown.Trigger>
               <Dropdown.Panel>
-                <Dropdown.Item onSelect={actions.handleArchiveToggle}>
+                <Dropdown.Item disabled={!detail.meta.canEdit || store.state.isDirty} onSelect={actions.handleArchiveToggle}>
                   {request.status === "archived" ? <><UploadSquare className="size-4" />Unarchive</> : <><Archive className="size-4" />Archive</>}
                 </Dropdown.Item>
                 <Dropdown.Separator />
-                <Dropdown.Item onSelect={actions.openDeleteModal}><Trash className="size-4 text-error" /><span className="text-error">Delete</span></Dropdown.Item>
+                <Dropdown.Item disabled={!detail.meta.canDelete} onSelect={actions.openDeleteModal}><Trash className="size-4 text-error" /><span className="text-error">Delete</span></Dropdown.Item>
               </Dropdown.Panel>
-            </Dropdown>
+            </Dropdown>}
           </TopBarActions>
 
           <div ref={shareTargetRef}>
-            <DetailPage.Header><Header.Lead className="gap-2"><Page.Title><RequestTitle value={store.state.draft.title} onChange={handleTitleChange} /></Page.Title></Header.Lead></DetailPage.Header>
+            <DetailPage.Header><Header.Lead className="gap-2"><Page.Title aria-label={store.state.draft.title || 'Untitled'} className="w-full min-w-0"><RequestTitle value={store.state.draft.title} onChange={handleTitleChange} disabled={!detail.meta.canEdit} className="w-full whitespace-normal break-words [overflow-wrap:anywhere]" /></Page.Title></Header.Lead></DetailPage.Header>
+            <EditConflictFeedback {...detail.conflictFeedback} className="mx-page-gutter" focusOnResolved={store.state.isDirty ? saveRef : backRef} />
+        {detail.saveError && <Alert {...detail.saveError} variant="error" className="mx-page-gutter" />}
+
             <DetailPage.Section>
-              <RequestMetaFields request={store.state.draft} categories={requestCategories} editable onFieldChange={store.actions.updateField}>
-                <RequestAssigneeList assignees={detail.assignees} label={detail.assigneeLabel} isLoading={detail.isLoadingAssignees} onAddMember={actions.handleAddMember} onRemoveMember={actions.handleRemoveMember} />
+              <RequestMetaFields request={store.state.draft} categories={requestCategories} editable={detail.meta.canEdit} dueDate={detail.dueDate} onFieldChange={store.actions.updateField}>
+                <RequestAssigneeList {...detail.assigneeList} />
                 <RequestLinkedRecords request={request} />
               </RequestMetaFields>
             </DetailPage.Section>
@@ -82,8 +91,8 @@ export function RequestDetailContent({ request, syncRequest }: RequestDetailCont
           </div>
         </RequestShareActions.Root>
 
-        <UnsavedChangesModal open={blockerState === "blocked"} onSave={actions.handleBlockerSave} onDiscard={actions.handleBlockerDiscard} onCancel={actions.handleBlockerCancel} isSaving={store.state.isSaving} />
-        <DeleteRequestModal open={showDeleteModal} onDelete={actions.handleDelete} onCancel={actions.closeDeleteModal} isDeleting={isDeleting} />
+        <UnsavedChangesModal open={guard.state.isBlocked} onSave={detail.meta.canUpdate && !store.state.hasConflicts ? guard.actions.saveAndContinue : undefined} message={store.state.hasConflicts ? "Return to the editor to resolve conflicting edits before saving." : undefined} onDiscard={guard.actions.discardAndContinue} onCancel={guard.actions.cancel} isSaving={store.state.isSaving} error={detail.saveError} />
+        <ConfirmationDialog {...detail.deleteDialog} />
     </DetailPage>
   )
 }

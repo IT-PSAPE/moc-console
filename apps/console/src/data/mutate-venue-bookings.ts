@@ -1,32 +1,27 @@
 import type { VenueBooking } from "@moc/types/venues";
 import { moc } from "@/lib/moc-client";
-import { getCurrentWorkspaceId } from "./current-workspace";
 import { notifyEntityChanged } from "./notify-event";
 
-export async function cancelVenueBooking(id: string, reason: string): Promise<VenueBooking> {
-  const workspaceId = await getCurrentWorkspaceId();
-  const booking = await moc.venueBookings.cancel(id, reason, workspaceId);
-  notifyEntityChanged("venue_booking", id);
+type ObservedBooking = Pick<VenueBooking, "id" | "updatedAt" | "workspaceId">;
+
+async function notifyOnSuccess(command: Promise<VenueBooking>): Promise<VenueBooking> {
+  const booking = await command;
+  void notifyEntityChanged("venue_booking", booking.id);
   return booking;
 }
 
-export async function restoreVenueBooking(id: string): Promise<VenueBooking> {
-  const workspaceId = await getCurrentWorkspaceId();
-  const booking = await moc.venueBookings.restore(id, workspaceId);
-  notifyEntityChanged("venue_booking", id);
-  return booking;
+export function cancelVenueBooking({ id, updatedAt, workspaceId }: ObservedBooking, reason: string): Promise<VenueBooking> {
+  return notifyOnSuccess(moc.venueBookings.cancel(id, reason, updatedAt, workspaceId));
 }
 
-export async function approveVenueBooking(id: string): Promise<VenueBooking> {
-  const workspaceId = await getCurrentWorkspaceId();
-  const booking = await moc.venueBookings.approve(id, workspaceId);
-  notifyEntityChanged("venue_booking", id);
-  return booking;
+export function restoreVenueBooking({ id, updatedAt, workspaceId }: ObservedBooking): Promise<VenueBooking> {
+  return notifyOnSuccess(moc.venueBookings.restore(id, updatedAt, workspaceId));
 }
 
-export async function rejectVenueBooking(id: string): Promise<VenueBooking> {
-  const workspaceId = await getCurrentWorkspaceId();
-  const booking = await moc.venueBookings.reject(id, workspaceId);
-  notifyEntityChanged("venue_booking", id);
-  return booking;
+export function approveVenueBooking({ id, updatedAt, workspaceId }: ObservedBooking): Promise<VenueBooking> {
+  return notifyOnSuccess(moc.venueBookings.approve(id, updatedAt, workspaceId));
+}
+
+export function rejectVenueBooking({ id, updatedAt, workspaceId }: ObservedBooking): Promise<VenueBooking> {
+  return notifyOnSuccess(moc.venueBookings.reject(id, updatedAt, workspaceId));
 }

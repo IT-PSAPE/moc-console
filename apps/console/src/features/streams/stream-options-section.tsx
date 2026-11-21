@@ -1,20 +1,20 @@
 import type { ChangeEvent, KeyboardEvent, MouseEvent } from "react"
-import { Select } from "@moc/ui/components/form/select"
+import { SelectField } from "@moc/ui/components/form/select-field"
+import { RetryNotification } from "@moc/ui/components/feedback/retry-notification"
+import type { useStreamOptions } from "./use-stream-options"
 import { Input } from "@moc/ui/components/form/input"
 import { FormField } from "@moc/ui/components/form/form-label"
 import { Button } from "@moc/ui/components/controls/button"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
 import { Accordion } from "@moc/ui/components/display/accordion"
-import type { YouTubeCategory, YouTubePlaylist } from "@moc/types/streams/stream"
 import { CaretDown as NavArrowDown, X as Xmark } from '@phosphor-icons/react'
 
 type StreamOptionsSectionProps = {
   categoryId: string | null
-  categories: YouTubeCategory[]
   tags: string[]
   tagInput: string
   playlistId: string | null
-  playlists: YouTubePlaylist[]
+  options: ReturnType<typeof useStreamOptions>
   onCategoryChange: (categoryId: string | null) => void
   onTagInputChange: (value: string) => void
   onTagKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void
@@ -23,29 +23,7 @@ type StreamOptionsSectionProps = {
   onPlaylistChange: (playlistId: string | null) => void
 }
 
-export function StreamOptionsSection({
-  categoryId,
-  categories,
-  tags,
-  tagInput,
-  playlistId,
-  playlists,
-  onCategoryChange,
-  onTagInputChange,
-  onTagKeyDown,
-  onTagBlur,
-  onRemoveTag,
-  onPlaylistChange,
-}: StreamOptionsSectionProps) {
-  const categoryItems = [
-    { label: "None", value: "" },
-    ...categories.map((category) => ({ label: category.title, value: category.id })),
-  ]
-  const playlistItems = [
-    { label: "None", value: "" },
-    ...playlists.map((playlist) => ({ label: `${playlist.title} (${playlist.itemCount} items)`, value: playlist.id })),
-  ]
-
+export function StreamOptionsSection({ categoryId, tags, tagInput, playlistId, options, onCategoryChange, onTagInputChange, onTagKeyDown, onTagBlur, onRemoveTag, onPlaylistChange }: StreamOptionsSectionProps) {
   function handleCategoryChange(value: string | null) {
     onCategoryChange(value || null)
   }
@@ -63,6 +41,15 @@ export function StreamOptionsSection({
     if (tag) onRemoveTag(tag)
   }
 
+  function renderTag(tag: string) {
+    return (
+      <span key={tag} className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary">
+        {tag}
+        <Button.Icon aria-label={`Remove ${tag}`} variant="ghost" icon={<Xmark weight="regular" className="size-3" />} data-tag={tag} onClick={handleRemoveTag} />
+      </span>
+    )
+  }
+
   return (
     <Accordion.Item value="optionals">
       <Accordion.Trigger className="flex items-center gap-2 py-2 text-left">
@@ -73,37 +60,14 @@ export function StreamOptionsSection({
         <div className="flex flex-col gap-4 pb-2 pt-1">
           {/* ─── Category ─── */}
           <FormField label="Category" optional>
-            <Select.Root name="stream-category" items={categoryItems} value={categoryId ?? ""} onValueChange={handleCategoryChange}>
-              <Select.Trigger aria-label="Category" />
-              <Select.Content>
-              <Select.Item value="">None</Select.Item>
-              {categories.map((cat) => (
-                <Select.Item key={cat.id} value={cat.id}>
-                  {cat.title}
-                </Select.Item>
-              ))}
-              </Select.Content>
-            </Select.Root>
+            <SelectField name="stream-category" label="Category" items={options.categories.items} value={categoryId ?? ""} onValueChange={handleCategoryChange} disabled={options.categories.disabled} />
+            {options.categories.error && <RetryNotification title="Categories unavailable" description={options.categories.error} onRetry={options.categories.retry} isRetrying={options.categories.isFetching} />}
           </FormField>
 
           {/* ─── Tags ─── */}
           <FormField label="Tags" optional>
             <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-secondary bg-primary px-3 py-2 focus-within:border-brand focus-within:ring-1 focus-within:ring-border-brand">
-              {tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary"
-                >
-                  {tag}
-                  <Button.Icon
-                    aria-label={`Remove ${tag}`}
-                    variant="ghost"
-                    icon={<Xmark weight="regular" className="size-3" />}
-                    data-tag={tag}
-                    onClick={handleRemoveTag}
-                  />
-                </span>
-              ))}
+              {tags.map(renderTag)}
               <Input
                 aria-label="Add stream tag"
                 name="stream-tag"
@@ -124,17 +88,8 @@ export function StreamOptionsSection({
 
           {/* Playlist */}
           <FormField label="Add to Playlist" optional>
-            <Select.Root name="stream-playlist" items={playlistItems} value={playlistId ?? ""} onValueChange={handlePlaylistChange}>
-              <Select.Trigger aria-label="Playlist" />
-              <Select.Content>
-              <Select.Item value="">None</Select.Item>
-              {playlists.map((pl) => (
-                <Select.Item key={pl.id} value={pl.id}>
-                  {pl.title} ({pl.itemCount} items)
-                </Select.Item>
-              ))}
-              </Select.Content>
-            </Select.Root>
+            <SelectField name="stream-playlist" label="Playlist" items={options.playlists.items} value={playlistId ?? ""} onValueChange={handlePlaylistChange} disabled={options.playlists.disabled} />
+            {options.playlists.error && <RetryNotification title="Playlists unavailable" description={options.playlists.error} onRetry={options.playlists.retry} isRetrying={options.playlists.isFetching} />}
           </FormField>
         </div>
       </Accordion.Content>

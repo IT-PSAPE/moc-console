@@ -16,4 +16,10 @@ describe("platform public operation rate limits", () => {
     expect(publicOperationRateLimitSubject(request, "publicSubmissions", "submitRequest"))
       .not.toBe(publicOperationRateLimitSubject(request, "publicSubmissions", "listRequestCategories"))
   })
+
+  test("shares the Broadcast audience budget between slug and ID lookups, apart from submission lookups", () => {
+    const slug = publicOperationRateLimitSubject(request, "broadcasts", "getPublicBySlug")
+    expect(publicOperationRateLimitSubject(request, "broadcasts", "getPublicById")).toBe(slug)
+    expect(publicOperationRateLimitSubject(request, "publicSubmissions", "listRequestCategories")).not.toBe(slug)
+  })
 })

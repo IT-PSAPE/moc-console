@@ -1,5 +1,6 @@
 import type { DateFormatPreset, MessageType, NotificationEventKey, TemplateScope } from "@moc/notifications"
 import { DEFAULT_DATE_FORMAT, DEFAULT_TIMEZONE, DEFAULT_TEMPLATES, NOTIFICATION_EVENTS } from "@moc/notifications"
+import { listDestinationReviews, resumeDestinationReview, completeDestinationReview } from "../notifications/destination-review.js"
 import type { PlatformContext, PlatformOperation } from "./context.js"
 import { objectInput, stringField, uuidField } from "./input.js"
 
@@ -14,6 +15,17 @@ const TEMPLATE_FIELDS = "id, workspace_id, scope, message_type, body, created_at
 const eventKeys = new Set<string>(NOTIFICATION_EVENTS.map((event) => event.key))
 const messageTypes = new Set<string>(Object.keys(DEFAULT_TEMPLATES))
 const dateFormats: readonly DateFormatPreset[] = ["day-month-time", "day-month-year-time", "weekday-24h"]
+const SETTINGS_FIELDS = "auto_archive_completed_requests_days, auto_archive_returned_bookings_days, timezone, date_format"
+
+function mapSettings(workspaceId: string, row?: SettingsRow): { workspaceId: string; autoArchiveCompletedRequestsDays: number; autoArchiveReturnedBookingsDays: number; timezone: string; dateFormat: DateFormatPreset } {
+  return {
+    workspaceId,
+    autoArchiveCompletedRequestsDays: row?.auto_archive_completed_requests_days ?? 7,
+    autoArchiveReturnedBookingsDays: row?.auto_archive_returned_bookings_days ?? 7,
+    timezone: row?.timezone ?? DEFAULT_TIMEZONE,
+    dateFormat: (row?.date_format as DateFormatPreset | undefined) ?? DEFAULT_DATE_FORMAT,
+  }
+}
 
 function emptyInput(input: unknown): void {
   if (input === null || (typeof input === "object" && !Array.isArray(input) && Object.keys(input).length === 0)) return
@@ -62,6 +74,8 @@ async function fetchRoutes(context: PlatformContext, where: string, values: unkn
 }
 
 export const operations: Record<string, PlatformOperation> = {
+  destinationReviews: { permission: "can_manage_roles", run: listDestinationReviews },
+  resumeDestinationReview: { permission: "can_manage_roles", run: resumeDestinationReview, afterCommit: completeDestinationReview },
   get: {
     permission: "can_read",
     async run(context, input) {
@@ -70,46 +84,45 @@ export const operations: Record<string, PlatformOperation> = {
         `SELECT auto_archive_completed_requests_days, auto_archive_returned_bookings_days, timezone, date_format
          FROM public.notification_settings WHERE workspace_id = $1`, [context.workspaceId],
       )
-      const row = result.rows[0]
-      return {
-        workspaceId: context.workspaceId,
-        autoArchiveCompletedRequestsDays: row?.auto_archive_completed_requests_days ?? 7,
-        autoArchiveReturnedBookingsDays: row?.auto_archive_returned_bookings_days ?? 7,
-        timezone: row?.timezone ?? DEFAULT_TIMEZONE,
-        dateFormat: (row?.date_format as DateFormatPreset | undefined) ?? DEFAULT_DATE_FORMAT,
-      }
+      return mapSettings(context.workspaceId, result.rows[0])
     },
   },
   updateAutoArchiveDays: {
     permission: "can_manage_roles",
     async run(context, input) {
       const record = objectInput(input, ["completedRequestsDays", "returnedBookingsDays"])
-      const completed = positiveDays(record, "completedRequestsDays")
-      const returned = positiveDays(record, "returnedBookingsDays")
-      await context.db.query(
+      if (Object.keys(record).length === 0) throw new Error("Provide an archive setting")
+      const completed = "completedRequestsDays" in record ? positiveDays(record, "completedRequestsDays") : null
+      const returned = "returnedBookingsDays" in record ? positiveDays(record, "returnedBookingsDays") : null
+      const result = await context.db.query<SettingsRow>(
         `INSERT INTO public.notification_settings (workspace_id, auto_archive_completed_requests_days, auto_archive_returned_bookings_days)
-         VALUES ($1, $2, $3) ON CONFLICT (workspace_id) DO UPDATE SET
-         auto_archive_completed_requests_days = EXCLUDED.auto_archive_completed_requests_days,
-         auto_archive_returned_bookings_days = EXCLUDED.auto_archive_returned_bookings_days`,
+         VALUES ($1, COALESCE($2, 7), COALESCE($3, 7)) ON CONFLICT (workspace_id) DO UPDATE SET
+         auto_archive_completed_requests_days = COALESCE($2, notification_settings.auto_archive_completed_requests_days),
+         auto_archive_returned_bookings_days = COALESCE($3, notification_settings.auto_archive_returned_bookings_days)
+         RETURNING ${SETTINGS_FIELDS}`,
         [context.workspaceId, completed, returned],
       )
-      return null
+      return mapSettings(context.workspaceId, result.rows[0])
     },
   },
   updateMessageFormat: {
     permission: "can_manage_roles",
     async run(context, input) {
       const record = objectInput(input, ["timezone", "dateFormat"])
-      const timezone = stringField(record, "timezone")
-      const dateFormat = stringField(record, "dateFormat")
-      if (!dateFormats.includes(dateFormat as DateFormatPreset)) throw new Error("Invalid date format")
-      try { new Intl.DateTimeFormat("en", { timeZone: timezone }) } catch { throw new Error("Invalid timezone") }
-      await context.db.query(
-        `INSERT INTO public.notification_settings (workspace_id, timezone, date_format) VALUES ($1, $2, $3)
-         ON CONFLICT (workspace_id) DO UPDATE SET timezone = EXCLUDED.timezone, date_format = EXCLUDED.date_format`,
-        [context.workspaceId, timezone, dateFormat],
+      if (Object.keys(record).length === 0) throw new Error("Provide a format setting")
+      const timezone = "timezone" in record ? stringField(record, "timezone") : null
+      const dateFormat = "dateFormat" in record ? stringField(record, "dateFormat") : null
+      if (dateFormat !== null && !dateFormats.includes(dateFormat as DateFormatPreset)) throw new Error("Invalid date format")
+      if (timezone !== null) {
+        try { new Intl.DateTimeFormat("en", { timeZone: timezone }) } catch { throw new Error("Invalid timezone") }
+      }
+      const result = await context.db.query<SettingsRow>(
+        `INSERT INTO public.notification_settings (workspace_id, timezone, date_format) VALUES ($1, COALESCE($2, $4), COALESCE($3, $5))
+         ON CONFLICT (workspace_id) DO UPDATE SET timezone = COALESCE($2, notification_settings.timezone), date_format = COALESCE($3, notification_settings.date_format)
+         RETURNING ${SETTINGS_FIELDS}`,
+        [context.workspaceId, timezone, dateFormat, DEFAULT_TIMEZONE, DEFAULT_DATE_FORMAT],
       )
-      return null
+      return mapSettings(context.workspaceId, result.rows[0])
     },
   },
   templates: {

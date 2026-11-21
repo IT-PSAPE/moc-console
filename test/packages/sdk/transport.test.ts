@@ -1,4 +1,5 @@
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
+import { deferred } from "../../helpers/async"
 import { MocApiError } from "../../../packages/sdk/src/error"
 import { createMocTransport } from "../../../packages/sdk/src/transport"
 
@@ -95,6 +96,29 @@ describe("MoC transport", () => {
       code: "EMAIL_NOT_VERIFIED",
       message: "Verify your email before signing in",
     })
+  })
+
+  test("reports platform errors and discards held responses when the observed session changes", async () => {
+    let currentSession = true
+    const response = deferred<Response>()
+    const reportFailure = vi.fn()
+    const observePlatformRequest = vi.fn(() => ({ reportFailure, isCurrent: () => currentSession }))
+    const unauthorized = () => Response.json({ error: { code: "unauthenticated", message: "Sign in required" } }, { status: 401 })
+    const transport = createMocTransport("/", {
+      observePlatformRequest,
+      fetchImpl: async (input) => String(input).endsWith("/equipment") ? response.promise : unauthorized(),
+    })
+
+    await expect(transport.request("/api/auth/get-session")).rejects.toMatchObject({ status: 401 })
+    expect(observePlatformRequest).not.toHaveBeenCalled()
+    await expect(transport.call("users", "profile")).rejects.toMatchObject({ status: 401 })
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: "unauthenticated" }))
+
+    const pending = transport.call("equipment", "list", {}, "workspace-1")
+    expect(observePlatformRequest).toHaveBeenLastCalledWith("workspace-1")
+    currentSession = false
+    response.resolve(Response.json(["old session data"]))
+    await expect(pending).rejects.toMatchObject({ code: "session_changed" })
   })
 
   test("rejects malformed successful responses with a stable API error", async () => {

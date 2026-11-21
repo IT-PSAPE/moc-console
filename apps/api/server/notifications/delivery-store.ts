@@ -5,6 +5,8 @@ import { appendAttributionFooter, isAnnouncementEvent, toRichHtml, type InlineKe
 import { deliverScheduledMessage } from '../scheduled-messages/delivery.js'
 import { scheduledRpc } from '../scheduled-messages/store.js'
 import { loadNotificationKeyboard, syncRequestKeyboard } from './notification-keyboard.js'
+import { deliveryIsEligible } from './delivery-eligibility.js'
+import { processDeliveryCleanup, queueDeliveryCleanup } from './delivery-cleanup.js'
 import { isUuid } from './signed-ingest.js'
 
 const MAX_ATTEMPTS = 5
@@ -13,6 +15,7 @@ const DELIVERY_RETRY_DELAY_MS = 2 * 60_000
 
 type DeliveryRow = {
   id: string
+  claim_token: string
   workspace_id: string
   event_key: string
   event_type: string | null
@@ -21,7 +24,7 @@ type DeliveryRow = {
   recipient_user_id: string | null
   destination_key: string
   chat_id: string
-  thread_id: number | null
+  thread_id: string | number | null
   text: string
   payload: unknown
   attempt_count: number
@@ -29,6 +32,7 @@ type DeliveryRow = {
   entity_id: string | null
   reply_markup: InlineKeyboardMarkup | null
   parent_delivery_id: string | null
+  destination_origin: "route" | "explicit" | "direct" | "legacy_unknown"
   scheduled_operation: 'send' | 'resend' | 'edit' | 'expire' | 'delete' | null
 }
 
@@ -79,21 +83,21 @@ export async function enqueueDelivery(input: DeliveryInput): Promise<void> {
   const threadId = input.threadId ?? null
   await queryRows(
     `INSERT INTO public.notification_deliveries
-      (workspace_id,event_key,event_type,scope,route_id,recipient_user_id,destination_key,chat_id,thread_id,text,payload,entity_type,entity_id,reply_markup,parent_delivery_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14::jsonb,$15) ON CONFLICT (event_key,destination_key) DO NOTHING`,
-    [input.workspaceId,input.eventKey,input.eventType,input.scope,input.routeId??null,input.recipientUserId??null,destinationKey(input.scope,input.chatId,threadId),input.chatId,threadId,input.text,JSON.stringify(input.payload),input.entityType??null,input.entityId??null,input.replyMarkup===null||input.replyMarkup===undefined?null:JSON.stringify(input.replyMarkup),input.parentDeliveryId??null],
+      (workspace_id,event_key,event_type,scope,route_id,recipient_user_id,destination_key,chat_id,thread_id,text,payload,entity_type,entity_id,reply_markup,parent_delivery_id,destination_origin)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14::jsonb,$15,$16) ON CONFLICT (event_key,destination_key) DO NOTHING`,
+    [input.workspaceId,input.eventKey,input.eventType,input.scope,input.routeId??null,input.recipientUserId??null,destinationKey(input.scope,input.chatId,threadId),input.chatId,threadId,input.text,JSON.stringify(input.payload),input.entityType??null,input.entityId??null,input.replyMarkup===null||input.replyMarkup===undefined?null:JSON.stringify(input.replyMarkup),input.parentDeliveryId??null,input.routeId ? "route" : input.scope === "group" ? "explicit" : "direct"],
   )
 }
 
 async function releaseExpiredClaims(): Promise<void> {
   await scheduledRpc('recover_scheduled_deliveries')
-  await queryRows("UPDATE public.notification_deliveries SET status='pending' WHERE status='processing' AND last_attempt_at < now() - ($1::bigint * interval '1 millisecond')",[CLAIM_TIMEOUT_MS])
+  await queryRows("UPDATE public.notification_deliveries SET status='pending' WHERE status='processing' AND scheduled_operation IS NULL AND last_attempt_at < now() - ($1::bigint * interval '1 millisecond')",[CLAIM_TIMEOUT_MS])
 }
 
 async function claimDelivery(id: string): Promise<DeliveryRow | null> {
   const [row] = await queryRows<QueryResultRow & DeliveryRow>(
-    `UPDATE public.notification_deliveries SET status='processing',last_attempt_at=now() WHERE id=$1 AND status='pending'
-     RETURNING id,workspace_id,event_key,event_type,scope,route_id,recipient_user_id,destination_key,chat_id,thread_id,text,payload,attempt_count,entity_type,entity_id,reply_markup,parent_delivery_id,scheduled_operation`,[id],
+    `UPDATE public.notification_deliveries SET status='processing',last_attempt_at=now(),claim_token=gen_random_uuid() WHERE id=$1 AND status='pending' AND next_attempt_at<=now() AND destination_origin<>'legacy_unknown'
+     RETURNING id,claim_token,workspace_id,event_key,event_type,scope,route_id,recipient_user_id,destination_key,chat_id,thread_id::text AS thread_id,text,payload,attempt_count,entity_type,entity_id,reply_markup,parent_delivery_id,destination_origin,scheduled_operation`,[id],
   )
   return row ?? null
 }
@@ -105,7 +109,8 @@ async function claimDelivery(id: string): Promise<DeliveryRow | null> {
 async function replyToMessageId(parentDeliveryId: string | null): Promise<number | null> {
   if (!parentDeliveryId) return null
   const [row] = await queryRows<QueryResultRow & { telegram_message_id: number | null }>(
-    'SELECT telegram_message_id FROM public.notification_deliveries WHERE id=$1',[parentDeliveryId],
+    `SELECT telegram_message_id::double precision AS telegram_message_id
+     FROM public.notification_deliveries WHERE id=$1 AND telegram_message_id BETWEEN 1 AND 9007199254740991`, [parentDeliveryId],
   )
   return typeof row?.telegram_message_id === 'number' ? row.telegram_message_id : null
 }
@@ -127,10 +132,27 @@ function requestDeliveryId(row: DeliveryRow): string | null {
   return 'parentId' in row.payload && isUuid(row.payload.parentId) ? row.payload.parentId : null
 }
 
-async function sendClaimedDelivery(row: DeliveryRow): Promise<DeliveryRunResult> {
-  if (row.scheduled_operation) return deliverScheduledMessage({...row,scheduled_operation:row.scheduled_operation})
+function deliveryThreadId(value: DeliveryRow['thread_id']): number | null | undefined {
+  if (value === null) return null
+  const parsed = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
+  return typeof parsed === 'number' && Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined
+}
+
+async function sendClaimedDelivery(candidate: DeliveryRow): Promise<DeliveryRunResult> {
   const result = emptyResult()
   result.attempted = 1
+  const threadId = deliveryThreadId(candidate.thread_id)
+  if (threadId === undefined) {
+    const failed = await queryRows("UPDATE public.notification_deliveries SET status='failed',last_error='Invalid Telegram topic identifier' WHERE id=$1 AND claim_token=$2::uuid AND status='processing' RETURNING id", [candidate.id,candidate.claim_token])
+    result.failed = failed.length
+    return result
+  }
+  const row = { ...candidate, thread_id: threadId }
+  if (row.scheduled_operation) return deliverScheduledMessage({...row,scheduled_operation:row.scheduled_operation})
+  if (!await deliveryIsEligible(row)) {
+    await queryRows("UPDATE public.notification_deliveries SET status='failed',cancelled_at=coalesce(cancelled_at,now()),last_error='Destination or entity unavailable' WHERE id=$1 AND claim_token=$2::uuid AND status='processing' RETURNING id", [row.id, row.claim_token])
+    return result
+  }
   const requestId = requestDeliveryId(row)
   const keyboard = requestId ? await loadNotificationKeyboard('request', requestId) : row.reply_markup
   const send = await sendTelegramRichMessage(row.chat_id, renderDeliveryHtml(row), {
@@ -140,28 +162,46 @@ async function sendClaimedDelivery(row: DeliveryRow): Promise<DeliveryRunResult>
   })
   if (send.ok) {
     const messageId = send.result?.message_id ?? null
-    await queryRows("UPDATE public.notification_deliveries SET status='sent',attempt_count=$2,sent_at=now(),telegram_message_id=$3,last_error=NULL,reply_markup=$4::jsonb WHERE id=$1 AND status='processing'",[row.id,row.attempt_count+1,messageId,keyboard ? JSON.stringify(keyboard) : null])
-    if (requestId && messageId !== null) {
+    if (messageId === null) {
+      const quarantined = await queryRows("UPDATE public.notification_deliveries SET status='failed',attempt_count=$3,sent_at=now(),cleanup_pending=false,last_error='Telegram accepted without a message ID; verify Telegram before reconciliation' WHERE id=$1 AND claim_token=$2::uuid AND (status='processing' OR status='failed') RETURNING id", [row.id,row.claim_token,row.attempt_count+1])
+      result.failed = quarantined.length
+      return result
+    }
+    const updated = await queryRows("UPDATE public.notification_deliveries SET status='sent',attempt_count=$2,sent_at=now(),telegram_message_id=$3,last_error=NULL,reply_markup=$4::jsonb,cleanup_pending=cancelled_at IS NOT NULL AND $3::bigint IS NOT NULL,next_attempt_at=now() WHERE id=$1 AND claim_token=$5::uuid AND (status='processing' OR (status='failed' AND (cancelled_at IS NOT NULL OR destination_origin='legacy_unknown'))) RETURNING id",[row.id,row.attempt_count+1,messageId,keyboard ? JSON.stringify(keyboard) : null,row.claim_token])
+    if (updated.length === 0 || !await deliveryIsEligible(row)) {
+      if (updated.length === 0) await recordLateSend(row, messageId)
+      else await queueDeliveryCleanup(row.id, row.claim_token)
+      await processDeliveryCleanup(100, row.event_key)
+      return result
+    }
+    if (requestId && messageId !== null && updated.length > 0) {
       // A status change while Telegram was sending could not see this row yet.
       try {
         const applied = await syncRequestKeyboard(requestId, row.chat_id, messageId, keyboard)
         if (JSON.stringify(applied) !== JSON.stringify(keyboard)) {
-          await queryRows('UPDATE public.notification_deliveries SET reply_markup=$2::jsonb WHERE id=$1', [row.id, applied ? JSON.stringify(applied) : null])
+          await queryRows("UPDATE public.notification_deliveries SET reply_markup=$2::jsonb WHERE id=$1 AND claim_token=$3::uuid AND status='sent' RETURNING id", [row.id, applied ? JSON.stringify(applied) : null,row.claim_token])
         }
       } catch (error) {
         console.warn('Could not refresh a sent request keyboard', { deliveryId: row.id, error })
       }
     }
-    result.sent = 1
+    result.sent = updated.length
     return result
   }
 
   const nextAttempt = row.attempt_count + 1
   const terminal = nextAttempt >= MAX_ATTEMPTS
-  await queryRows("UPDATE public.notification_deliveries SET status=$2,attempt_count=$3,next_attempt_at=$4,last_error=$5 WHERE id=$1 AND status='processing'",[row.id,terminal?'failed':'pending',nextAttempt,terminal?new Date().toISOString():deliveryRetryAt(send.retryAfterSeconds),send.description.slice(0,2_000)])
-  result.failed = 1
-  if (!terminal) result.pendingRetry = 1
+  const updated = await queryRows("UPDATE public.notification_deliveries SET status=$2,attempt_count=$3,next_attempt_at=$4,last_error=$5 WHERE id=$1 AND status='processing' AND claim_token=$6::uuid RETURNING id",[row.id,terminal?'failed':'pending',nextAttempt,terminal?new Date().toISOString():deliveryRetryAt(send.retryAfterSeconds),send.description.slice(0,2_000),row.claim_token])
+  result.failed = updated.length
+  if (!terminal) result.pendingRetry = updated.length
   return result
+}
+
+async function recordLateSend(row: DeliveryRow, messageId: number): Promise<void> {
+  await queryRows(`INSERT INTO public.notification_deliveries
+    (workspace_id,event_key,event_type,scope,recipient_user_id,destination_key,chat_id,thread_id,text,payload,entity_type,entity_id,status,telegram_message_id,cancelled_at,cleanup_pending)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,'sent',$13,now(),true) ON CONFLICT (event_key,destination_key) DO NOTHING`,
+    [row.workspace_id,`cleanup:${row.id}:${messageId}`,row.event_type,row.scope,row.recipient_user_id,row.destination_key,row.chat_id,row.thread_id,row.text,JSON.stringify(row.payload),row.entity_type,row.entity_id,messageId])
 }
 
 function mergeResult(total: DeliveryRunResult, next: DeliveryRunResult): void {
@@ -183,12 +223,14 @@ async function processRows(rows: { id: string }[]): Promise<DeliveryRunResult> {
 
 export async function processDeliveriesForEvent(eventKey: string): Promise<DeliveryRunResult> {
   await releaseExpiredClaims()
+  await processDeliveryCleanup(100, eventKey)
   const rows = await queryRows<QueryResultRow & { id: string }>("SELECT id FROM public.notification_deliveries WHERE event_key=$1 AND status='pending' AND next_attempt_at<=now()",[eventKey])
   return processRows(rows)
 }
 
 export async function processPendingDeliveries(limit = 100): Promise<DeliveryRunResult> {
   await releaseExpiredClaims()
+  await processDeliveryCleanup()
   const rows = await queryRows<QueryResultRow & { id: string }>(
     `SELECT id FROM public.notification_deliveries WHERE status='pending' AND next_attempt_at<=now()
      ORDER BY created_at LIMIT $1`,[limit],

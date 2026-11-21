@@ -10,11 +10,13 @@ import type { Checklist } from '@moc/types/checklists'
 import { Decision } from '@moc/ui/components/display/decision'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { useChecklistTemplates } from './use-checklist-templates'
+import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 
 export function ChecklistTemplatesScreen() {
     const { state, actions, meta } = useChecklistTemplates()
 
     if (meta.isInitialLoading) return <Page.Loading />
+    if (meta.error) return <Page><Page.Content><ResourceLoadError title="Could not load checklist templates" error={meta.error} onRetry={actions.retry} /></Page.Content></Page>
 
     function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
         actions.setSearch(event.target.value)
@@ -31,7 +33,7 @@ export function ChecklistTemplatesScreen() {
                     <Page.Title>Checklist templates</Page.Title>
                 </Page.Heading>
                 <Page.Actions>
-                    <Button.Icon aria-label="Create checklist template" variant="secondary" icon={<Plus weight="regular" />} onClick={actions.openCreate} />
+                    {meta.canCreate && <Button.Icon aria-label="Create checklist template" variant="secondary" icon={<Plus weight="regular" />} onClick={actions.openCreate} />}
                 </Page.Actions>
             </Page.Header>
 

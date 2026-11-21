@@ -8,7 +8,7 @@ import {
   writeRateLimitUnavailable,
 } from "./rate-limit.js"
 
-type OAuthAction = "exchange" | "refresh" | "revoke"
+type OAuthAction = "start" | "exchange" | "refresh" | "revoke"
 type OAuthProvider = "youtube" | "zoom"
 
 /** Returns false after writing a terminal rate-limit response. */

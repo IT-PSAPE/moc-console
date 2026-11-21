@@ -25,7 +25,7 @@ import { youTubeSyncStore, type YouTubeSyncDependencies } from "./youtube-sync-s
  */
 async function isConnectedToRecordedChannel(connection: YouTubeSyncConnection, dependencies: YouTubeSyncDependencies): Promise<boolean> {
   try {
-    return await dependencies.fetchAuthenticatedChannelId(connection.workspaceId) === connection.channelId
+    return await dependencies.fetchAuthenticatedChannelId(connection.workspaceId, connection.generation) === connection.channelId
   } catch {
     return false
   }
@@ -43,16 +43,16 @@ export async function syncWorkspaceYouTubeBroadcasts(
   dependencies: YouTubeSyncDependencies = youTubeSyncStore,
 ): Promise<ProviderSyncResult> {
   const { connectedBy, workspaceId } = connection
+  const generation = connection.generation ?? await dependencies.captureGeneration(workspaceId)
   const result = emptyProviderSyncResult()
 
-  const [currentBroadcasts, trackedStreams] = await Promise.all([
-    dependencies.fetchCurrentBroadcasts(workspaceId),
-    dependencies.readTrackedStreams(workspaceId),
-  ])
+  const trackedStreams = await dependencies.readTrackedStreams(workspaceId)
+  const currentBroadcasts = await dependencies.fetchCurrentBroadcasts(workspaceId, generation)
+  const existingVersions = new Map(trackedStreams.map((row) => [row.youtube_broadcast_id, row.updated_at]))
   const existingCreators = new Map(trackedStreams.map((row) => [row.youtube_broadcast_id, row.created_by]))
 
   const unfinishedIds = getUnfinishedTrackedBroadcastIds(trackedStreams, currentBroadcasts.map((broadcast) => broadcast.id))
-  const lookedUpBroadcasts = unfinishedIds.length > 0 ? await dependencies.fetchBroadcastsByIds(workspaceId, unfinishedIds) : []
+  const lookedUpBroadcasts = unfinishedIds.length > 0 ? await dependencies.fetchBroadcastsByIds(workspaceId, unfinishedIds, generation) : []
   const deletedIds = getDeletedBroadcastIds(unfinishedIds, lookedUpBroadcasts.map((broadcast) => broadcast.id))
 
   const now = dependencies.now()
@@ -69,26 +69,38 @@ export async function syncWorkspaceYouTubeBroadcasts(
     // stay accurate once it goes live and finishes. One not tracked is only
     // taken on while it is current or upcoming.
     if (existingCreators.has(broadcast.id)) {
-      payloads.set(broadcast.id, row)
+      payloads.set(broadcast.id, { ...row, generation, expected_updated_at: existingVersions.get(broadcast.id) ?? null })
     } else if (isCurrentOrUpcomingBroadcast(row, now)) {
-      payloads.set(broadcast.id, row)
+      payloads.set(broadcast.id, { ...row, generation, expected_updated_at: null })
       adoptedBroadcastIds.add(broadcast.id)
     }
   }
+  const hydrate = [...payloads.values()].filter((row) => {
+    const tracked = trackedStreams.find((item) => item.youtube_broadcast_id === row.youtube_broadcast_id)
+    return !tracked || (row.youtube_stream_id !== undefined && row.youtube_stream_id !== tracked.youtube_stream_id)
+  })
+  for (let start = 0; start < hydrate.length; start += 50) {
+    const details = await dependencies.hydrateDetails(hydrate.slice(start, start + 50).map((row) => row.youtube_broadcast_id), workspaceId, generation)
+    for (const detail of details) {
+      const row = payloads.get(detail.youtube_broadcast_id)!
+      if (adoptedBroadcastIds.has(detail.youtube_broadcast_id)) Object.assign(row, detail)
+      else Object.assign(row, { youtube_stream_id: detail.youtube_stream_id, stream_key: detail.stream_key, ingestion_url: detail.ingestion_url })
+    }
+  }
   if (payloads.size > 0) await dependencies.upsertStreams([...payloads.values()])
-  result.adopted = adoptedBroadcastIds.size
   result.reconciled = payloads.size - adoptedBroadcastIds.size
 
   // A stream still in flight that no longer exists on YouTube was deleted
   // there. Streams already recorded as finished are never looked up and so are
   // never candidates: they stay as history.
   if (deletedIds.length > 0 && await isConnectedToRecordedChannel(connection, dependencies)) {
-    await dependencies.deleteStreams(workspaceId, deletedIds)
+    await dependencies.deleteStreams(workspaceId, deletedIds, generation)
     result.deleted = deletedIds.length
   }
 
   if (adoptedBroadcastIds.size > 0) {
     const adoptedRows = await dependencies.readAdoptedStreams(workspaceId, [...adoptedBroadcastIds])
+    result.adopted = adoptedRows.length
     await announceAdoptedEntities("youtube", workspaceId, adoptedRows, (row) => dependencies.announceStream(workspaceId, row), result)
   }
   return result

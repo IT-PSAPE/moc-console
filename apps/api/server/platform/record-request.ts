@@ -1,23 +1,28 @@
 import type { PlatformContext } from "./context.js"
-import { objectInput, optionalUuidField, PlatformInputError, uuidField } from "./input.js"
+import { objectInput, PlatformInputError, uuidField } from "./input.js"
 
 type RequestLinkedTable = "checklists" | "bookings" | "venue_bookings" | "streams" | "zoom_meetings"
 
-/** Changes only the relationship; lifecycle and provider fields stay untouched. */
 export async function setRecordRequest(context: PlatformContext, table: RequestLinkedTable, input: unknown): Promise<void> {
-  const record = objectInput(input, ["id", "requestId"])
+  const record = objectInput(input, ["id", "requestId", "expectedRequestId"])
   const id = uuidField(record, "id")
-  if (!("requestId" in record) || record.requestId === undefined) throw new PlatformInputError("Specify requestId or null to unlink")
-  const requestId = optionalUuidField(record, "requestId") ?? null
+  const requestId = record.requestId === null ? null : uuidField(record, "requestId")
+  const expectedRequestId = record.expectedRequestId === null ? null : uuidField(record, "expectedRequestId")
   await validateRequestLink(context, requestId)
-  // table is a server-owned allowlist, never user-supplied SQL.
   const result = await context.db.query(
-    `UPDATE public.${table} SET request_id=$3 WHERE workspace_id=$1 AND id=$2`,
-    [context.workspaceId, id, requestId],
+    `UPDATE public.${table} SET request_id=$3
+     WHERE workspace_id=$1 AND id=$2 AND request_id IS NOT DISTINCT FROM $4::uuid`,
+    [context.workspaceId, id, requestId, expectedRequestId],
   )
-  if (result.rowCount === 0) {
-    throw Object.assign(new Error("Record not found in this workspace"), { status: 404, code: "not_found" })
+  if (result.rowCount !== 0) return
+  const { rows } = await context.db.query(
+    `SELECT 1 FROM public.${table} WHERE workspace_id=$1 AND id=$2 FOR UPDATE`,
+    [context.workspaceId, id],
+  )
+  if (rows.length) {
+    throw Object.assign(new Error("The request link changed. Review the current link before trying again."), { status: 409, code: "stale_request_link" })
   }
+  throw Object.assign(new Error("Record not found in this workspace"), { status: 404, code: "not_found" })
 }
 
 export async function validateRequestLink(context: PlatformContext, requestId: string | null): Promise<void> {

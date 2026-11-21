@@ -38,7 +38,7 @@ function withConsoleBaseUrl<T>(value: string | undefined, run: () => T): T {
 }
 
 describe("buildPayload — venue_booking.*", () => {
-  it("builds the venue booking payload with a /venues/:id console deep link", () => {
+  it("builds the venue booking payload with a workspace-scoped console deep link", () => {
     withConsoleBaseUrl("https://console.example.com", () => {
       const payload = buildPayload(venueBookingRow()) as VenueBookingCreatedPayload
       assert.deepEqual(payload, {
@@ -49,7 +49,7 @@ describe("buildPayload — venue_booking.*", () => {
         startsAt: "2026-09-05T18:00:00+00:00",
         endsAt: "2026-09-05T20:00:00+00:00",
         venueBookingId: "11111111-1111-1111-1111-111111111111",
-        linkUrl: "https://console.example.com/venues/11111111-1111-1111-1111-111111111111",
+        linkUrl: "https://console.example.com/venues/11111111-1111-1111-1111-111111111111?workspace=workspace-1",
       })
     })
   })
@@ -59,7 +59,7 @@ describe("buildPayload — venue_booking.*", () => {
       const row = venueBookingRow()
       row.event_type = "venue_booking.cancelled"
       const payload = buildPayload(row) as VenueBookingCreatedPayload
-      assert.equal(payload.linkUrl, "https://console.example.com/venues/11111111-1111-1111-1111-111111111111")
+      assert.equal(payload.linkUrl, "https://console.example.com/venues/11111111-1111-1111-1111-111111111111?workspace=workspace-1")
     })
   })
 
@@ -74,6 +74,19 @@ describe("buildPayload — venue_booking.*", () => {
       const row = venueBookingRow()
       row.payload.venueName = undefined
       assert.throws(() => buildPayload(row), /Venue booking notification is missing required details/)
+    })
+  })
+})
+
+describe("buildPayload — workspace-scoped detail links", () => {
+  it.each([["request", "requests"], ["booking", "bookings"]])("keeps the %s workspace in the Console link", (entityType, collection) => {
+    withConsoleBaseUrl("https://console.example.com", () => {
+      const row = { ...venueBookingRow(), entity_type: entityType, event_type: `${entityType}.created` }
+      const payload = buildPayload(row)
+      assert.ok("linkUrl" in payload && payload.linkUrl)
+      const link = new URL(payload.linkUrl)
+      assert.equal(link.pathname, `/${collection}/${row.entity_id}`)
+      assert.equal(link.searchParams.get("workspace"), row.workspace_id)
     })
   })
 })
@@ -184,7 +197,7 @@ describe("claimPendingOutboxRow", () => {
     assert.deepEqual(await claimPendingOutboxRow("outbox-1", runQuery), pendingRow)
     assert.equal(await claimPendingOutboxRow("outbox-1", runQuery), null)
     assert.match(statements[0]?.sql ?? "", /UPDATE public\.notification_outbox/)
-    assert.match(statements[0]?.sql ?? "", /WHERE id = \$1 AND status = 'pending'/)
+    assert.match(statements[0]?.sql ?? "", /WHERE id = \$1 AND status = 'pending' AND next_attempt_at <= now\(\)/)
     assert.match(statements[0]?.sql ?? "", /RETURNING id, workspace_id, event_type/)
     assert.deepEqual(statements[0]?.values, ["outbox-1"])
   })

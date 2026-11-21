@@ -3,6 +3,7 @@ import { Button } from '@moc/ui/components/controls/button'
 import { Input } from '@moc/ui/components/form/input'
 import { FormField } from '@moc/ui/components/form/form-field'
 import { Label } from '@moc/ui/components/display/text'
+import { Alert } from '@moc/ui/components/feedback/alert'
 import type { Checklist } from '@moc/types/checklists'
 import { useCreateChecklistRun, type ChecklistRunSubmit } from './use-create-checklist-run'
 
@@ -18,7 +19,7 @@ export function CreateChecklistRunModal({ open, onOpenChange, template, onSubmit
     const { state, actions, meta } = useCreateChecklistRun({ open, onOpenChange, onSubmit, template, initialName })
 
     return (
-        <Modal open={open} onOpenChange={onOpenChange}>
+        <Modal open={open} onOpenChange={actions.changeOpen}>
             <Modal.Portal>
                 <Modal.Backdrop />
                 <Modal.Positioner>
@@ -27,14 +28,14 @@ export function CreateChecklistRunModal({ open, onOpenChange, template, onSubmit
                             <Label.md>{meta.title}</Label.md>
                         </Modal.Header>
                         <Modal.Content>
-                            <FormField label="Name" required>
-                                <Input aria-label="Checklist name" name="checklist-name" autoComplete="off" placeholder="Checklist name" value={state.name} onChange={actions.changeName} />
+                            <FormField label="Name" htmlFor="checklist-run-name" required>
+                                <Input id="checklist-run-name" aria-label="Checklist name" name="checklist-name" autoComplete="off" placeholder="Checklist name" value={state.name} onChange={actions.changeName} disabled={state.isSubmitting} />
                             </FormField>
-                            <FormField label="Description" optional>
-                                <Input aria-label="Checklist description" name="checklist-description" autoComplete="off" placeholder="Brief description" value={state.description} onChange={actions.changeDescription} />
+                            <FormField label="Description" htmlFor="checklist-run-description" optional>
+                                <Input id="checklist-run-description" aria-label="Checklist description" name="checklist-description" autoComplete="off" placeholder="Brief description" value={state.description} onChange={actions.changeDescription} disabled={state.isSubmitting} />
                             </FormField>
                         </Modal.Content>
-                        <Modal.Footer>
+                        <Modal.Footer feedback={state.error && <Alert title={state.error.title} description={state.error.description} variant="error" action={state.error.reviewHref ? <Button.Link variant="secondary" render={<a href={state.error.reviewHref} target="_blank" rel="noreferrer" />}>Review saved checklist</Button.Link> : undefined} />}>
                             <Modal.Close>
                                 <Button variant="secondary">Cancel</Button>
                             </Modal.Close>

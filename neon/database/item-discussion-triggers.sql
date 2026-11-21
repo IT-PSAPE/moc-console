@@ -6,7 +6,7 @@ BEGIN
  FOR spec IN SELECT * FROM (VALUES
   ('requests','request','title,status,category,due_date,requested_by,who,what,when_text,where_text,why,how,flow'),
   ('equipment','equipment','name,serial_number,category,status,location,last_active_on,thumbnail_url'),
-  ('bookings','booking','title,booked_by,checked_out_at,expected_return_at,returned_at,status,requested_equipment,other_equipment,request_id'),
+  ('bookings','booking','title,booked_by,checked_out_at,actual_checked_out_at,expected_return_at,returned_at,status,requested_equipment,other_equipment,request_id'),
   ('venue_bookings','venue-booking','title,venue_id,event_id,event_other,requested_by,status,starts_at,ends_at,cancel_reason,recurrence,request_id'),
   ('checklists','checklist','name,description,scheduled_at,request_id'),
   ('streams','stream','title,description,privacy_status,is_for_kids,scheduled_start_time,actual_start_time,actual_end_time,stream_status,category_id,tags,latency_preference,enable_dvr,enable_embed,enable_auto_start,enable_auto_stop,playlist_id,request_id'),

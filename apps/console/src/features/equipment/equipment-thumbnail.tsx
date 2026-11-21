@@ -9,7 +9,7 @@ export function EquipmentThumbnail({ equipment, size }: { equipment: Equipment; 
   const border = size === 'lg' ? 'border border-secondary' : '';
 
   if (equipment.thumbnail) {
-    return <img src={equipment.thumbnail} alt={equipment.name} width={dimension} height={dimension} className={`${thumbnailSize} rounded-lg object-cover ${border}`} />;
+    return <img src={equipment.thumbnail} alt={equipment.name} width={dimension} height={dimension} className={`${thumbnailSize} shrink-0 rounded-lg object-cover ${border}`} />;
   }
   return (
     <span className={`flex ${thumbnailSize} grow-0 shrink-0 items-center justify-center rounded-lg bg-secondary text-quaternary ${border}`}>

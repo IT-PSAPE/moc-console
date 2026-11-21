@@ -1,64 +1,39 @@
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useFeedback } from '@moc/ui/components/feedback/feedback-provider'
 import type { Checklist } from '@moc/types/checklists'
 import { getChecklistCounts } from './checklist-content'
-import type { ChecklistAddRequest } from './checklist-types'
+import type { ChecklistAddRequest, ChecklistUpdate } from './checklist-types'
 import { useChecklists } from './checklists-provider'
+import { useChecklistDelete } from './use-checklist-delete'
+import { useChecklistPermissions } from './use-checklist-permissions'
+import { useCreateChecklistTemplate } from './use-create-checklist-template'
 
 export function useChecklistPanel(checklist: Checklist, onClose: () => void) {
-  const { actions: { createChecklistTemplateFromRun, syncChecklist, removeChecklist } } = useChecklists()
-  const { toast } = useFeedback()
+  const { actions: { updateChecklist } } = useChecklists()
   const navigate = useNavigate()
   const [addRequest, setAddRequest] = useState<ChecklistAddRequest>(null)
-  const [deleteOpen, setDeleteOpen] = useState(false)
+  const deletion = useChecklistDelete(checklist, onClose)
   const counts = getChecklistCounts(checklist)
+  const permissions = useChecklistPermissions()
+  const templateCreation = useCreateChecklistTemplate(checklist)
 
-  const update = useCallback(async (nextChecklist: Checklist) => {
-    try {
-      await syncChecklist(nextChecklist)
-    } catch (error) {
-      toast({ title: 'Failed to save checklist', description: error instanceof Error ? error.message : 'The checklist could not be saved.', variant: 'error' })
-    }
-  }, [syncChecklist, toast])
+  const update = useCallback((change: ChecklistUpdate) => permissions.canEdit ? updateChecklist(checklist.id, change) : Promise.resolve(), [checklist.id, permissions.canEdit, updateChecklist])
 
   function openFullPage() {
     onClose()
     navigate(`/checklists/${checklist.id}`)
   }
 
-  function updateName(name: string) { void update({ ...checklist, name }) }
-  function updateDescription(description: string) { void update({ ...checklist, description }) }
-  function updateChecklist(nextChecklist: Checklist) { void update(nextChecklist) }
-  function addItem() { setAddRequest({ type: 'item', target: 'top' }) }
-  function addSection() { setAddRequest({ type: 'section' }) }
+  function updateName(name: string) { void update(current => ({ ...current, name })) }
+  function updateDescription(description: string) { void update(current => ({ ...current, description })) }
+  function updateContent(change: ChecklistUpdate) { void update(change) }
+  function addItem() { if (permissions.canEdit) setAddRequest({ type: 'item', target: 'top' }) }
+  function addSection() { if (permissions.canEdit) setAddRequest({ type: 'section' }) }
   function dismissAdd() { setAddRequest(null) }
-  function openDelete() { setDeleteOpen(true) }
-
-  async function createTemplate() {
-    if (checklist.kind !== "instance") return;
-    try {
-      await createChecklistTemplateFromRun(checklist);
-      toast({ title: "Checklist template created", variant: "success" });
-    } catch (error) {
-      toast({ title: "Failed to create checklist template", description: error instanceof Error ? error.message : "The checklist template could not be created.", variant: "error" });
-    }
-  }
-
-  async function remove() {
-    try {
-      await removeChecklist(checklist.id)
-      toast({ title: 'Checklist deleted', variant: 'success' })
-      setDeleteOpen(false)
-      onClose()
-    } catch (error) {
-      toast({ title: 'Failed to delete checklist', description: error instanceof Error ? error.message : 'The checklist could not be deleted.', variant: 'error' })
-    }
-  }
-
   return {
-    state: { addRequest, deleteOpen },
-    actions: { addItem, addSection, close: onClose, createTemplate, dismissAdd, openDelete, openFullPage, remove, setDeleteOpen, updateDescription, updateChecklist, updateName },
-    meta: counts,
+    deleteDialog: deletion.dialog,
+    state: { addRequest, ...templateCreation.state },
+    actions: { addItem, addSection, close: onClose, ...templateCreation.actions, dismissAdd, openDelete: deletion.openDelete, openFullPage, updateDescription, updateChecklist: updateContent, updateName },
+    meta: { ...counts, ...permissions },
   }
 }

@@ -14,7 +14,7 @@ async function requireItem(context: PlatformContext, target: DiscussionTarget, p
   const access = await context.db.query<{ allowed: boolean }>(
     "SELECT moc_private.current_user_can($1::uuid, $2::text) AS allowed", [workspaceId, required],
   )
-  if (!access.rows[0]?.allowed) throw new WorkspaceAccessError("Insufficient workspace permission")
+  if (!access.rows[0]?.allowed) throw new WorkspaceAccessError("Insufficient workspace permission", required)
   const result = await context.db.query<{ id: string }>(
     `SELECT id FROM public.${ITEM_TABLES[target.kind]} WHERE id=$1 AND workspace_id=$2`, [target.itemId, context.workspaceId],
   )

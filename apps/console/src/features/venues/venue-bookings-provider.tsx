@@ -1,9 +1,10 @@
-import { fetchVenueBookings } from '@/data/fetch-venue-bookings'
+import { fetchVenueBookingById, fetchVenueBookings } from '@/data/fetch-venue-bookings'
 import { useWorkspaceResource } from '@/hooks/use-workspace-resource'
 import { useWorkspace } from '@/lib/workspace-context'
 import type { VenueBooking } from '@moc/types/venues'
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
 import { useMatch } from 'react-router-dom'
+import { useCurrentTime } from '@moc/ui/hooks/use-current-time'
 import { routes } from '@/screens/console-routes'
 
 type VenueBookingsContextValue = {
@@ -15,7 +16,7 @@ type VenueBookingsContextValue = {
         /**
          * One instant shared by every list/kanban/calendar render pass, so
          * deriveVenueBookingPhase never disagrees across rows mid-render. It
-         * refreshes whenever the underlying data reloads.
+         * refreshes every minute, even when polling returns unchanged data.
          */
         at: Date
     }
@@ -23,6 +24,7 @@ type VenueBookingsContextValue = {
         loadBookings: () => Promise<void>
         retryBookings: () => Promise<void>
         syncVenueBooking: (booking: VenueBooking) => void
+        refreshVenueBooking: (id: string, signal: AbortSignal) => Promise<boolean>
     }
 }
 
@@ -31,8 +33,9 @@ const emptyBookings: VenueBooking[] = []
 
 export function VenueBookingsProvider({ children }: { children: ReactNode }) {
     const { currentWorkspaceId } = useWorkspace()
+    const at = useCurrentTime()
     const refreshWhileVisible = Boolean(useMatch(routes.venues))
-    const { data: bookings, error, isLoading, isInitialLoading, load, updateData, setDetailData } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: emptyBookings, fetcher: fetchVenueBookings, resource: 'venue-bookings', workspaceId: currentWorkspaceId, refreshWhileVisible })
+    const { data: bookings, error, isLoading, isInitialLoading, load, publishEntity, removeEntity } = useWorkspaceResource({ deferInitialLoad: true, emptyValue: emptyBookings, fetcher: fetchVenueBookings, resource: 'venue-bookings', workspaceId: currentWorkspaceId, refreshWhileVisible })
 
     const loadBookings = useCallback(async () => {
         await load()
@@ -43,20 +46,22 @@ export function VenueBookingsProvider({ children }: { children: ReactNode }) {
     }, [load])
 
     const syncVenueBooking = useCallback((booking: VenueBooking) => {
-        updateData((bookings) => {
-            const exists = bookings.some((entry) => entry.id === booking.id)
-            return exists ? bookings.map((entry) => entry.id === booking.id ? booking : entry) : [booking, ...bookings]
-        })
-        setDetailData(booking.id, booking)
-    }, [setDetailData, updateData])
+        publishEntity(booking)
+    }, [publishEntity])
 
-    // `at` is constructed inline so it refreshes whenever this memo does —
-    // i.e. whenever the underlying data reloads or changes — without adding
-    // a dependency the callback never reads.
+    const refreshVenueBooking = useCallback(async (id: string, signal: AbortSignal): Promise<boolean> => {
+        if (!currentWorkspaceId) throw new Error('Select a workspace')
+        const booking = await fetchVenueBookingById(id, currentWorkspaceId)
+        signal.throwIfAborted()
+        if (booking) publishEntity(booking)
+        else removeEntity(id)
+        return Boolean(booking)
+    }, [currentWorkspaceId, publishEntity, removeEntity])
+
     const value = useMemo<VenueBookingsContextValue>(() => ({
-        state: { bookings, isLoading, isInitialLoading, error, at: new Date() },
-        actions: { loadBookings, retryBookings, syncVenueBooking },
-    }), [bookings, error, isInitialLoading, isLoading, loadBookings, retryBookings, syncVenueBooking])
+        state: { bookings, isLoading, isInitialLoading, error, at },
+        actions: { loadBookings, retryBookings, syncVenueBooking, refreshVenueBooking },
+    }), [at, bookings, error, isInitialLoading, isLoading, loadBookings, retryBookings, syncVenueBooking, refreshVenueBooking])
 
     return <VenueBookingsContext.Provider value={value}>{children}</VenueBookingsContext.Provider>
 }

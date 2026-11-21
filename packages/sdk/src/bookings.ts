@@ -3,8 +3,8 @@ import type { MocTransport } from "./transport";
 
 export function createBookingsClient(transport: MocTransport) {
   return {
-    setRequest(id: string, requestId: string | null, workspaceId?: string): Promise<void> {
-      return transport.call("bookings", "setRequest", { id, requestId }, workspaceId);
+    setRequest(id: string, requestId: string | null, expectedRequestId: string | null, workspaceId?: string): Promise<void> {
+      return transport.call("bookings", "setRequest", { id, requestId, expectedRequestId }, workspaceId);
     },
     list(workspaceId?: string): Promise<Booking[]> {
       return transport.call("bookings", "list", undefined, workspaceId);
@@ -18,11 +18,14 @@ export function createBookingsClient(transport: MocTransport) {
     update(booking: Booking, workspaceId?: string): Promise<Booking> {
       return transport.call("bookings", "update", { booking }, workspaceId);
     },
-    updateStatus(id: string, status: BookingStatus, workspaceId?: string): Promise<void> {
-      return transport.call("bookings", "updateStatus", { id, status }, workspaceId);
+    setEquipment(id: string, equipmentIds: string[], expectedEquipmentIds: string[], workspaceId?: string): Promise<Booking> {
+      return transport.call("bookings", "setEquipment", { id, equipmentIds, expectedEquipmentIds }, workspaceId);
     },
-    delete(id: string, workspaceId?: string): Promise<void> {
-      return transport.call("bookings", "delete", { id }, workspaceId);
+    updateStatus(id: string, status: BookingStatus, expectedUpdatedAt: string, workspaceId?: string): Promise<Booking> {
+      return transport.call("bookings", "updateStatus", { id, status, expectedUpdatedAt }, workspaceId);
+    },
+    delete(id: string, expectedUpdatedAt: string, workspaceId?: string): Promise<void> {
+      return transport.call("bookings", "delete", { id, expectedUpdatedAt }, workspaceId);
     },
   };
 }

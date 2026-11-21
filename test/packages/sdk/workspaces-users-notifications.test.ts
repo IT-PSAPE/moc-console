@@ -63,7 +63,7 @@ describe("workspace, user and notification SDK clients", () => {
   test("notification changes include workspace selection outside the mutation input", async () => {
     const { transport, calls } = createTransport()
     const notifications = createNotificationSettingsClient(transport)
-    await notifications.updateAutoArchiveDays("workspace-1", 5, 6)
+    await notifications.updateAutoArchiveDays("workspace-1", { completedRequestsDays: 5, returnedBookingsDays: 6 })
     await notifications.deleteRoute("workspace-1", "route-1")
     expect(calls).toEqual([
       { capability: "notification-settings", operation: "updateAutoArchiveDays", input: { completedRequestsDays: 5, returnedBookingsDays: 6 }, workspaceId: "workspace-1" },

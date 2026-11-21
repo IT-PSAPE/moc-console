@@ -33,7 +33,7 @@ BEGIN
  IF (SELECT status FROM public.notification_deliveries WHERE id='54000000-0000-4000-8000-000000000001')<>'failed'
    OR (SELECT status FROM public.notification_deliveries WHERE id='54000000-0000-4000-8000-000000000002')<>'failed' THEN RAISE EXCEPTION 'Stale scheduled/expiry deliveries were not failed'; END IF;
  UPDATE public.notification_deliveries SET status='processing' WHERE id='54000000-0000-4000-8000-000000000002';
- snap:=public.begin_scheduled_delivery('54000000-0000-4000-8000-000000000002');
+ snap:=public.begin_scheduled_delivery('54000000-0000-4000-8000-000000000002',(SELECT claim_token FROM public.notification_deliveries WHERE id='54000000-0000-4000-8000-000000000002'));
  IF snap IS NOT NULL OR (SELECT status FROM public.notification_deliveries WHERE id='54000000-0000-4000-8000-000000000002')<>'failed' THEN RAISE EXCEPTION 'Legacy expiry delivery was allowed to dispatch'; END IF;
  IF (SELECT count(*) FROM public.scheduled_message_responses WHERE occurrence_id='53000000-0000-4000-8000-000000000001')<>2 THEN RAISE EXCEPTION 'Legacy response rows were lost'; END IF;
  IF (SELECT count(*) FROM public.scheduled_message_responses WHERE occurrence_id='53000000-0000-4000-8000-000000000001' AND status='not_attending')<>1 THEN RAISE EXCEPTION 'Legacy attendance response changed'; END IF;
@@ -98,9 +98,9 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.notification_deliveries WHERE scheduled_occurrence_id=child_id AND scheduled_operation='send') THEN RAISE EXCEPTION 'Follow-up queued before primary succeeded'; END IF;
  SELECT id INTO STRICT delivery FROM public.notification_deliveries WHERE scheduled_occurrence_id=primary_id AND scheduled_operation='send' ORDER BY created_at DESC LIMIT 1;
  UPDATE public.notification_deliveries SET status='processing' WHERE id=delivery;
- snap:=public.begin_scheduled_delivery(delivery);
+ snap:=public.begin_scheduled_delivery(delivery,(SELECT claim_token FROM public.notification_deliveries WHERE id=delivery));
  IF snap->>'workspaceTimezone' IS NULL OR snap#>>'{occurrence,post_role}'<>'primary' THEN RAISE EXCEPTION 'Primary delivery snapshot contract is incomplete'; END IF;
- PERFORM public.finish_scheduled_delivery(delivery,1,99001,NULL,false);
+ PERFORM public.finish_scheduled_delivery(delivery,1,99001,NULL,false,p_claim => (SELECT claim_token FROM public.notification_deliveries WHERE id=delivery));
  BEGIN
   PERFORM public.request_scheduled_send(actor,child_id);
   RAISE EXCEPTION 'A follow-up accepted a manual send request';
@@ -115,9 +115,9 @@ BEGIN
  PERFORM public.prepare_scheduled_messages();
  SELECT id INTO STRICT delivery FROM public.notification_deliveries WHERE scheduled_occurrence_id=child_id AND scheduled_operation='send' ORDER BY created_at DESC LIMIT 1;
  UPDATE public.notification_deliveries SET status='processing' WHERE id=delivery;
- snap:=public.begin_scheduled_delivery(delivery);
+ snap:=public.begin_scheduled_delivery(delivery,(SELECT claim_token FROM public.notification_deliveries WHERE id=delivery));
  IF snap#>>'{occurrence,post_role}'<>'follow_up' OR jsonb_array_length(snap->'responses')<>1 THEN RAISE EXCEPTION 'Follow-up did not read canonical primary roster'; END IF;
- PERFORM public.finish_scheduled_delivery(delivery,1,99002,NULL,false);
+ PERFORM public.finish_scheduled_delivery(delivery,1,99002,NULL,false,p_claim => (SELECT claim_token FROM public.notification_deliveries WHERE id=delivery));
 
  -- A due scheduled primary is sent automatically; no optional auto-send flag exists.
  local_start:=(clock_timestamp() AT TIME ZONE public.workspace_timezone(w))-interval '5 minutes';

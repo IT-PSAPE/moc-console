@@ -1,6 +1,8 @@
 import type { MocTransport, RequestOptions } from "./transport"
 
 export type IntegrationProvider = "youtube" | "zoom"
+export type IntegrationOAuthAttempt = { state: string; generation: string }
+export type IntegrationOAuthCompletion = { generation: string }
 export type ProviderRequestOptions = Pick<RequestOptions, "method" | "json" | "body" | "headers" | "signal" | "workspaceId">
 
 function safeProviderPath(path: string): string {
@@ -20,9 +22,9 @@ export function createIntegrationsClient(transport: MocTransport) {
     return transport.request<Response>(`${prefix}${safeProviderPath(path)}`, { ...options, responseType: "response" })
   }
 
-  async function oauthRequest(path: string, body: Record<string, string>, fallback: string): Promise<void> {
+  async function oauthRequest<T = void>(path: string, body: Record<string, string>, fallback: string): Promise<T> {
     const response = await transport.request<Response>(path, { method: "POST", json: body, responseType: "response" })
-    if (response.ok) return
+    if (response.ok) return response.json() as Promise<T>
     const contentType = response.headers.get("content-type") ?? ""
     let message = fallback
     if (contentType.includes("application/json")) {
@@ -37,6 +39,9 @@ export function createIntegrationsClient(transport: MocTransport) {
 
   return {
     providerRequest,
+    startOAuth(provider: IntegrationProvider, workspaceId: string, redirectUri: string, signal?: AbortSignal): Promise<IntegrationOAuthAttempt> {
+      return transport.request<IntegrationOAuthAttempt>(`/api/${provider}/oauth/start`, { method: 'POST', json: { workspaceId, redirectUri }, signal })
+    },
     youtubeRequest(path: string, options?: ProviderRequestOptions) {
       return providerRequest("youtube", path, options)
     },
@@ -52,14 +57,14 @@ export function createIntegrationsClient(transport: MocTransport) {
       if (!Array.isArray(body.records)) throw new Error("Provider records response was invalid")
       return body.records as T[]
     },
-    exchangeYouTubeCode(code: string, redirectUri: string, workspaceId: string) {
-      return oauthRequest("/api/youtube/oauth/exchange", { code, redirectUri, workspaceId }, "YouTube token exchange failed")
+    exchangeYouTubeCode(code: string, redirectUri: string, workspaceId: string, state: string) {
+      return oauthRequest<IntegrationOAuthCompletion>("/api/youtube/oauth/exchange", { code, redirectUri, workspaceId, state }, "YouTube token exchange failed")
     },
     revokeYouTube(workspaceId: string) {
       return oauthRequest("/api/youtube/oauth/revoke", { workspaceId }, "YouTube token revoke failed")
     },
-    exchangeZoomCode(code: string, redirectUri: string, workspaceId: string) {
-      return oauthRequest("/api/zoom/oauth/exchange", { code, redirectUri, workspaceId }, "Zoom token exchange failed")
+    exchangeZoomCode(code: string, redirectUri: string, workspaceId: string, state: string) {
+      return oauthRequest<IntegrationOAuthCompletion>("/api/zoom/oauth/exchange", { code, redirectUri, workspaceId, state }, "Zoom token exchange failed")
     },
     revokeZoom(workspaceId: string) {
       return oauthRequest("/api/zoom/oauth/revoke", { workspaceId }, "Zoom could not be disconnected")

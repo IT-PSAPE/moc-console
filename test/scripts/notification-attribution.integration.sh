@@ -20,6 +20,7 @@ psql "$attribution_database" --quiet --no-psqlrc -v ON_ERROR_STOP=1 -f "$root_di
 # is also installed by a fresh-database bootstrap.
 psql "$attribution_database" --quiet --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 -f "$root_dir/neon/database/notification-outbox-attribution.sql"
 psql "$attribution_database" --quiet --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 -f "$root_dir/neon/database/notification-outbox-attribution.sql"
+psql "$attribution_database" --quiet --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 -f "$root_dir/neon/database/current-contract.sql"
 psql "$attribution_database" --quiet --no-psqlrc -v ON_ERROR_STOP=1 -f "$root_dir/test/neon/sql/notification-outbox-attribution.sql"
 (cd "$root_dir" && MOC_TEST_DATABASE_URL="$attribution_database" DATABASE_URL="$attribution_database" npm test -- test/apps/api/server/notifications/follow-ups.schema.integration.test.ts)
 printf 'Notification attribution migration and lifecycle SQL checks passed.\n'

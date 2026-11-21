@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg"
+import { setTimeout as sleep } from "node:timers/promises"
 import { withActor } from "@moc/backend/database"
 import { applyCors } from "../../../../server/cors.js"
 import { headerValue, type ApiRequest, type ApiResponse } from "../../../../server/http.js"
@@ -10,7 +11,7 @@ type StreamResponse = ApiResponse & {
   writableEnded?: boolean
 }
 
-type RevisionRow = { revision: string; change_type: "changed" | "deleted"; created_at: string }
+type RevisionRow = { revision: string; change_type: "changed" | "deleted" }
 type CursorRow = { oldest: string | null; latest: string | null; latest_type: "changed" | "deleted" | null }
 
 const HEARTBEAT_MS = 15_000
@@ -25,7 +26,7 @@ function requestedAfter(request: ApiRequest): string | null {
   const fromHeader = header(request, "last-event-id")
   const fromQuery = typeof request.query?.after === "string" ? request.query.after : null
   const candidate = fromHeader ?? fromQuery
-  return candidate && /^\d+$/.test(candidate) ? candidate : null
+  return candidate && /^\d{1,19}$/.test(candidate) && BigInt(candidate) <= 9223372036854775807n ? candidate : null
 }
 
 async function query<Row extends import("pg").QueryResultRow>(sql: string, values: readonly unknown[]): Promise<Row[]> {
@@ -37,10 +38,6 @@ async function query<Row extends import("pg").QueryResultRow>(sql: string, value
 
 function eventFrame(event: "changed" | "deleted" | "reset", revision: string): string {
   return `id: ${revision}\nevent: ${event}\ndata: ${JSON.stringify({ revision, type: event })}\n\n`
-}
-
-function sleep(durationMs: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, durationMs))
 }
 
 export default async function handler(request: ApiRequest, response: StreamResponse): Promise<void> {
@@ -55,6 +52,9 @@ export default async function handler(request: ApiRequest, response: StreamRespo
     return
   }
 
+  const lifecycle = new AbortController()
+  function canWrite(): boolean { return !lifecycle.signal.aborted && !response.writableEnded }
+  response.on("close", () => lifecycle.abort())
   response.status(200)
   response.setHeader("Content-Type", "text/event-stream; charset=utf-8")
   response.setHeader("Cache-Control", "no-cache, no-transform")
@@ -63,71 +63,50 @@ export default async function handler(request: ApiRequest, response: StreamRespo
   response.flushHeaders?.()
 
   const startedAt = Date.now()
-  let closed = false
   let lastHeartbeatAt = startedAt
   let cursor = requestedAfter(request)
-  let lastEventType: "changed" | "deleted" | "reset" | null = null
-  response.on("close", () => { closed = true })
 
-  const state = await query<CursorRow>(
-    `SELECT min(revision)::text AS oldest, max(revision)::text AS latest,
-       (SELECT change_type FROM public.broadcast_revisions r2 WHERE r2.broadcast_id = $1
-        AND r2.created_at >= now() - interval '24 hours' ORDER BY revision DESC LIMIT 1) AS latest_type
-     FROM public.broadcast_revisions r WHERE broadcast_id = $1 AND created_at >= now() - interval '24 hours'`,
-    [broadcastId],
-  )
-  const current = state[0]
-  const latest = current?.latest ?? "0"
-
-  if (!cursor) {
-    lastEventType = current?.latest_type === "deleted" ? "deleted" : "reset"
-    response.write(eventFrame(lastEventType, latest))
-    cursor = latest
-  } else if (BigInt(cursor) > BigInt(latest) || (current?.oldest && BigInt(cursor) + 1n < BigInt(current.oldest))) {
-    response.write(eventFrame("reset", latest))
-    cursor = latest
-  } else {
-    const replay = await query<RevisionRow>(
-      `SELECT revision::text, change_type, created_at::text FROM public.broadcast_revisions
-       WHERE broadcast_id = $1 AND revision > $2::bigint AND created_at >= now() - interval '24 hours'
-       ORDER BY revision ASC`,
-      [broadcastId, cursor],
+  try {
+    const [current] = await query<CursorRow>(
+      `SELECT min(revision)::text AS oldest,
+         (SELECT revision::text FROM public.broadcast_revision_counters WHERE broadcast_id = $1) AS latest,
+         (SELECT change_type FROM public.broadcast_revisions WHERE broadcast_id = $1
+          ORDER BY revision DESC LIMIT 1) AS latest_type
+       FROM public.broadcast_revisions WHERE broadcast_id = $1 AND created_at >= now() - interval '24 hours'`,
+      [broadcastId],
     )
-    for (const revision of replay) {
-      lastEventType = revision.change_type
-      response.write(eventFrame(revision.change_type, revision.revision))
-      cursor = revision.revision
-      if (revision.change_type === "deleted") break
+    if (!canWrite()) return
+    const latest = current?.latest ?? "0"
+    const earliest = current?.oldest ? BigInt(current.oldest) : BigInt(latest) + 1n
+    if (!cursor || BigInt(cursor) > BigInt(latest) || BigInt(cursor) + 1n < earliest) {
+      const type = current?.latest_type === "deleted" ? "deleted" : "reset"
+      if (!response.write(eventFrame(type, latest)) || type === "deleted") return
+      cursor = latest
     }
-  }
 
-  if (lastEventType === "deleted") {
-    response.end?.()
-    return
-  }
-
-  while (!closed && !response.writableEnded && Date.now() - startedAt < MAX_LIFETIME_MS) {
-    const revisionRows: RevisionRow[] = await query<RevisionRow>(
-      `SELECT revision::text, change_type, created_at::text FROM public.broadcast_revisions
-       WHERE broadcast_id = $1 AND revision > $2::bigint AND created_at >= now() - interval '24 hours'
-       ORDER BY revision ASC`,
-      [broadcastId, cursor ?? "0"],
-    )
-    for (const revision of revisionRows) {
-      response.write(eventFrame(revision.change_type, revision.revision))
-      cursor = revision.revision
-      if (revision.change_type === "deleted") {
-        response.end?.()
-        return
+    while (canWrite() && Date.now() - startedAt < MAX_LIFETIME_MS) {
+      const revisions: RevisionRow[] = await query<RevisionRow>(
+        `SELECT revision::text, change_type FROM public.broadcast_revisions
+         WHERE broadcast_id = $1 AND revision > $2::bigint AND created_at >= now() - interval '24 hours'
+         ORDER BY revision ASC LIMIT 100`,
+        [broadcastId, cursor],
+      )
+      for (const revision of revisions) {
+        if (!canWrite() || !response.write(eventFrame(revision.change_type, revision.revision)) || revision.change_type === "deleted") return
+        cursor = revision.revision
       }
-    }
 
-    const now = Date.now()
-    if (now - lastHeartbeatAt >= HEARTBEAT_MS) {
-      response.write(": heartbeat\n\n")
-      lastHeartbeatAt = now
+      if (!canWrite()) return
+      const now = Date.now()
+      if (now - lastHeartbeatAt >= HEARTBEAT_MS) {
+        if (!response.write(": heartbeat\n\n")) return
+        lastHeartbeatAt = now
+      }
+      await sleep(POLL_MS, undefined, { signal: lifecycle.signal })
     }
-    await sleep(POLL_MS)
+  } catch (error) {
+    if (!lifecycle.signal.aborted) throw error
+  } finally {
+    if (!response.writableEnded) response.end?.()
   }
-  response.end?.()
 }
