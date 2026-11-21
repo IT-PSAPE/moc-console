@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { createPath, useLocation, type Location } from "react-router-dom"
 import { useSignOut } from "@/hooks/use-sign-out"
+import { prefetchRoutesWhenIdle } from "@/lib/route-prefetch"
 import { useScheduledMessageAccess } from './scheduled-messages/use-scheduled-message-access'
 
 type NavigationFocusState = { focusMain?: boolean; returnTo?: string; returnFocus?: string } | null
@@ -31,6 +32,8 @@ export function useAppShell() {
     })
     return () => cancelAnimationFrame(frame)
   }, [location])
+
+  useEffect(() => prefetchRoutesWhenIdle(), [])
 
   function openProfile() {
     setProfileOpen(true)

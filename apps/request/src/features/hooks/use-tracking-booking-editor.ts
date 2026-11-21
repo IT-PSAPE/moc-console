@@ -2,6 +2,7 @@ import type { DateTimeFieldsDraftValue } from '@moc/ui/components/form/date-time
 import { useCallback } from "react"
 import { updateTrackedBooking } from "@/data/tracking-submissions"
 import { getBookingEquipmentErrors, getBookingSchedule, getBookingStepErrors } from "@/features/public-flow-validation"
+import { setEquipmentQuantity } from "@/features/requested-equipment"
 import { toBookingEditData } from "@/features/tracking-submission"
 import { useStepValidation } from "@/features/hooks/use-step-validation"
 import { useTrackingEditor } from "@/features/hooks/use-tracking-editor"
@@ -9,7 +10,7 @@ import { bookingConflictFields, getTrackingConflictFeedback } from "@/features/t
 import type { BookingFormData } from "@/types/booking"
 import type { TrackingBookingResult, TrackingResult } from "@/types/tracking"
 
-const dateTimeFieldGroups: readonly (readonly (keyof BookingFormData)[])[] = [['checkedOutAt', 'checkedOutAtParts'], ['expectedReturnAt', 'expectedReturnAtParts']]
+const dateTimeFieldGroups: readonly (readonly (keyof BookingFormData)[])[] = [['checkedOutAt', 'checkedOutAtParts'], ['expectedReturnAt', 'expectedReturnAtParts'], ['requestedEquipment', 'requestedEquipmentQuantities']]
 
 function requiresEquipmentIntent(booking: TrackingBookingResult): boolean {
   return booking.items.length === 0 || booking.requestedEquipment.length > 0 || Boolean(booking.otherEquipment.trim())
@@ -37,14 +38,10 @@ export function useTrackingBookingEditor(result: TrackingBookingResult, onSaved:
     }
   }, [clearError, setData])
 
-  const toggleRequestedEquipment = useCallback((label: string) => {
-    setData((current) => ({
-      ...current,
-      requestedEquipment: current.requestedEquipment.includes(label)
-        ? current.requestedEquipment.filter((item) => item !== label)
-        : [...current.requestedEquipment, label],
-    }))
-  }, [setData])
+  const changeEquipmentQuantity = useCallback((label: string, quantity: number) => {
+    setData((current) => setEquipmentQuantity(current, label, quantity))
+    clearError('booking-equipment')
+  }, [clearError, setData])
 
   const setCheckedOutAtParts = useCallback((value: DateTimeFieldsDraftValue) => {
     setData((current) => ({ ...current, checkedOutAtParts: value.date && value.time ? undefined : value }))
@@ -60,6 +57,6 @@ export function useTrackingBookingEditor(result: TrackingBookingResult, onSaved:
       orderError: getBookingSchedule(editor.state.data, editor.state.original).orderError,
       equipmentRequired: requiresEquipmentIntent(editor.state.original),
     },
-    actions: { ...editor.actions, setField, setExpectedReturnAtParts, setCheckedOutAtParts, toggleRequestedEquipment },
+    actions: { ...editor.actions, setField, setExpectedReturnAtParts, setCheckedOutAtParts, changeEquipmentQuantity },
   }
 }

@@ -8,7 +8,7 @@ import type { Broadcast } from "@moc/types/broadcast/broadcast"
 import { BROADCAST_KIND_LABELS } from "@moc/types/broadcast/broadcast-constants"
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
 import type { InlineEditSaveResult } from "@moc/ui/hooks/use-inline-editable-text"
-import { formatUtcIsoInBrowserTimeZone } from "@moc/utils/browser-date-time"
+import { formatDateTime } from "@moc/utils/date-format"
 import { getErrorMessage } from "@moc/utils/get-error-message"
 import { useEffect, useRef, useState } from "react"
 import type { BroadcastEditorItem, BroadcastUploadSubmit } from "./broadcast-editor-types"
@@ -203,7 +203,7 @@ export function useBroadcastDetail(broadcast: Broadcast) {
       itemKeys: items.map((item) => item.key),
       playlistLabel: `${BROADCAST_KIND_LABELS[displayed.kind]} · ${items.length} ${items.length === 1 ? "item" : "items"}`,
       publicUrl,
-      updatedAt: formatUtcIsoInBrowserTimeZone(displayed.updatedAt, { dateStyle: "medium", timeStyle: "short" }),
+      updatedAt: formatDateTime(displayed.updatedAt),
     },
   }
 }

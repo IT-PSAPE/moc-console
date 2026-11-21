@@ -18,11 +18,12 @@ export function useRequestsScreen() {
     actions: { loadActiveRequests, loadArchivedRequests, retryActiveRequests, retryArchivedRequests, retryCategories },
   } = useRequests()
   const filters = useRequestFilters(allRequests)
-  const detail = useListDetailSelection<Request>(allRequests)
-  const { close: closeDetail, select: selectRequest } = detail.actions
   const { includesArchived } = filters
   const loadsArchived = includesArchived
   const workView = useRequestWorkView(filters.filtered)
+  const isInitialLoading = isInitialLoadingActive || isInitialLoadingCategories || workView.meta.isInitialLoading
+  const detail = useListDetailSelection<Request>(allRequests, { isLoading: isInitialLoading })
+  const { close: closeDetail, select: selectRequest } = detail.actions
   const refreshAssigned = workView.actions.retry
   const workViewType = workView.meta.view
   const canResetResultFilters = filters.hasActiveFilters || Boolean(filters.filters.search.trim()) || workViewType !== "all"
@@ -77,7 +78,7 @@ export function useRequestsScreen() {
       categoriesError,
       isLoading: isLoadingActive || isLoadingCategories || (loadsArchived && isLoadingArchived) || workView.meta.isLoading,
       isLoadingArchived: loadsArchived && isInitialLoadingArchived,
-      isInitialLoading: isInitialLoadingActive || isInitialLoadingCategories || workView.meta.isInitialLoading,
+      isInitialLoading,
     },
   }
 }

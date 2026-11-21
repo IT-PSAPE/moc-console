@@ -1,5 +1,6 @@
 import type { BroadcastItem } from "@moc/types/broadcast/broadcast"
 import { useCallback, useId, useRef, useState } from "react"
+import { getCaptionCrossOrigin } from "./caption-track"
 
 type CaptionAttempt = { itemKey: string | undefined; src: string | undefined; retry: number }
 type CaptionStatus = "pending" | "loaded" | "failed"
@@ -52,7 +53,7 @@ function useCaptionTrack(item: BroadcastItem | null, mode: TextTrackMode) {
   }
 
   return {
-    track: attempt.src ? { key: JSON.stringify([attempt.itemKey, attempt.retry]), src: attempt.src } : null,
+    track: attempt.src ? { crossOrigin: getCaptionCrossOrigin(attempt.src, document.baseURI), key: JSON.stringify([attempt.itemKey, attempt.retry]), src: attempt.src } : null,
     attach,
     status,
     isRetrying: status === "pending" && attempt.retry > 0,

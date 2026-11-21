@@ -1,7 +1,7 @@
 import { Calendar } from '@moc/ui/icons'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import type { Checklist } from '@moc/types/checklists'
-import { formatUtcIsoInBrowserTimeZone } from '@moc/utils/browser-date-time'
+import { formatDate } from '@moc/utils/date-format'
 
 export function ChecklistItemContent({ checklist }: { checklist: Checklist }) {
     return (
@@ -13,7 +13,7 @@ export function ChecklistItemContent({ checklist }: { checklist: Checklist }) {
             {checklist.scheduledAt ? (
                 <ListItemCard.Trailing>
                     <ListItemCard.Meta>
-                        <ListItemCard.MetaItem icon={<Calendar />}>{formatUtcIsoInBrowserTimeZone(checklist.scheduledAt, { dateStyle: 'medium' })}</ListItemCard.MetaItem>
+                        <ListItemCard.MetaItem icon={<Calendar />}>{formatDate(checklist.scheduledAt)}</ListItemCard.MetaItem>
                     </ListItemCard.Meta>
                 </ListItemCard.Trailing>
             ) : null}

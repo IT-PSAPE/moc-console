@@ -1,6 +1,5 @@
-import { DotsThree, X } from '@moc/ui/icons'
-import { Link } from 'react-router-dom'
-import { Button } from '@moc/ui/components/controls/button'
+import { DotsThree } from '@moc/ui/icons'
+import { PrefetchLink } from '@/components/routing/prefetch-link'
 import { Label } from '@moc/ui/components/display/text'
 import { BottomNavigation } from '@moc/ui/components/navigation/bottom-navigation'
 import { Modal } from '@moc/ui/components/overlays/modal'
@@ -15,7 +14,7 @@ export function AppNavigationBottom() {
 
     function renderPrimary({ title, route, icon: Icon }: NavigationDestination) {
         const active = actions.isRouteActive(route)
-        return <BottomNavigation.Item key={route} label={title} icon={<Icon weight={active ? 'fill' : 'regular'} aria-hidden="true" />} active={active} nativeButton={false} role="link" aria-current={active ? 'page' : undefined} render={<Link to={`/${route}`} />} />
+        return <BottomNavigation.Item key={route} label={title} icon={<Icon weight={active ? 'fill' : 'regular'} aria-hidden="true" />} active={active} nativeButton={false} role="link" aria-current={active ? 'page' : undefined} render={<PrefetchLink to={`/${route}`} />} />
     }
 
     function renderGroup(group: (typeof meta.moreGroups)[number]) {
@@ -34,11 +33,8 @@ export function AppNavigationBottom() {
                 <Modal.Backdrop />
                 <Modal.Positioner>
                     <Modal.Panel aria-label="More" aria-labelledby="more-navigation-title">
-                        <Modal.Header className="justify-between py-1">
+                        <Modal.Header className="py-1">
                             <Label.md id="more-navigation-title">More</Label.md>
-                            <Modal.Close>
-                                <Button.Icon variant="ghost" aria-label="Close navigation" icon={<X />} />
-                            </Modal.Close>
                         </Modal.Header>
                         <Modal.Content className="gap-0 px-1 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
                             {meta.moreGroups.map(renderGroup)}

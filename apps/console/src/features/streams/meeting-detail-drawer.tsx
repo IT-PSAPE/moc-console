@@ -8,7 +8,7 @@ import { MetaRow } from "@moc/ui/components/display/meta-row"
 import { Section } from "@moc/ui/components/display/section"
 import { zoomRecurrenceLabel } from "@moc/types/streams/zoom-constants"
 import type { ZoomMeeting } from "@moc/types/streams/zoom"
-import { formatUtcIsoInTimezone } from "@moc/utils/zoned-date-time"
+import { formatDateTime } from "@moc/utils/date-format"
 import { Calendar, Check, Clock, Copy, ArrowSquareOut as OpenNewWindow, Globe as Internet, Key, Link, ArrowsOut as Expand, ChatCircle as ChatBubble, Microphone, PencilSimple as EditPencil, Repeat, ShieldCheck, Trash, X as Xmark } from '@moc/ui/icons'
 import { useMeetingDetailDrawer } from "./use-meeting-detail-drawer"
 import { StreamProviderIcon } from "./stream-provider-icon"
@@ -54,7 +54,7 @@ export function MeetingDetailPanel({ meeting, onClose, onEdit, onDelete }: Meeti
             <Label.md className="truncate">{meeting.topic}</Label.md>
             <Badge dot label={isPast ? "Past" : "Upcoming"} color={isPast ? "gray" : "green"} />
             <Paragraph.sm className="text-tertiary">{meeting.timezone}</Paragraph.sm>
-            <Paragraph.sm className="text-tertiary">{formatUtcIsoInTimezone(meeting.startTime, meeting.timezone)}</Paragraph.sm>
+            <Paragraph.sm className="text-tertiary">{formatDateTime(meeting.startTime, { timeZone: meeting.timezone })}</Paragraph.sm>
           </div>
         </div>
 
@@ -64,7 +64,7 @@ export function MeetingDetailPanel({ meeting, onClose, onEdit, onDelete }: Meeti
           <Section.Header title="Details" size="sm" />
           <Section.Body className="gap-3">
             <MetaRow icon={<Calendar />} label="Start">
-              <Paragraph.sm>{formatUtcIsoInTimezone(meeting.startTime, meeting.timezone)}</Paragraph.sm>
+              <Paragraph.sm>{formatDateTime(meeting.startTime, { timeZone: meeting.timezone })}</Paragraph.sm>
             </MetaRow>
 
             <MetaRow icon={<Clock />} label="Duration">

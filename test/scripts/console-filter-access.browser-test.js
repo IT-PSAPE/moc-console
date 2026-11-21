@@ -192,7 +192,7 @@ async (page) => {
     await trigger.click();
     await assertGroup('People & resources', ['Equipment', 'Venues']);
     if (await sheet.getByRole('group', { name: 'Communications' }).count()) throw new Error('Communications was exposed without a permitted destination');
-    await sheet.getByRole('button', { name: 'Close navigation' }).click();
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click();
     await assertClosedWithFocus();
     await trigger.click();
     await page.setViewportSize({ width: 768, height: 844 });

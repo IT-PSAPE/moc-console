@@ -1,7 +1,7 @@
 import { Label, Paragraph } from "@moc/ui/components/display/text";
 import type { VenueBooking } from "@moc/types/venues";
 import { cn } from "@moc/utils/cn";
-import { formatUtcIsoInBrowserTimeZone } from "@moc/utils/browser-date-time";
+import { formatDateTime } from "@moc/utils/date-format";
 
 /** Who/when/why a booking was cancelled. Renders nothing unless it was. */
 export function VenueBookingCancellationAudit({ booking, className }: { booking: VenueBooking; className?: string }) {
@@ -14,7 +14,7 @@ export function VenueBookingCancellationAudit({ booking, className }: { booking:
         {booking.cancelledAt && (
           <>
             <Label.sm className="text-tertiary">Cancelled</Label.sm>
-            <Paragraph.sm className="text-primary">{formatUtcIsoInBrowserTimeZone(booking.cancelledAt)}</Paragraph.sm>
+            <Paragraph.sm className="text-primary">{formatDateTime(booking.cancelledAt)}</Paragraph.sm>
           </>
         )}
         <Label.sm className="text-tertiary">By</Label.sm>

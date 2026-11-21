@@ -23,6 +23,12 @@ export const venueBookingPhaseLabel: Record<VenueBookingPhase, string> = {
   cancelled: "Cancelled",
 };
 
+// Requesters read "Booked" as confirmed, so an unapproved booking says what it awaits.
+export const venueBookingPublicPhaseLabel: Record<VenueBookingPhase, string> = {
+  ...venueBookingPhaseLabel,
+  booked: "Awaiting approval",
+};
+
 // ─── Colors ────────────────────────────────────────────
 
 export const venueBookingPhaseColor = {

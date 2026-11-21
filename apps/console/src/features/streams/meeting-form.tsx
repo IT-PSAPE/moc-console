@@ -4,13 +4,14 @@ import { Label, Paragraph } from "@moc/ui/components/display/text"
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
 import { Checkbox } from "@moc/ui/components/form/checkbox"
 import { DateTimeFields } from "@moc/ui/components/form/date-time-fields"
-import { FormField } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-field"
 import { Input } from "@moc/ui/components/form/input"
 import { Select } from "@moc/ui/components/form/select"
 import { TextArea } from "@moc/ui/components/form/text-area"
 import { Alert } from "@moc/ui/components/feedback/alert"
 import { Fieldset } from "@moc/ui/components/form/fieldset"
 import { Modal } from "@moc/ui/components/overlays/modal"
+import { useModalCloseGuard } from "@moc/ui/components/overlays/use-modal-close-guard"
 import { UnsavedChangesDialog } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import type { ZoomMeeting, ZoomRecurrenceType } from "@moc/types/streams/zoom"
 import { zoomRecurrenceLabel } from "@moc/types/streams/zoom-constants"
@@ -32,6 +33,8 @@ const TIMEZONE_ITEMS = MEETING_TIMEZONES.map((value) => ({ label: value, value }
 export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitle, initialScheduledAt }: MeetingFormProps) {
   const { state, actions, meta } = useMeetingForm({ meeting, onOpenChange, onSubmit, open, initialTitle, initialScheduledAt })
 
+  useModalCloseGuard(actions.requestClose)
+
   function renderTimezone(timezone: string) {
     return <Select.Item key={timezone} value={timezone}>{timezone}</Select.Item>
   }
@@ -46,10 +49,12 @@ export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitl
 
   return (
     <>
+      <Modal.Form onSubmit={actions.submit}>
       <Modal.Content aria-busy={state.isSubmitting}>
         <Fieldset disabled={state.isSubmitting || state.creation.isReviewing}>
         <FormField label="Topic" htmlFor="meeting-topic" required>
           <Input id="meeting-topic" aria-label="Meeting topic" name="meeting-topic" autoComplete="off" value={state.topic} onChange={actions.changeTopic} placeholder="Meeting topic" />
+          {state.topicError ? <FormField.Error>{state.topicError}</FormField.Error> : null}
         </FormField>
 
         <FormField label="Description" htmlFor="meeting-description" optional>
@@ -103,8 +108,9 @@ export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitl
 
       <Modal.Footer feedback={feedback}>
         <Button variant="secondary" onClick={actions.requestClose}>Cancel</Button>
-        <Button variant="primary" disabled={!state.canSubmit} onClick={actions.submit}>{meta.submitLabel}</Button>
+        <Button variant="primary" type="submit" disabled={!state.canSubmit}>{meta.submitLabel}</Button>
       </Modal.Footer>
+      </Modal.Form>
       <UnsavedChangesDialog open={state.discardChangesOpen} onSave={actions.submit} onDiscard={actions.close} onCancel={actions.cancelDiscardChanges} isSaving={state.isSubmitting} feedback={feedback} />
     </>
   )

@@ -1,6 +1,7 @@
 import { moc } from '@/lib/moc-client'
 import { requireBrowserDateTimeInput } from '@moc/utils/browser-date-time'
 import { workspaceId } from '@/lib/workspace'
+import { normalizeEquipmentQuantities } from '@/features/requested-equipment'
 import type { BookingFormData, SubmitBookingResult } from '@/types/booking'
 
 export async function submitPublicBookingBatch(data: BookingFormData, submissionId: string): Promise<SubmitBookingResult> {
@@ -10,6 +11,7 @@ export async function submitPublicBookingBatch(data: BookingFormData, submission
     checkedOutAt: requireBrowserDateTimeInput(data.checkedOutAt),
     expectedReturnAt: requireBrowserDateTimeInput(data.expectedReturnAt),
     requestedEquipment: data.requestedEquipment,
+    requestedEquipmentQuantities: normalizeEquipmentQuantities(data.requestedEquipment, data.requestedEquipmentQuantities),
     otherEquipment: data.otherEquipment.trim() || null,
   }, submissionId)
   if (typeof result?.bookingId !== 'string' || typeof result.trackingCode !== 'string' || !result.trackingCode) {

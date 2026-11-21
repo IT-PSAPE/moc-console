@@ -1,4 +1,5 @@
 import { formatCalendarDateKey } from '../lib/utils'
+import { normalizeEquipmentQuantities } from '../features/requested-equipment'
 import type { BookingFormData } from '../types/booking'
 import type { RequestFormData } from '../types/request'
 import type { VenueBookingFormData } from '../types/venue-booking'
@@ -20,6 +21,7 @@ const EMPTY_REQUEST_DRAFT: RequestFormData = {
 const EMPTY_BOOKING_DRAFT: BookingFormData = {
   title: '',
   requestedEquipment: [],
+  requestedEquipmentQuantities: {},
   otherEquipment: '',
   bookedBy: '',
   checkedOutAt: '',
@@ -30,7 +32,7 @@ export const requestTextFields: Array<Exclude<keyof RequestFormData, 'category' 
   'title', 'requestedBy', 'dueDate', 'who', 'what', 'whenText', 'whereText', 'why', 'how', 'flow',
 ]
 
-export const bookingTextFields: Array<Exclude<keyof BookingFormData, 'requestedEquipment' | 'checkedOutAtParts' | 'expectedReturnAtParts'>> = [
+export const bookingTextFields: Array<Exclude<keyof BookingFormData, 'requestedEquipment' | 'requestedEquipmentQuantities' | 'checkedOutAtParts' | 'expectedReturnAtParts'>> = [
   'title', 'otherEquipment', 'bookedBy', 'checkedOutAt', 'expectedReturnAt',
 ]
 
@@ -43,7 +45,7 @@ export function getEmptyRequestDraft(): RequestFormData {
 }
 
 export function getEmptyBookingDraft(): BookingFormData {
-  return { ...EMPTY_BOOKING_DRAFT, requestedEquipment: [] }
+  return { ...EMPTY_BOOKING_DRAFT, requestedEquipment: [], requestedEquipmentQuantities: {} }
 }
 
 export function restoreRequestDraft(data: RequestFormData): RequestFormData {
@@ -59,6 +61,7 @@ export function restoreRequestDraft(data: RequestFormData): RequestFormData {
 export function restoreBookingDraft(data: BookingFormData): BookingFormData {
   return {
     title: data.title, requestedEquipment: data.requestedEquipment,
+    requestedEquipmentQuantities: normalizeEquipmentQuantities(data.requestedEquipment, data.requestedEquipmentQuantities),
     otherEquipment: data.otherEquipment, bookedBy: data.bookedBy,
     checkedOutAt: data.checkedOutAt, expectedReturnAt: data.expectedReturnAt,
     ...(data.checkedOutAtParts ? { checkedOutAtParts: data.checkedOutAtParts } : {}),

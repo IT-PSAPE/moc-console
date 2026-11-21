@@ -47,6 +47,7 @@ function composite(foreground: Rgb, background: Rgb, opacity: number): Rgb {
 const lightColors = readColors(lightCss)
 const darkColors = new Map([...lightColors, ...readColors(darkCss)])
 const neutralSurfaces = ['background-primary', 'background-secondary', 'background-tertiary']
+const mutedSurfaces = [...neutralSurfaces, 'background-quaternary']
 const statusPairs = [
   ['text-brand', 'background-brand'],
   ['text-error', 'background-error'],
@@ -67,6 +68,19 @@ for (const [theme, colors] of [['light', lightColors], ['dark', darkColors]] as 
       }
       for (const [foreground, background] of statusPairs) {
         expect(contrast(color(colors, foreground), color(colors, background)), `${foreground} on ${background}`).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+
+    test('muted text remains readable on the quaternary surface used by tracks and chips', () => {
+      for (const foreground of ['text-tertiary', 'text-quaternary']) {
+        expect(contrast(color(colors, foreground), color(colors, 'background-quaternary')), `${foreground} on background-quaternary`).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+
+    test('quaternary text stays visually distinct from tertiary text', () => {
+      expect(color(colors, 'text-tertiary')).not.toEqual(color(colors, 'text-quaternary'))
+      for (const surface of mutedSurfaces) {
+        expect(contrast(color(colors, 'text-tertiary'), color(colors, surface)), `tertiary vs quaternary on ${surface}`).toBeGreaterThan(contrast(color(colors, 'text-quaternary'), color(colors, surface)))
       }
     })
 

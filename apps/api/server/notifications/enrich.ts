@@ -8,6 +8,7 @@
 // never silence a notification.
 
 import { queryRows } from "@moc/backend/database";
+import { formatRequestedEquipment, listRequestedEquipment } from "@moc/types/equipment";
 import type { QueryResultRow } from "pg";
 import { telegramStatusLabel, type TokenValues } from "@moc/notifications";
 
@@ -112,13 +113,15 @@ type BookingRow = QueryResultRow & {
   equipment_serial_number: string | null;
   equipment_names: string[] | null;
   requested_equipment?: string[] | null;
+  requested_equipment_quantities?: Record<string, number> | null;
   other_equipment?: string | null;
 };
 
 function bookingEquipmentNames(row: BookingRow): string[] {
   if (row.equipment_names?.length) return row.equipment_names;
   if (row.equipment_name) return [row.equipment_name];
-  return [...(row.requested_equipment ?? []), ...(row.other_equipment ? [row.other_equipment] : [])];
+  const requested = listRequestedEquipment(row.requested_equipment ?? [], row.requested_equipment_quantities ?? {}).map(formatRequestedEquipment);
+  return [...requested, ...(row.other_equipment ? [row.other_equipment] : [])];
 }
 
 // Older tracking codes may span rows. Count allocated inventory when present,
@@ -131,7 +134,7 @@ export async function enrichBooking(
     const rows = await queryRows<BookingRow>(
        `SELECT booking.booked_by, booking.status,
          COALESCE(booking.actual_checked_out_at, booking.checked_out_at) AS checked_out_at, booking.expected_return_at,
-         booking.returned_at, booking.tracking_code, booking.requested_equipment, booking.other_equipment,
+         booking.returned_at, booking.tracking_code, booking.requested_equipment, booking.requested_equipment_quantities, booking.other_equipment,
          equipment.name AS equipment_name,
          equipment.category AS equipment_category, equipment.location AS equipment_location,
          equipment.serial_number AS equipment_serial_number, equipment.names AS equipment_names

@@ -121,6 +121,46 @@ suite("Public booking intent and staff inventory allocation", () => {
     expect((await pool!.query("SELECT status FROM public.equipment WHERE id=$1", [cameraId])).rows[0].status).toBe("available")
   })
 
+  test("requested quantities persist, default to one for legacy rows and reach staff and tracking", async () => {
+    const window = { checkedOutAt: new Date(Date.now() + 3_600_000).toISOString(), expectedReturnAt: new Date(Date.now() + 86_400_000).toISOString() }
+    const submit = (data: Record<string, unknown>) => withActor({ userId: null, workspaceId: null, role: "moc_public" }, async db =>
+      submissions.submitBooking.run({ db, userId: "", workspaceId: "" }, { workspaceId, data: { title: "Quantities", bookedBy: "Media team", otherEquipment: null, ...window, ...data } }) as Promise<{ bookingId: string; trackingCode: string }>)
+    const created = await submit({ requestedEquipment: [" Camera ", "Mixer"], requestedEquipmentQuantities: { " Camera ": 2 } })
+    expect(await readBooking(created.bookingId)).toMatchObject({ requestedEquipment: ["Camera", "Mixer"], requestedEquipmentQuantities: { Camera: 2, Mixer: 1 } })
+
+    const store = getPublicSubmissionStore()
+    const looked = await store.lookup(created.trackingCode)
+    expect(looked).toMatchObject({ requestedEquipmentQuantities: { Camera: 2, Mixer: 1 } })
+
+    const base = { title: "Quantities", bookedBy: "Media team", ...window, requestedEquipment: ["Camera", "Mixer"], otherEquipment: "" }
+    const edited = await store.update(created.trackingCode, "booking", looked!.updatedAt, { ...base, requestedEquipmentQuantities: { Camera: 3, Mixer: 1 } })
+    expect(edited.submission).toMatchObject({ requestedEquipmentQuantities: { Camera: 3, Mixer: 1 } })
+    const activity = await pool!.query("SELECT changes FROM public.item_activity WHERE item_id=$1 AND item_kind='booking' AND event_type='updated'", [created.bookingId])
+    expect(JSON.stringify(activity.rows)).toContain("requested_equipment_quantities")
+
+    const kept = await store.update(created.trackingCode, "booking", edited.submission.updatedAt, { ...base, title: "Quantities kept" })
+    expect(kept.submission).toMatchObject({ title: "Quantities kept", requestedEquipmentQuantities: { Camera: 3, Mixer: 1 } })
+    const dropped = await store.update(created.trackingCode, "booking", kept.submission.updatedAt, { ...base, requestedEquipment: ["Mixer"] })
+    expect(dropped.submission).toMatchObject({ requestedEquipment: ["Mixer"], requestedEquipmentQuantities: { Mixer: 1 } })
+    await expect(store.update(created.trackingCode, "booking", dropped.submission.updatedAt, { ...base, requestedEquipment: ["Mixer"], requestedEquipmentQuantities: { Camera: 2 } })).rejects.toBeInstanceOf(SubmissionInvalidError)
+
+    await expect(submit({ requestedEquipment: ["Camera"], requestedEquipmentQuantities: { Mixer: 2 } })).rejects.toThrow("Invalid requestedEquipmentQuantities")
+    await expect(submit({ requestedEquipment: ["Camera"], requestedEquipmentQuantities: { Camera: 0 } })).rejects.toThrow("Invalid requestedEquipmentQuantities")
+    await expect(submit({ requestedEquipment: ["Camera"], requestedEquipmentQuantities: { Camera: 100 } })).rejects.toThrow("Invalid requestedEquipmentQuantities")
+    await expect(submit({ requestedEquipment: ["Camera"], requestedEquipmentQuantities: { Camera: 1.5 } })).rejects.toThrow("Invalid requestedEquipmentQuantities")
+    await expect(withActor({ userId: null, workspaceId: null, role: "moc_public" }, db => db.query(
+      "SELECT public.public_submit_booking_batch($1::uuid,'Bad','{}'::uuid[],'A',$2::timestamptz,$3::timestamptz,ARRAY['Camera'],NULL,'{\"Camera\":0}'::jsonb)",
+      [workspaceId, window.checkedOutAt, window.expectedReturnAt]))).rejects.toMatchObject({ code: "23514" })
+
+    const legacy = await withActor({ userId: null, workspaceId: null, role: "moc_public" }, async db => {
+      const result = await db.query("SELECT public.public_submit_booking_batch($1::uuid,'Old client','{}'::uuid[],'A',$2::timestamptz,$3::timestamptz,ARRAY['Camera'],NULL) AS result", [workspaceId, window.checkedOutAt, window.expectedReturnAt])
+      return result.rows[0].result as { booking_id: string }
+    })
+    expect(await readBooking(legacy.booking_id)).toMatchObject({ requestedEquipment: ["Camera"], requestedEquipmentQuantities: { Camera: 1 } })
+    await pool!.query("UPDATE public.bookings SET requested_equipment_quantities='{}' WHERE id=$1", [legacy.booking_id])
+    expect(await store.lookup((await readBooking(legacy.booking_id)).trackingCode)).toMatchObject({ requestedEquipmentQuantities: { Camera: 1 } })
+  })
+
   test("the allocation function rejects read-only actors, foreign equipment, and maintenance equipment", async () => {
     const id = await createBooking()
     expect(bookings.setEquipment.permission).toBe("can_update")

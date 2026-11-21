@@ -18,8 +18,6 @@ import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 
 export function ChecklistsScreen() {
     const { state, actions, meta } = useChecklistsScreen()
-    if (state.isInitialLoading) return <Page.Loading />;
-    if (state.error) return <Page><Page.Content><ResourceLoadError title="Could not load checklists" error={state.error} onRetry={actions.retry} /></Page.Content></Page>;
 
     function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
         actions.setSearch(event.target.value)
@@ -68,7 +66,7 @@ export function ChecklistsScreen() {
             </Page.Header>
 
             <Page.Content>
-                <Decision value={meta.filtered}>
+                {state.isInitialLoading ? <Page.ContentLoading /> : state.error ? <ResourceLoadError title="Could not load checklists" error={state.error} onRetry={actions.retry} /> : <Decision value={meta.filtered}>
                     <Decision.Empty>
                         <EmptyState
                             icon={<TaskList />}
@@ -95,7 +93,7 @@ export function ChecklistsScreen() {
                             </GroupedList.Group>}
                         </GroupedList>
                     </Decision.Data>
-                </Decision>
+                </Decision>}
             </Page.Content>
 
             <CreateChecklistRunModal open={state.modalOpen} onOpenChange={actions.setModalOpen} template={state.modalTemplate} onSubmit={actions.submit} />
@@ -103,7 +101,7 @@ export function ChecklistsScreen() {
             </SplitPanel.Primary>
             <SplitPanel.ResizeHandle />
             <SplitPanel.Detail>
-                {state.selectedChecklist && <ChecklistPanelContent checklist={state.selectedChecklist} open={state.detailOpen} onClose={actions.closeDetail} />}
+                {state.selectedChecklist ? <ChecklistPanelContent checklist={state.selectedChecklist} open={state.detailOpen} onClose={actions.closeDetail} /> : <SplitPanel.Pending aria-label="Close checklist" />}
             </SplitPanel.Detail>
         </SplitPanel>
     )

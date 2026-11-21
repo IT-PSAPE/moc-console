@@ -20,8 +20,6 @@ export function MembersContent() {
     return <InvitationRow key={invitation.id} email={invitation.email} formattedExpiry={invitation.formattedExpiry} busyAction={invitation.busyAction} disabled={invitation.disabled} error={invitation.error} onResend={invitation.onResend} onRevoke={invitation.onRevoke} />
   }
 
-  if (meta.isInitialLoading) return <Page.Loading />
-
   return (
     <>
       <Page>
@@ -30,6 +28,7 @@ export function MembersContent() {
           <Page.Controls><Input aria-label="Search members" name="member-search" autoComplete="off" icon={<Search />} placeholder="Search members…" value={state.search} onChange={actions.changeSearch} /></Page.Controls>
         </Page.Header>
         <Page.Content width="standard" className="flex min-w-0 flex-col gap-8">
+              {meta.isInitialLoading ? <Page.ContentLoading /> : <>
               <Section>
                 <Section.Header title="Directory" description={`${meta.totalUsers} people have access to this workspace.`} />
                 <Section.Body>
@@ -55,6 +54,7 @@ export function MembersContent() {
                     : <Paragraph.sm className="text-tertiary">No pending invitations.</Paragraph.sm>}
                 </Section.Body>
               </Section>}
+              </>}
         </Page.Content>
       </Page>
     </>

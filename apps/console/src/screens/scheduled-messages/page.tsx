@@ -11,7 +11,6 @@ import { routes } from '../console-routes'
 
 export function ScheduledMessagesScreen() {
     const { state, actions } = useScheduledMessagesContext()
-    if (state.isInitialLoading) return <Page.Loading />
     return <Page>
         <Page.Header>
             <Page.Heading><Page.Title>Messages</Page.Title></Page.Heading>
@@ -29,7 +28,7 @@ export function ScheduledMessagesScreen() {
                 </SegmentedControl>
             </CollectionToolbar.Views>
         </CollectionToolbar>
-        <Page.Content>{state.loadError ? <ResourceLoadError title="Couldn't load messages" error={state.loadError} onRetry={actions.reload} isRetrying={state.loading} /> : <>
+        <Page.Content>{state.isInitialLoading ? <Page.ContentLoading /> : state.loadError ? <ResourceLoadError title="Couldn't load messages" error={state.loadError} onRetry={actions.reload} isRetrying={state.loading} /> : <>
             <ScheduledMessages.List />
         </>}</Page.Content>
     </Page>

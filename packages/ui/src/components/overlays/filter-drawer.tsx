@@ -18,7 +18,7 @@ function FilterDrawerRoot({ children, hasActiveFilters = false, onReset, title =
             <Drawer.Backdrop />
             <Drawer.Panel>
                 <Drawer.Header>
-                    <Label.md className="flex-1">{title}</Label.md>
+                    <Drawer.Title>{title}</Drawer.Title>
                     <Drawer.Close>
                         <Button.Icon aria-label="Close filters" variant="ghost" size="sm" icon={<Xmark />} />
                     </Drawer.Close>

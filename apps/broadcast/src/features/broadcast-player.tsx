@@ -1,3 +1,4 @@
+import { BroadcastFullscreenToggle } from "./broadcast-fullscreen-toggle"
 import { BroadcastNowPlaying } from "./broadcast-now-playing"
 import { BroadcastCaptions } from "./broadcast-captions"
 import { BroadcastPlaybackProvider } from "./broadcast-playback-provider"
@@ -6,6 +7,7 @@ import { BroadcastMain, BroadcastScreen, BroadcastStage } from "./broadcast-stag
 
 export const BroadcastPlayer = {
   Captions: BroadcastCaptions,
+  Fullscreen: BroadcastFullscreenToggle,
   Main: BroadcastMain,
   NowPlaying: BroadcastNowPlaying,
   Queue: BroadcastQueue,

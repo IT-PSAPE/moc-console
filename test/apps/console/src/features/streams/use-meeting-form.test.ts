@@ -40,6 +40,19 @@ test('refresh keeps dirty fields, adopts clean fields, and preserves recurrence 
   runtime.unmount()
 })
 
+test('an incomplete submit reports the missing topic inline and never reaches the provider', async () => {
+  const onSubmit = vi.fn()
+  const runtime = editor(onSubmit)
+  runtime.rerender().actions.changeTopic(textChange('   '))
+  expect(runtime.rerender().state).toMatchObject({ canSubmit: true, topicError: undefined })
+  await runtime.rerender().actions.submit()
+  expect(onSubmit).not.toHaveBeenCalled()
+  expect(runtime.rerender().state.topicError).toBe('Enter a topic.')
+  runtime.rerender().actions.changeTopic(textChange('Weekly sync'))
+  expect(runtime.rerender().state.topicError).toBeUndefined()
+  runtime.unmount()
+})
+
 test('discard, reopen, and a different meeting reset to the latest authoritative draft', () => {
   const runtime = editor()
   runtime.rerender().actions.changeTopic(textChange('Abandoned topic'))

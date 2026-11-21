@@ -4,6 +4,7 @@ import { deleteTrackedSubmission, lookupTrackingCode, TrackingSubmissionError } 
 import type { TrackingResult } from '@/types/tracking'
 import type { TrackingEditGuard } from './use-tracking-editor'
 import { canRequesterModify } from '@/features/tracking-submission'
+import { removeRecentSubmission, renameRecentSubmission } from '@/data/recent-submissions'
 
 type Continuation = () => Promise<void> | void
 
@@ -126,6 +127,12 @@ export function useTrackingLookup(initialTrackingCode = '') {
     await requestChange(() => findSubmission(normalizedCode))
   }
 
+  async function lookupRecent(recentCode: string): Promise<void> {
+    if (changePending || pendingSave.current) return
+    setCode(recentCode)
+    await requestChange(() => findSubmission(normalizeCode(recentCode)))
+  }
+
   async function settleChange(proceed: boolean): Promise<void> {
     setPendingChange(null)
     const blockedRoute = latestBlocker.current
@@ -182,6 +189,7 @@ export function useTrackingLookup(initialTrackingCode = '') {
     setResult(submission)
     setEditingVersion(null)
     setNotice("Your changes have been saved.")
+    renameRecentSubmission(submission.trackingCode, submission.title)
   }
 
   function handleRefreshed(submission: TrackingResult) {
@@ -247,6 +255,7 @@ export function useTrackingLookup(initialTrackingCode = '') {
     setDeleteError(null)
     try {
       await deleteTrackedSubmission(result)
+      removeRecentSubmission(result.trackingCode)
       if (currentRequest !== requestVersion.current) return
       setResult(null)
       setEditingVersion(null)
@@ -271,6 +280,6 @@ export function useTrackingLookup(initialTrackingCode = '') {
 
   return {
     state: { code, result, loading, error, lookupMissVersion, searchPending, searchDisabled, changePending, savingChange, editing: editingVersion !== null, deleteOpen, deleting, deleteError, deleteRecovery, deletionSucceeded: notice === deletedNotice, needsDeleteRefresh, notice, canModify },
-    actions: { setCode, lookup, beginEdit, cancelEdit, handleSaved, handleRefreshed, openDelete, closeDelete, remove, retryDeleteRefresh, registerEditorGuard, saveAndContinue, discardAndContinue, cancelChange },
+    actions: { setCode, lookup, lookupRecent, beginEdit, cancelEdit, handleSaved, handleRefreshed, openDelete, closeDelete, remove, retryDeleteRefresh, registerEditorGuard, saveAndContinue, discardAndContinue, cancelChange },
   }
 }

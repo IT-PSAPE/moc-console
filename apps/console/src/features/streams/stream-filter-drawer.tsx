@@ -1,6 +1,6 @@
 import { Label } from "@moc/ui/components/display/text"
 import { Checkbox } from "@moc/ui/components/form/checkbox"
-import { FormField } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-field"
 import { Input } from "@moc/ui/components/form/input"
 import { Radio, RadioGroup } from "@moc/ui/components/form/radio"
 import { Tabs } from "@moc/ui/components/layout/tabs"

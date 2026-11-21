@@ -3,13 +3,14 @@ import { useId } from "react"
 import { Input } from "@moc/ui/components/form/input"
 import { DateTimeFields } from "@moc/ui/components/form/date-time-fields"
 import { TextArea } from "@moc/ui/components/form/text-area"
-import { FormField } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-field"
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
 import type { StreamPrivacy } from "@moc/types/streams/stream"
 import { streamPrivacyLabel } from "@moc/types/streams/stream-constants"
 
 type StreamBasicFieldsProps = {
   title: string
+  titleError?: string
   description: string
   scheduledStartTime: string
   startTimeError?: string
@@ -22,7 +23,7 @@ type StreamBasicFieldsProps = {
   onIsForKidsChange: (value: boolean) => void
 }
 
-export function StreamBasicFields({ title, description, scheduledStartTime, startTimeError, privacyStatus, isForKids, onTitleChange, onDescriptionChange, onScheduledStartChange, onPrivacyChange, onIsForKidsChange }: StreamBasicFieldsProps) {
+export function StreamBasicFields({ title, titleError, description, scheduledStartTime, startTimeError, privacyStatus, isForKids, onTitleChange, onDescriptionChange, onScheduledStartChange, onPrivacyChange, onIsForKidsChange }: StreamBasicFieldsProps) {
   const fieldId = useId()
   const titleId = `${fieldId}-title`
   const descriptionId = `${fieldId}-description`
@@ -59,6 +60,7 @@ export function StreamBasicFields({ title, description, scheduledStartTime, star
           onChange={handleTitleChange}
           placeholder="Stream title"
         />
+        {titleError ? <FormField.Error>{titleError}</FormField.Error> : null}
       </FormField>
 
       <FormField label="Description" htmlFor={descriptionId} optional>

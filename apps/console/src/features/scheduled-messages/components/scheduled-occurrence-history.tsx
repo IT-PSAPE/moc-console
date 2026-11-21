@@ -1,5 +1,4 @@
 import { ItemDiscussionPanel } from '@/features/item-discussion/item-discussion-panel'
-import { Button } from '@moc/ui/components/controls/button'
 import { Label, Paragraph } from '@moc/ui/components/display/text'
 import { Modal } from '@moc/ui/components/overlays/modal'
 import { useScheduledMessagesContext } from '../scheduled-messages-context'
@@ -23,7 +22,6 @@ export function ScheduledOccurrenceHistory() {
                                 </>
                             )}
                         </Modal.Content>
-                        <Modal.Footer><Modal.Close><Button variant="secondary">Close</Button></Modal.Close></Modal.Footer>
                     </Modal.FullScreenPanel>
                 </Modal.Positioner>
             </Modal.Portal>

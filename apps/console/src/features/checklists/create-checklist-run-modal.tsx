@@ -27,9 +27,11 @@ export function CreateChecklistRunModal({ open, onOpenChange, template, onSubmit
                         <Modal.Header>
                             <Label.md>{meta.title}</Label.md>
                         </Modal.Header>
+                        <Modal.Form onSubmit={actions.submit}>
                         <Modal.Content>
                             <FormField label="Name" htmlFor="checklist-run-name" required>
                                 <Input id="checklist-run-name" aria-label="Checklist name" name="checklist-name" autoComplete="off" placeholder="Checklist name" value={state.name} onChange={actions.changeName} disabled={state.isSubmitting} />
+                                {state.nameError ? <FormField.Error>{state.nameError}</FormField.Error> : null}
                             </FormField>
                             <FormField label="Description" htmlFor="checklist-run-description" optional>
                                 <Input id="checklist-run-description" aria-label="Checklist description" name="checklist-description" autoComplete="off" placeholder="Brief description" value={state.description} onChange={actions.changeDescription} disabled={state.isSubmitting} />
@@ -39,10 +41,11 @@ export function CreateChecklistRunModal({ open, onOpenChange, template, onSubmit
                             <Modal.Close>
                                 <Button variant="secondary">Cancel</Button>
                             </Modal.Close>
-                            <Button onClick={actions.submit} disabled={!state.canSubmit}>
+                            <Button type="submit" disabled={!state.canSubmit}>
                                 {state.isSubmitting ? 'Creating…' : 'Create'}
                             </Button>
                         </Modal.Footer>
+                        </Modal.Form>
                     </Modal.FullScreenPanel>
                 </Modal.Positioner>
             </Modal.Portal>

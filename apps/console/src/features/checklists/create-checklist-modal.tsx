@@ -24,6 +24,7 @@ export function CreateChecklistModal({ open, onOpenChange, onCreate }: CreateChe
                         <Modal.Header>
                             <Label.md>New checklist</Label.md>
                         </Modal.Header>
+                        <Modal.Form onSubmit={actions.submit}>
                         <Modal.Content>
                             <FormField label="Name" required>
                                 <Input
@@ -35,6 +36,7 @@ export function CreateChecklistModal({ open, onOpenChange, onCreate }: CreateChe
                                     disabled={state.isSubmitting}
                                     onChange={actions.changeName}
                                 />
+                                {state.nameError ? <FormField.Error>{state.nameError}</FormField.Error> : null}
                             </FormField>
                             <FormField label="Description" optional>
                                 <Input
@@ -52,8 +54,9 @@ export function CreateChecklistModal({ open, onOpenChange, onCreate }: CreateChe
                             <Modal.Close>
                                 <Button variant="secondary">Cancel</Button>
                             </Modal.Close>
-                            <Button onClick={actions.submit} disabled={!state.canSubmit}>{state.isSubmitting ? 'Creating…' : 'Create'}</Button>
+                            <Button type="submit" disabled={!state.canSubmit}>{state.isSubmitting ? 'Creating…' : 'Create'}</Button>
                         </Modal.Footer>
+                        </Modal.Form>
                     </Modal.FullScreenPanel>
                 </Modal.Positioner>
             </Modal.Portal>

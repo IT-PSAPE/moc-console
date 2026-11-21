@@ -17,3 +17,9 @@ export const STATUS_COLORS: Record<string, 'gray' | 'blue' | 'yellow' | 'green' 
   checked_out: 'yellow',
   returned: 'green',
 }
+
+export const SUBMISSION_KIND_LABELS = {
+  request: 'Request',
+  booking: 'Equipment request',
+  venue: 'Venue Booking',
+} as const

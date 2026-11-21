@@ -24,5 +24,7 @@ export function useCreateChecklistForm(open: boolean, onOpenChange: (open: boole
     setForm((current) => ({ ...current, description: event.target.value }));
   }
 
-  return { state: { form, ...submission.state }, actions: { changeDescription, changeName, ...submission.actions } };
+  const nameError = submission.state.attempted && !canSubmit ? 'Enter a name.' : undefined;
+
+  return { state: { form, nameError, ...submission.state }, actions: { changeDescription, changeName, ...submission.actions } };
 }

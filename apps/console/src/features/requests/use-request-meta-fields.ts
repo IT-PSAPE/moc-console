@@ -2,7 +2,7 @@ import type { ChangeEvent } from "react"
 import { useWorkspace } from "@/lib/workspace-context"
 import type { Category, Request, RequestCategoryDefinition, Status } from "@moc/types/requests"
 import { getCategoryLabel } from "@moc/types/requests"
-import { formatUtcIsoInBrowserTimeZone } from "@moc/utils/browser-date-time"
+import { formatDate, formatDateTime, formatTime } from "@moc/utils/date-format"
 import { useDateTimeFields } from "@moc/ui/hooks/use-date-time-fields"
 import type { CivilDateTimeField } from "@/hooks/use-civil-date-time-draft"
 import { useRequests } from "./request-provider"
@@ -69,10 +69,10 @@ export function useRequestMetaFields({ request, categories, editable = false, du
       date: dateTime.state.date,
       time: dateTime.state.time,
       isEditable: editable && role?.can_update === true && Boolean(onFieldChange),
-      dueDateLabel: formatUtcIsoInBrowserTimeZone(request.dueDate, { dateStyle: "medium" }),
-      dueTimeLabel: formatUtcIsoInBrowserTimeZone(request.dueDate, { timeStyle: "short" }),
-      createdAtLabel: formatUtcIsoInBrowserTimeZone(request.createdAt),
-      updatedAtLabel: formatUtcIsoInBrowserTimeZone(request.updatedAt),
+      dueDateLabel: formatDate(request.dueDate),
+      dueTimeLabel: formatTime(request.dueDate),
+      createdAtLabel: formatDateTime(request.createdAt),
+      updatedAtLabel: formatDateTime(request.updatedAt),
     },
     actions: {
       changeStatus,

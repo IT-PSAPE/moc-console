@@ -17,6 +17,14 @@ const aliasEntries = [
     replacement: fileURLToPath(new URL('../../packages/notifications/src', import.meta.url)),
   },
   {
+    find: '@moc/ui/styles.css',
+    replacement: fileURLToPath(new URL('../../packages/ui/src/index.css', import.meta.url)),
+  },
+  {
+    find: '@moc/ui',
+    replacement: fileURLToPath(new URL('../../packages/ui/src', import.meta.url)),
+  },
+  {
     find: '@',
     replacement: fileURLToPath(new URL('./src', import.meta.url)),
   },

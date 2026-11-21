@@ -36,12 +36,12 @@ export function DraggableCheckRow({ item, onToggle, onRename, onDelete, itemSlot
           variant="ghost"
           size="sm"
           icon={<Drag />}
-          className="cursor-grab touch-none text-quaternary opacity-0 transition-opacity focus-visible:opacity-100 group-hover/item:opacity-100 landscape:opacity-100"
+          className="cursor-grab touch-none text-quaternary opacity-0 transition-opacity focus-visible:opacity-100 group-hover/item:opacity-100 group-focus-within/item:opacity-100 [@media(hover:none)]:opacity-100 landscape:opacity-100"
         />
         <Checkbox aria-label={item.checked ? `Mark ${item.label} incomplete` : `Mark ${item.label} complete`} checked={item.checked} onChange={toggle} />
         <InlineEditableText value={item.label} onSave={rename} ariaLabel={`Checklist item label: ${item.label}`} wrap className={cn("paragraph-sm min-w-0 flex-1", item.checked && "text-tertiary line-through")} />
         {ItemSlot && <div className="shrink-0"><ItemSlot item={item} /></div>}
-        {canDelete && <Button.Icon aria-label="Delete item" variant="ghost" size="sm" icon={<Trash />} className="shrink-0 text-quaternary opacity-0 transition-opacity group-hover/item:opacity-100 landscape:opacity-100" onClick={remove} />}
+        {canDelete && <Button.Icon aria-label="Delete item" variant="ghost" size="sm" icon={<Trash />} className="shrink-0 text-quaternary opacity-0 transition-opacity focus-visible:opacity-100 group-hover/item:opacity-100 group-focus-within/item:opacity-100 [@media(hover:none)]:opacity-100 landscape:opacity-100" onClick={remove} />}
       </div>
     </div>
   );

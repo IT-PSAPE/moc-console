@@ -2,12 +2,12 @@ import type { FilePartition } from "@moc/utils/file-constraints"
 import { BROADCAST_KIND_LABELS } from "@moc/types/broadcast/broadcast-constants"
 import { Button } from "@moc/ui/components/controls/button"
 import { Alert } from "@moc/ui/components/feedback/alert"
-import { Paragraph } from "@moc/ui/components/display/text"
-import { FormField } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-field"
 import { Input } from "@moc/ui/components/form/input"
 import { Radio, RadioGroup } from "@moc/ui/components/form/radio"
 import { TextArea } from "@moc/ui/components/form/text-area"
 import { Modal } from "@moc/ui/components/overlays/modal"
+import { useModalCloseGuard } from "@moc/ui/components/overlays/use-modal-close-guard"
 import { UnsavedChangesDialog } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import { useId } from "react"
 import type { BroadcastFormSubmit } from "./broadcast-editor-types"
@@ -24,8 +24,9 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
   const { state, actions, meta } = useBroadcastForm({ onOpenChange, onSubmit, open })
   const fieldId = useId()
   const titleId = `${fieldId}-title`
-  const titleErrorId = `${fieldId}-title-error`
   const descriptionId = `${fieldId}-description`
+
+  useModalCloseGuard(actions.requestClose)
 
   function handleSubmit() {
     void actions.submit()
@@ -37,13 +38,12 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
 
   return (
     <>
+      <Modal.Form onSubmit={handleSubmit}>
       <Modal.Content>
         <FormField label="Title" htmlFor={titleId} required>
           <Input
             id={titleId}
             aria-label="Broadcast title"
-            aria-describedby={state.errors.title ? titleErrorId : undefined}
-            aria-invalid={Boolean(state.errors.title) || undefined}
             name="broadcast-title"
             autoComplete="off"
             placeholder="Sunday service"
@@ -51,7 +51,7 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
             onChange={actions.changeTitle}
             disabled={state.isEditingLocked}
           />
-          {state.errors.title ? <Paragraph.xs id={titleErrorId} role="alert" aria-live="polite" className="text-error">{state.errors.title}</Paragraph.xs> : null}
+          {state.errors.title ? <FormField.Error>{state.errors.title}</FormField.Error> : null}
         </FormField>
 
         <FormField label="Description" htmlFor={descriptionId} optional>
@@ -92,8 +92,9 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
 
       <Modal.Footer feedback={state.saveError ? <Alert title={state.saveError.title} description={state.saveError.description} variant="error" action={state.saveError.reviewHref ? <Button.Link variant="secondary" render={<a href={state.saveError.reviewHref} target="_blank" rel="noopener noreferrer" />}>Review saved broadcast</Button.Link> : undefined} /> : undefined}>
         <Button variant="secondary" disabled={state.isSubmitting} onClick={actions.requestClose}>Cancel</Button>
-        <Button disabled={state.isSubmitting || state.isChecking} onClick={handleSubmit}>{meta.submitLabel}</Button>
+        <Button type="submit" disabled={state.isSubmitting || state.isChecking}>{meta.submitLabel}</Button>
       </Modal.Footer>
+      </Modal.Form>
       <UnsavedChangesDialog open={state.discardChangesOpen} onSave={state.isReconciling ? undefined : handleSubmit} onDiscard={actions.discardChanges} onCancel={actions.cancelDiscardChanges} isSaving={state.isSubmitting} message={state.isReconciling ? "The previous save is unconfirmed. Closing this form leaves it unresolved." : undefined} error={state.saveError ? { title: state.saveError.title, description: state.saveError.description } : undefined} />
     </>
   )

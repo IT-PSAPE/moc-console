@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { PrefetchLink } from '@/components/routing/prefetch-link'
 import { Sidebar } from '@moc/ui/components/navigation/sidebar'
 import { Popover } from '@moc/ui/components/overlays/popover'
 import { useNavigation } from './app-navigation-context'
@@ -12,7 +12,7 @@ export function AppNavigationRail() {
     const { railRef, sections, previewTriggerId } = meta
     function renderSection(section: (typeof navigationSections)[number]) {
         const Icon = section.icon
-        if (section.route) return <Sidebar.RailItem key={section.id} title={section.title} icon={<Icon />} active={state.activeSection === section.id} tone="brand" onClick={actions.closePreview} nativeButton={false} render={<Link to={`/${section.route}`} />} role="link" aria-current={state.activeSection === section.id ? 'page' : undefined} />
+        if (section.route) return <Sidebar.RailItem key={section.id} title={section.title} icon={<Icon />} active={state.activeSection === section.id} tone="brand" onClick={actions.closePreview} nativeButton={false} render={<PrefetchLink to={`/${section.route}`} />} role="link" aria-current={state.activeSection === section.id ? 'page' : undefined} />
         return <AppNavigationSection key={section.id} section={section} />
     }
 

@@ -155,7 +155,7 @@ function ComboboxField({ className, size, style, ...props }: Styled<Omit<React.C
     if (isLandscape) {
         return (
             <BaseCombobox.Trigger id={props.id} data-ui-property-control={style === 'ghost' ? 'choice' : undefined} className={cn(shell, 'flex-nowrap text-left', className)} disabled={props.disabled} aria-label={props['aria-label'] ?? props.placeholder} {...(props['aria-label'] ? { 'aria-labelledby': props['aria-labelledby'] } : {})} aria-keyshortcuts={props['aria-keyshortcuts']} onKeyDown={handleLandscapeKeyDown}>
-                <span className="min-w-0 flex-1 truncate paragraph-sm text-primary">
+                <span className="min-w-0 flex-1 truncate field-text text-primary">
                     <BaseCombobox.Value>
                         {(selected: unknown) => {
                             if (selected === null || selected === undefined) return props.placeholder
@@ -175,7 +175,7 @@ function ComboboxField({ className, size, style, ...props }: Styled<Omit<React.C
     return (
         <BaseCombobox.InputGroup data-ui-property-control={style === 'ghost' ? 'choice' : undefined} className={cn(shell, 'flex-nowrap', className)}>
             <BaseCombobox.Input
-                className="w-full min-w-0 flex-1 bg-transparent paragraph-sm !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary disabled:cursor-not-allowed"
+                className="w-full min-w-0 flex-1 bg-transparent field-text !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary disabled:cursor-not-allowed"
                 {...props}
                 {...(props['aria-label'] ? { 'aria-labelledby': props['aria-labelledby'] } : {})}
             />
@@ -204,7 +204,7 @@ function ComboboxChipsField<Value>({ chipLabel, chipKey, placeholder, className,
     if (isLandscape) {
         return (
             <BaseCombobox.Trigger data-ui-property-control={style === 'ghost' ? '' : undefined} className={cn(shell, 'flex-nowrap text-left', className)} aria-label={placeholder}>
-                <span className="min-w-0 flex-1 truncate paragraph-sm text-primary">
+                <span className="min-w-0 flex-1 truncate field-text text-primary">
                     <BaseCombobox.Value placeholder={placeholder}>
                         {(selected: Value[]) => {
                             if (selected.length === 1) return chipLabel(selected[0])
@@ -242,7 +242,7 @@ function ComboboxChipsField<Value>({ chipLabel, chipKey, placeholder, className,
                             ))}
                             <BaseCombobox.Input
                                 placeholder={selected.length > 0 ? '' : placeholder}
-                                className="h-5 min-w-24 flex-1 border-0 bg-transparent p-0 paragraph-sm !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary disabled:cursor-not-allowed"
+                                className="h-5 min-w-24 flex-1 border-0 bg-transparent p-0 field-text !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary disabled:cursor-not-allowed"
                             />
                         </Fragment>
                     )}
@@ -285,7 +285,7 @@ function ComboboxContent({ children, className, empty = 'No matches', footer, se
                                         <BaseCombobox.InputGroup className={cn(fieldShell, 'flex-nowrap')}>
                                             <BaseCombobox.Input
                                                 placeholder={searchPlaceholder}
-                                                className="w-full min-w-0 flex-1 bg-transparent paragraph-sm !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary"
+                                                className="w-full min-w-0 flex-1 bg-transparent field-text !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary"
                                             />
                                             <BaseCombobox.Icon className="shrink-0 text-quaternary">
                                                 <Search className="size-4" />

@@ -84,7 +84,7 @@ async (initialPage) => {
     await fill('Requested by', 'Alex');
     await rejectGap('Due date date', 'Due date time', next, creates);
     await next.press('Enter');
-    for (const field of ['Who', 'What', 'When', 'Where', 'Why', 'How']) await fill(field, `Details for ${field}`);
+    for (const field of ['Who', 'What', 'When', 'Where', 'Why', 'How']) await page.getByRole('textbox', { name: field, exact: true }).fill(`Details for ${field}`);
     await next.press('Enter');
     await next.press('Enter');
     await page.getByRole('group', { name: 'Review request' }).getByText(/03:30/).waitFor();
@@ -99,7 +99,7 @@ async (initialPage) => {
     await fill('Expected return time', '06:00');
     await rejectGap('Checkout date', 'Checkout time', next, creates);
     await next.press('Enter');
-    await page.getByRole('checkbox').first().check();
+    await page.getByRole('button', { name: 'Increase Wireless Microphone', exact: true }).tap();
     await next.press('Enter');
     await page.getByRole('group', { name: 'Review equipment request' }).getByText(/03:30/).waitFor();
     await submit.tap();

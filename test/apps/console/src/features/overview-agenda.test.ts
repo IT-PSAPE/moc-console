@@ -40,7 +40,7 @@ describe('Overview upcoming agenda', () => {
     })
     expect(groups.map((group) => group.key)).toEqual(['2026-10-29', '2026-10-30', '2026-10-31'])
     expect(groups.slice(0, 2).map((group) => group.label)).toEqual(['Today', 'Tomorrow'])
-    expect(groups[2].label).toContain('Saturday')
+    expect(groups[2].label).toBe('Sat 31 Oct')
     expect(groups[0].items.map((item) => item.kind)).toEqual(['message', 'stream', 'request', 'equipment-checkout'])
     expect(groups[0].items[0].href).toBe('/scheduled-messages?occurrence=message')
     expect(groups[0].items[1].href).toBe('/streams/stream/stream')

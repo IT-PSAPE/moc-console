@@ -29,7 +29,7 @@ export function useBroadcastsCollection() {
     return broadcastsState.broadcasts.filter((broadcast) => matchesQuery(broadcast, query))
   }, [broadcastsState.broadcasts, searchQuery])
 
-  const detail = useListDetailSelection<Broadcast>(broadcastsState.broadcasts)
+  const detail = useListDetailSelection<Broadcast>(broadcastsState.broadcasts, { isLoading: broadcastsState.isInitialLoadingBroadcasts })
   const { close: closeDetail, select: selectBroadcast } = detail.actions
 
   const openCreate = useCallback(() => {

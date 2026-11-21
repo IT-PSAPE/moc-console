@@ -8,6 +8,7 @@ import { OverlayContent, OverlayFooter, OverlayHeader, type OverlayFooterProps }
 import { useIsLandscape } from '../../hooks/use-is-landscape'
 import { useSplitPanelSize } from '../../hooks/use-split-panel-size'
 import { Drawer } from '../overlays/drawer'
+import { LoadingSpinner } from '../feedback/spinner'
 
 type SplitPanelContextValue = {
     state: {
@@ -250,12 +251,23 @@ function SplitPanelClose({ 'aria-label': ariaLabel = 'Close detail panel', ...pr
     return <Button.Icon aria-label={ariaLabel} variant="ghost" icon={<Xmark />} {...props} onClick={actions.close} />
 }
 
+/** Pane body shown while the selected record is still loading: the header and close action are available immediately. */
+function SplitPanelPending({ 'aria-label': closeLabel = 'Close detail panel' }: { 'aria-label'?: string }) {
+    return (
+        <>
+            <SplitPanelHeader className="gap-2"><SplitPanelClose aria-label={closeLabel} size="sm" /></SplitPanelHeader>
+            <SplitPanelContent className="items-center justify-center"><LoadingSpinner size="lg" /></SplitPanelContent>
+        </>
+    )
+}
+
 export const SplitPanel = Object.assign(SplitPanelRoot, {
     Close: SplitPanelClose,
     Content: SplitPanelContent,
     Detail: SplitPanelDetail,
     Footer: SplitPanelFooter,
     Header: SplitPanelHeader,
+    Pending: SplitPanelPending,
     Primary: SplitPanelPrimary,
     ResizeHandle: SplitPanelResizeHandle,
 })

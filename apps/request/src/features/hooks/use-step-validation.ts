@@ -1,12 +1,7 @@
 import { useCallback, useState } from 'react'
+import { focusFormField } from '@/features/focus-field'
 
 export type StepValidationErrors = Record<string, string>
-
-function focusField(id: string) {
-  requestAnimationFrame(() => {
-    document.getElementById(id)?.focus()
-  })
-}
 
 export function useStepValidation() {
   const [errors, setErrors] = useState<StepValidationErrors>({})
@@ -16,7 +11,7 @@ export function useStepValidation() {
 
     const firstInvalidField = Object.keys(nextErrors)[0]
     if (firstInvalidField) {
-      focusField(firstInvalidField)
+      focusFormField(firstInvalidField)
       return false
     }
 

@@ -67,8 +67,8 @@ export function BroadcastPlaylistItem({ isLocked, item, kind, canRemove = true, 
         {canEditCaptions ? (
           <>
             <Input aria-label={`Caption file for ${title}`} ref={captionInput} type="file" accept=".vtt,text/vtt" className="hidden" disabled={isLocked} onChange={selectCaptions} />
-            <Button.Icon aria-label={captionsLabel} title={captionsLabel} variant="ghost" icon={<ClosedCaptioning />} disabled={isLocked} onClick={openCaptionPicker} />
-            {captions ? <Button.Icon aria-label={`Remove captions for ${title}`} title="Remove captions" variant="ghost" icon={<Trash />} disabled={isLocked} onClick={removeCaptions} /> : null}
+            <Button.Icon aria-label={captionsLabel} variant="ghost" icon={<ClosedCaptioning />} disabled={isLocked} onClick={openCaptionPicker} />
+            {captions ? <Button.Icon aria-label={`Remove captions for ${title}`} variant="ghost" icon={<Trash />} disabled={isLocked} onClick={removeCaptions} /> : null}
           </>
         ) : null}
         {onRemove ? <Button.Icon aria-label={`Remove ${title}`} variant="ghost" icon={<Xmark />} disabled={isLocked || !canRemove} onClick={handleRemove} className="opacity-0 transition-opacity group-hover/playlist-item:opacity-100 group-focus-within/playlist-item:opacity-100 [@media(hover:none)]:opacity-100" /> : null}

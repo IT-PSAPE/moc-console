@@ -69,7 +69,7 @@ export function RequestScreen() {
         </PublicFlow.Step>
 
         {categoryOptions.state.error && <Alert title="Request categories unavailable" description="Your details are saved. Check your connection and try again." variant="error" action={<Button type="button" variant="secondary" size="sm" onClick={categoryOptions.actions.retry}>Retry</Button>} />}
-        {!categoryOptions.state.loading && !categoryOptions.state.error && categoryOptions.state.categories.length === 0 && <Alert title="No request categories are available" description="Ask a workspace manager to add request categories, then reload this page." variant="warning" style="filled" />}
+        {!categoryOptions.state.loading && !categoryOptions.state.error && categoryOptions.state.categories.length === 0 && <Alert title="No request categories are available" description="Try again later." variant="warning" style="filled" />}
 
         <PublicFlow.Actions>
           {state.categoryIssue && <Alert title="Request category unavailable" description={state.categoryIssue} variant="error" action={<Button type="button" variant="secondary" size="sm" onClick={actions.recoverCategory}>Choose another category</Button>} />}

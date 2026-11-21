@@ -3,6 +3,7 @@ import type { UpcomingScheduledMessage } from '@moc/sdk/overview'
 import type { Stream } from '@moc/types/streams/stream'
 import type { ZoomMeeting } from '@moc/types/streams/zoom'
 import type { CalendarEvent } from '@moc/ui/components/display/calendar'
+import { formatTimeRange } from '@moc/utils/date-format-range'
 import { formatUtcIsoForDateTimeInput, parseDateTimeInputToUtcIso } from '@moc/utils/zoned-date-time'
 import { routes } from '@/screens/console-routes'
 import { getScheduleEvents } from '../schedule/schedule-events'
@@ -37,9 +38,7 @@ export function getOverviewWorkEntries(work: ScheduleData, options: ScheduleAgen
 
 function createEntry(id: string, title: string, kind: 'stream' | 'meeting' | 'message', date: Date, endDate: Date | undefined, href: string, timezone: string, ongoing = false): OverviewAgendaEntry | null {
   if (!Number.isFinite(date.getTime())) return null
-  const formatter = new Intl.DateTimeFormat(undefined, { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-  const time = formatter.format(date)
-  const timeLabel = ongoing ? 'Live now' : endDate && endDate > date ? `${time} – ${formatter.format(endDate)}` : time
+  const timeLabel = ongoing ? 'Live now' : formatTimeRange(date, endDate, { timeZone: timezone })
   const detail = kind === 'stream' ? 'YouTube stream' : kind === 'meeting' ? 'Zoom meeting' : 'Scheduled message'
   const color = kind === 'message' ? 'green' : 'purple'
   const item: ScheduleAgendaItem = { id, title, kind, href, timeLabel, detail, color, accessibleLabel: `${title}, ${timeLabel}, ${detail}` }

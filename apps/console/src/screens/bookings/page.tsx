@@ -20,7 +20,6 @@ export function BookingsScreen() {
   const { filters, activeView, isLandscape } = meta;
   const CollectionContent = activeView === "kanban" ? Page.CollectionContent : Page.Content;
   const visibleBookings = filters.filtered;
-  if (meta.isInitialLoading) return <Page.Loading />;
 
   function handleSearch(event: ChangeEvent<HTMLInputElement>) {
     filters.setSearch(event.target.value);
@@ -56,7 +55,7 @@ export function BookingsScreen() {
       </CollectionToolbar>
 
       <CollectionContent className="flex flex-col gap-4">
-        {meta.error ? <ResourceLoadError title="Couldn't load equipment bookings" error={meta.error} onRetry={actions.retry} /> : <>
+        {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load equipment bookings" error={meta.error} onRetry={actions.retry} /> : <>
           {visibleBookings.length === 0 && <CollectionEmptyState
             icon={<TaskList />}
             title="No bookings yet"
@@ -74,7 +73,7 @@ export function BookingsScreen() {
       </SplitPanel.Primary>
       <SplitPanel.ResizeHandle />
       <SplitPanel.Detail>
-        {state.selectedBooking && <BookingPanelContent booking={state.selectedBooking} open={state.detailOpen} onClose={actions.closeDetail} />}
+        {state.selectedBooking ? <BookingPanelContent booking={state.selectedBooking} open={state.detailOpen} onClose={actions.closeDetail} /> : <SplitPanel.Pending aria-label="Close booking" />}
       </SplitPanel.Detail>
     </SplitPanel>
   );

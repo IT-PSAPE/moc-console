@@ -85,12 +85,15 @@ export function usePublicBroadcast(slug: string | undefined) {
 
     refreshActions.current = { schedule: scheduleRefetch, refresh: refreshWhenIdle }
     document.addEventListener("visibilitychange", handleVisibilityChange)
+    // The browser does not refetch on reconnect for us (refetchOnReconnect is off), so the queue is refreshed here.
+    window.addEventListener("online", scheduleRefetch)
 
     return () => {
       active = false
       refreshActions.current = null
       clearTimeout(debounceTimer)
       document.removeEventListener("visibilitychange", handleVisibilityChange)
+      window.removeEventListener("online", scheduleRefetch)
     }
   }, [queryClient, refetch, slug])
 

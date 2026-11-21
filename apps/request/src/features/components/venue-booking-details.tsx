@@ -1,6 +1,6 @@
 import { Input } from '@moc/ui/components/form/input'
 import { Select } from '@moc/ui/components/form/select'
-import { FormField } from '@moc/ui/components/form/form-label'
+import { FormField } from '@moc/ui/components/form/form-field'
 import { DateSlotPicker } from '@moc/ui/components/form/date-slot-picker'
 import { Alert } from '@moc/ui/components/feedback/alert'
 import { Button } from '@moc/ui/components/controls/button'
@@ -87,7 +87,7 @@ export function VenueBookingDetails({ data, venues, events, listsLoading, listsE
       </FormField>
 
       {listsError && <Alert title="Booking options couldn't be loaded" description="Your details are saved. Check your connection and try again." variant="error" action={<Button type="button" variant="secondary" size="sm" onClick={onRetryLists}>Retry</Button>} />}
-      {!listsLoading && !listsError && venues.length === 0 && <Alert title="No venues are available" description="Ask a workspace manager to add a venue before you continue." variant="warning" style="filled" />}
+      {!listsLoading && !listsError && venues.length === 0 && <Alert title="No venues are available" description="Try again later." variant="warning" style="filled" />}
       <div className="grid grid-cols-2 gap-5 portrait:grid-cols-1">
         <FormField label="Venue" htmlFor="venue" required>
           <Select.Root name="venue" items={venues.map((venue) => ({ label: venue.name, value: venue.id }))} value={data.venueId || null} onValueChange={handleVenueChange} disabled={listsLoading || Boolean(listsError)}>

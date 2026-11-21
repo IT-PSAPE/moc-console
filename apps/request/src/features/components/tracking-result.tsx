@@ -3,7 +3,7 @@ import { MetaRow } from '@moc/ui/components/display/meta-row'
 import { Divider } from '@moc/ui/components/display/divider'
 import { Label, Paragraph, Title } from '@moc/ui/components/display/text'
 import { Hash as Hashtag, Cube as Box, User, Calendar, FlagCheckered as WhiteFlag, Tag as LabelIcon, CalendarCheck, Building, Repeat, Target } from '@moc/ui/icons'
-import { formatVenueRecurrenceEndLabel, formatVenueRecurrenceLabel, venueBookingPhaseLabel, venueBookingPhaseColor } from '@moc/types/venues'
+import { formatVenueRecurrenceEndLabel, formatVenueRecurrenceLabel, venueBookingPublicPhaseLabel, venueBookingPhaseColor } from '@moc/types/venues'
 import type { VenueBookingPhase } from '@moc/types/venues'
 import { STATUS_LABELS, STATUS_COLORS } from '../constants'
 import { formatDate, formatDateTime } from '@/lib/utils'
@@ -90,7 +90,7 @@ export function TrackingResult({ data }: { data: TrackingResultType }) {
             <>
               {data.status && (
                 <MetaRow icon={<WhiteFlag />} label="Status">
-                  <Badge label={venueBookingPhaseLabel[data.status as VenueBookingPhase] ?? data.status} color={venueBookingPhaseColor[data.status as VenueBookingPhase] ?? 'gray'} />
+                  <Badge label={venueBookingPublicPhaseLabel[data.status as VenueBookingPhase] ?? data.status} color={venueBookingPhaseColor[data.status as VenueBookingPhase] ?? 'gray'} />
                 </MetaRow>
               )}
               <MetaRow icon={<User />} label="Requested by">{data.requestedBy}</MetaRow>
@@ -129,7 +129,7 @@ export function TrackingResult({ data }: { data: TrackingResultType }) {
       {isBooking && Boolean(data.requestedEquipment?.length || data.otherEquipment) && (
         <>
           <Divider />
-          <RequestedEquipmentSummary requestedEquipment={data.requestedEquipment} otherEquipment={data.otherEquipment} />
+          <RequestedEquipmentSummary requestedEquipment={data.requestedEquipment} requestedEquipmentQuantities={data.requestedEquipmentQuantities} otherEquipment={data.otherEquipment} />
         </>
       )}
       {isBooking && (

@@ -21,10 +21,10 @@ function SettingsScreenContent({ canManage }: { canManage: boolean }) {
   const { state: { isInitialLoading } } = useSettingsLoading()
   return (
     <>
-      {isInitialLoading ? <Page.Loading /> : null}
-      <Page hidden={isInitialLoading}>
+      <Page>
         <Page.Header width="standard"><Page.Heading><Page.Title>Settings</Page.Title></Page.Heading></Page.Header>
-        <Page.Content width="standard">
+        {isInitialLoading ? <Page.ContentLoading /> : null}
+        <Page.Content width="standard" hidden={isInitialLoading}>
           <div className="flex flex-col gap-8">
             <GeneralSection />
             <PreferencesSection />

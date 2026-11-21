@@ -20,6 +20,7 @@ export function useVenueCatalog() {
   const [searchState, setSearchState] = useState<WorkspaceTextState>({ workspaceId: currentWorkspaceId, value: "" })
   const [newNameState, setNewNameState] = useState<WorkspaceTextState>({ workspaceId: currentWorkspaceId, value: "" })
   const [createState, setCreateState] = useState({ workspaceId: currentWorkspaceId, isOpen: false })
+  const [createAttempted, setCreateAttempted] = useState(false)
   if (createState.workspaceId !== currentWorkspaceId) setCreateState({ workspaceId: currentWorkspaceId, isOpen: false })
   const search = searchState.workspaceId === currentWorkspaceId ? searchState.value : ""
   const newName = newNameState.workspaceId === currentWorkspaceId ? newNameState.value : ""
@@ -30,6 +31,8 @@ export function useVenueCatalog() {
   const activeFeedback = useSaveFeedback({ save: persistActive, discard: cancelEdit, scope: `${currentWorkspaceId}`, errorTitle: "Could not update venue", errorMessage: "Please try again." })
   const canCreate = role?.can_create === true
   const canUpdate = role?.can_update === true
+  const normalizedNewName = normalizeManagedOptionLabel(newName)
+  const newNameError = createAttempted && !nameAvailable(normalizedNewName) ? (normalizedNewName ? "A venue with this name already exists." : "Enter a name.") : undefined
   const visibleVenues = useMemo(() => venues.options.filter((venue) => venue.name.toLowerCase().includes(search.trim().toLowerCase())), [search, venues.options])
 
   function changeSearch(event: ChangeEvent<HTMLInputElement>) { setSearchState({ workspaceId: currentWorkspaceId, value: event.currentTarget.value }) }
@@ -37,6 +40,7 @@ export function useVenueCatalog() {
   function openCreate() {
     if (!canCreate || currentEdit.saving) return
     setNewNameState({ workspaceId: currentWorkspaceId, value: "" })
+    setCreateAttempted(false)
     setCreateState({ workspaceId: currentWorkspaceId, isOpen: true })
   }
   function changeCreateOpen(open: boolean) {
@@ -45,13 +49,13 @@ export function useVenueCatalog() {
     else {
       setCreateState({ workspaceId: currentWorkspaceId, isOpen: false })
       setNewNameState({ workspaceId: currentWorkspaceId, value: "" })
+      setCreateAttempted(false)
     }
   }
   function closeCreate() { changeCreateOpen(false) }
   function beginEdit(venue: Venue) { if (pending.current) return; setEditState({ ...currentEdit, editingId: venue.id, editName: venue.name }) }
   function changeEditName(event: ChangeEvent<HTMLInputElement>) { if (pending.current) return; setEditState({ ...currentEdit, editName: event.currentTarget.value }) }
   function cancelEdit() { if (pending.current) return; setEditState({ ...currentEdit, editingId: null, editName: "" }) }
-  function handleNewNameKeyDown(event: KeyboardEvent<HTMLInputElement>) { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); void create() } }
   function handleEditKeyDown(venue: Venue, event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") { event.preventDefault(); void saveEdit(venue) }
     if (event.key === "Escape") { event.preventDefault(); cancelEdit() }
@@ -85,7 +89,8 @@ export function useVenueCatalog() {
 
   async function create() {
     const name = normalizeManagedOptionLabel(newName)
-    if (!canCreate || !createState.isOpen || !nameAvailable(name)) return
+    if (!canCreate || !createState.isOpen) return
+    if (!nameAvailable(name)) { setCreateAttempted(true); return }
     const controller = startSaving()
     if (!controller) return
     try {
@@ -115,5 +120,5 @@ export function useVenueCatalog() {
     } finally { finishSaving(controller) }
   }
 
-  return { state: { search, newName, createOpen: createState.workspaceId === currentWorkspaceId && createState.isOpen, editingId: currentEdit.editingId, editName: currentEdit.editName, saving: currentEdit.saving, createError: createFeedback.state.error, updateError: editFeedback.state.error ?? activeFeedback.state.error, visibleVenues }, actions: { changeSearch, changeNewName, openCreate, changeCreateOpen, closeCreate: createFeedback.actions.discard, beginEditFor, changeEditName, cancelEdit: editFeedback.actions.discard, saveEditFor, changeActiveFor, create, handleNewNameKeyDown, editKeyDownFor, retry: () => venues.load(true), nameAvailable }, meta: { canCreate, canUpdate, error: venues.error, isLoading: venues.isLoading, isInitialLoading: venues.isInitialLoading } }
+  return { state: { search, newName, newNameError, createOpen: createState.workspaceId === currentWorkspaceId && createState.isOpen, editingId: currentEdit.editingId, editName: currentEdit.editName, saving: currentEdit.saving, createError: createFeedback.state.error, updateError: editFeedback.state.error ?? activeFeedback.state.error, visibleVenues }, actions: { changeSearch, changeNewName, openCreate, changeCreateOpen, closeCreate: createFeedback.actions.discard, beginEditFor, changeEditName, cancelEdit: editFeedback.actions.discard, saveEditFor, changeActiveFor, create, editKeyDownFor, retry: () => venues.load(true), nameAvailable }, meta: { canCreate, canUpdate, error: venues.error, isLoading: venues.isLoading, isInitialLoading: venues.isInitialLoading } }
 }

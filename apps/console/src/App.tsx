@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Link, matchPath, Navigate, Outlet, RouterProvider, useLocation } from 'react-router-dom'
 import { routes, workspaceLinkParam } from './screens/console-routes'
+import { routeModules } from './lib/route-modules'
 import { Page } from '@moc/ui/components/layout/page'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { Button } from '@moc/ui/components/controls/button'
@@ -24,41 +25,42 @@ import { ResourceLoadError } from './components/feedback/resource-load-error'
 import { WorkspaceAccessRequired } from './screens/auth/workspace-access-required'
 import { UserPreferencesProvider } from './features/preferences/user-preferences-provider'
 import { WorkspacePermissionRoute } from './components/routing/workspace-permission-route'
+import { RoutePresentationLayout } from './components/routing/route-presentation-layout'
 import { useSignOut } from './hooks/use-sign-out'
 import { loginHref, readAuthReturnPath } from './lib/auth-return'
 
-const StreamsScreen = lazy(() => import('@/screens/streams/page').then((m) => ({ default: m.StreamsScreen })))
-const BroadcastsScreen = lazy(() => import('@/screens/broadcasts/page').then((m) => ({ default: m.BroadcastsScreen })))
-const StreamDetailScreen = lazy(() => import('@/screens/streams/stream-detail/page').then((m) => ({ default: m.StreamDetailScreen })))
-const MeetingDetailScreen = lazy(() => import('@/screens/streams/meeting-detail/page').then((m) => ({ default: m.MeetingDetailScreen })))
-const BookingsScreen = lazy(() => import('@/screens/bookings/page').then((m) => ({ default: m.BookingsScreen })))
-const BookingDetailScreen = lazy(() => import('@/screens/bookings/detail/page').then((m) => ({ default: m.BookingDetailScreen })))
-const VenueBookingsScreen = lazy(() => import('@/screens/venues/page').then((m) => ({ default: m.VenueBookingsScreen })))
-const VenueBookingDetailScreen = lazy(() => import('@/screens/venues/detail/page').then((m) => ({ default: m.VenueBookingDetailScreen })))
-const EquipmentScreen = lazy(() => import('@/screens/equipment/page').then((m) => ({ default: m.EquipmentScreen })))
-const EquipmentDetailScreen = lazy(() => import('@/screens/equipment/detail/page').then((m) => ({ default: m.EquipmentDetailScreen })))
-const RequestsScreen = lazy(() => import('@/screens/requests/page').then((m) => ({ default: m.RequestsScreen })))
-const MembersScreen = lazy(() => import('@/screens/members/page').then((m) => ({ default: m.MembersScreen })))
-const OverviewPage = lazy(() => import('@/screens/overview/page').then((m) => ({ default: m.OverviewPage })))
-const DailyQuotesScreen = lazy(() => import('@/screens/daily-quotes/page').then((m) => ({ default: m.DailyQuotesScreen })))
-const TelegramPage = lazy(() => import('@/screens/telegram/page').then((m) => ({ default: m.TelegramPage })))
-const VenueCatalogPage = lazy(() => import('@/screens/venue-catalog/page').then((m) => ({ default: m.VenueCatalogPage })))
-const SchedulePage = lazy(() => import('@/screens/schedule/page').then((m) => ({ default: m.SchedulePage })))
-const RequestDetailScreen = lazy(() => import('@/screens/requests/detail/page').then((m) => ({ default: m.RequestDetailScreen })))
-const ChecklistsScreen = lazy(() => import('@/screens/checklists/page').then((m) => ({ default: m.ChecklistsScreen })))
-const ChecklistTemplatesScreen = lazy(() => import('@/screens/checklists/templates/page').then((m) => ({ default: m.ChecklistTemplatesScreen })))
-const ChecklistDetailScreen = lazy(() => import('@/screens/checklists/detail/page').then((m) => ({ default: m.ChecklistDetailScreen })))
-const LoginScreen = lazy(() => import('./screens/auth/login').then((m) => ({ default: m.LoginScreen })))
-const PrivacyPolicyScreen = lazy(() => import('./screens/public/privacy').then((m) => ({ default: m.PrivacyPolicyScreen })))
-const TermsOfUseScreen = lazy(() => import('./screens/public/terms').then((m) => ({ default: m.TermsOfUseScreen })))
-const SupportScreen = lazy(() => import('./screens/public/support').then((m) => ({ default: m.SupportScreen })))
-const ZoomDocsScreen = lazy(() => import('./screens/public/zoom-docs').then((m) => ({ default: m.ZoomDocsScreen })))
-const ZoomReviewTestPlanScreen = lazy(() => import('./screens/public/zoom-review-test-plan').then((m) => ({ default: m.ZoomReviewTestPlanScreen })))
-const SettingsScreen = lazy(() => import('./screens/account/settings/page').then((m) => ({ default: m.SettingsScreen })))
-const MessageTemplateDetailScreen = lazy(() => import('./screens/account/settings/message-templates/detail/page').then((m) => ({ default: m.MessageTemplateDetailScreen })))
-const ScheduledMessagesLayout = lazy(() => import('./screens/scheduled-messages/layout').then((m) => ({ default: m.ScheduledMessagesLayout })))
-const ScheduledMessagesScreen = lazy(() => import('./screens/scheduled-messages/page').then((m) => ({ default: m.ScheduledMessagesScreen })))
-const ScheduledMessageComposeScreen = lazy(() => import('./screens/scheduled-messages/compose/page').then((m) => ({ default: m.ScheduledMessageComposeScreen })))
+const StreamsScreen = lazy(routeModules.streamsScreen)
+const BroadcastsScreen = lazy(routeModules.broadcastsScreen)
+const StreamDetailScreen = lazy(routeModules.streamDetailScreen)
+const MeetingDetailScreen = lazy(routeModules.meetingDetailScreen)
+const BookingsScreen = lazy(routeModules.bookingsScreen)
+const BookingDetailScreen = lazy(routeModules.bookingDetailScreen)
+const VenueBookingsScreen = lazy(routeModules.venueBookingsScreen)
+const VenueBookingDetailScreen = lazy(routeModules.venueBookingDetailScreen)
+const EquipmentScreen = lazy(routeModules.equipmentScreen)
+const EquipmentDetailScreen = lazy(routeModules.equipmentDetailScreen)
+const RequestsScreen = lazy(routeModules.requestsScreen)
+const MembersScreen = lazy(routeModules.membersScreen)
+const OverviewPage = lazy(routeModules.overviewPage)
+const DailyQuotesScreen = lazy(routeModules.dailyQuotesScreen)
+const TelegramPage = lazy(routeModules.telegramPage)
+const VenueCatalogPage = lazy(routeModules.venueCatalogPage)
+const SchedulePage = lazy(routeModules.schedulePage)
+const RequestDetailScreen = lazy(routeModules.requestDetailScreen)
+const ChecklistsScreen = lazy(routeModules.checklistsScreen)
+const ChecklistTemplatesScreen = lazy(routeModules.checklistTemplatesScreen)
+const ChecklistDetailScreen = lazy(routeModules.checklistDetailScreen)
+const LoginScreen = lazy(routeModules.loginScreen)
+const PrivacyPolicyScreen = lazy(routeModules.privacyPolicyScreen)
+const TermsOfUseScreen = lazy(routeModules.termsOfUseScreen)
+const SupportScreen = lazy(routeModules.supportScreen)
+const ZoomDocsScreen = lazy(routeModules.zoomDocsScreen)
+const ZoomReviewTestPlanScreen = lazy(routeModules.zoomReviewTestPlanScreen)
+const SettingsScreen = lazy(routeModules.settingsScreen)
+const MessageTemplateDetailScreen = lazy(routeModules.messageTemplateDetailScreen)
+const ScheduledMessagesLayout = lazy(routeModules.scheduledMessagesLayout)
+const ScheduledMessagesScreen = lazy(routeModules.scheduledMessagesScreen)
+const ScheduledMessageComposeScreen = lazy(routeModules.scheduledMessageComposeScreen)
 
 const workspaceLinkRoutes = [routes.requestsDetail, routes.equipmentDetail, routes.bookingDetail, routes.checklistDetail, routes.venueBookingDetail]
 
@@ -165,7 +167,7 @@ function LegacyScheduleRoute() {
     return <Navigate to={`/${routes.work}${search}${hash}`} replace />
 }
 
-const router = createBrowserRouter([
+const router = createBrowserRouter([{ element: <RoutePresentationLayout />, children: [
     // Auth routes
     { path: routes.login, element: <AuthSessionGate><RedirectIfAuth><SuspenseRoute><LoginScreen /></SuspenseRoute></RedirectIfAuth></AuthSessionGate> },
 
@@ -229,7 +231,7 @@ const router = createBrowserRouter([
             ) },
         ],
     },
-])
+] }])
 
 function App() {
     return <RouterProvider router={router} />

@@ -17,7 +17,7 @@ export function useVenueBookingsScreen() {
     actions: { loadBookings, retryBookings },
   } = useVenueBookings()
   const filters = useVenueBookingFilters(bookings)
-  const detail = useListDetailSelection<VenueBooking>(bookings)
+  const detail = useListDetailSelection<VenueBooking>(bookings, { isLoading: isInitialLoading })
   const { close: closeDetail, select: selectBooking } = detail.actions
 
   useEffect(() => {

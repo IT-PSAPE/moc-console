@@ -1,3 +1,4 @@
+import { formatRequestedEquipment, listRequestedEquipment } from '@moc/types/equipment'
 import { formatVenueRecurrenceEndLabel, formatVenueRecurrenceLabel, VENUE_EVENT_OTHER_ID } from '@moc/types/venues'
 import type { DateTimeFieldsDraftValue } from '@moc/ui/hooks/use-date-time-fields'
 import { getEditConflictDetails, type EditConflictDetail, type EditConflictFields } from '@moc/utils/edit-conflict-details'
@@ -39,12 +40,16 @@ export function getRequestConflictFields(categories: readonly { value: string; l
   }
 }
 
+function formatRequestedEquipmentDraft(data: BookingFormData): string {
+  return listRequestedEquipment(data.requestedEquipment, data.requestedEquipmentQuantities).map(formatRequestedEquipment).join(', ')
+}
+
 export const bookingConflictFields: EditConflictFields<BookingFormData> = {
   title: { label: 'Title' },
   bookedBy: { label: 'Requested by' },
   checkedOutAt: { label: 'Checkout', format: data => formatDateParts(data.checkedOutAt, data.checkedOutAtParts) },
   expectedReturnAt: { label: 'Expected return', format: data => formatDateParts(data.expectedReturnAt, data.expectedReturnAtParts) },
-  requestedEquipment: { label: 'Requested equipment' },
+  requestedEquipment: { label: 'Requested equipment', format: formatRequestedEquipmentDraft },
   otherEquipment: { label: 'Other equipment' },
 }
 

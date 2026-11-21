@@ -14,7 +14,7 @@ import { MeetingModal } from "@/features/streams/meeting-modal"
 import { useMeetingDetail } from "@/features/streams/use-meeting-detail"
 import { StreamProviderIcon } from "@/features/streams/stream-provider-icon"
 import { zoomRecurrenceLabel } from "@moc/types/streams/zoom-constants"
-import { formatUtcIsoInTimezone } from "@moc/utils/zoned-date-time"
+import { formatDateTime } from "@moc/utils/date-format"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { Page } from "@moc/ui/components/layout/page"
 import { DetailPage } from "@moc/ui/components/layout/detail-page"
@@ -91,7 +91,7 @@ export function MeetingDetailScreen() {
             <Page.Title className="truncate">{meeting.topic}</Page.Title>
             <Badge dot label={isPast ? "Past" : "Upcoming"} color={isPast ? "gray" : "green"} />
             <Paragraph.sm className="text-tertiary">{meeting.timezone}</Paragraph.sm>
-            <Paragraph.sm className="text-tertiary">{formatUtcIsoInTimezone(meeting.startTime, meeting.timezone)}</Paragraph.sm>
+            <Paragraph.sm className="text-tertiary">{formatDateTime(meeting.startTime, { timeZone: meeting.timezone })}</Paragraph.sm>
           </div>
         </div>
       </DetailPage.Header>
@@ -103,7 +103,7 @@ export function MeetingDetailScreen() {
         <Section.Header title="Details" size="sm" />
         <div className="space-y-3">
           <MetaRow icon={<Calendar />} label="Start">
-            <Paragraph.sm>{formatUtcIsoInTimezone(meeting.startTime, meeting.timezone)}</Paragraph.sm>
+            <Paragraph.sm>{formatDateTime(meeting.startTime, { timeZone: meeting.timezone })}</Paragraph.sm>
           </MetaRow>
 
           <MetaRow icon={<Clock />} label="Duration">

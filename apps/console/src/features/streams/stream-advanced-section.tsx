@@ -1,5 +1,5 @@
 import type { ChangeEvent } from "react"
-import { FormField } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-field"
 import { Checkbox } from "@moc/ui/components/form/checkbox"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
 import { Accordion } from "@moc/ui/components/display/accordion"

@@ -67,7 +67,7 @@ export function ScheduledMessageComposer() {
             <Section.Body className="gap-4">
                 <FormField label="Telegram group or topic" htmlFor={meta.destinationId}>
                     <SelectField id={meta.destinationId} name="destination" label="Telegram group or topic" placeholder="Choose a group or topic" items={meta.destinationItems} value={meta.destinationValue} onValueChange={actions.setDestination} disabled={state.busy} aria-required aria-invalid={Boolean(meta.destinationError) || undefined} aria-describedby={meta.destinationError ? errorId : undefined} />
-                    {meta.destinationError ? <Paragraph.xs id={errorId} role="alert" className="text-error">{meta.destinationError}</Paragraph.xs> : null}
+                    {meta.destinationError ? <FormField.Error id={errorId}>{meta.destinationError}</FormField.Error> : null}
                 </FormField>
             </Section.Body>
         </Section>

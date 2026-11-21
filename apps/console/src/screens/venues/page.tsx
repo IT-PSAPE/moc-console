@@ -21,7 +21,6 @@ export function VenueBookingsScreen() {
   const CollectionContent = activeView === "kanban" ? Page.CollectionContent : Page.Content;
   const visibleBookings = filters.filtered;
   const isEmpty = activeView === "calendar" ? filters.calendarEvents.length === 0 : visibleBookings.length === 0;
-  if (meta.isInitialLoading) return <Page.Loading />;
 
   function handleSearch(event: ChangeEvent<HTMLInputElement>) {
     filters.setSearch(event.target.value)
@@ -57,7 +56,7 @@ export function VenueBookingsScreen() {
       </CollectionToolbar>
 
       <CollectionContent>
-      {meta.error ? <ResourceLoadError title="Couldn't load venue bookings" error={meta.error} onRetry={actions.retry} /> : <>
+      {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load venue bookings" error={meta.error} onRetry={actions.retry} /> : <>
         {isEmpty && <CollectionEmptyState
           icon={<MapPin />}
           title="No venue bookings yet"
@@ -75,7 +74,7 @@ export function VenueBookingsScreen() {
       </SplitPanel.Primary>
       <SplitPanel.ResizeHandle />
       <SplitPanel.Detail>
-        {state.selectedBooking && <VenueBookingPanelContent booking={state.selectedBooking} open={state.detailOpen} onClose={actions.closeDetail} />}
+        {state.selectedBooking ? <VenueBookingPanelContent booking={state.selectedBooking} open={state.detailOpen} onClose={actions.closeDetail} /> : <SplitPanel.Pending aria-label="Close booking" />}
       </SplitPanel.Detail>
     </SplitPanel>
   );

@@ -54,8 +54,6 @@ export function StreamsCollection() {
     void zoom.actions.sync()
   }
 
-  if (meta.isInitialLoading) return <Page.Loading />
-
   return (
     <Page>
       <Page.Header>
@@ -120,7 +118,7 @@ export function StreamsCollection() {
         {zoom.state.syncError && !zoom.meta.needsReauth ? (
           <Alert variant="error" title={providerFailureTitle("Zoom", zoom.meta.providerFailure, "Zoom sync failed")} description={zoom.state.syncError} action={<Button variant="secondary" disabled={zoom.state.isSyncing} onClick={handleRetryZoomSync}>Retry sync</Button>} />
         ) : null}
-        <Decision value={meta.isConnected ? collectionState : null}>
+        {meta.isInitialLoading ? <Page.ContentLoading /> : <Decision value={meta.isConnected ? collectionState : null}>
           <Decision.Empty>
             {meta.isConnected ? (
               youtube.state.loadError || zoom.state.loadError ? (
@@ -149,7 +147,7 @@ export function StreamsCollection() {
           <Decision.Data>
             <StreamsList entries={meta.listEntries} onSelectStream={actions.selectStream} onSelectMeeting={actions.selectMeeting} />
           </Decision.Data>
-        </Decision>
+        </Decision>}
       </Page.Content>
 
       <Drawer mobileSide="bottom" defaultSnapPoint={1} open={youtube.state.filterOpen} onOpenChange={youtube.actions.setFilterOpen}>

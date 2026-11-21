@@ -1,4 +1,5 @@
 import type { DiscussionActor } from '@moc/types/discussion'
+import { formatDate, formatDateTime, formatTime } from '@moc/utils/date-format'
 import type { DiscussionActorView, DiscussionTimeView } from './discussion-types'
 
 const relativeFormat = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
@@ -19,8 +20,8 @@ export function formatDiscussionTime(iso: string, now = Date.now()): DiscussionT
     const [amount, unit]: [number, Intl.RelativeTimeFormatUnit] = absolute < 60 ? [0, 'second'] : absolute < 3600 ? [seconds / 60, 'minute'] : absolute < 86400 ? [seconds / 3600, 'hour'] : absolute < 604800 ? [seconds / 86400, 'day'] : absolute < 2629800 ? [seconds / 604800, 'week'] : absolute < 31557600 ? [seconds / 2629800, 'month'] : [seconds / 31557600, 'year']
     return {
         relative: amount === 0 ? 'Just now' : relativeFormat.format(Math.trunc(amount), unit),
-        exact: date.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }),
-        clock: date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+        exact: formatDateTime(date),
+        clock: formatTime(date),
     }
 }
 
@@ -31,7 +32,7 @@ export function discussionDay(iso: string, now = Date.now()): { key: string; lab
     const yesterday = new Date(now)
     yesterday.setDate(yesterday.getDate() - 1)
     const key = date.toDateString()
-    const label = key === today.toDateString() ? 'Today' : key === yesterday.toDateString() ? 'Yesterday' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+    const label = key === today.toDateString() ? 'Today' : key === yesterday.toDateString() ? 'Yesterday' : formatDate(date)
     return { key, label }
 }
 

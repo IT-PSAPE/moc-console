@@ -20,7 +20,6 @@ export function EquipmentScreen() {
   const { state, actions, meta } = useEquipmentScreen();
   const { filters } = meta;
   const CollectionContent = state.activeView === "kanban" ? Page.CollectionContent : Page.Content;
-  if (state.isInitialLoading) return <Page.Loading />;
 
   function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
     filters.setSearch(event.target.value);
@@ -69,7 +68,7 @@ export function EquipmentScreen() {
       </CollectionToolbar>
 
       <CollectionContent>
-      {meta.error ? <ResourceLoadError title="Couldn't load equipment" error={meta.error} onRetry={actions.retry} /> : <>
+      {state.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load equipment" error={meta.error} onRetry={actions.retry} /> : <>
         {filters.filtered.length === 0 && <CollectionEmptyState
           icon={<Box />}
           title="No equipment yet"
@@ -92,7 +91,7 @@ export function EquipmentScreen() {
       </SplitPanel.Primary>
       <SplitPanel.ResizeHandle />
       <SplitPanel.Detail>
-        {state.selectedEquipment && <EquipmentPanelContent equipment={state.selectedEquipment} open={state.detailOpen} onClose={actions.closeDetail} />}
+        {state.selectedEquipment ? <EquipmentPanelContent equipment={state.selectedEquipment} open={state.detailOpen} onClose={actions.closeDetail} /> : <SplitPanel.Pending aria-label="Close equipment" />}
       </SplitPanel.Detail>
     </SplitPanel>
   );

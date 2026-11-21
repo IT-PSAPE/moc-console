@@ -1,4 +1,4 @@
-import { formatCalendarTime } from '@moc/utils/calendar-presentation'
+import { formatCalendarHour, formatCalendarTime } from '@moc/utils/calendar-presentation'
 import { cn } from '@moc/utils/cn'
 import type { ReactNode } from 'react'
 import { useCalendarRange } from '../../hooks/use-calendar-range'
@@ -8,7 +8,7 @@ import type { CalendarEvent, CalendarRenderEvent } from './calendar-types'
 export type CalendarRangeProps<T = unknown> = { date: Date; events?: CalendarEvent<T>[]; renderEvent?: CalendarRenderEvent<T>; currentTimeScrollRequest?: number }
 const timeSlots = Array.from({ length: 48 }, (_, slot) => {
     const hour = Math.floor(slot / 2)
-    return { minute: slot * 30, label: slot % 2 === 0 ? `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'}` : null }
+    return { minute: slot * 30, label: slot % 2 === 0 ? formatCalendarHour(hour) : null }
 })
 
 export function CalendarRange<T = unknown>({ date, events = [], days, renderEvent, currentTimeScrollRequest }: CalendarRangeProps<T> & { days: number }) {

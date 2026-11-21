@@ -106,7 +106,7 @@ async (initialPage) => {
 
   async function checkFullscreenControls(width, playlistOpen) {
     const controls = await page.evaluate(() =>
-      [...document.fullscreenElement.querySelectorAll('section[aria-label="Now playing"] button')].map(button => {
+      [...document.fullscreenElement.querySelectorAll('section[aria-label="Player controls"] button')].map(button => {
         const { x, y, width, height } = button.getBoundingClientRect()
         const hit = document.elementFromPoint(x + width / 2, y + height / 2)?.closest('button') === button
         return { label: button.getAttribute('aria-label') ?? button.textContent, x, y, width, height, hit }
@@ -280,8 +280,12 @@ async (initialPage) => {
       document.querySelector('main').requestFullscreen = () => Promise.reject(new Error('Fullscreen unavailable'))
     })
     await enterFullscreen.tap()
-    await page.getByText('Fullscreen is not available in this browser.', { exact: true }).waitFor()
+    await page.waitForTimeout(300)
     if (await page.evaluate(() => document.fullscreenElement !== null)) throw new Error('A rejected fullscreen request entered fullscreen')
+    if (await page.getByText('Playback needs attention', { exact: true }).count() || await page.getByText('Fullscreen is not available in this browser.').count()) {
+      throw new Error('A rejected fullscreen request must not be reported as a playback error')
+    }
+    if (!await page.getByRole('button', { name: 'Pause', exact: true }).isVisible()) throw new Error('A rejected fullscreen request interrupted playback')
     if (pageErrors.length) throw new Error(pageErrors.join(', '))
   } finally {
     heldOpeningRetry.resolve()
@@ -290,5 +294,5 @@ async (initialPage) => {
     await context.close()
   }
 
-  return { passed: ['503 to timed cue on retry', 'continuous video playback', 'inactive deck failure isolation', 'caption choice across promotions', 'tablet fullscreen retry', 'optional captions', 'superseded caption URL isolation', 'natural recovery keeps captions and fullscreen', 'native fullscreen keeps separate Next and Exit touch targets', 'fullscreen rejection reports an error'], fullscreenLayouts }
+  return { passed: ['503 to timed cue on retry', 'continuous video playback', 'inactive deck failure isolation', 'caption choice across promotions', 'tablet fullscreen retry', 'optional captions', 'superseded caption URL isolation', 'natural recovery keeps captions and fullscreen', 'native fullscreen keeps separate Next and Exit touch targets', 'fullscreen rejection leaves playback untouched'], fullscreenLayouts }
 }

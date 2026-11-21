@@ -6,6 +6,7 @@ import { Checkbox } from "@moc/ui/components/form/checkbox"
 import { Alert } from "@moc/ui/components/feedback/alert"
 import { Fieldset } from "@moc/ui/components/form/fieldset"
 import { Modal } from "@moc/ui/components/overlays/modal"
+import { useModalCloseGuard } from "@moc/ui/components/overlays/use-modal-close-guard"
 import { UnsavedChangesDialog } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import type { Stream, StreamPreset } from "@moc/types/streams/stream"
 import { NotifyDestinationField } from "./notify-destination-field"
@@ -31,15 +32,19 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
     ? meta.isEditing ? "Updating…" : "Creating…"
     : meta.isEditing ? "Update stream" : "Create stream"
 
+  useModalCloseGuard(actions.requestClose)
+
   const feedback = <ProviderCreateRecovery error={state.saveError} resetError={state.creation.error} reviewHref={state.creation.reviewHref} canReset={state.creation.canReset} isReviewing={state.creation.isReviewing} onReset={actions.resetAfterReview} />
 
   return (
     <>
+      <Modal.Form onSubmit={actions.handleSubmit}>
       <Modal.Content aria-busy={state.isSubmitting}>
         <Fieldset disabled={state.isSubmitting || state.creation.isReviewing}>
         {meta.stream?.pendingMetadata && <Alert title="Some YouTube metadata still needs to be applied" description={meta.stream.pendingMetadata.message} variant="warning" />}
         <StreamBasicFields
           title={state.title}
+          titleError={state.titleError}
           description={state.description}
           scheduledStartTime={state.scheduledStartTime}
           startTimeError={state.startTimeError}
@@ -111,8 +116,9 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
 
       <Modal.Footer feedback={feedback}>
         <Button variant="secondary" onClick={actions.requestClose}>Cancel</Button>
-        <Button disabled={!meta.canSubmit} onClick={actions.handleSubmit}>{submitLabel}</Button>
+        <Button type="submit" disabled={!meta.canSubmit}>{submitLabel}</Button>
       </Modal.Footer>
+      </Modal.Form>
       <UnsavedChangesDialog open={state.discardChangesOpen} onSave={actions.handleSubmit} onDiscard={actions.discardChanges} onCancel={actions.cancelDiscardChanges} isSaving={state.isSubmitting} feedback={feedback} />
     </>
   )

@@ -2,7 +2,7 @@ import type { ChangeEvent } from "react"
 import { Button } from "@moc/ui/components/controls/button"
 import { Spinner } from "@moc/ui/components/feedback/spinner"
 import { Input } from "@moc/ui/components/form/input"
-import { FormField } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-field"
 import { FileDropzone } from "@moc/ui/components/form/file-dropzone"
 import { Paragraph } from "@moc/ui/components/display/text"
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
@@ -116,7 +116,7 @@ export function StreamThumbnailField({ hasSelection, selectionName, previewUrl, 
           </Paragraph.xs>
         </div>
       )}
-      {status === "error" && errorMessage && <Paragraph.xs role="alert" className="text-error">{errorMessage}</Paragraph.xs>}
+      {status === "error" && errorMessage && <FormField.Error>{errorMessage}</FormField.Error>}
     </FormField>
   )
 }

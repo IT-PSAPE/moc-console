@@ -30,7 +30,7 @@ export function useEquipmentScreen() {
   const [createOpen, setCreateOpen] = useState(false)
   const filters = useEquipmentFilters(equipmentState.equipment)
   const activeView = isLandscape && view === 'kanban' ? 'list' : view
-  const detail = useListDetailSelection<Equipment>(equipmentState.equipment)
+  const detail = useListDetailSelection<Equipment>(equipmentState.equipment, { isLoading: equipmentState.isInitialLoadingEquipment })
   const { close: closeDetail, select: selectEquipment } = detail.actions
 
   useEffect(() => { void loadEquipment() }, [loadEquipment])

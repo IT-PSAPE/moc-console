@@ -1,6 +1,7 @@
 import { Checkbox } from '@moc/ui/components/form/checkbox'
 import { Input } from '@moc/ui/components/form/input'
-import { FormField, FormLabel } from '@moc/ui/components/form/form-label'
+import { FormField } from '@moc/ui/components/form/form-field'
+import { FormLabel } from '@moc/ui/components/form/form-label'
 import { Select } from '@moc/ui/components/form/select'
 import { Paragraph } from '@moc/ui/components/display/text'
 import { FieldError } from '@/features/components/field-error'

@@ -16,7 +16,7 @@ export function useBookingsScreen() {
   const [view, setView] = useViewQuery(bookingViews, "list")
   const isLandscape = useIsLandscape()
   const filters = useBookingFilters(bookings)
-  const detail = useListDetailSelection<Booking>(bookings)
+  const detail = useListDetailSelection<Booking>(bookings, { isLoading: isInitialLoadingBookings })
   const { close: closeDetail, select: selectBooking } = detail.actions
   const activeView = isLandscape && view === "kanban" ? "list" : view
 

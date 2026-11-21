@@ -32,6 +32,7 @@ type QuoteEditor = {
   imageSelection: QuoteImageSelection | null
   imageError: string | null
   saveError?: string
+  saveAttempted?: boolean
 }
 const emptyQuotes: DailyQuote[] = []
 const textLimit = 1000
@@ -91,8 +92,11 @@ export function useDailyQuotes() {
     const query = search.trim().toLocaleLowerCase()
     return resource.data.filter(quote => `${quote.text} ${quote.attribution ?? ''}`.toLocaleLowerCase().includes(query))
   }, [resource.data, search])
-  const validDraft = details.text.length > 0 && details.text.length <= textLimit && (details.attribution?.length ?? 0) <= attributionLimit && (!editor.imageSelection || editor.imageSelection.status === 'ready')
-  const canSave = canManage && editor.open && !isSaving && (Boolean(attempt) || validDraft)
+  const imageReady = !editor.imageSelection || editor.imageSelection.status === 'ready'
+  const validDraft = details.text.length > 0 && details.text.length <= textLimit && (details.attribution?.length ?? 0) <= attributionLimit && imageReady
+  // An empty quote is reported inline on submit rather than by a silently disabled button.
+  const canSave = canManage && editor.open && !isSaving && (Boolean(attempt) || (imageReady && details.text.length <= textLimit && (details.attribution?.length ?? 0) <= attributionLimit))
+  const textError = editor.saveAttempted && !attempt && details.text.length === 0 ? 'Enter a quote.' : undefined
   const saveLabel = isUploading ? 'Uploading image…' : isSaving ? 'Saving…' : revisedDraft ? 'Retry original save' : editor.recoveredCreation ? 'Save changes' : 'Save quote'
 
   function changeSearch(event: ChangeEvent<HTMLInputElement>): void {
@@ -269,6 +273,10 @@ export function useDailyQuotes() {
 
   async function save(): Promise<void> {
     if (!canSave) return
+    if (!attempt && !validDraft) {
+      setEditorState({ ...editor, saveAttempted: true })
+      return
+    }
     await runMutation(requestSave, finishSave, undefined, showSaveError)
   }
 
@@ -291,7 +299,7 @@ export function useDailyQuotes() {
   }
 
   return {
-    state: { search, editorOpen: editor.open, editingId: editor.id, text: editor.text, attribution: editor.attribution, imagePreview, imageName: imageFile?.name, imageError: editor.imageError, imageInvalid: editor.imageSelection?.status === 'invalid', hasImage: Boolean(imageFile || (editor.imageUrl && !editor.imageRemoved)), replacingImage: Boolean(imageFile && editor.imageUrl && !editor.imageRemoved), isSaving, isUploading, saveError: editor.saveError, saveLabel, revisedDraft, recoveredCreation: editor.recoveredCreation, visibleQuotes, todayQuoteId: selection.data?.quote?.id ?? null, isOverridden: selection.data?.overridden === true },
+    state: { search, editorOpen: editor.open, editingId: editor.id, text: editor.text, textError, attribution: editor.attribution, imagePreview, imageName: imageFile?.name, imageError: editor.imageError, imageInvalid: editor.imageSelection?.status === 'invalid', hasImage: Boolean(imageFile || (editor.imageUrl && !editor.imageRemoved)), replacingImage: Boolean(imageFile && editor.imageUrl && !editor.imageRemoved), isSaving, isUploading, saveError: editor.saveError, saveLabel, revisedDraft, recoveredCreation: editor.recoveredCreation, visibleQuotes, todayQuoteId: selection.data?.quote?.id ?? null, isOverridden: selection.data?.overridden === true },
     actions: { changeSearch, openCreate, editQuoteFor, changeEditorOpen, closeEditor, cancelUpload, changeText, changeAttribution, changeImage, removeImage, imageLoaded, imageFailed, changeActiveFor, selectTodayFor, restoreAutomaticRotation, save, retry, retrySelection },
     meta: { canManage, canSave, canUseToday, textLimit, attributionLimit, isInitialLoading: resource.isInitialLoading, error: resource.error, refreshError: resource.refreshError, selectionError: selection.error ?? selection.refreshError },
   }

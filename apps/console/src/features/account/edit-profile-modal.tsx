@@ -5,7 +5,7 @@ import { Button } from "@moc/ui/components/controls/button"
 import { Avatar } from "@moc/ui/components/display/avatar"
 import { Alert } from "@moc/ui/components/feedback/alert"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
-import { FormField } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-field"
 import { Fieldset } from "@moc/ui/components/form/fieldset"
 import { Input } from "@moc/ui/components/form/input"
 import { TextArea } from "@moc/ui/components/form/text-area"
@@ -44,6 +44,11 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
     actions.setStatus(event.target.value)
   }
 
+  function handleOpenChange(nextOpen: boolean) {
+    if (nextOpen) onOpenChange(true)
+    else actions.requestClose()
+  }
+
   function handleWebPushChange(enabled: boolean) {
     void webPush.actions.changeEnabled(enabled)
   }
@@ -58,12 +63,13 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
 
   return (
     <>
-      <Modal open={open} onOpenChange={onOpenChange} closeOnBackdropClick={false} closeOnEscape={false}>
+      <Modal open={open} onOpenChange={handleOpenChange} closeOnBackdropClick={false}>
         <Modal.Portal>
           <Modal.Backdrop />
           <Modal.Positioner>
             <Modal.FullScreenPanel className="max-w-lg">
               <Modal.Header><Label.md>Edit profile</Label.md></Modal.Header>
+              <Modal.Form onSubmit={actions.save}>
               <Modal.Content aria-busy={state.isSaving}>
                 <Fieldset disabled={state.isSaving}>
                 {profile ? (
@@ -146,8 +152,9 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
               </Modal.Content>
               <Modal.Footer feedback={state.saveError && <Alert {...state.saveError} variant="error" />}>
                 <Button variant="secondary" onClick={actions.requestClose}>Cancel</Button>
-                <Button onClick={actions.save} disabled={!meta.canSave}>{state.isSaving ? "Saving…" : "Save"}</Button>
+                <Button type="submit" disabled={!meta.canSave}>{state.isSaving ? "Saving…" : "Save"}</Button>
               </Modal.Footer>
+              </Modal.Form>
             </Modal.FullScreenPanel>
           </Modal.Positioner>
         </Modal.Portal>

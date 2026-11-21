@@ -232,7 +232,13 @@ function DrawerPanel({ children, className, ...props }: HTMLAttributes<HTMLDivEl
 // ─── Header / Content / Footer ───────────────────────────────────────
 
 function DrawerHeader({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
-    return <BaseDrawer.Title render={<div />} className={cn(overlayHeaderClassName, className)} {...props}>{children}</BaseDrawer.Title>
+    return <div className={cn(overlayHeaderClassName, className)} {...props}>{children}</div>
+}
+
+// The drawer's heading: a real <h2> that names the dialog. Kept apart from
+// `Drawer.Header` so the close button beside it is not part of the name.
+function DrawerTitle({ children, className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
+    return <BaseDrawer.Title render={<h2 />} className={cn('min-w-0 flex-1 label-md', className)} {...props}>{children}</BaseDrawer.Title>
 }
 
 function DrawerContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -251,6 +257,7 @@ export const Drawer = Object.assign(DrawerRoot, {
     Backdrop: DrawerBackdrop,
     Panel: DrawerPanel,
     Header: DrawerHeader,
+    Title: DrawerTitle,
     Content: DrawerContent,
     Footer: DrawerFooter,
     Close: DrawerClose,

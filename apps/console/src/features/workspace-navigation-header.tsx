@@ -28,7 +28,7 @@ export function WorkspaceNavigationHeader({ onToggle, toggleLabel, toggleIcon }:
                 </Dropdown.Trigger>
                 <Dropdown.Panel className="w-72 p-1.5"><WorkspaceMenuItems /></Dropdown.Panel>
             </Dropdown>
-            <Button.Icon variant="ghost" size="sm" aria-label={toggleLabel} title={toggleLabel} icon={toggleIcon} onClick={onToggle} />
+            <Button.Icon variant="ghost" size="sm" aria-label={toggleLabel} icon={toggleIcon} onClick={onToggle} />
         </Sidebar.Header>
     )
 }

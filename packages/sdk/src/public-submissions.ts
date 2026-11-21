@@ -1,3 +1,4 @@
+import type { RequestedEquipmentQuantities } from "@moc/types/equipment";
 import type { PublicVenue, PublicVenueEvent, VenueRecurrence } from "@moc/types/venues";
 import type { MocTransport } from "./transport";
 
@@ -35,6 +36,8 @@ export type PublicBookingInput = {
   checkedOutAt: string;
   expectedReturnAt: string;
   requestedEquipment: string[];
+  /** Quantity per requested label; omitted labels mean one. */
+  requestedEquipmentQuantities?: RequestedEquipmentQuantities;
   otherEquipment: string | null;
 };
 

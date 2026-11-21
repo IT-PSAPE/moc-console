@@ -15,9 +15,6 @@ import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 export function ChecklistTemplatesScreen() {
     const { state, actions, meta } = useChecklistTemplates()
 
-    if (meta.isInitialLoading) return <Page.Loading />
-    if (meta.error) return <Page><Page.Content><ResourceLoadError title="Could not load checklist templates" error={meta.error} onRetry={actions.retry} /></Page.Content></Page>
-
     function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
         actions.setSearch(event.target.value)
     }
@@ -42,7 +39,7 @@ export function ChecklistTemplatesScreen() {
             </Page.Toolbar>
 
             <Page.Content>
-                <Decision value={meta.templates}>
+                {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Could not load checklist templates" error={meta.error} onRetry={actions.retry} /> : <Decision value={meta.templates}>
                     <Decision.Empty>
                         <EmptyState
                             icon={<TaskList />}
@@ -53,7 +50,7 @@ export function ChecklistTemplatesScreen() {
                     <Decision.Data>
                         <DividedList>{meta.templates.map(renderTemplate)}</DividedList>
                     </Decision.Data>
-                </Decision>
+                </Decision>}
             </Page.Content>
 
             <CreateChecklistModal open={state.modalOpen} onOpenChange={actions.setModalOpen} onCreate={actions.create} />

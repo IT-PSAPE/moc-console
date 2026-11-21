@@ -1,3 +1,4 @@
+import { formatDate } from "@moc/utils/date-format"
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react"
 import type { UserWithRole, WorkspaceInvitation } from "@/data/fetch-users"
 import { useUsers } from "@/features/users/users-provider"
@@ -14,7 +15,7 @@ function formatExpiry(expiresAt: string): string {
   const date = new Date(expiresAt)
   if (Number.isNaN(date.getTime())) return "Expiry unavailable"
   const label = date.getTime() < Date.now() ? "Expired" : "Expires"
-  return `${label} ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date)}`
+  return `${label} ${formatDate(date)}`
 }
 
 export function useMembersScreen() {

@@ -22,7 +22,7 @@ type CreateStreamModalProps = {
 
 export function CreateStreamModal({ open, onOpenChange, youtubeAvailable, zoomAvailable, youtubePreset, onCreateYouTube, onCreateZoom, initialTitle, initialScheduledAt }: CreateStreamModalProps) {
   return (
-    <Modal open={open} onOpenChange={onOpenChange} closeOnBackdropClick={false} closeOnEscape={false}>
+    <Modal open={open} onOpenChange={onOpenChange} closeOnBackdropClick={false}>
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>

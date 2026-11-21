@@ -35,8 +35,6 @@ export function DailyQuotesScreen() {
     </Table.Row>
   }
 
-  if (meta.isInitialLoading) return <Page.Loading />
-
   return <Modal open={state.editorOpen} onOpenChange={actions.changeEditorOpen} closeOnEscape={!state.isSaving} closeOnBackdropClick={!state.isSaving}><Page>
     <Page.Header>
       <Page.Heading><Page.Title>Daily quotes</Page.Title></Page.Heading>
@@ -49,7 +47,7 @@ export function DailyQuotesScreen() {
     <Page.Content>
       {meta.refreshError ? <RetryNotification title="Quotes could not be refreshed" description={meta.refreshError.message} onRetry={actions.retry} /> : null}
       {meta.selectionError ? <RetryNotification title="Today's quote could not be loaded" description={meta.selectionError.message} onRetry={actions.retrySelection} /> : null}
-      {meta.error ? <ResourceLoadError title="Couldn't load daily quotes" error={meta.error} onRetry={actions.retry} /> : state.visibleQuotes.length ? <Card><Table className="w-full table-fixed">
+      {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load daily quotes" error={meta.error} onRetry={actions.retry} /> : state.visibleQuotes.length ? <Card><Table className="w-full table-fixed">
         <Table.Head><Table.Row><Table.Header className="landscape:px-3">Quote</Table.Header><Table.Header className="w-36 landscape:w-20 landscape:px-2">Status</Table.Header><Table.Header className="w-44 text-right landscape:w-28 landscape:px-2">Actions</Table.Header></Table.Row></Table.Head>
         <Table.Body>{state.visibleQuotes.map(renderQuote)}</Table.Body>
       </Table></Card> : <EmptyState icon={<Quote />} title={state.search ? 'No quotes match your search' : 'No daily quotes yet'} description={state.search ? 'Try another quote or attribution.' : 'Add a quote to share on Overview.'} />}
@@ -57,11 +55,13 @@ export function DailyQuotesScreen() {
     {meta.canManage ? <>
       <Modal.Portal><Modal.Backdrop /><Modal.Positioner><Modal.Panel>
         <Modal.Header><Label.md>{state.editingId ? 'Edit quote' : 'Add quote'}</Label.md></Modal.Header>
+        <Modal.Form onSubmit={actions.save}>
         <Modal.Content className="flex flex-col gap-4">
           {state.revisedDraft ? <Paragraph.sm role="status" className="text-secondary">Retry the original save first. You can then apply your changes to the saved quote.</Paragraph.sm> : null}
           {state.recoveredCreation ? <Paragraph.sm role="status" className="text-secondary">Original quote saved. Select Save changes to apply this draft.</Paragraph.sm> : null}
           <FormField label="Quote" htmlFor="daily-quote-text" required>
             <TextArea id="daily-quote-text" name="daily-quote-text" aria-label="Quote" value={state.text} onChange={actions.changeText} rows={4} maxLength={meta.textLimit} disabled={state.isSaving} placeholder="Write a quote…" autoFocus />
+            {state.textError ? <FormField.Error>{state.textError}</FormField.Error> : null}
           </FormField>
           <FormField label="Attribution" htmlFor="daily-quote-attribution" optional>
             <Input id="daily-quote-attribution" name="daily-quote-attribution" aria-label="Attribution" autoComplete="off" value={state.attribution} onChange={actions.changeAttribution} maxLength={meta.attributionLimit} disabled={state.isSaving} placeholder="Name or source" />
@@ -82,15 +82,16 @@ export function DailyQuotesScreen() {
               selectedHint="Drop an image or click to replace it."
               className="min-h-0 flex-row items-center px-3 py-2.5 [&_p]:break-all"
             />
-            {state.imageError ? <Paragraph.xs role="alert" className="text-error">{state.imageError}</Paragraph.xs> : null}
+            {state.imageError ? <FormField.Error>{state.imageError}</FormField.Error> : null}
             {state.hasImage ? <Button variant="ghost" size="sm" className="self-start" onClick={actions.removeImage} disabled={state.isSaving}>{state.replacingImage ? 'Discard replacement' : 'Remove image'}</Button> : null}
           </FormField>
         </Modal.Content>
         {state.saveError ? <Paragraph.sm role="alert" className="px-5 pb-3 text-error">{state.saveError}</Paragraph.sm> : null}
         <Modal.Footer>
           {state.isUploading ? <Button variant="secondary" onClick={actions.cancelUpload}>Cancel upload</Button> : <Button variant="secondary" onClick={actions.closeEditor} disabled={state.isSaving}>Cancel</Button>}
-          <Button onClick={actions.save} disabled={!meta.canSave}>{state.saveLabel}</Button>
+          <Button type="submit" disabled={!meta.canSave}>{state.saveLabel}</Button>
         </Modal.Footer>
+        </Modal.Form>
       </Modal.Panel></Modal.Positioner></Modal.Portal>
     </> : null}
   </Page></Modal>

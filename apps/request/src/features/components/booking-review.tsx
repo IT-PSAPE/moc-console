@@ -32,7 +32,7 @@ export function BookingReview({ data, checkoutLabel, expectedReturnLabel }: Book
         </div>
       </section>
       <Divider />
-      <RequestedEquipmentSummary requestedEquipment={data.requestedEquipment} otherEquipment={data.otherEquipment} />
+      <RequestedEquipmentSummary requestedEquipment={data.requestedEquipment} requestedEquipmentQuantities={data.requestedEquipmentQuantities} otherEquipment={data.otherEquipment} />
     </div>
   )
 }

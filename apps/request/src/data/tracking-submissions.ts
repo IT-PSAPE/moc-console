@@ -2,6 +2,7 @@ import { PublicSubmissionApiError, type PublicSubmissionErrorCode } from "@moc/s
 import { moc } from "@/lib/moc-client"
 import { queryClient } from "@/lib/query-client"
 import { workspaceId } from "@/lib/workspace"
+import { normalizeEquipmentQuantities } from "@/features/requested-equipment"
 import { requireBrowserDateTimeInput } from "@moc/utils/browser-date-time"
 import type { BookingFormData } from "@/types/booking"
 import type { RequestFormData } from "@/types/request"
@@ -59,6 +60,7 @@ export async function updateTrackedBooking(result: Extract<TrackingResult, { typ
       checkedOutAt: requireBrowserDateTimeInput(data.checkedOutAt, result.checkedOutAt),
       expectedReturnAt: requireBrowserDateTimeInput(data.expectedReturnAt, result.expectedReturnAt),
       requestedEquipment: data.requestedEquipment,
+      requestedEquipmentQuantities: normalizeEquipmentQuantities(data.requestedEquipment, data.requestedEquipmentQuantities),
       otherEquipment: data.otherEquipment.trim(),
     },
   }))

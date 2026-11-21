@@ -55,7 +55,7 @@ function PageHeading({ children, className, ...props }: HTMLAttributes<HTMLDivEl
 
 function PageTitle({ children, className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
     return (
-        <h1 className={cn('title-h6 text-pretty', className)} {...props}>
+        <h1 tabIndex={-1} className={cn('title-h6 text-pretty outline-none', className)} {...props}>
             {children}
         </h1>
     )
@@ -110,6 +110,11 @@ function PageLoading({ className, ...props }: HTMLAttributes<HTMLElement>) {
     return <section className={cn('flex min-h-[calc(100dvh-var(--spacing-header)-1rem)] items-center justify-center landscape:min-h-[calc(100dvh-var(--spacing-header))]', className)} {...props}><Spinner size="lg" /></section>
 }
 
+/** Inline loader for the content region, so the header and toolbar stay visible while data arrives. */
+function PageContentLoading({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+    return <div className={cn('flex min-h-[40dvh] items-center justify-center', className)} {...props}><Spinner size="lg" /></div>
+}
+
 function PageCollectionContent({ children, className, ...props }: Omit<PageContainerProps, 'width'>) {
     return (
         <PageContainer className={cn('max-w-none pb-[max(1.5rem,env(safe-area-inset-bottom))]', className)} {...props}>
@@ -123,6 +128,7 @@ export const Page = Object.assign(PageRoot, {
     Container: PageContainer,
     CollectionContent: PageCollectionContent,
     Content: PageContent,
+    ContentLoading: PageContentLoading,
     Controls: PageControls,
     Description: PageDescription,
     Header: PageHeader,

@@ -7,6 +7,14 @@
     caret-color: var(--color-text-brand);
 }
 
+/* Phones: 16px so iOS Safari does not zoom on focus (docs/design-system.md §1). */
+@media (width < 48rem) {
+    .rich-text-editor-content .tiptap {
+        font-size: var(--text-paragraph-md);
+        line-height: var(--text-paragraph-md--line-height);
+    }
+}
+
 .rich-text-editor-content .tiptap h1 { font-size: var(--text-title-h5); line-height: var(--text-title-h5--line-height); }
 .rich-text-editor-content .tiptap h2 { font-size: var(--text-title-h6); line-height: var(--text-title-h6--line-height); }
 .rich-text-editor-content .tiptap h3 { font-size: var(--text-label-md); line-height: var(--text-label-md--line-height); }

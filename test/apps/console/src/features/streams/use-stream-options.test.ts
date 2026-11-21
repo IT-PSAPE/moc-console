@@ -59,6 +59,19 @@ test("a missing provider grant gives a persistent reconnect explanation beside t
 })
 
 
+test("an untitled submit reports the missing title inline and never reaches the provider", async () => {
+  const submit = vi.fn()
+  const runtime = new HookRuntime(() => useStreamForm({ open: true, onOpenChange: vi.fn(), onSubmit: submit }))
+  runtime.render(undefined)
+  expect(runtime.rerender().state.titleError).toBeUndefined()
+  await runtime.rerender().actions.handleSubmit()
+  expect(submit).not.toHaveBeenCalled()
+  expect(runtime.rerender().state.titleError).toBe("Enter a title.")
+  runtime.rerender().actions.updateTitle("Sunday service")
+  expect(runtime.rerender().state.titleError).toBeUndefined()
+  runtime.unmount()
+})
+
 test("submission failures stay inline, retain the draft, and allow a normal retry", async () => {
   const submit = vi.fn().mockRejectedValueOnce(new Error("Offline"))
   const close = vi.fn()

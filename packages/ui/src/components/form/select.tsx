@@ -74,7 +74,7 @@ type SelectTriggerProps = Omit<ComponentProps<typeof BaseSelect.Trigger>, "child
 
 const triggerVariants = cv({
     base: [
-        "relative flex w-full items-center gap-2 rounded-lg text-left text-primary paragraph-sm !leading-none",
+        "relative flex w-full items-center gap-2 rounded-lg text-left text-primary field-text !leading-none",
         "transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:text-quaternary",
         "focus-within:outline-none focus-within:border-brand focus-within:ring-3 focus-within:ring-border-brand/20",
         "aria-invalid:border-error aria-invalid:focus-within:ring-border-error/20",

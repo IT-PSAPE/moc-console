@@ -1,10 +1,12 @@
 import { Input as BaseInput } from "@base-ui/react/input";
 import { cn } from "@moc/utils/cn";
 import { cv } from "@moc/utils/cv";
+import { labelOverride } from "./label-override";
 import type { InputHTMLAttributes, ReactNode } from "react";
 
+// `aria-label` is optional only because a visible `FormField` label can name
+// the control; an input with no visible label must still pass `aria-label`.
 type InputProps = InputHTMLAttributes<HTMLInputElement> & {
-    "aria-label": string
     ref?: React.Ref<HTMLInputElement>
     icon?: ReactNode
     state?: 'active' | 'inactive'
@@ -44,7 +46,7 @@ export function Input({ className, icon, style = 'outline', state, ...props }: I
     return (
         <div data-ui-control data-ui-property-control={style === 'ghost' ? '' : undefined} className={cn('[--ui-property-control-inset:13px]', inputVariants({ state: state, style: style }), className)}>
             {icon && <span className='*:size-4 text-quaternary'>{icon}</span>}
-            <BaseInput className="h-full w-full min-w-0 !p-0 bg-transparent text-primary focus:!outline-none focus-visible:!outline-0 !focus:ring-0 paragraph-sm !leading-none placeholder:text-quaternary disabled:text-quaternary" {...props} aria-labelledby={props['aria-labelledby']} />
+            <BaseInput className="h-full w-full min-w-0 !p-0 bg-transparent text-primary focus:!outline-none focus-visible:!outline-0 !focus:ring-0 field-text !leading-none placeholder:text-quaternary disabled:text-quaternary" {...props} {...labelOverride(props)} />
         </div>
     )
 }

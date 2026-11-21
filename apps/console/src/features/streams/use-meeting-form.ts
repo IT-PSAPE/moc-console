@@ -69,10 +69,13 @@ export function useMeetingForm({ meeting, open, onOpenChange, onSubmit, initialT
   const pendingSubmit = useRef<AbortController | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [discardChangesOpen, setDiscardChangesOpen] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const isEditing = Boolean(meeting);
   const chosenStartTime = useMemo(() => draft.startTime ? validatedDateTimeInputToUtcIso(draft.startTime, draft.timezone) : null, [draft.startTime, draft.timezone]);
-  const startTimeError = draft.startTime && !chosenStartTime ? "Choose a valid date and time in the meeting timezone." : undefined;
-  const validSubmit = Boolean(draft.topic.trim() && chosenStartTime) && !isSubmitting;
+  const invalidStartTimeError = draft.startTime && !chosenStartTime ? "Choose a valid date and time in the meeting timezone." : undefined;
+  const startTimeError = invalidStartTimeError ?? (submitAttempted && !draft.startTime ? "Choose a start date and time." : undefined);
+  const topicError = submitAttempted && !draft.topic.trim() ? "Enter a topic." : undefined;
+  const validSubmit = !isSubmitting;
   const hasChanges = !editableValueMatches(draft, baseline.current.draft);
   const feedback = useSaveFeedback({ save: persistSubmit, discard: close, scope, errorTitle: isEditing ? "Failed to update meeting" : "Failed to schedule meeting", errorMessage: "The meeting could not be saved." });
   const creation = useProviderCreateDraft(`${currentWorkspaceId}:${user?.id}:zoom:${meeting?.id ?? "create"}`, feedback.state.cause, feedback.actions.clear);
@@ -90,6 +93,7 @@ export function useMeetingForm({ meeting, open, onOpenChange, onSubmit, initialT
       setDraft(next);
       setDiscardChangesOpen(false);
       setIsSubmitting(false);
+      setSubmitAttempted(false);
       return;
     }
     setDraft((current) => {
@@ -126,6 +130,7 @@ export function useMeetingForm({ meeting, open, onOpenChange, onSubmit, initialT
     setDraft(baseline.current.draft);
     setIsSubmitting(false);
     setDiscardChangesOpen(false);
+    setSubmitAttempted(false);
     onOpenChange(false);
   }
 
@@ -171,7 +176,12 @@ export function useMeetingForm({ meeting, open, onOpenChange, onSubmit, initialT
   }
 
   async function submit() {
-    if (!canSubmit || !chosenStartTime || pendingSubmit.current) return;
+    if (pendingSubmit.current) return;
+    if (!draft.topic.trim() || !chosenStartTime) {
+      setSubmitAttempted(true);
+      return;
+    }
+    if (!canSubmit) return;
     const submission = tasks.start();
     if (submission.signal.aborted) return;
     pendingSubmit.current = submission;
@@ -192,7 +202,7 @@ export function useMeetingForm({ meeting, open, onOpenChange, onSubmit, initialT
   }
 
   return {
-    state: { ...draft, startTimeError, canSubmit, isSubmitting, discardChangesOpen, saveError: feedback.state.error ?? creation.state.reviewError, creation: { ...creation.state, ...creation.meta } },
+    state: { ...draft, startTimeError, topicError, canSubmit, isSubmitting, discardChangesOpen, saveError: feedback.state.error ?? creation.state.reviewError, creation: { ...creation.state, ...creation.meta } },
     actions: { cancelDiscardChanges, changeContinuousChat, changeDescription, changeDuration, changeMuteOnEntry, changeRecurrenceDays, changeRecurrenceType, changeTimezone, changeTopic, changeWaitingRoom, close: feedback.actions.discard, requestClose, setNotifyDestinations: (value: NotifyDestination[]) => update("notifyDestinations", value), setStartTime: (value: string) => update("startTime", value), resetAfterReview: creation.actions.resetAfterReview, submit },
     meta: { isEditing, requiresProviderRefresh: meeting?.providerDetailsVerified === false, title: isEditing ? "Edit meeting" : "Schedule meeting", submitLabel: isSubmitting ? (isEditing ? "Updating…" : "Scheduling…") : (isEditing ? "Update meeting" : "Schedule meeting") },
   };

@@ -48,8 +48,10 @@ export function useCreateChecklistRun({ open, template, onOpenChange, onSubmit, 
     await onSubmit(template ? { kind: "template", template, ...shared } : { kind: "blank", ...shared });
   }
 
+  const nameError = submission.state.attempted && !name.trim() ? "Enter a name." : undefined;
+
   return {
-    state: { description, name, ...submission.state },
+    state: { description, name, nameError, ...submission.state },
     actions: { changeDescription, changeName, ...submission.actions },
     meta: { title: template ? `New run from “${template.name}”` : "New blank checklist run" },
   };

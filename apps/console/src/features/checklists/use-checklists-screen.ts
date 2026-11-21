@@ -30,7 +30,7 @@ export function useChecklistsScreen() {
         return runs.filter((checklist) => matchesSearch(checklist, query))
     }, [runs, search])
     const groups = useMemo(() => partitionChecklistRuns(filtered), [filtered])
-    const detail = useListDetailSelection<Checklist>(runs)
+    const detail = useListDetailSelection<Checklist>(runs, { isLoading: checklistState.isInitialLoadingChecklists })
     const { close: closeDetail, select: selectChecklist } = detail.actions
 
     useEffect(() => { void loadChecklists() }, [loadChecklists])

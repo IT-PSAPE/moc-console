@@ -4,6 +4,7 @@ import type { Stream } from '@moc/types/streams/stream'
 import type { ZoomMeeting } from '@moc/types/streams/zoom'
 import { getBrowserTimeZone } from '@moc/utils/browser-date-time'
 import { isCalendarEventPast } from '@moc/utils/calendar-presentation'
+import { formatDate, getRelativeDayLabel } from '@moc/utils/date-format'
 import type { ScheduleData } from '../schedule/schedule-types'
 import type { ScheduleAgendaGroup, ScheduleAgendaOptions } from '../schedule/schedule-agenda'
 import { getOverviewMessageEntries, getOverviewStreamEntries, getOverviewWorkEntries, overviewDateKey } from './overview-agenda-records'
@@ -21,10 +22,6 @@ export type OverviewAgendaInput = {
 
 export function getOverviewAgendaGroups({ work, streams, meetings, messages, kinds, options, now, timezone = getBrowserTimeZone() }: OverviewAgendaInput): ScheduleAgendaGroup[] {
   const today = overviewDateKey(now, timezone)
-  const tomorrowDate = new Date(`${today}T00:00:00Z`)
-  tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1)
-  const tomorrow = tomorrowDate.toISOString().slice(0, 10)
-  const formatter = new Intl.DateTimeFormat(undefined, { timeZone: timezone, weekday: 'long', day: 'numeric', month: 'short' })
   const entries = [
     ...getOverviewWorkEntries(work, options, timezone),
     ...getOverviewStreamEntries(streams, meetings, now, timezone),
@@ -36,7 +33,9 @@ export function getOverviewAgendaGroups({ work, streams, meetings, messages, kin
     const key = entry.date < now ? today : overviewDateKey(entry.date, timezone)
     let group = groups.get(key)
     if (!group) {
-      const label = key === today ? 'Today' : key === tomorrow ? 'Tomorrow' : formatter.format(entry.date)
+      // Work that started earlier is still shown under today.
+      const day = entry.date < now ? now : entry.date
+      const label = getRelativeDayLabel(day, { timeZone: timezone, now }) ?? formatDate(day, { timeZone: timezone, now })
       group = { key, label, items: [] }
       groups.set(key, group)
     }

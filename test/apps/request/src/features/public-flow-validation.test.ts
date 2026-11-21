@@ -28,9 +28,13 @@ describe('public request server limits', () => {
     expect(getRequestStepErrors(1, { ...data, category: 'video' }, ['video'])).toEqual({})
   })
 
-  test('permits a valid past due date because the request contract allows it', () => {
+  test('rejects a new or changed past due date but keeps an already saved one editable', () => {
     const data = { ...getEmptyRequestDraft(), title: 'Overdue work', requestedBy: 'Requester', category: 'video', dueDate: '2020-11-30T14:00' }
-    expect(getRequestStepErrors(1, data)).toEqual({})
+    expect(getRequestStepErrors(1, data)).toEqual({ 'due-date-date': 'Choose a date and time in the future.' })
+    expect(getRequestStepErrors(1, data, undefined, undefined, Date.parse('2019-01-01T00:00:00Z'))).toEqual({})
+    const saved = new Date('2020-11-30T14:00').toISOString()
+    expect(getRequestStepErrors(1, data, undefined, saved)).toEqual({})
+    expect(getRequestStepErrors(1, { ...data, dueDate: '2020-12-01T14:00' }, undefined, saved)).toEqual({ 'due-date-date': 'Choose a date and time in the future.' })
   })
 })
 

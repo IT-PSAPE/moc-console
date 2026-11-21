@@ -13,7 +13,7 @@ type ScheduledOccurrenceLinkOptions = {
 
 export function useScheduledOccurrenceLink({ occurrences, workspaceId, ready, enabled }: ScheduledOccurrenceLinkOptions) {
     const { pathname } = useLocation()
-    const selection = useListDetailSelection(occurrences, 'occurrence')
+    const selection = useListDetailSelection(occurrences, { queryKey: 'occurrence' })
     const { selectedId, selectedItem } = selection.state
     const { close } = selection.actions
     const [scope, setScope] = useState({ workspaceId, blocked: false })

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { canUseFullscreen } from "./broadcast-capabilities"
 
-export function useBroadcastFullscreen(onError: (message: string) => void) {
+export function useBroadcastFullscreen() {
   const playerRoot = useRef<HTMLElement | null>(null)
   const fullscreenTrigger = useRef<HTMLButtonElement | null>(null)
   const wasFullscreen = useRef(false)
+  const [canFullscreen] = useState(canUseFullscreen)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isFullscreenQueueOpen, setIsFullscreenQueueOpen] = useState(false)
 
@@ -42,7 +44,8 @@ export function useBroadcastFullscreen(onError: (message: string) => void) {
         trigger.focus({ preventScroll: true })
       }
     } catch {
-      onError("Fullscreen is not available in this browser.")
+      // A refused fullscreen request leaves playback exactly as it was.
+      fullscreenTrigger.current = null
     }
   }
 
@@ -51,7 +54,7 @@ export function useBroadcastFullscreen(onError: (message: string) => void) {
   }
 
   return {
-    state: { isFullscreen, isFullscreenQueueOpen },
+    state: { canFullscreen, isFullscreen, isFullscreenQueueOpen },
     actions: { setPlayerRoot, toggleFullscreen, toggleFullscreenQueue },
   }
 }

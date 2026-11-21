@@ -1,5 +1,7 @@
 import type { CalendarEvent } from '@moc/ui/components/display/calendar'
 import { getCalendarDateKey } from '@moc/utils/calendar-date-range'
+import { formatDate, formatShortDate, formatTime } from '@moc/utils/date-format'
+import { formatTimeRange } from '@moc/utils/date-format-range'
 import { getAgendaGroups } from './schedule-events'
 import type { ScheduleEvent, ScheduleItemKind } from './schedule-types'
 
@@ -21,19 +23,15 @@ export type ScheduleAgendaGroup = {
 }
 export type ScheduleAgendaLabelOption = { value: string; label: string }
 export type ScheduleAgendaOptions = { categories: ScheduleAgendaLabelOption[]; venues: ScheduleAgendaLabelOption[]; venueEvents: ScheduleAgendaLabelOption[] }
-const dateFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
-const shortDateFormatter = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
-const timeFormatter = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const kindLabels: Record<ScheduleItemKind, string> = {
   request: 'Request', 'equipment-checkout': 'Equipment collection', 'equipment-return': 'Equipment return', venue: 'Venue booking',
 }
 
 function getTimeLabel(event: CalendarEvent): string {
   if (event.allDay) return 'All day'
-  const start = timeFormatter.format(event.date)
-  if (!event.endDate || !Number.isFinite(event.endDate.getTime()) || event.endDate <= event.date) return start
-  const endDate = getCalendarDateKey(event.date) === getCalendarDateKey(event.endDate) ? '' : `${shortDateFormatter.format(event.endDate)} `
-  return `${start} – ${endDate}${timeFormatter.format(event.endDate)}`
+  if (!event.endDate || !Number.isFinite(event.endDate.getTime()) || event.endDate <= event.date) return formatTime(event.date)
+  if (getCalendarDateKey(event.date) === getCalendarDateKey(event.endDate)) return formatTimeRange(event.date, event.endDate)
+  return `${formatTime(event.date)} → ${formatShortDate(event.endDate)} ${formatTime(event.endDate)}`
 }
 
 function getDetail(item: ScheduleEvent, options: ScheduleAgendaOptions): string {
@@ -74,7 +72,7 @@ export function getScheduleAgendaGroups(events: CalendarEvent<ScheduleEvent>[], 
       return item ? [item] : []
     })
     if (!items.length) continue
-    const dateLabel = dateFormatter.format(group.date)
+    const dateLabel = formatDate(group.date, { now: today })
     if (group.date.getTime() < todayStart) {
       overdue.items.push(...items.map(item => ({ ...item, detail: `${dateLabel} · ${item.detail}`, accessibleLabel: `${item.accessibleLabel}, ${dateLabel}` })))
       continue

@@ -51,6 +51,21 @@ function createForm(kind: Kind, create: (draft: Draft, attemptId?: string) => Pr
 beforeEach(() => { vi.clearAllMocks(); workspaceId = 'workspace-a' })
 
 describe.each<Kind>(['equipment', 'checklist'])('%s create form', (kind) => {
+  test('an empty submit reports the missing name inline instead of disabling the button', async () => {
+    const create = vi.fn().mockResolvedValue(undefined)
+    const { runtime, onOpenChange } = createForm(kind, create)
+
+    expect(runtime.rerender().state).toMatchObject({ canSubmit: true, nameError: undefined })
+    await runtime.rerender().actions.submit()
+
+    expect(create).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(runtime.rerender().state.nameError).toBe('Enter a name.')
+    runtime.rerender().actions.changeName(change('Camera'))
+    expect(runtime.rerender().state.nameError).toBeUndefined()
+    runtime.unmount()
+  })
+
   test('workspace changes invalidate old requests and preserve the newer submission guard', async () => {
     const old = deferred<void>()
     const current = deferred<void>()

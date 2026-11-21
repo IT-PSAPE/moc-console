@@ -194,7 +194,7 @@ export function DocEditorSortableBlock({
             <div
                 className={cn(
                     'absolute -left-12 top-1/2 flex -translate-y-1/2 items-center gap-0.5 transition-opacity',
-                    isMenuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+                    isMenuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100',
                 )}
             >
                 <BaseButton

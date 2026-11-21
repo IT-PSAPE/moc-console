@@ -15,6 +15,7 @@ export function BroadcastUploadForm({ editor: { state, actions, meta }, kind }: 
 
   return (
     <>
+      <Modal.Form onSubmit={handleSubmit}>
       <Modal.Content>
         <BroadcastPlaylistField
           error={state.error}
@@ -36,10 +37,11 @@ export function BroadcastUploadForm({ editor: { state, actions, meta }, kind }: 
         {state.isReviewing ? <Button onClick={actions.discardChanges}>Review playlist</Button> : (
           <>
             <Button variant="secondary" disabled={state.isSubmitting} onClick={actions.cancel}>Cancel</Button>
-            <Button disabled={!meta.canSubmit} focusableWhenDisabled={state.isSubmitting} aria-busy={state.isSubmitting || undefined} onClick={handleSubmit}>{meta.submitLabel}</Button>
+            <Button disabled={!meta.canSubmit} focusableWhenDisabled={state.isSubmitting} aria-busy={state.isSubmitting || undefined} type="submit">{meta.submitLabel}</Button>
           </>
         )}
       </Modal.Footer>
+      </Modal.Form>
       <UnsavedChangesDialog open={state.discardChangesOpen} onDiscard={actions.discardChanges} onCancel={actions.cancelDiscardChanges} message="Closing leaves the upload unconfirmed. Files already added stay in the playlist." />
     </>
   )

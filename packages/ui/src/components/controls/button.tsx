@@ -3,6 +3,7 @@ import type { ButtonHTMLAttributes, ComponentProps, ReactElement, ReactNode, Ref
 import { cn } from "@moc/utils/cn";
 import { cv } from "@moc/utils/cv";
 import { Label } from "../display/text";
+import { TooltipLabel } from "../overlays/tooltip-label";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "success" | "danger" | "danger-secondary" | "link";
 type ButtonSize = "md" | "sm";
@@ -107,14 +108,16 @@ function ButtonRoot({ children, className, disabled, icon, iconPosition = "leadi
 
 function IconButton({ icon, className, disabled, size = "md", type = "button", variant = "primary", ...props }: IconButtonProps) {
     return (
-        <BaseButton
-            type={type}
-            disabled={disabled}
-            className={cn(buttonVariants({ variant, size: iconSizeKey(variant, size) }), className)}
-            {...props}
-        >
-            <IconSpan icon={icon} />
-        </BaseButton>
+        <TooltipLabel label={props["aria-label"]}>
+            <BaseButton
+                type={type}
+                disabled={disabled}
+                className={cn(buttonVariants({ variant, size: iconSizeKey(variant, size) }), className)}
+                {...props}
+            >
+                <IconSpan icon={icon} />
+            </BaseButton>
+        </TooltipLabel>
     );
 }
 
@@ -141,9 +144,11 @@ function LinkButton({ children, className, disabled, icon, iconPosition = 'leadi
 
 function IconLinkButton({ icon, className, disabled, render, size = 'md', variant = 'primary', ...props }: IconLinkButtonProps) {
     return (
-        <BaseButton nativeButton={false} role="link" render={render} disabled={disabled} className={cn(buttonVariants({ variant, size: iconSizeKey(variant, size) }), className)} {...props}>
-            <IconSpan icon={icon} />
-        </BaseButton>
+        <TooltipLabel label={props['aria-label']}>
+            <BaseButton nativeButton={false} role="link" render={render} disabled={disabled} className={cn(buttonVariants({ variant, size: iconSizeKey(variant, size) }), className)} {...props}>
+                <IconSpan icon={icon} />
+            </BaseButton>
+        </TooltipLabel>
     )
 }
 

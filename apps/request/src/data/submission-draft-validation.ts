@@ -43,6 +43,7 @@ export function isBookingFormData(value: unknown): value is BookingFormData {
 
   return bookingTextFields.every((field) => typeof value[field] === 'string')
     && isStringArray(value.requestedEquipment)
+    && (value.requestedEquipmentQuantities === undefined || isRecord(value.requestedEquipmentQuantities))
     && isDateTimeParts(value.checkedOutAtParts) && isDateTimeParts(value.expectedReturnAtParts)
 }
 

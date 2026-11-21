@@ -118,7 +118,7 @@ function getSelectionIssue(
     title: "Booking options couldn't be loaded", description: 'Retry to check which venues and events are available.', actionLabel: 'Retry', retry: 'lists',
   }
   if (!availability.listsLoading && availability.venues.length === 0) return {
-    title: 'No venues are available', description: 'Ask a workspace manager to add a venue, then retry.', actionLabel: 'Retry', retry: 'lists',
+    title: 'No venues are available', description: 'Try again later.', actionLabel: 'Retry', retry: 'lists',
   }
   const rejectedData = rejection?.attemptedData
   if (!availability.listsLoading && data.venueId && (!availability.selectedVenue || (rejection?.field === 'venue' && rejectedData?.venueId === data.venueId))) return {

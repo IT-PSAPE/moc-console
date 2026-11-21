@@ -1,15 +1,17 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { routes, submissionDraftRoutes } from "@/screens/console-routes"
 import { buildTrackingShareData } from "@/features/tracking-submission"
 import { loadSubmissionDraft, startAnotherSubmissionDraft } from "@/data/submission-draft-storage"
 import type { SubmissionConfirmationState } from "@/features/hooks/use-submission-confirmation"
 import { usePublicRouteHeading } from "@/features/hooks/use-public-route-heading"
+import { SUBMISSION_KIND_LABELS } from "@/features/constants"
+import { recordRecentSubmission } from "@/data/recent-submissions"
 
-const typeLabels: Record<SubmissionConfirmationState["kind"], string> = {
-  request: "Request",
-  booking: "Equipment request",
-  venue: "Venue Booking",
+const nextStepLabels: Record<SubmissionConfirmationState["kind"], string> = {
+  request: "The team reviews your request and updates its status.",
+  booking: "The equipment team reviews it and allocates items.",
+  venue: "A venue manager reviews it and confirms the booking.",
 }
 
 type ShareFeedback = { attempt: number; outcome: "success" | "error"; message: string }
@@ -29,6 +31,12 @@ export function useConfirmation() {
     const draft = loadSubmissionDraft(confirmation.kind)
     return Boolean(draft?.recoveryReceipt && draft.submissionId === confirmation.submissionId)
   })
+
+  const kind = confirmation?.kind
+  const title = confirmation?.title ?? ""
+  useEffect(() => {
+    if (trackingCode && kind && kind in SUBMISSION_KIND_LABELS) recordRecentSubmission({ code: trackingCode, type: kind, title })
+  }, [trackingCode, kind, title])
 
   function backToHome() {
     navigate(routes.publicHome)
@@ -92,7 +100,7 @@ export function useConfirmation() {
   return {
     state: { confirmation, shareFeedback, canStartAnother, startingAnother, draftError },
     actions: { backToHome, copy, share, viewSubmittedRecord, startAnother },
-    meta: { typeLabel: confirmation ? typeLabels[confirmation.kind] : "" },
+    meta: { typeLabel: confirmation ? SUBMISSION_KIND_LABELS[confirmation.kind] : "", nextStep: confirmation ? nextStepLabels[confirmation.kind] : "" },
     headingRef,
   }
 }

@@ -13,6 +13,7 @@ export {
   VENUE_DAY_END_HOUR,
   VENUE_SLOTS_PER_DAY,
   venueBookingPhaseLabel,
+  venueBookingPublicPhaseLabel,
   venueBookingPhaseColor,
   venueBookingPhaseGroups,
 } from "./constants.js";

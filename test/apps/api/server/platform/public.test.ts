@@ -84,8 +84,20 @@ describe("public submission platform operations", () => {
       data: { title: "Sunday setup", bookedBy: "Craig", checkedOutAt: "2030-10-12T16:00:00.000Z", expectedReturnAt: "2030-10-12T18:00:00.000Z", requestedEquipment: ["Camera"], otherEquipment: "Tripod" },
     })).resolves.toEqual({ bookingId: "33333333-3333-4333-8333-333333333333", trackingCode: "BKG-ABC123", title: "Sunday setup" })
 
-    expect(calls[0]?.values).toEqual([workspaceId, "Sunday setup", [], "Craig", "2030-10-12T16:00:00.000Z", "2030-10-12T18:00:00.000Z", ["Camera"], "Tripod"])
-    expect(calls[0]?.sql).not.toContain("$9")
+    expect(calls[0]?.values).toEqual([workspaceId, "Sunday setup", [], "Craig", "2030-10-12T16:00:00.000Z", "2030-10-12T18:00:00.000Z", ["Camera"], "Tripod", null])
+  })
+
+  test("passes validated requested quantities to the booking function", async () => {
+    const { context, calls } = contextWithQuery(() => [{ result: { booking_id: "33333333-3333-4333-8333-333333333333", tracking_code: "BKG-ABC123", title: "Sunday setup" } }])
+    const data = { title: "Sunday setup", bookedBy: "Craig", checkedOutAt: "2030-10-12T16:00:00.000Z", expectedReturnAt: "2030-10-12T18:00:00.000Z", requestedEquipment: ["Camera ", "Mixer"], otherEquipment: null }
+
+    await operations.submitBooking.run(context, { workspaceId, data: { ...data, requestedEquipmentQuantities: { Camera: 2 } } })
+    expect(calls[0]?.values.at(-1)).toEqual({ Camera: 2 })
+
+    for (const quantities of [{ Speaker: 1 }, { Camera: 0 }, { Camera: 100 }, { Camera: 1.5 }, { Camera: "2" }, [2]]) {
+      await expect(operations.submitBooking.run(context, { workspaceId, data: { ...data, requestedEquipmentQuantities: quantities } })).rejects.toThrow("Invalid requestedEquipmentQuantities")
+    }
+    expect(calls).toHaveLength(1)
   })
 
   test("only checks for an existing receipt when a legacy inventory field is populated", async () => {

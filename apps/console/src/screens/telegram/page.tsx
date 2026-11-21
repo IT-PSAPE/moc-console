@@ -30,13 +30,13 @@ function TelegramPageContent() {
   }
 
   if (!meta.canManage) return <Page><Page.Content width="standard"><Section><Section.Header title="Telegram" /><Section.Body><Paragraph.sm className="text-tertiary">Workspace administrator access is required.</Paragraph.sm></Section.Body></Section></Page.Content></Page>
-  if (state.isInitialLoading) return <Page.Loading />
 
   return (
     <>
       <Page>
         <Page.Header width="standard"><Page.Heading><Page.Title>Telegram</Page.Title></Page.Heading></Page.Header>
         <Page.Content width="standard" className="flex min-w-0 flex-col gap-8">
+          {state.isInitialLoading ? <Page.ContentLoading /> : <>
           <TelegramGroupsSection />
           <NotificationDestinationReviews />
           <Section>
@@ -51,6 +51,7 @@ function TelegramPageContent() {
               )}
             </Section.Body>
           </Section>
+          </>}
         </Page.Content>
       </Page>
       <ConnectEventsModal target={state.connectTarget} onClose={actions.closeConnect} />

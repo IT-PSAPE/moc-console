@@ -1,10 +1,12 @@
 import type { DateTimeFieldsDraftValue } from '@moc/ui/components/form/date-time-fields'
+import type { RequestedEquipmentQuantities } from '@moc/types/equipment'
 
 export type BookingStatus = 'booked' | 'checked_out' | 'returned' | 'archived'
 
 export type BookingFormData = {
   title: string
   requestedEquipment: string[]
+  requestedEquipmentQuantities: RequestedEquipmentQuantities
   otherEquipment: string
   bookedBy: string
   checkedOutAt: string

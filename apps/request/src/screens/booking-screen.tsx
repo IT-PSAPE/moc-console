@@ -68,7 +68,8 @@ export function BookingScreen() {
           {state.step === 2 && (
           <BookingEquipmentPicker
             selected={state.data.requestedEquipment}
-            onToggle={actions.toggleRequestedEquipment}
+            quantities={state.data.requestedEquipmentQuantities}
+            onQuantityChange={actions.changeEquipmentQuantity}
             otherEquipment={state.data.otherEquipment}
             onOtherChange={handleOtherEquipmentChange}
             errors={state.validationErrors}
@@ -79,7 +80,8 @@ export function BookingScreen() {
         <PublicFlow.Actions>
           {state.error && <Alert title="Submission failed" description={state.error} variant="error" />}
           <Button type="submit" disabled={state.submitting} className="rounded-full">
-            {state.submitting ? <Spinner size="sm" /> : isLastStep ? 'Submit' : 'Next'}
+            {state.submitting ? <Spinner size="sm" /> : null}
+            {state.submitting ? 'Submitting…' : isLastStep ? 'Submit' : 'Next'}
           </Button>
         </PublicFlow.Actions>
       </PublicFlow.Narrow>

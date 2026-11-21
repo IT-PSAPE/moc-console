@@ -9,7 +9,7 @@ import { Section } from "@moc/ui/components/display/section"
 import { streamStatusColor, streamStatusLabel, streamPrivacyLabel } from "@moc/types/streams/stream-constants"
 import type { Stream } from "@moc/types/streams/stream"
 import { latencyPreferenceLabel } from "@moc/types/streams/stream-constants"
-import { formatUtcIsoInTimezone } from "@moc/utils/zoned-date-time"
+import { formatDateTime } from "@moc/utils/date-format"
 import { Calendar, Check, Code, Copy, ArrowSquareOut as OpenNewWindow, Eye, Gauge as DashboardSpeed, Key, Link, FilmStrip as MediaVideoList, ArrowsOut as Expand, Desktop as Computer, PencilSimple as EditPencil, Play, Square, Tag as LabelIcon, Trash, X as Xmark } from '@moc/ui/icons'
 import { useStreamDetailDrawer } from "./use-stream-detail-drawer"
 
@@ -18,11 +18,6 @@ type StreamDetailPanelProps = {
   onClose: () => void
   onEdit?: (stream: Stream) => void
   onDelete?: (stream: Stream) => void
-}
-
-function formatDateTime(iso: string | null): string {
-  if (!iso) return "Not set"
-  return formatUtcIsoInTimezone(iso, Intl.DateTimeFormat().resolvedOptions().timeZone)
 }
 
 export function StreamDetailPanel({ stream, onClose, onEdit, onDelete }: StreamDetailPanelProps) {

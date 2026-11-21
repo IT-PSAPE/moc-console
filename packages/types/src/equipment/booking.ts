@@ -1,4 +1,5 @@
 import type { EquipmentCategory } from "./category.js";
+import type { RequestedEquipmentQuantities } from "./requested-equipment.js";
 
 export type BookingStatus = "booked" | "checked_out" | "returned" | "archived";
 
@@ -26,6 +27,8 @@ export type Booking = {
   duration: string;
   status: BookingStatus;
   requestedEquipment?: string[];
+  /** Quantity per requested label; a missing label means one. */
+  requestedEquipmentQuantities?: RequestedEquipmentQuantities;
   otherEquipment?: string | null;
   items: BookingItem[];
   createdAt: string;

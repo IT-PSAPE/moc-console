@@ -1,46 +1,22 @@
 import { Drawer as BaseDrawer } from '@base-ui/react/drawer'
 import { cn } from '@moc/utils/cn'
-import { createContext, useCallback, useContext, useMemo, useState, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
 import { MobileSheetHandle, mobileDrawerStackContentClassName, mobileDrawerStackPopupClassName } from './mobile-sheet'
 import { useOverlayStack } from './overlay-provider'
-import { overlayHeaderClassName, OverlayContent, OverlayFooter, type OverlayFooterProps } from './overlay-primitives'
+import { ModalContext, type ModalCloseGuard, type ModalContextValue } from './modal-context'
+import { ModalForm } from './modal-form'
+import { ModalHeader } from './modal-header'
+import { OverlayContent, OverlayFooter, type OverlayFooterProps } from './overlay-primitives'
 
-// ─── Context ─────────────────────────────────────────────────────────
+// ─── Root ────────────────────────────────────────────────────────────
 //
 // Base UI's Dialog owns focus-trapping, scroll-lock and dismissal. We keep a
 // thin context (controlling Base UI via `open`/`onOpenChange`) so the public
-// `useModal()` contract — { state, actions, meta } — is preserved.
-
-type ModalContextValue = {
-    state: {
-        isOpen: boolean
-        isTopmost: boolean
-        zIndex: number
-    }
-    actions: {
-        close: () => void
-        open: () => void
-        setOpen: (nextOpen: boolean) => void
-    }
-    meta: {
-        closeOnBackdropClick: boolean
-    }
-}
-
-const ModalContext = createContext<ModalContextValue | null>(null)
-
-export function useModal() {
-    const context = useContext(ModalContext)
-
-    if (!context) {
-        throw new Error('useModal must be used within a Modal')
-    }
-
-    return context
-}
-
-// ─── Root ────────────────────────────────────────────────────────────
+// `useModal()` contract — { state, actions, meta } — is preserved. Every close
+// request funnels through `actions.close`, which defers to a registered close
+// guard (see `useModalCloseGuard`) so Escape, backdrop press, swipe and the
+// header close button all take the same path as the consumer's Cancel button.
 
 type ModalRootProps = {
     children: ReactNode
@@ -54,6 +30,7 @@ type ModalRootProps = {
 function ModalRoot({ children, closeOnBackdropClick = true, closeOnEscape = true, defaultOpen = false, onOpenChange, open }: ModalRootProps) {
     const isControlled = open !== undefined
     const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
+    const closeGuardRef = useRef<ModalCloseGuard | null>(null)
     const isOpen = isControlled ? open : uncontrolledOpen
     const setOpen = useCallback((nextOpen: boolean) => {
         if (!isControlled) {
@@ -61,24 +38,31 @@ function ModalRoot({ children, closeOnBackdropClick = true, closeOnEscape = true
         }
         onOpenChange?.(nextOpen)
     }, [isControlled, onOpenChange])
+    const close = useCallback(() => {
+        const guard = closeGuardRef.current
+        if (guard) guard()
+        else setOpen(false)
+    }, [setOpen])
 
     const value = useMemo<ModalContextValue>(() => ({
         state: { isOpen, isTopmost: true, zIndex: 9000 },
         actions: {
-            close: () => setOpen(false),
+            close,
             open: () => setOpen(true),
             setOpen,
         },
-        meta: { closeOnBackdropClick },
-    }), [closeOnBackdropClick, isOpen, setOpen])
+        meta: { closeOnBackdropClick, closeGuardRef },
+    }), [close, closeOnBackdropClick, isOpen, setOpen])
 
     function handleOpenChange(nextOpen: boolean, eventDetails: BaseDrawer.Root.ChangeEventDetails) {
-        if (!nextOpen) {
-            if (!closeOnEscape && eventDetails.reason === 'escape-key') return
-            if (!closeOnBackdropClick && eventDetails.reason === 'outside-press') return
+        if (nextOpen) {
+            setOpen(true)
+            return
         }
+        if (!closeOnEscape && eventDetails.reason === 'escape-key') return
+        if (!closeOnBackdropClick && eventDetails.reason === 'outside-press') return
 
-        setOpen(nextOpen)
+        close()
     }
 
     return (
@@ -205,10 +189,6 @@ function ModalFullScreenPanel(props: ModalPanelProps) {
 
 // ─── Header / Content / Footer ───────────────────────────────────────
 
-function ModalHeader({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
-    return <BaseDrawer.Title render={<div />} className={cn(overlayHeaderClassName, className)} {...props}>{children}</BaseDrawer.Title>
-}
-
 function ModalContent(props: HTMLAttributes<HTMLDivElement>) {
     return <OverlayContent {...props} />
 }
@@ -229,5 +209,6 @@ export const Modal = Object.assign(ModalRoot, {
     Header: ModalHeader,
     Content: ModalContent,
     Footer: ModalFooter,
+    Form: ModalForm,
     Close: ModalClose,
 })

@@ -14,6 +14,8 @@ import { TrackingBookingEditor } from '@/features/components/tracking-booking-ed
 import { TrackingVenueEditor } from '@/features/components/tracking-venue-editor'
 import { useTrackingLookup } from '@/features/hooks/use-tracking-lookup'
 import { useTrackingFocus } from '@/features/hooks/use-tracking-focus'
+import { useRecentSubmissions } from '@/features/hooks/use-recent-submissions'
+import { RecentSubmissions } from '@/features/components/recent-submissions'
 import { routes } from '@/screens/console-routes'
 import { MagnifyingGlass as Search, FileMagnifyingGlass as PageSearch, PencilSimple as EditPencil, Trash } from '@moc/ui/icons'
 import { FlowHeader } from '@/features/components/flow-header'
@@ -26,6 +28,7 @@ export function TrackScreen() {
   const initialTrackingCode = typeof routeState?.trackingCode === 'string' ? routeState.trackingCode : undefined
   const { state, actions } = useTrackingLookup(initialTrackingCode)
   const { registerTrackingContent, codeRef, restoreSearchFocus } = useTrackingFocus(state.result, state.editing, state.deleteRecovery)
+  const recent = useRecentSubmissions(!state.result && !state.loading)
   const missingAfterDelete = state.deleteRecovery === 'missing'
   const missingSubmission = (
     <EmptyState
@@ -75,7 +78,9 @@ export function TrackScreen() {
           </Button>
         </form>
 
-        {state.error && <Notification title="Request failed" description={state.error} variant="error" />}
+        {state.error && <Alert className="mb-5" title={state.error} variant="error" />}
+
+        {!state.result && !state.loading && <RecentSubmissions items={recent.state.items} onSelect={actions.lookupRecent} onRemove={recent.actions.remove} />}
 
         {state.notice && <Notification title={state.notice} variant="success" />}
 

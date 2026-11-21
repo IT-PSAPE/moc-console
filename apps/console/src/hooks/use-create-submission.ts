@@ -16,6 +16,7 @@ type CreateSubmissionOptions = {
 
 export function useCreateSubmission({ open, canSubmit, create, reset, onOpenChange, scope, successTitle, errorTitle, errorMessage }: CreateSubmissionOptions) {
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [attempted, setAttempted] = useState(false)
   const lifetime = useRef({ active: true, pending: false, attemptId: randomId() })
   const previousScope = useRef(scope)
 
@@ -23,6 +24,7 @@ export function useCreateSubmission({ open, canSubmit, create, reset, onOpenChan
     lifetime.current.active = false
     lifetime.current = { active: true, pending: false, attemptId: randomId() }
     setIsSubmitting(false)
+    setAttempted(false)
     reset()
   }, [reset])
 
@@ -50,7 +52,11 @@ export function useCreateSubmission({ open, canSubmit, create, reset, onOpenChan
 
   async function submit(): Promise<void> {
     const request = lifetime.current
-    if (!open || !canSubmit || !request.active || request.pending) return
+    if (!open || !request.active || request.pending) return
+    if (!canSubmit) {
+      setAttempted(true)
+      return
+    }
     request.pending = true
     setIsSubmitting(true)
     const saved = await save()
@@ -63,5 +69,7 @@ export function useCreateSubmission({ open, canSubmit, create, reset, onOpenChan
     }
   }
 
-  return { state: { canSubmit: canSubmit && !isSubmitting, isSubmitting, error: feedback.state.error }, actions: { changeOpen, submit } }
+  // `canSubmit` here means "the form is valid"; the submit button is only disabled while a
+  // request is in flight, and an invalid attempt flips `attempted` so fields can show errors.
+  return { state: { canSubmit: !isSubmitting, attempted, isSubmitting, error: feedback.state.error }, actions: { changeOpen, submit } }
 }

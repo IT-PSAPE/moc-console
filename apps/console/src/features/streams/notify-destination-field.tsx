@@ -1,5 +1,5 @@
 import { Combobox } from "@moc/ui/components/form/combobox"
-import { FormField } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-field"
 import { Paragraph } from "@moc/ui/components/display/text"
 import {
   notifyDestinationKey,

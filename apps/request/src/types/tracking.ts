@@ -1,5 +1,6 @@
 import type { BookingStatus, TrackingBookingItem } from "./booking"
 import type { RequestStatus } from "./request"
+import type { RequestedEquipmentQuantities } from "@moc/types/equipment"
 import type { VenueBookingOccurrence, VenueBookingPhase, VenueRecurrence } from "@moc/types/venues"
 
 type TrackingBase = {
@@ -34,6 +35,7 @@ export type TrackingBookingResult = TrackingBase & {
   expectedReturnAt: string
   returnedAt: string | null
   requestedEquipment: string[]
+  requestedEquipmentQuantities: RequestedEquipmentQuantities
   otherEquipment: string
   items: TrackingBookingItem[]
 }

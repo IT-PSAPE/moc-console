@@ -13,18 +13,13 @@ import { TopBarActions } from "@/features/topbar"
 import { StreamModal } from "@/features/streams/stream-modal"
 import { useStreamDetail } from "@/features/streams/use-stream-detail"
 import { streamStatusColor, streamStatusLabel, streamPrivacyLabel, latencyPreferenceLabel } from "@moc/types/streams/stream-constants"
-import { formatUtcIsoInTimezone } from "@moc/utils/zoned-date-time"
+import { formatDateTime } from "@moc/utils/date-format"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { Page } from "@moc/ui/components/layout/page"
 import { DetailPage } from "@moc/ui/components/layout/detail-page"
 import { ResourceLoadError } from "@/components/feedback/resource-load-error"
 import { routes } from "@/screens/console-routes"
 import { Calendar, Check, Code, Copy, ArrowSquareOut as OpenNewWindow, Eye, Gauge as DashboardSpeed, Key, Link as LinkIcon, FilmStrip as MediaVideoList, Desktop as Computer, PencilSimple as EditPencil, Play, Broadcast as AntennaSignal, Square, Tag as Label, Trash } from '@moc/ui/icons'
-
-function formatDateTime(iso: string | null): string {
-  if (!iso) return "Not set"
-  return formatUtcIsoInTimezone(iso, Intl.DateTimeFormat().resolvedOptions().timeZone)
-}
 
 export function StreamDetailScreen() {
   const back = useDetailReturn(`/${routes.streams}`, "Back to streams")

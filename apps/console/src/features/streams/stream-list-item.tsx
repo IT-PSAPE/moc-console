@@ -2,7 +2,7 @@ import { Badge } from "@moc/ui/components/display/badge"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
 import { streamStatusColor, streamStatusLabel } from "@moc/types/streams/stream-constants"
 import type { Stream } from "@moc/types/streams/stream"
-import { formatUtcIsoInTimezone } from "@moc/utils/zoned-date-time"
+import { formatDateTime } from "@moc/utils/date-format"
 import { Calendar } from '@moc/ui/icons'
 import { ResponsiveDetailAction } from "@/features/responsive-detail-action"
 import { routes } from "@/screens/console-routes"
@@ -11,11 +11,6 @@ import { StreamProviderIcon } from "./stream-provider-icon"
 type StreamListItemProps = {
   stream: Stream
   onSelect: (stream: Stream) => void
-}
-
-function formatScheduledTime(iso: string | null): string {
-  if (!iso) return "No schedule"
-  return formatUtcIsoInTimezone(iso, Intl.DateTimeFormat().resolvedOptions().timeZone)
 }
 
 export function StreamListItem({ stream, onSelect }: StreamListItemProps) {
@@ -39,7 +34,7 @@ export function StreamListItem({ stream, onSelect }: StreamListItemProps) {
         <ListItemCard.Trailing>
           <Badge dot color={streamStatusColor[stream.streamStatus]} label={streamStatusLabel[stream.streamStatus]} />
           <ListItemCard.Meta>
-            <ListItemCard.MetaItem icon={<Calendar />}>{formatScheduledTime(stream.scheduledStartTime)}</ListItemCard.MetaItem>
+            <ListItemCard.MetaItem icon={<Calendar />}>{formatDateTime(stream.scheduledStartTime, { fallback: "No schedule" })}</ListItemCard.MetaItem>
           </ListItemCard.Meta>
         </ListItemCard.Trailing>
       </ListItemCard.Root>

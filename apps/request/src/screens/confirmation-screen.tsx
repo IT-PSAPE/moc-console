@@ -32,9 +32,7 @@ export function ConfirmationScreen() {
         </div>
       )}
 
-      {confirmationState.kind === 'booking' && (
-        <Paragraph.sm className="mx-auto mt-3 max-w-sm text-center text-secondary">Use your tracking code to see what the equipment team allocates.</Paragraph.sm>
-      )}
+      <Paragraph.sm className="mx-auto mt-3 max-w-sm text-center text-secondary">{meta.nextStep}</Paragraph.sm>
 
       <div className="mt-8 flex w-full flex-col items-center gap-3">
         <Paragraph.md className="text-secondary">Save this tracking code</Paragraph.md>

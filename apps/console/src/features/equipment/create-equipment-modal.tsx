@@ -31,6 +31,7 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
             <Modal.Header>
               <Label.md>New equipment</Label.md>
             </Modal.Header>
+            <Modal.Form onSubmit={actions.submit}>
             <Modal.Content>
               <FormField label="Name" required>
                 <Input
@@ -42,6 +43,7 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
                   disabled={state.isSubmitting}
                   onChange={actions.changeName}
                 />
+                {state.nameError ? <FormField.Error>{state.nameError}</FormField.Error> : null}
               </FormField>
               <FormField label="Serial number" required>
                 <Input
@@ -53,6 +55,7 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
                   disabled={state.isSubmitting}
                   onChange={actions.changeSerialNumber}
                 />
+                {state.serialNumberError ? <FormField.Error>{state.serialNumberError}</FormField.Error> : null}
               </FormField>
               <FormField label="Category" required>
                 <Select.Root name="equipment-category" items={categoryItems} value={form.category} onValueChange={actions.changeCategory} disabled={state.isSubmitting}>
@@ -76,8 +79,9 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
               <Modal.Close>
                 <Button variant="secondary">Cancel</Button>
               </Modal.Close>
-              <Button onClick={actions.submit} disabled={!state.canSubmit}>{state.isSubmitting ? 'Creating…' : 'Create'}</Button>
+              <Button type="submit" disabled={!state.canSubmit}>{state.isSubmitting ? 'Creating…' : 'Create'}</Button>
             </Modal.Footer>
+            </Modal.Form>
           </Modal.FullScreenPanel>
         </Modal.Positioner>
       </Modal.Portal>

@@ -39,5 +39,8 @@ export function useCreateEquipmentForm(open: boolean, onCreate: (equipment: Equi
     setForm((current) => ({ ...current, location: event.target.value }))
   }
 
-  return { state: { form, ...submission.state }, actions: { changeName, changeSerialNumber, changeCategory, changeLocation, ...submission.actions } }
+  const nameError = submission.state.attempted && !form.name.trim() ? 'Enter a name.' : undefined
+  const serialNumberError = submission.state.attempted && !form.serialNumber.trim() ? 'Enter a serial number.' : undefined
+
+  return { state: { form, nameError, serialNumberError, ...submission.state }, actions: { changeName, changeSerialNumber, changeCategory, changeLocation, ...submission.actions } }
 }

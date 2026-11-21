@@ -7,15 +7,18 @@ import "@moc/ui/styles.css"
 import App from "@/App"
 import { OverlayProvider } from "@moc/ui/components/overlays/overlay-provider"
 import { FeedbackProvider } from "@moc/ui/components/feedback/feedback-provider"
+import { Tooltip } from "@moc/ui/components/overlays/tooltip"
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <IconContext.Provider value={{ size: 24, weight: "duotone", "aria-hidden": true }}>
       <QueryClientProvider client={queryClient}>
         <OverlayProvider>
-          <FeedbackProvider>
-            <App />
-          </FeedbackProvider>
+          <Tooltip.Provider>
+            <FeedbackProvider>
+              <App />
+            </FeedbackProvider>
+          </Tooltip.Provider>
         </OverlayProvider>
       </QueryClientProvider>
     </IconContext.Provider>

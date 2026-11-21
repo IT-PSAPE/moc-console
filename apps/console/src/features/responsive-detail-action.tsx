@@ -11,36 +11,21 @@ type ResponsiveDetailActionProps = {
     onActivate: MouseEventHandler<HTMLButtonElement>
 }
 
-function ResponsiveDetailActionRoot({ children, className, mobileHref, onActivate }: ResponsiveDetailActionProps) {
-    const isLandscape = useIsLandscape()
+type DetailLinkProps = Omit<ResponsiveDetailActionProps, 'onActivate'>
+
+// Only the phone layout navigates to a full page, so only it follows the current location.
+// The desktop layout opens the split pane and must not re-render on every URL change.
+function DetailCardLink({ children, className, mobileHref }: DetailLinkProps) {
     const link = useResponsiveDetailLink(mobileHref)
-
-    if (isLandscape) {
-        return (
-            <InteractiveSurface.Link render={<Link {...link} />} className={className}>
-                {children}
-            </InteractiveSurface.Link>
-        )
-    }
-
-    return (
-        <InteractiveSurface className={className} onClick={onActivate} data-detail-trigger={mobileHref}>
-            {children}
-        </InteractiveSurface>
-    )
+    return <InteractiveSurface.CardLink render={<Link {...link} />} className={className}>{children}</InteractiveSurface.CardLink>
 }
 
 function ResponsiveDetailCardAction({ children, className, mobileHref, onActivate }: ResponsiveDetailActionProps) {
     const isLandscape = useIsLandscape()
-    const link = useResponsiveDetailLink(mobileHref)
 
-    if (isLandscape) {
-        return <InteractiveSurface.CardLink render={<Link {...link} />} className={className}>{children}</InteractiveSurface.CardLink>
-    }
+    if (isLandscape) return <DetailCardLink className={className} mobileHref={mobileHref}>{children}</DetailCardLink>
 
     return <InteractiveSurface.Card className={className} onClick={onActivate} data-detail-trigger={mobileHref}>{children}</InteractiveSurface.Card>
 }
 
-export const ResponsiveDetailAction = Object.assign(ResponsiveDetailActionRoot, {
-    Card: ResponsiveDetailCardAction,
-})
+export const ResponsiveDetailAction = { Card: ResponsiveDetailCardAction }

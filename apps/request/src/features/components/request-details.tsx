@@ -1,5 +1,5 @@
 import { TextArea } from '@moc/ui/components/form/text-area'
-import { FormField } from '@moc/ui/components/form/form-label'
+import { FormField } from '@moc/ui/components/form/form-field'
 import { FieldError } from '@/features/components/field-error'
 import type { StepValidationErrors } from '@/features/hooks/use-step-validation'
 import type { RequestFormData } from '@/types/request'

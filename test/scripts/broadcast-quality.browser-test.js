@@ -187,6 +187,26 @@ async (page) => {
   if (recoveryRequests !== 2) throw new Error('Play must request the failed source again')
   await page.screenshot({ path: 'output/playwright/broadcast-media-recovery-phone.png' })
 
+  // First play, queue taps, hardware pause and the Media Session mirror.
+  await page.goto(origin + '/service-playlist')
+  await page.getByText('Ready', { exact: true }).waitFor()
+  if (await page.getByText('Now playing', { exact: true }).count()) throw new Error('Nothing may claim Now playing before playback starts')
+  if (await page.getByRole('button', { name: 'Enter fullscreen' }).count()) throw new Error('Audio broadcasts must not offer fullscreen')
+  await page.getByRole('button', { name: 'Closing music', exact: true }).click()
+  await page.getByRole('heading', { name: 'Closing music', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Pause', exact: true }).waitFor()
+  await page.getByText('Now playing', { exact: true }).waitFor()
+  await page.waitForFunction(() => [...document.querySelectorAll('audio')].some(audio => audio.src.endsWith('/1.wav') && !audio.paused && audio.currentTime > 0.1))
+  const sessionTitle = await page.evaluate(() => navigator.mediaSession?.metadata?.title ?? null)
+  if (sessionTitle !== 'Closing music') throw new Error('Media Session metadata must follow the current item: ' + sessionTitle)
+  await page.evaluate(() => [...document.querySelectorAll('audio')].forEach(audio => audio.pause()))
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
+  if (await page.evaluate(() => navigator.mediaSession?.playbackState) !== 'paused') throw new Error('Media Session must report paused')
+  await page.keyboard.press('Space')
+  await page.getByRole('button', { name: 'Pause', exact: true }).waitFor()
+  await page.keyboard.press('k')
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
+
   const continuityItems = ['Continuity opener', 'Blocked recording', 'Ready recording'].map((title, index) => ({
     ...items[0],
     id: 'continuity-' + index,
@@ -512,5 +532,5 @@ async (page) => {
   }
 
   if (pageErrors.length || unexpected.length) throw new Error(JSON.stringify({ pageErrors, unexpected }))
-  return { passed: ['pause while buffering', 'skip while buffering', 'active audio advances', 'failed media reloads on Play', 'natural advancement skips 503 preload', 'seek and pause during natural handoff', 'manual retry preserves failed recording', 'unavailable queue stops after one pass', 'active artwork survives queue removal', 'unused artwork is released', '390px reflow', '320px 503 retry keeps feedback and restores keyboard focus', 'snapshot cursor avoids initial by-ID read', 'pending visibility and revision events share one trailing read'], continuityWidths, failedQueueRequests: failedRequests, recoveryRequests, artworkLifetime, recoveryReceipts }
+  return { passed: ['pause while buffering', 'skip while buffering', 'active audio advances', 'failed media reloads on Play', 'natural advancement skips 503 preload', 'seek and pause during natural handoff', 'manual retry preserves failed recording', 'unavailable queue stops after one pass', 'active artwork survives queue removal', 'unused artwork is released', '390px reflow', 'Ready before first play, queue tap plays, OS pause and keyboard mirror', '320px 503 retry keeps feedback and restores keyboard focus', 'snapshot cursor avoids initial by-ID read', 'pending visibility and revision events share one trailing read'], continuityWidths, failedQueueRequests: failedRequests, recoveryRequests, artworkLifetime, recoveryReceipts }
 }

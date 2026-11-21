@@ -116,7 +116,7 @@
   --color-text-on-brand: #FFFFFFFF;
   --color-text-secondary: #2D2D2DFF;
   --color-text-tertiary: #525252FF;
-  --color-text-quaternary: #707070FF;
+  --color-text-quaternary: #686868FF;
   --color-text-brand: #D00068FF;
   --color-text-error: #C8242EFF;
   --color-text-warning: #B74A15FF;
@@ -367,6 +367,25 @@ body:has([data-bottom-navigation]) {
   grid-area: content;
 }
 
+/* Text-entry controls (input, textarea, select, combobox, editors): 14px on
+   desktop, 16px on phones so iOS Safari does not zoom the page on focus. This
+   is the one allowed per-tier type change — see docs/design-system.md §1. */
+@utility field-text {
+  color: var(--text-color-primary);
+  font-family: var(--font-paragraph);
+  font-style: normal;
+  font-size: var(--text-paragraph-sm);
+  font-weight: var(--text-paragraph-sm--font-weight);
+  letter-spacing: var(--text-paragraph-sm--letter-spacing);
+  line-height: var(--text-paragraph-sm--line-height);
+
+  @media (width < 48rem) {
+    font-size: var(--text-paragraph-md);
+    letter-spacing: var(--text-paragraph-md--letter-spacing);
+    line-height: var(--text-paragraph-md--line-height);
+  }
+}
+
 @utility all-unset {
   all: unset;
   display: inline;
@@ -456,7 +475,7 @@ select:focus-visible {
     --color-text-primary: #F6F6F6FF;
     --color-text-on-brand: #F6F6F6FF;
     --color-text-secondary: #CBCBCBFF;
-    --color-text-tertiary: #999999FF;
+    --color-text-tertiary: #ADADADFF;
     --color-text-quaternary: #999999FF;
     --color-text-brand: #FF8DCCFF;
     --color-text-error: #FD8D96FF;

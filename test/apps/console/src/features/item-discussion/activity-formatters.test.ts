@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { ItemActivity, ItemComment } from '@moc/types/discussion'
 import { formatItemComments, groupItemActivity } from '../../../../../../apps/console/src/features/item-discussion/activity-formatters'
 import { formatChangeValue, formatDiscussionActor, formatDiscussionTime } from '../../../../../../apps/console/src/features/item-discussion/discussion-formatters'
@@ -10,6 +10,10 @@ function activity(id: string, createdAt: string, changes: ItemActivity['changes'
 }
 
 describe('item discussion formatting', () => {
+    // Dates omit the year only inside the current year, so pin the clock to the fixtures.
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(now) })
+    afterEach(() => { vi.useRealTimers() })
+
     test('preserves every changed field and makes multiple or long changes expandable', () => {
         const rows = groupItemActivity([activity('one', '2026-10-26T11:00:00Z', [{ field: 'status', before: 'not_started', after: 'in_progress' }, { field: 'title', before: 'Original', after: 'Changed' }])], now)
         expect(rows[0].items[0].changes).toEqual([{ field: 'Status', before: 'Not started', after: 'In progress' }, { field: 'Title', before: 'Original', after: 'Changed' }])
@@ -66,7 +70,7 @@ describe('item discussion formatting', () => {
         expect(formatChangeValue(false)).toBe('No')
         expect(formatChangeValue([{ name: 'Camera A' }, { title: 'Camera B' }])).toBe('Camera A, Camera B')
         expect(formatDiscussionTime('2026-10-26T11:00:00Z', now)).toMatchObject({ relative: '1 hour ago', clock: '11:00' })
-        expect(formatDiscussionTime('2026-10-26T11:00:00Z', now).exact).toContain('26 Oct 2026')
+        expect(formatDiscussionTime('2026-10-26T11:00:00Z', now).exact).toContain('Mon 26 Oct, 11:00')
         expect(formatDiscussionTime('invalid', now).relative).toBe('Unknown time')
     })
 
@@ -76,8 +80,8 @@ describe('item discussion formatting', () => {
         const row = groupItemActivity([entry], now)[0].items[0]
         expect(row).toMatchObject({ actor: { name: 'Future GSN', source: null }, action: 'booked this equipment', links: [{ href: `/bookings/${id}`, label: 'September Class' }] })
         expect(row.description).toContain('Returned · Checked out')
-        expect(row.description).toContain('2 Oct 2026')
-        expect(row.description).toContain('7 Oct 2026')
+        expect(row.description).toContain('Fri 2 Oct, 14:30')
+        expect(row.description).toContain('Wed 7 Oct, 18:18')
         expect(groupItemActivity([{ ...entry, details: { ...entry.details, booking_id: 'https://untrusted.test' } }], now)[0].items[0].links).toEqual([])
     })
 

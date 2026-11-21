@@ -468,14 +468,14 @@ async (page) => {
       await waitForFocus('id', 'flow')
       await next.press('Enter')
     } else if (draft.kind === 'booking') {
-      await waitForFocus('role', 'checkbox')
+      await waitForFocus('id', 'booking-equipment')
       await page.keyboard.press('Tab')
-      const focusedCheckbox = await page.evaluate(() => document.activeElement?.getAttribute('role') === 'checkbox')
-      if (!focusedCheckbox) throw new Error('Equipment step keyboard navigation skipped the choices')
+      const focusedStepper = await page.evaluate(() => /^(Increase|Decrease) /.test(document.activeElement?.getAttribute('aria-label') ?? ''))
+      if (!focusedStepper) throw new Error('Equipment step keyboard navigation skipped the choices')
       await page.getByRole('button', { name: 'Back', exact: true }).click()
       await waitForFocus('id', 'title')
       await next.click()
-      await waitForFocus('role', 'checkbox')
+      await waitForFocus('id', 'booking-equipment')
       await next.press('Enter')
     } else {
       await waitForFocus('id', 'requested-by')

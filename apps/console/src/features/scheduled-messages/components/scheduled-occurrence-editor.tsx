@@ -34,13 +34,15 @@ export function ScheduledOccurrenceEditor() {
         <Modal open={occurrence !== null} onOpenChange={actions.changeEditorOpen}>
             <Modal.Portal><Modal.Backdrop /><Modal.Positioner><Modal.FullScreenPanel className="max-w-xl landscape:!max-w-none">
                 <Modal.Header><Label.md>Manage {meta.editingLabel}</Label.md></Modal.Header>
+                <Modal.Form onSubmit={actions.requestEdit}>
                 <Modal.Content>
                     <FormField label="Change"><SelectField name="edit-field" label="Change" items={meta.editFieldItems} value={state.edit.field} onValueChange={actions.changeEditField} /></FormField>
                     <div className="mt-4">{renderEditField()}</div>
                     {meta.showScope ? <FormField label="Apply to"><SelectField name="edit-scope" label="Apply to" items={meta.scopeItems} value={state.edit.scope} onValueChange={actions.changeScope} /></FormField> : null}
                     {state.error ? <Alert variant="error" title="Couldn't apply change" description={state.error} /> : null}
                 </Modal.Content>
-                <Modal.Footer><Modal.Close><Button variant="secondary" disabled={state.busy}>Cancel</Button></Modal.Close><Button onClick={actions.requestEdit} disabled={state.busy}>Review change</Button></Modal.Footer>
+                <Modal.Footer><Modal.Close><Button variant="secondary" disabled={state.busy}>Cancel</Button></Modal.Close><Button type="submit" disabled={state.busy}>Review change</Button></Modal.Footer>
+                </Modal.Form>
             </Modal.FullScreenPanel></Modal.Positioner></Modal.Portal>
         </Modal>
         {state.deleting ? <Modal open onOpenChange={actions.changeDeleteOpen}>

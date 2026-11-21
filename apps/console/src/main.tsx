@@ -10,6 +10,7 @@ import App from '@/App.tsx'
 import { AuthProvider } from '@/lib/auth-context'
 import { OverlayProvider } from '@moc/ui/components/overlays/overlay-provider'
 import { FeedbackProvider } from '@moc/ui/components/feedback/feedback-provider'
+import { Tooltip } from '@moc/ui/components/overlays/tooltip'
 import { ConnectivityMonitor } from '@/lib/connectivity-monitor'
 import { useSystemTheme } from '@moc/ui/hooks/use-system-theme'
 
@@ -21,10 +22,12 @@ function ConsoleRoot() {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <OverlayProvider>
-            <FeedbackProvider>
-              <ConnectivityMonitor />
-              <App />
-            </FeedbackProvider>
+            <Tooltip.Provider>
+              <FeedbackProvider>
+                <ConnectivityMonitor />
+                <App />
+              </FeedbackProvider>
+            </Tooltip.Provider>
           </OverlayProvider>
         </AuthProvider>
       </QueryClientProvider>

@@ -11,7 +11,7 @@ type BroadcastModalProps = {
 
 export function BroadcastModal({ onOpenChange, onSubmit, open }: BroadcastModalProps) {
   return (
-    <Modal open={open} onOpenChange={onOpenChange} closeOnBackdropClick={false} closeOnEscape={false}>
+    <Modal open={open} onOpenChange={onOpenChange} closeOnBackdropClick={false}>
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>

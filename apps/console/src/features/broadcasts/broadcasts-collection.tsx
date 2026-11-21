@@ -31,8 +31,6 @@ function BroadcastsCollection() {
     return <BroadcastItem key={broadcast.id} broadcast={broadcast} onSelect={actions.selectBroadcast} />
   }
 
-  if (state.isInitialLoadingBroadcasts) return <Page.Loading />
-
   return (
     <SplitPanel open={state.detailOpen} onOpenChange={handleDetailOpenChange} detailLabel="Broadcast details">
       <SplitPanel.Primary>
@@ -58,7 +56,7 @@ function BroadcastsCollection() {
           </Page.Header>
 
           <Page.Content className="flex flex-col gap-4">
-            {state.loadError ? (
+            {state.isInitialLoadingBroadcasts ? <Page.ContentLoading /> : state.loadError ? (
               <ResourceLoadError icon={<Antenna />} title="Broadcasts couldn't be loaded" error={state.loadError} onRetry={actions.retry} />
             ) : <Decision value={meta.filtered}>
               <Decision.Empty>
@@ -90,7 +88,7 @@ function BroadcastsCollection() {
       <SplitPanel.Detail>
         {state.selectedBroadcast ? (
           <BroadcastDetailPanel key={state.selectedBroadcast.id} broadcast={state.selectedBroadcast} canDelete={meta.canDelete} onDelete={actions.openDelete} />
-        ) : null}
+        ) : <SplitPanel.Pending aria-label="Close broadcast" />}
       </SplitPanel.Detail>
     </SplitPanel>
   )

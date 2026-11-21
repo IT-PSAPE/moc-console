@@ -15,7 +15,7 @@ export function BroadcastUploadModal({ broadcast, disabled, onOpenChange, onSubm
   }
 
   return (
-    <Modal open={open} onOpenChange={handleOpenChange} closeOnBackdropClick={false} closeOnEscape={false}>
+    <Modal open={open} onOpenChange={handleOpenChange} closeOnBackdropClick={false}>
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>

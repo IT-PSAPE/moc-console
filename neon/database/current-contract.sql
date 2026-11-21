@@ -31,5 +31,6 @@
 \ir venue-slot-integrity.sql
 \ir venue-schedule-validation.sql
 \ir public-booking-intent.sql
+\ir booking-equipment-quantities.sql
 \ir request-category-management.sql
 \ir verify-final-state.sql

@@ -1,5 +1,6 @@
 import type { VenueRecurrence } from "@moc/types/venues";
 import type { PlatformOperation } from "./context.js";
+import { parseEquipmentQuantities } from "./equipment-quantities.js";
 import { objectInput, optionalUuidField, PlatformInputError, stringField, uuidField } from "./input.js";
 
 type WorkspaceInput = Record<string, unknown> & { workspaceId: string };
@@ -146,11 +147,13 @@ async function submitRequest(context: Parameters<PlatformOperation["run"]>[0], r
 async function submitBooking(context: Parameters<PlatformOperation["run"]>[0], raw: unknown): Promise<unknown> {
   const input = workspaceInput(raw, ["data", "submissionId"]);
   const submissionId = optionalUuidField(input, "submissionId");
-  const data = objectInput(input.data, ["title", "equipmentIds", "bookedBy", "checkedOutAt", "expectedReturnAt", "requestedEquipment", "otherEquipment"]);
+  const data = objectInput(input.data, ["title", "equipmentIds", "bookedBy", "checkedOutAt", "expectedReturnAt", "requestedEquipment", "requestedEquipmentQuantities", "otherEquipment"]);
   const equipmentIds = data.equipmentIds === undefined ? [] : stringArray(data.equipmentIds, "equipmentIds");
   if (equipmentIds.length > 0 && !submissionId) throw new PlatformInputError("Equipment is assigned by staff after submission.");
   const requestedEquipment = stringArray(data.requestedEquipment, "requestedEquipment");
   if (requestedEquipment.length > 50 || requestedEquipment.some((label) => [...label].length > 120)) throw new PlatformInputError("Invalid requestedEquipment");
+  const quantities = data.requestedEquipmentQuantities === undefined ? undefined : parseEquipmentQuantities(data.requestedEquipmentQuantities, requestedEquipment);
+  if (quantities === null) throw new PlatformInputError("Invalid requestedEquipmentQuantities");
   const checkedOutAt = validIso(data.checkedOutAt, "checkedOutAt");
   const expectedReturnAt = validIso(data.expectedReturnAt, "expectedReturnAt");
   const title = boundedText(data, "title", 120);
@@ -158,7 +161,7 @@ async function submitBooking(context: Parameters<PlatformOperation["run"]>[0], r
   const otherEquipment = textOrNull(data, "otherEquipment", 1000);
   if (submissionId) {
     // Normalize an omitted list to the same empty list stored in earlier receipt hashes.
-    const payload = { ...data, equipmentIds, checkedOutAt, expectedReturnAt, otherEquipment };
+    const payload = { ...data, equipmentIds, checkedOutAt, expectedReturnAt, otherEquipment, ...(quantities ? { requestedEquipmentQuantities: quantities } : {}) };
     const row = equipmentIds.length > 0
       ? await replayLegacyBookingReceipt(context, input.workspaceId, submissionId, payload)
       : await submitOnce(context, input.workspaceId, "booking", submissionId, payload);
@@ -166,8 +169,8 @@ async function submitBooking(context: Parameters<PlatformOperation["run"]>[0], r
   }
   if (!requestedEquipment.some(label => label.trim()) && !otherEquipment?.trim()) throw new PlatformInputError("Choose equipment or describe other equipment.");
   const result = await context.db.query<{ result: unknown }>(
-    "SELECT public.public_submit_booking_batch($1::uuid, $2::text, $3::uuid[], $4::text, $5::timestamptz, $6::timestamptz, $7::text[], $8::text) AS result",
-    [input.workspaceId, title, equipmentIds, bookedBy, checkedOutAt, expectedReturnAt, requestedEquipment, otherEquipment],
+    "SELECT public.public_submit_booking_batch($1::uuid, $2::text, $3::uuid[], $4::text, $5::timestamptz, $6::timestamptz, $7::text[], $8::text, $9::jsonb) AS result",
+    [input.workspaceId, title, equipmentIds, bookedBy, checkedOutAt, expectedReturnAt, requestedEquipment, otherEquipment, quantities ?? null],
   );
   const row = jsonRecord(result.rows[0]?.result, "Booking submission returned an invalid result");
   return { bookingId: row.booking_id, trackingCode: row.tracking_code, title: row.title };

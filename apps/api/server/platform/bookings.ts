@@ -17,6 +17,7 @@ type BookingRow = {
   returned_at: string | null
   status: BookingStatus
   requested_equipment?: string[] | null
+  requested_equipment_quantities?: Record<string, number> | null
   other_equipment?: string | null
   created_at: string
   updated_at?: string
@@ -29,7 +30,7 @@ const SELECT = `b.id, b.request_id, b.tracking_code, b.title, b.booked_by, to_ch
   to_char(b.expected_return_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS expected_return_at,
   to_char(b.returned_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS returned_at,
   b.status, b.created_at::text, to_char(b.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at,
-  b.requested_equipment, b.other_equipment,
+  b.requested_equipment, b.requested_equipment_quantities, b.other_equipment,
   COALESCE((SELECT jsonb_agg(jsonb_build_object('id', bi.id, 'equipment_id', bi.equipment_id, 'name', e.name, 'serial_number', e.serial_number, 'category', e.category, 'thumbnail_url', e.thumbnail_url) ORDER BY e.name)
     FROM public.booking_items bi JOIN public.equipment e ON e.id=bi.equipment_id
     WHERE bi.booking_id=b.id AND e.workspace_id=b.workspace_id), '[]'::jsonb) AS items`
@@ -68,6 +69,7 @@ function mapBooking(row: BookingRow): Booking {
     duration: duration(row),
     status: row.status,
     requestedEquipment: row.requested_equipment ?? [],
+    requestedEquipmentQuantities: row.requested_equipment_quantities ?? {},
     otherEquipment: row.other_equipment ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -153,7 +155,7 @@ export const operations: Record<string, PlatformOperation> = {
     permission: "can_update",
     async run(context, input) {
       const { booking: source } = objectInput(input, ["booking"])
-      const record = objectInput(source, ["id", "bookedBy", "checkedOutDate", "actualCheckedOutAt", "expectedReturnAt", "returnedDate", "status", "duration", "trackingCode", "title", "items", "createdAt", "updatedAt", "requestId", "requestedEquipment", "otherEquipment"])
+      const record = objectInput(source, ["id", "bookedBy", "checkedOutDate", "actualCheckedOutAt", "expectedReturnAt", "returnedDate", "status", "duration", "trackingCode", "title", "items", "createdAt", "updatedAt", "requestId", "requestedEquipment", "requestedEquipmentQuantities", "otherEquipment"])
       const id = uuidField(record, "id")
       const status = stringField(record, "status") as BookingStatus
       if (!statuses.includes(status)) throw new PlatformInputError("Invalid booking status")

@@ -2,7 +2,7 @@ import { useCallback, type ChangeEvent } from 'react'
 import { deleteBooking } from '@/data/mutate-booking'
 import { useFeedback } from '@moc/ui/components/feedback/feedback-provider'
 import { fetchBookingById } from '@/data/fetch-equipment'
-import { formatUtcIsoInBrowserTimeZone } from '@moc/utils/browser-date-time'
+import { formatDateTime } from '@moc/utils/date-format'
 import { compareTimestamps } from '@moc/utils/compare-timestamps'
 import { bookingStatusLabel, type Booking, type BookingStatus } from '@moc/types/equipment'
 import type { EditConflictFields } from '@moc/utils/edit-conflict-details'
@@ -18,7 +18,7 @@ import { useSaveFeedback } from '@/hooks/use-save-feedback'
 import { useCivilDateTimeDraft } from '@/hooks/use-civil-date-time-draft'
 
 function formatScheduleValue(value: string | null): string {
-    return formatUtcIsoInBrowserTimeZone(value, { dateStyle: 'medium', timeStyle: 'long', fallback: '' })
+    return formatDateTime(value, { fallback: '' })
 }
 
 const conflictFields: EditConflictFields<Booking> = {
@@ -158,7 +158,7 @@ export function useBookingEditor(booking: Booking, onDeleted?: () => void) {
     const schedule = {
         plannedCheckout: plannedCheckout.field,
         expectedReturn: expectedReturn.field,
-        actualCheckout: draft.actualCheckedOutAt ? formatUtcIsoInBrowserTimeZone(draft.actualCheckedOutAt) : null,
+        actualCheckout: draft.actualCheckedOutAt ? formatDateTime(draft.actualCheckedOutAt) : null,
         returned: returned.field,
     }
 

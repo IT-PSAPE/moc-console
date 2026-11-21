@@ -54,6 +54,8 @@ Apply `booking-equipment.sql` transactionally after `item-discussion.sql` before
 
 Apply `equipment-versions.sql` transactionally after `item-discussion.sql` before deploying equipment updates. It adds an exact update version that also advances when booking triggers change inventory status. Fresh bootstrap includes this migration.
 
+Apply `booking-equipment-quantities.sql` transactionally after `public-booking-intent.sql` (`psql --single-transaction -v ON_ERROR_STOP=1 -f neon/database/booking-equipment-quantities.sql`) before deploying the API that accepts requested equipment quantities. It adds `bookings.requested_equipment_quantities`, a jsonb object of whole-number quantities (1-99) keyed by requested label; a missing label means one, so existing rows and older clients need no backfill. `public_submit_booking_batch` gains a trailing optional `p_requested_quantities jsonb` argument (the eight-argument call keeps working), and the keyed submit, tracking lookup and tracking edit functions read and write quantities. An edit that omits quantities keeps the stored ones for labels still requested. Quantity changes join the booking activity trail. Reapplication is supported. Fresh bootstrap includes it in `current-contract.sql`.
+
 ## Integrity migrations
 
 Apply these additive migrations transactionally as the migration owner before deploying the corresponding API, workers and clients. Fresh bootstrap includes them after item discussion, public submission receipts, Scheduled Messages v2 and attribution.

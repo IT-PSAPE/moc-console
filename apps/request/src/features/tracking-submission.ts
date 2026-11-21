@@ -2,6 +2,7 @@ import { formatUtcIsoForBrowserDateTimeInput } from "@moc/utils/browser-date-tim
 import { formatUtcIsoForDateTimeInput } from "@moc/utils/zoned-date-time"
 import { VENUE_EVENT_OTHER_ID } from "@moc/types/venues"
 import { normalizeVenueSlotStarts } from "@/features/venue-slots"
+import { normalizeEquipmentQuantities } from "@/features/requested-equipment"
 import type { BookingFormData } from "@/types/booking"
 import type { RequestFormData } from "@/types/request"
 import type { VenueBookingFormData } from "@/types/venue-booking"
@@ -63,9 +64,11 @@ export function toRequestEditData(result: TrackingRequestResult): RequestFormDat
 }
 
 export function toBookingEditData(result: TrackingBookingResult): BookingFormData {
+  const requestedEquipment = result.requestedEquipment ?? []
   return {
     title: result.title,
-    requestedEquipment: result.requestedEquipment,
+    requestedEquipment,
+    requestedEquipmentQuantities: normalizeEquipmentQuantities(requestedEquipment, result.requestedEquipmentQuantities),
     otherEquipment: result.otherEquipment,
     bookedBy: result.bookedBy,
     checkedOutAt: formatUtcIsoForBrowserDateTimeInput(result.checkedOutAt),

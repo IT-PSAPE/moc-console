@@ -51,6 +51,7 @@ The opaque identifier given to an end user after submitting a request, used in M
 
 **Booking**:
 A single submission made via MOC Request to reserve one or more pieces of **Equipment** for a date range. Identified by one **Tracking code** and a user-supplied **title**. Carries the entire batch-level state: who booked it, the date range, notes, lifecycle status, and the single moment of return. A Booking is checked out and returned **as one unit** — items are never returned individually.
+A Booking also records the requester's **requested equipment** as labels with a whole-number quantity each (a missing quantity means one); staff later allocate specific inventory as **Booking items**.
 _Avoid_: calling a per-equipment row a "booking" — that is a [[booking-item]].
 
 **Booking item**:

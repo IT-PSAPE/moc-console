@@ -4,7 +4,8 @@ import { MetaRow } from "@moc/ui/components/display/meta-row";
 import { Paragraph } from "@moc/ui/components/display/text";
 import type { VenueBooking } from "@moc/types/venues";
 import { deriveVenueBookingSeriesPhase, formatVenueRecurrenceEndLabel, formatVenueRecurrenceLabel, isOtherVenueBookingEvent, venueBookingEventLabel, venueBookingPhaseColor, venueBookingPhaseLabel } from "@moc/types/venues";
-import { formatUtcIsoInBrowserTimeZone } from "@moc/utils/browser-date-time";
+import { formatDateTime } from "@moc/utils/date-format";
+import { formatDateTimeRange } from "@moc/utils/date-format-range";
 
 export function VenueBookingMetaFields({ booking, at }: { booking: VenueBooking; at: Date }) {
   const phase = deriveVenueBookingSeriesPhase(booking.status, booking.occurrences, at, booking);
@@ -24,7 +25,7 @@ export function VenueBookingMetaFields({ booking, at }: { booking: VenueBooking;
         </div>
       </MetaRow>
       <MetaRow icon={<Calendar />} label="Booked for">
-        <Paragraph.sm>{formatUtcIsoInBrowserTimeZone(booking.startsAt)} – {formatUtcIsoInBrowserTimeZone(booking.endsAt, { hour: "2-digit", minute: "2-digit" })}</Paragraph.sm>
+        <Paragraph.sm>{formatDateTimeRange(booking.startsAt, booking.endsAt)}</Paragraph.sm>
       </MetaRow>
       <MetaRow icon={<Repeat />} label="Repeats">
         <div className="flex flex-col">
@@ -34,8 +35,8 @@ export function VenueBookingMetaFields({ booking, at }: { booking: VenueBooking;
       </MetaRow>
       <MetaRow icon={<Hashtag />} label="Tracking code"><Paragraph.sm>{booking.trackingCode}</Paragraph.sm></MetaRow>
       <MetaRow icon={<User />} label="Requested by"><Paragraph.sm>{booking.requestedBy}</Paragraph.sm></MetaRow>
-      <MetaRow icon={<Clock />} label="Created"><Paragraph.sm>{formatUtcIsoInBrowserTimeZone(booking.createdAt)}</Paragraph.sm></MetaRow>
-      <MetaRow icon={<ClockRotateRight />} label="Last updated"><Paragraph.sm>{formatUtcIsoInBrowserTimeZone(booking.updatedAt)}</Paragraph.sm></MetaRow>
+      <MetaRow icon={<Clock />} label="Created"><Paragraph.sm>{formatDateTime(booking.createdAt)}</Paragraph.sm></MetaRow>
+      <MetaRow icon={<ClockRotateRight />} label="Last updated"><Paragraph.sm>{formatDateTime(booking.updatedAt)}</Paragraph.sm></MetaRow>
     </div>
   );
 }

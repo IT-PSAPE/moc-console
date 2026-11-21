@@ -178,6 +178,14 @@ describe("public submission input", () => {
     assert.deepEqual(parseUpdateBody(input), input)
   })
 
+  it("accepts optional quantities only for requested equipment", () => {
+    const withQuantities = (requestedEquipmentQuantities: unknown) => ({ trackingCode: "BKG-ABC123", type: "booking", updatedAt, data: { ...bookingUpdateData(), requestedEquipmentQuantities } })
+    assert.deepEqual(parseUpdateBody(withQuantities({ Camera: 3 })), withQuantities({ Camera: 3 }))
+    for (const invalid of [{ Mixer: 1 }, { Camera: 0 }, { Camera: 100 }, { Camera: 1.5 }, { Camera: "2" }, [3], null]) {
+      assert.equal(typeof parseUpdateBody(withQuantities(invalid)), "string")
+    }
+  })
+
   it("counts Unicode code points for every text limit", () => {
     const data = { ...requestUpdateData(), title: "😀".repeat(120), requestedBy: "😀".repeat(200), who: "😀".repeat(4000), flow: "😀".repeat(10000) }
     assert.notEqual(typeof parseUpdateBody({ trackingCode: "REQ-ABC123", type: "request", updatedAt, data }), "string")

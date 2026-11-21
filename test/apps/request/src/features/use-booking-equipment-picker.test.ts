@@ -7,7 +7,7 @@ type Options = Parameters<typeof useBookingEquipmentPicker>[0]
 
 test('equipment choices retain unknown selected labels and remove duplicates', () => {
   const runtime = new HookRuntime(useBookingEquipmentPicker)
-  const result = runtime.render({ options: ['Camera', 'Speaker'], selected: ['Tripod', 'Camera'], otherEquipment: '', onOtherChange: vi.fn(), onToggle: vi.fn() })
+  const result = runtime.render({ options: ['Camera', 'Speaker'], selected: ['Tripod', 'Camera'], otherEquipment: '', onOtherChange: vi.fn() })
   expect(result.state.equipmentOptions).toEqual(['Camera', 'Speaker', 'Tripod'])
   runtime.unmount()
 })
@@ -15,7 +15,7 @@ test('equipment choices retain unknown selected labels and remove duplicates', (
 test('newly loaded Other text stays visible while an explicit clear removes the value and disclosure', () => {
   const onOtherChange = vi.fn()
   const runtime = new HookRuntime(useBookingEquipmentPicker)
-  const initial: Options = { options: ['Camera'], selected: [], otherEquipment: '', onOtherChange, onToggle: vi.fn() }
+  const initial: Options = { options: ['Camera'], selected: [], otherEquipment: '', onOtherChange }
   expect(runtime.render(initial).state.isOtherOpen).toBe(false)
   const loaded = { ...initial, otherEquipment: 'Remote tripod' }
   expect(runtime.render(loaded).state.isOtherOpen).toBe(true)

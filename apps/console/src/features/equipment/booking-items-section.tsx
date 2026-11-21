@@ -5,7 +5,7 @@ import { Section } from "@moc/ui/components/display/section"
 import { Paragraph } from "@moc/ui/components/display/text"
 import { Alert } from "@moc/ui/components/feedback/alert"
 import { RecordPicker } from "@moc/ui/components/form/record-picker"
-import type { Booking, BookingItem } from "@moc/types/equipment"
+import { formatRequestedEquipment, listRequestedEquipment, type Booking, type BookingItem, type RequestedEquipmentItem } from "@moc/types/equipment"
 import { BookingItemRow } from "./booking-item-row"
 import type { BookingAllocation } from "./use-booking-allocation"
 
@@ -16,8 +16,8 @@ type BookingItemsSectionProps = {
 }
 
 export function BookingItemsSection({ booking, allocation, scannedItemIds }: BookingItemsSectionProps) {
-  function requestedItem(label: string) {
-    return <Badge key={label} label={label} color="gray" className="max-w-full" />
+  function requestedItem(item: RequestedEquipmentItem) {
+    return <Badge key={item.label} label={formatRequestedEquipment(item)} color="gray" className="max-w-full" />
   }
 
   function allocatedItem(item: BookingItem) {
@@ -29,7 +29,7 @@ export function BookingItemsSection({ booking, allocation, scannedItemIds }: Boo
       {Boolean(booking.requestedEquipment?.length || booking.otherEquipment) && (
         <div className="space-y-2">
           <Section.Header size="sm" headingLevel="h2" title="Requested equipment" className="pb-0" />
-          {Boolean(booking.requestedEquipment?.length) && <div className="flex flex-wrap gap-2">{booking.requestedEquipment?.map(requestedItem)}</div>}
+          {Boolean(booking.requestedEquipment?.length) && <div className="flex flex-wrap gap-2">{listRequestedEquipment(booking.requestedEquipment, booking.requestedEquipmentQuantities).map(requestedItem)}</div>}
           {booking.otherEquipment && <Paragraph.sm className="whitespace-pre-wrap text-secondary [overflow-wrap:anywhere]">{booking.otherEquipment}</Paragraph.sm>}
         </div>
       )}

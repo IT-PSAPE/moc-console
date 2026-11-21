@@ -1,5 +1,6 @@
 import { DEFAULT_TIMEZONE, scheduledMessageLabel, validateScheduledAttendanceGroups, type ScheduledAttendanceGroup, type ScheduledEditScope, type ScheduledOccurrence, type ScheduledSnapshot } from '@moc/notifications'
-import { formatUtcIsoInTimezone, formatUtcIsoForDateTimeInput } from '@moc/utils/zoned-date-time'
+import { formatDateTime } from '@moc/utils/date-format'
+import { formatUtcIsoForDateTimeInput } from '@moc/utils/zoned-date-time'
 import { scheduledMessagePreview } from './scheduled-message-preview'
 import type { NewMessageDraft } from './scheduled-message-payload'
 import { notifyDestinationKey } from '@moc/types/streams/notify-destination'
@@ -25,7 +26,7 @@ export function canSendScheduledOccurrence(occurrence: ScheduledOccurrence): boo
 function toOccurrenceView(occurrence: ScheduledOccurrence, snapshot: ScheduledSnapshot): ScheduledMessageOccurrenceView {
     const schedule = snapshot.schedules.find(item => item.id === occurrence.schedule_id)
     const timezone = schedule?.timezone ?? snapshot.workspaceTimezone ?? DEFAULT_TIMEZONE
-    const sendOn = formatUtcIsoInTimezone(occurrence.send_on, timezone, { dateStyle: 'medium', timeStyle: 'short' })
+    const sendOn = formatDateTime(occurrence.send_on, { timeZone: timezone })
     const summary = [
         sendOn,
         occurrence.state === 'sent' && occurrence.synced_revision < occurrence.revision ? 'Telegram update pending' : '',

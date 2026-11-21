@@ -5,7 +5,7 @@ import { BroadcastSlider } from "./broadcast-slider"
 
 export function BroadcastVolume() {
   const { state, actions } = useBroadcastPlaybackContext()
-  const { isMuted, volume } = state
+  const { canSetVolume, isMuted, volume } = state
   const { changeVolume, toggleMuted } = actions
   const displayedVolume = isMuted ? 0 : volume
 
@@ -18,15 +18,17 @@ export function BroadcastVolume() {
         icon={isMuted ? <SoundOff /> : <SoundLow />}
         onClick={toggleMuted}
       />
-      <BroadcastSlider
-        ariaLabel="Volume"
-        ariaValueText={`${Math.round(displayedVolume * 100)} percent`}
-        fillRatio={displayedVolume}
-        max={1}
-        onChange={changeVolume}
-        step={0.05}
-        value={displayedVolume}
-      />
+      {canSetVolume ? (
+        <BroadcastSlider
+          ariaLabel="Volume"
+          ariaValueText={`${Math.round(displayedVolume * 100)} percent`}
+          fillRatio={displayedVolume}
+          max={1}
+          onChange={changeVolume}
+          step={0.05}
+          value={displayedVolume}
+        />
+      ) : null}
     </div>
   )
 }

@@ -1,3 +1,5 @@
+import { parseEquipmentQuantities } from "../platform/equipment-quantities.js"
+
 // Up to 34,440 code points, each using at most 12 escaped wire bytes.
 export const MAX_PUBLIC_SUBMISSION_BODY_BYTES = 512 * 1024
 
@@ -74,10 +76,13 @@ function validRequestData(data: Record<string, unknown>): boolean {
 
 function validBookingData(data: Record<string, unknown>): boolean {
   const keys = ["title", "bookedBy", "checkedOutAt", "expectedReturnAt", "requestedEquipment", "otherEquipment"]
+  const hasQuantities = "requestedEquipmentQuantities" in data
+  if (hasQuantities) keys.push("requestedEquipmentQuantities")
   return hasExactKeys(data, keys)
     && isText(data.title, 120) && isText(data.bookedBy, 200) && isIsoDate(data.checkedOutAt) && isIsoDate(data.expectedReturnAt)
     && Date.parse(data.checkedOutAt) > Date.now() && Date.parse(data.expectedReturnAt) > Date.parse(data.checkedOutAt)
     && isTextArray(data.requestedEquipment, 50, 120) && isText(data.otherEquipment, 1000, false)
+    && (!hasQuantities || parseEquipmentQuantities(data.requestedEquipmentQuantities, data.requestedEquipment as string[]) !== null)
 }
 
 function validVenueData(data: Record<string, unknown>): boolean {

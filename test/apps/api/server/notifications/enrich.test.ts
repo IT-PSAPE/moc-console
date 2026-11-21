@@ -46,6 +46,15 @@ describe("booking enrichment", () => {
     assert.equal(tokens.equipmentNames, "Camera, Mixer, Two stands")
   })
 
+  it("shows requested quantities above one", async () => {
+    queryRows.mockResolvedValueOnce([{ booked_by: "Craig", status: "booked", tracking_code: "BKG-ABC123",
+      equipment_names: null, equipment_name: null, requested_equipment: ["Camera", "Mixer"],
+      requested_equipment_quantities: { Camera: 2, Mixer: 1 }, other_equipment: null }])
+    const tokens = await enrichBooking("BKG-ABC123", "workspace-1")
+    assert.equal(tokens.itemCount, "2")
+    assert.equal(tokens.equipmentNames, "Camera \u00d72, Mixer")
+  })
+
   it("reports zero items for a booking with no allocated or requested gear", async () => {
     queryRows.mockResolvedValueOnce([{ booked_by: "Craig", status: "booked", tracking_code: "BKG-ABC123",
       equipment_names: null, equipment_name: null, requested_equipment: [], other_equipment: null }])

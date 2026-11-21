@@ -101,11 +101,13 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   const options = useStreamOptions(open, categoryId, playlistId, isEditing);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [discardChangesOpen, setDiscardChangesOpen] = useState(false);
   const thumbReady = !thumbSelection || (thumbStatus === "ready" && thumbBlob !== null);
   const chosenStartTime = useMemo(() => scheduledStartTime ? validatedDateTimeInputToUtcIso(scheduledStartTime, browserTimeZone) : null, [scheduledStartTime, browserTimeZone]);
   const startTimeError = scheduledStartTime && !chosenStartTime ? "Choose a valid date and time in your browser timezone." : undefined;
-  const validSubmit = Boolean(title.trim()) && !startTimeError && !isSubmitting && thumbReady;
+  const titleError = submitAttempted && !title.trim() ? "Enter a title." : undefined;
+  const validSubmit = !startTimeError && !isSubmitting && thumbReady;
   const feedback = useSaveFeedback({ save: persistSubmit, discard: discardChanges, scope: taskScope, errorTitle: isEditing ? "Failed to update stream" : "Failed to create stream", errorMessage: "The stream could not be saved." });
 
   const creation = useProviderCreateDraft(`${currentWorkspaceId}:${user?.id}:youtube:${stream?.id ?? "create"}`, feedback.state.cause, feedback.actions.clear);
@@ -146,6 +148,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
     setSavePreset(false);
     setNotifyDestinations([]);
     setIsDirty(false);
+    setSubmitAttempted(false);
   }
 
   useEffect(() => {
@@ -325,7 +328,12 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   }
 
   async function handleSubmit() {
-    if (!canSubmit || submittingRef.current) return;
+    if (submittingRef.current) return;
+    if (!title.trim()) {
+      setSubmitAttempted(true);
+      return;
+    }
+    if (!canSubmit) return;
     const controller = tasks.start();
     if (controller.signal.aborted) return;
     submittingRef.current = controller;
@@ -359,7 +367,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
 
   return {
     state: {
-      title, description, privacyStatus, isForKids, scheduledStartTime, startTimeError, savePreset, notifyDestinations,
+      title, titleError, description, privacyStatus, isForKids, scheduledStartTime, startTimeError, savePreset, notifyDestinations,
       thumbSelection, thumbName, thumbStatus, thumbError, thumbPreviewUrl, thumbnailUrlInput, thumbnailMode,
       categoryId, tags, tagInput, playlistId, latencyPreference, enableDvr, enableEmbed, enableAutoStart,
       enableAutoStop, options, isSubmitting, discardChangesOpen, saveError: feedback.state.error ?? creation.state.reviewError, creation: { ...creation.state, ...creation.meta },

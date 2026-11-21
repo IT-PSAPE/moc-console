@@ -32,13 +32,10 @@ export function AvatarCropperModal({ open, file, onCancel, onConfirm, onPickPhot
                 <Modal.Backdrop />
                 <Modal.Positioner>
                     <Modal.FullScreenPanel finalFocus={pickerButtonRef}>
-                        <Modal.Header>
-                            <div className="flex flex-col gap-0.5">
-                                <Label.md>Adjust your photo</Label.md>
-                                {natural && <Paragraph.xs className="text-tertiary">
-                                    Drag to reposition, or use the arrow keys when the photo is focused. Use the slider to zoom.
-                                </Paragraph.xs>}
-                            </div>
+                        <Modal.Header description={natural && <Paragraph.xs className="text-tertiary">
+                            Drag to reposition, or use the arrow keys when the photo is focused. Use the slider to zoom.
+                        </Paragraph.xs>}>
+                            <Label.md>Adjust your photo</Label.md>
                         </Modal.Header>
                         <Modal.Content aria-busy={isExporting}>
                             {decodeError ? <Alert {...decodeError} variant="error" /> : (

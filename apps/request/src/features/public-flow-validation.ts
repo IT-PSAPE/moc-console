@@ -34,19 +34,22 @@ export function getRequestCategoryError(category: string, availableCategories?: 
   if (availableCategories && !availableCategories.includes(category)) return 'This category is no longer available. Choose a replacement.'
 }
 
-export function getRequestStepErrors(step: number, data: RequestFormData, availableCategories?: readonly string[], originalDueDate?: string): StepValidationErrors {
+export function getRequestStepErrors(step: number, data: RequestFormData, availableCategories?: readonly string[], originalDueDate?: string, now = Date.now()): StepValidationErrors {
   if (step === 1) {
     const titleError = getRequiredTextError(data.title, 'Enter a request title.', 120)
     const requestedByError = getRequiredTextError(data.requestedBy, 'Enter the requester’s name.', 200)
     const categoryError = getRequestCategoryError(data.category, availableCategories)
+    const dueInstant = resolveBrowserDateTimeInput(data.dueDate, originalDueDate)
+    // A due date that was already saved may have passed since; only a changed or new date must be in the future.
+    const dueDateUnchanged = originalDueDate !== undefined && dueInstant !== null && Date.parse(dueInstant) === Date.parse(originalDueDate)
 
     return {
       ...(titleError ? { title: titleError } : {}),
       ...(requestedByError ? { 'requested-by': requestedByError } : {}),
       ...(categoryError ? { category: categoryError } : {}),
       ...getDateTimeErrors({
-        field: 'due-date', value: data.dueDate, instant: resolveBrowserDateTimeInput(data.dueDate, originalDueDate),
-        parts: data.dueDateParts, missing: 'Enter a due date and time.',
+        field: 'due-date', value: data.dueDate, instant: dueInstant,
+        parts: data.dueDateParts, missing: 'Enter a due date and time.', now: dueDateUnchanged ? undefined : now,
       }),
     }
   }

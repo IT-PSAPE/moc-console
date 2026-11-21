@@ -6,7 +6,9 @@ import {
   getNextPlaybackItem,
   getPreviousPlaybackItem,
 } from "./playback-sequence"
+import { useActiveMediaEvents } from "./use-active-media-events"
 import { useBroadcastFullscreen } from "./use-broadcast-fullscreen"
+import { useBroadcastVolume } from "./use-broadcast-volume"
 
 type MediaDeck = 0 | 1
 type PlaybackAttempt = { element: HTMLMediaElement; sourceKey: string }
@@ -20,16 +22,16 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
   const [activeItem, setActiveItem] = useState<BroadcastItem | null>(broadcast.items[0] ?? null)
   const [activeDeck, setActiveDeck] = useState<MediaDeck>(0)
   const [isPlaying, setIsPlaying] = useState(false)
-  const [isMuted, setIsMuted] = useState(false)
-  const [volume, setVolume] = useState(1)
+  const [hasStarted, setHasStarted] = useState(false)
   const [playbackError, setPlaybackError] = useState<string | null>(null)
-  const [elapsedSeconds, setElapsedSeconds] = useState(0)
-  const [loadedDuration, setLoadedDuration] = useState(0)
-  const lastAudibleVolumeRef = useRef(1)
   const mediaRefs = useRef<Array<HTMLMediaElement | null>>([null, null])
   const playAttempt = useRef<PlaybackAttempt | null>(null)
   const queueAdvance = useRef<QueueAdvance | null>(null)
-  const fullscreen = useBroadcastFullscreen(setPlaybackError)
+  const fullscreen = useBroadcastFullscreen()
+  const volumeControl = useBroadcastVolume(mediaRefs)
+
+  // Derived during render: the first start is the only thing that leaves "Ready".
+  if (isPlaying && !hasStarted) setHasStarted(true)
 
   // Let a playing item finish across a queue update. A paused deck follows the latest queue.
   const queuedItem = broadcast.items.find((item) => item.id === activeItem?.id)
@@ -47,9 +49,11 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
   const deckItems: [BroadcastItem | null, BroadcastItem | null] = activeDeck === 0
     ? [resolvedActiveItem, preloadItem]
     : [preloadItem, resolvedActiveItem]
+  const mediaEvents = useActiveMediaEvents({ activeDeck, activeItemKey, mediaRefs, onPause: handleExternalPause, onPlay: handleExternalPlay })
+  const { elapsedSeconds, setElapsedSeconds } = mediaEvents
   // The stored duration lets the scrubber render a real track before the
   // browser has any metadata for the current item.
-  const durationSeconds = loadedDuration || resolvedActiveItem?.durationSeconds || 0
+  const durationSeconds = mediaEvents.loadedDuration || resolvedActiveItem?.durationSeconds || 0
 
   const pausePlayback = useCallback(function pausePlayback(): void {
     queueAdvance.current = null
@@ -95,7 +99,7 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
     )
   }, [])
 
-  function promoteItem(item: BroadcastItem) {
+  function promoteItem(item: BroadcastItem, shouldPlay: boolean = isPlaying) {
     const activeElement = mediaRefs.current[activeDeck]
     const isPreloaded = preloadItemKey === getMediaSourceKey(item)
 
@@ -106,7 +110,7 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
     if (isPreloaded) {
       // Start a manual promotion inside the gesture. Automatic promotions
       // wait for the active deck and source to commit before handling failures.
-      if (isPlaying && !queueAdvance.current) playMedia(inactiveDeck, preloadItemKey, stopAfterPlaybackFailure)
+      if (shouldPlay && !queueAdvance.current) playMedia(inactiveDeck, preloadItemKey, stopAfterPlaybackFailure)
       setActiveDeck(inactiveDeck)
     } else if (activeElement) {
       activeElement.currentTime = 0
@@ -151,47 +155,6 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
     playAttempt.current = null
     queueAdvance.current = null
   }, [])
-
-  useEffect(() => {
-    const element = mediaRefs.current[activeDeck]
-
-    if (!element) {
-      return
-    }
-
-    function syncElapsed() {
-      const media = mediaRefs.current[activeDeck]
-      if (media) setElapsedSeconds(media.currentTime)
-    }
-
-    function syncDuration() {
-      const media = mediaRefs.current[activeDeck]
-      if (media) setLoadedDuration(Number.isFinite(media.duration) ? media.duration : 0)
-    }
-
-    syncElapsed()
-    syncDuration()
-    element.addEventListener("timeupdate", syncElapsed)
-    element.addEventListener("seeked", syncElapsed)
-    element.addEventListener("durationchange", syncDuration)
-    element.addEventListener("loadedmetadata", syncDuration)
-
-    return () => {
-      element.removeEventListener("timeupdate", syncElapsed)
-      element.removeEventListener("seeked", syncElapsed)
-      element.removeEventListener("durationchange", syncDuration)
-      element.removeEventListener("loadedmetadata", syncDuration)
-    }
-  }, [activeDeck, activeItemKey])
-
-  useEffect(() => {
-    mediaRefs.current.forEach((element) => {
-      if (element) {
-        element.muted = isMuted
-        element.volume = volume
-      }
-    })
-  }, [isMuted, volume])
 
   const setMediaElement = useCallback(function setMediaElement(deck: MediaDeck, element: HTMLMediaElement | null): void {
     const previous = mediaRefs.current[deck]
@@ -280,9 +243,16 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
   function selectItem(itemId: string) {
     queueAdvance.current = null
     const item = broadcast.items.find((queueItem) => queueItem.id === itemId)
-    if (item && getMediaSourceKey(item) !== activeItemKey) {
-      promoteItem(item)
+    if (!item) return
+
+    if (getMediaSourceKey(item) === activeItemKey) {
+      if (!isPlaying) startPlayback()
+      return
     }
+
+    // Choosing from the queue is a request to hear it, so playback follows the selection.
+    promoteItem(item, true)
+    setIsPlaying(true)
   }
 
   function togglePlayback() {
@@ -294,20 +264,10 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
     startPlayback()
   }
 
-  function toggleMuted() {
-    if (isMuted || volume === 0) {
-      const restoredVolume = Math.max(lastAudibleVolumeRef.current, 0.05)
-      setVolume(restoredVolume)
-      setIsMuted(false)
-      return
-    }
-
-    setIsMuted(true)
-  }
-
-  function seek(event: ChangeEvent<HTMLInputElement>) {
+  function seekTo(seconds: number) {
     const element = mediaRefs.current[activeDeck]
-    const nextTime = Number(event.currentTarget.value)
+    const limit = durationSeconds > 0 ? durationSeconds : Number.POSITIVE_INFINITY
+    const nextTime = Math.min(Math.max(seconds, 0), limit)
 
     if (element) {
       element.currentTime = nextTime
@@ -316,18 +276,39 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
     setElapsedSeconds(nextTime)
   }
 
-  function changeVolume(event: ChangeEvent<HTMLInputElement>) {
-    const nextVolume = Number(event.currentTarget.value)
-    if (nextVolume > 0) {
-      lastAudibleVolumeRef.current = nextVolume
-    }
-    setVolume(nextVolume)
-    setIsMuted(nextVolume === 0)
+  function seekBy(offsetSeconds: number) {
+    seekTo((mediaRefs.current[activeDeck]?.currentTime ?? elapsedSeconds) + offsetSeconds)
+  }
+
+  function seek(event: ChangeEvent<HTMLInputElement>) {
+    seekTo(Number(event.currentTarget.value))
+  }
+
+  function play() {
+    if (!isPlaying) startPlayback()
+  }
+
+  // Resuming after a connection drop also recovers from the failure it caused.
+  function resumePlayback() {
+    if (!isPlaying || playbackError) startPlayback()
   }
 
   function isCurrentMedia(element: HTMLMediaElement): boolean {
     const attempt = playAttempt.current
     return element === mediaRefs.current[activeDeck] && attempt?.element === element && attempt.sourceKey === activeItemKey
+  }
+
+  // A natural end also fires `pause`, and our own pauses clear the attempt first.
+  function handleExternalPause(element: HTMLMediaElement): void {
+    if (element.ended || element.error || !isCurrentMedia(element)) return
+    pausePlayback()
+  }
+
+  function handleExternalPlay(): void {
+    if (isPlaying) return
+    setPlaybackError(null)
+    setActiveItem(resolvedActiveItem)
+    setIsPlaying(true)
   }
 
   function handleMediaEnded(element: HTMLMediaElement): void {
@@ -346,29 +327,34 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
   return {
     state: {
       ...fullscreen.state,
+      ...volumeControl.state,
       activeDeck,
       activeItem: resolvedActiveItem,
       activeItemId,
       deckItems,
       durationSeconds,
       elapsedSeconds,
-      isMuted,
+      hasStarted,
+      isBuffering: isPlaying && mediaEvents.isBuffering,
       isPlaying,
       playbackError,
-      volume,
     },
     actions: {
       ...fullscreen.actions,
-      changeVolume,
+      ...volumeControl.actions,
       moveToNext,
       moveToPrevious,
+      pause: pausePlayback,
+      play,
+      resumePlayback,
       seek,
+      seekBy,
+      seekTo,
       selectItem,
       setFirstMediaElement,
       handleMediaEnded,
       handleMediaError,
       setSecondMediaElement,
-      toggleMuted,
       togglePlayback,
     },
   }

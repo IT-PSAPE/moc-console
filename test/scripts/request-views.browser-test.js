@@ -152,10 +152,11 @@ async (page) => {
     await lookup(code)
     await page.getByRole('button', { name: 'Edit details', exact: true }).click()
     await assertFocus('id', 'title')
-    const tripod = page.getByRole('checkbox', { name: 'Tripod', exact: true })
-    if (await tripod.getAttribute('aria-checked') !== 'true') throw new Error('Legacy selected equipment is not selectable')
-    await tripod.click()
-    await page.getByRole('checkbox', { name: 'Camera', exact: true }).click()
+    const tripod = page.getByRole('group', { name: 'Tripod', exact: true })
+    if (await tripod.getByRole('status').innerText() !== '1') throw new Error('Legacy selected equipment is not selectable')
+    await tripod.getByRole('button', { name: 'Decrease Tripod', exact: true }).click()
+    await page.getByRole('button', { name: 'Increase Camera', exact: true }).click()
+    await page.getByRole('button', { name: 'Increase Camera', exact: true }).click()
     if (code === 'BKG-CLEAR1111111') await page.getByRole('checkbox', { name: 'Other', exact: true }).click()
     await saveChanges.click()
     await page.getByRole('button', { name: 'Load latest details', exact: true }).click()
@@ -175,7 +176,7 @@ async (page) => {
     await saveChanges.click()
     await page.getByRole('button', { name: 'Edit details', exact: true }).waitFor()
     const patch = patches.at(-1)
-    if (patch.data.otherEquipment !== '' || patch.data.requestedEquipment.includes('Tripod') || !patch.data.requestedEquipment.includes('Camera')) throw new Error('Saving picker changes retained hidden equipment')
+    if (patch.data.otherEquipment !== '' || patch.data.requestedEquipment.includes('Tripod') || !patch.data.requestedEquipment.includes('Camera') || patch.data.requestedEquipmentQuantities?.Camera !== 2) throw new Error('Saving picker changes retained hidden equipment')
   }
 
   await lookup(venueCode)
@@ -219,7 +220,7 @@ async (page) => {
   const search = page.getByRole('button', { name: 'Search', exact: true })
   const missingStatus = page.getByRole('group', { name: 'Submission details', exact: true }).getByRole('status')
   const missHeading = page.getByRole('heading', { name: 'No submission found', exact: true })
-  const lookupFailure = page.getByRole('region', { name: 'Notifications', exact: true }).getByText('Request failed', { exact: true })
+  const lookupFailure = page.getByRole('alert')
   await missingStatus.evaluate(element => {
     let announcements = 0
     new MutationObserver(() => {
@@ -264,7 +265,7 @@ async (page) => {
 
   await codeInput.fill(offlineCode)
   await page.keyboard.press('Enter')
-  await page.getByRole('region', { name: 'Notifications', exact: true }).getByText('The submission could not be loaded.', { exact: true }).waitFor()
+  await page.getByRole('alert').getByText('The submission could not be loaded.', { exact: true }).waitFor()
   if (await missHeading.count() || await missingStatus.getAttribute('data-announcements') !== '2') throw new Error('Lookup failure announced a missing submission')
   if (await page.getByText('The submission could not be updated.', { exact: true }).count()) throw new Error('Lookup failure uses update copy')
 

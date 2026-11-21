@@ -17,7 +17,7 @@ export function DraggableSectionHandle({ sectionId }: { sectionId: string }) {
         variant="ghost"
         size="sm"
         icon={<Drag />}
-        className="cursor-grab touch-none text-quaternary opacity-0 transition-opacity focus-visible:opacity-100 group-hover/section:opacity-100 landscape:opacity-100"
+        className="cursor-grab touch-none text-quaternary opacity-0 transition-opacity focus-visible:opacity-100 group-hover/section:opacity-100 group-focus-within/section:opacity-100 [@media(hover:none)]:opacity-100 landscape:opacity-100"
       />
     </span>
   );

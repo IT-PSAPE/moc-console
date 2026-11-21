@@ -31,7 +31,7 @@ export function TrackingBookingEditor({ result, onSaved, onCancel, onRefreshed, 
     <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
       <StepErrorSummary errors={editor.state.validationErrors} />
       <BookingDetails data={editor.state.data} onChange={editor.actions.setField} onCheckedOutAtPartsChange={editor.actions.setCheckedOutAtParts} onExpectedReturnAtPartsChange={editor.actions.setExpectedReturnAtParts} errors={editor.state.validationErrors} orderError={editor.state.orderError} />
-      <BookingEquipmentPicker selected={editor.state.data.requestedEquipment} onToggle={editor.actions.toggleRequestedEquipment} otherEquipment={editor.state.data.otherEquipment} onOtherChange={handleOtherEquipmentChange} errors={editor.state.validationErrors} required={editor.state.equipmentRequired} />
+      <BookingEquipmentPicker selected={editor.state.data.requestedEquipment} quantities={editor.state.data.requestedEquipmentQuantities} onQuantityChange={editor.actions.changeEquipmentQuantity} otherEquipment={editor.state.data.otherEquipment} onOtherChange={handleOtherEquipmentChange} errors={editor.state.validationErrors} required={editor.state.equipmentRequired} />
       <TrackingEditorActions {...editor.state} onCancel={onCancel} onSave={editor.actions.save} onRefresh={editor.actions.refresh} registerEditorGuard={registerEditorGuard} />
     </form>
   )

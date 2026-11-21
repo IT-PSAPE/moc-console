@@ -165,7 +165,7 @@ describe('submission draft storage', () => {
   })
 
   test('retains the original booking draft before removing legacy notes from the form', async () => {
-    const currentData = { ...getEmptyBookingDraft(), title: 'Sunday setup', requestedEquipment: ['Camera'] }
+    const currentData = { ...getEmptyBookingDraft(), title: 'Sunday setup', requestedEquipment: ['Camera'], requestedEquipmentQuantities: { Camera: 1 } }
     const original = JSON.stringify({ step: 2, data: { ...currentData, notes: 'Collect at the side entrance\nAsk for Craig' } })
     storage.setItem('moc-request-public-draft-booking-v2', original)
 

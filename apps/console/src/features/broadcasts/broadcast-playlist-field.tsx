@@ -6,7 +6,7 @@ import { Paragraph } from "@moc/ui/components/display/text"
 import { Progress } from "@moc/ui/components/feedback/progress"
 import type { FilePartition, FileRejection } from "@moc/utils/file-constraints"
 import { FileDropzone } from "@moc/ui/components/form/file-dropzone"
-import { FormField } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-field"
 import type { BroadcastEditorItem } from "./broadcast-editor-types"
 import { getBroadcastFileHint } from "./broadcast-file-check"
 import { BroadcastPlaylistItem } from "./broadcast-playlist-item"
@@ -60,7 +60,7 @@ export function BroadcastPlaylistField({ error, isChecking, isLocked, isSaving, 
         />
         {isChecking ? <Paragraph.xs role="status" aria-live="polite" className="text-quaternary">Checking files…</Paragraph.xs> : null}
         <BroadcastRejectedFiles rejections={rejections} onDismiss={onRejectionsDismiss} />
-        {error ? <Paragraph.xs role="alert" aria-live="polite" className="text-error">{error}</Paragraph.xs> : null}
+        {error ? <FormField.Error>{error}</FormField.Error> : null}
         {items.length > 0 ? (
           <SortableList.Root items={itemIds} onReorder={handleReorder} disabled={isLocked || isChecking}>
             <DividedList>{items.map(renderItem)}</DividedList>

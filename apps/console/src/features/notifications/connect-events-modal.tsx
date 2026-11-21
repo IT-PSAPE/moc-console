@@ -45,11 +45,8 @@ export function ConnectEventsModal({ target, onClose }: ConnectEventsModalProps)
                 <Modal.Backdrop />
                 <Modal.Positioner>
                     <Modal.FullScreenPanel className="w-full max-w-lg landscape:max-w-none">
-                        <Modal.Header>
-                            <div className="flex flex-col gap-1">
-                                <Label.md>Connect events</Label.md>
-                                <Paragraph.xs className="text-tertiary">{state.destinationLabel}</Paragraph.xs>
-                            </div>
+                        <Modal.Header description={<Paragraph.xs className="text-tertiary">{state.destinationLabel}</Paragraph.xs>}>
+                            <Label.md>Connect events</Label.md>
                         </Modal.Header>
                         <Modal.Content>
                             {renderContent()}

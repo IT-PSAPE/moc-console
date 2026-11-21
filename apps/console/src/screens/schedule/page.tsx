@@ -67,7 +67,6 @@ export function SchedulePage() {
     }
   }
 
-  if (state.isLoadingDefaultView) return <Page.Loading />;
   return (
     <Page className="flex h-full min-h-0 min-w-0 flex-col">
       <Page.Header className="!max-w-none">
@@ -95,7 +94,7 @@ export function SchedulePage() {
       <Page.Content className="!max-w-none flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-0! pb-0!">
         <Paragraph.xs role="status" aria-atomic="true" className="sr-only">{state.recoveryMessage}</Paragraph.xs>
         {state.failures.length ? <Page.Container className="flex max-h-[min(30dvh,14rem)] !max-w-none shrink-0 flex-col gap-2 overflow-y-auto py-2">{state.failures.map(renderFailure)}</Page.Container> : null}
-        <Calendar.Container id={meta.calendarId} role="group" aria-label="Work schedule" tabIndex={-1} className="flex min-h-0 flex-1 flex-col rounded-none border-0 shadow-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-brand [&>header]:shrink-0 [&_[data-calendar-month-days]]:min-h-0 [&_[data-calendar-month-days]]:flex-1 [&_[data-calendar-range-root]]:max-h-none [&_[data-calendar-range-root]]:min-h-0 [&_[data-calendar-range-root]]:flex-1">
+        {state.isLoadingDefaultView ? <Page.ContentLoading /> : <Calendar.Container id={meta.calendarId} role="group" aria-label="Work schedule" tabIndex={-1} className="flex min-h-0 flex-1 flex-col rounded-none border-0 shadow-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-brand [&>header]:shrink-0 [&_[data-calendar-month-days]]:min-h-0 [&_[data-calendar-month-days]]:flex-1 [&_[data-calendar-range-root]]:max-h-none [&_[data-calendar-range-root]]:min-h-0 [&_[data-calendar-range-root]]:flex-1">
           <Calendar.Toolbar className="pr-[max(var(--spacing-page-gutter),env(safe-area-inset-right))] pl-[max(var(--spacing-page-gutter),env(safe-area-inset-left))]" date={state.date} view={state.view} views={calendarViewOptions} onViewChange={actions.changeView} onPrevious={handlePrevious} onNext={handleNext} onToday={actions.goToToday}>
             <FilterMenu.Root hasActiveFilters={state.hasActiveFilters} onReset={actions.resetFilters}>
               <FilterMenu.Trigger aria-label="Filter work" />
@@ -118,7 +117,7 @@ export function SchedulePage() {
           </Calendar.Toolbar>
           {state.isInitialLoading ? <LoadingSpinner className="shrink-0 py-3" size="sm" /> : null}
           {renderCalendar()}
-        </Calendar.Container>
+        </Calendar.Container>}
       </Page.Content>
     </Page>
   );

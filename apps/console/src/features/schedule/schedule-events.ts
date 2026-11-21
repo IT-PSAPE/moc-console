@@ -4,6 +4,8 @@ import type { Request } from "@moc/types/requests";
 import type { VenueBooking } from "@moc/types/venues";
 import { routes } from "@/screens/console-routes";
 import { getBrowserTimeZone } from "@moc/utils/browser-date-time";
+import { formatTime } from "@moc/utils/date-format";
+import { formatTimeRange } from "@moc/utils/date-format-range";
 import { parseDateTimeInputToUtcIso } from "@moc/utils/zoned-date-time";
 import type { ScheduleData } from "./schedule-types";
 import { scheduleEventColors, type ScheduleEvent, type ScheduleEventType } from "./schedule-types";
@@ -103,12 +105,9 @@ export function matchesScheduleFilters(event: CalendarEvent<ScheduleEvent>, filt
   return true;
 }
 
-const eventTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-
 export function getEventTime(event: CalendarEvent, includeEnd = false) {
   if (event.allDay) return undefined;
-  const start = eventTimeFormatter.format(event.date);
-  return includeEnd && event.endDate && event.endDate > event.date ? `${start} – ${eventTimeFormatter.format(event.endDate)}` : start;
+  return includeEnd ? formatTimeRange(event.date, event.endDate) : formatTime(event.date);
 }
 
 export function getVisibleEventTitle(event: ScheduleEvent) {

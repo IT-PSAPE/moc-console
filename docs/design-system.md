@@ -24,7 +24,12 @@ The custom variants are *width tiers*, not device orientation:
 
 Rule: desktop is the default; add `landscape:` only to raise touch targets
 (controls to 44px), stack footers, or go full width. Never change type size or
-radius per tier.
+radius per tier, with one exception: **text-entry controls** (Input, TextArea,
+Select trigger, Combobox, date/time fields, the rich and variable text editors)
+go from 14px to 16px on phones, because iOS Safari zooms the page when a focused
+field is smaller than 16px. Control heights do not change. The type scale lives in
+one utility, `field-text` (`index.css`), and the rich-text editor's `.tiptap`
+rule mirrors it; use these instead of `paragraph-sm` on any new text-entry control.
 
 ## 2. Spacing grid
 
@@ -139,8 +144,23 @@ tokens in `test/packages/ui/src/semantic-color-contrast.test.ts`.
 | Success text / tint | #1F7D45 / #DDF9E9 | #7EE6AD / #123D24 |
 | Yellow text / tint | #94661C / #FFF9E8 | #FFDA8F / #58421A |
 
+Muted text is checked on every neutral surface **and** on `background-quaternary`
+(toggle tracks, chips): light `text-quaternary` is #686868 (4.5:1 on #E8E8E8) and dark
+`text-tertiary` is #ADADAD so dark `text-quaternary` (#999999) stays a visibly quieter
+step than tertiary while keeping 4.5:1.
+
 The solid tokens also cover white/light text at the button's 90% hover opacity.
 Use these semantic pairs instead of making a status legible through color alone.
+
+### Theme
+
+`data-theme` on `<html>` is set by a synchronous same-origin script,
+`public/theme-init.js`, loaded first in `<head>` of the console and request apps (a
+same-origin file keeps `script-src 'self'` valid; no inline script). It reads
+`prefers-color-scheme` before CSS and JS, so dark-OS users never see a light flash.
+`useSystemTheme` (`@moc/ui/hooks`) then keeps the attribute in sync with later OS
+changes and Telegram's override. The broadcast app is dark-only and ships
+`data-theme="dark"` in its HTML.
 
 ## 6. Icons
 
@@ -165,6 +185,8 @@ Use these semantic pairs instead of making a status legible through color alone.
 
 ### Button (`controls/button.tsx`)
 - Base: `inline-flex items-center justify-center gap-1.5 rounded-lg h-control px-3 landscape:h-control-lg Label.sm whitespace-nowrap shrink-0 transition-colors`.
+- Icon-only buttons (`Button.Icon`, `Button.IconLink`) require `aria-label` and show it as a Tooltip on hover and keyboard focus. Do not also set `title`.
+- Controls revealed on row hover (`opacity-0 group-hover:opacity-100`) must also reveal on keyboard focus and touch: add `focus-visible:opacity-100 group-focus-within/<group>:opacity-100 [@media(hover:none)]:opacity-100`.
 - `size="sm"`: `h-control-sm px-2.5`. Icon-only: `size-control` / `size-control-sm` / `landscape:size-control-lg`, `px-0`.
 - Variants (Untitled `sm`):
   - `primary`: `bg-brand_solid text-on-brand hover:bg-brand_solid/90`.
@@ -178,13 +200,16 @@ Use these semantic pairs instead of making a status legible through color alone.
 - Button icon slot: `*:size-4 shrink-0`.
 
 ### Input / TextArea / Select trigger (`form/*`)
-- `h-control landscape:h-control-lg px-3 rounded-lg bg-primary border border-primary shadow-xs text-primary paragraph-sm placeholder:text-quaternary gap-2`.
+- `h-control landscape:h-control-lg px-3 rounded-lg bg-primary border border-primary shadow-xs text-primary field-text placeholder:text-quaternary gap-2` (`field-text` = 14px, 16px on phones; see §1).
 - Leading icon `size-4 text-quaternary`. Trailing chevron (select) `size-4 text-quaternary`.
 - `style="ghost"` (detail-page meta fields, inline edits): `bg-transparent border-transparent shadow-none hover:bg-secondary focus-within:bg-primary focus-within:border-brand`. Same height.
 - Textarea: `px-3 py-2 min-h-[4.5rem]` (3 rows), auto-grow stays.
 - Disabled: `bg-tertiary text-quaternary cursor-not-allowed`.
 - Invalid: `border-error focus-within:ring-border-error/20`.
-- Field wrapper (`FormField`): `flex flex-col gap-1.5`; label above; hint/error below as `Paragraph.xs text-tertiary` / `text-error`.
+- Field wrapper (`FormField`): `flex flex-col gap-1.5`; label above; hint/error below as `Paragraph.xs text-tertiary` / `text-error`. The required `*` is `aria-hidden`; the control carries `required`.
+- `FormField.Hint` and `FormField.Error` are the only way to put hint/error text under a field. They register with the field, so the control gets `aria-describedby` automatically; mounting an Error marks the field invalid (`aria-invalid`, error border). The Error is `role="alert"` and nothing else announces it (no `aria-live`). Do not hand-roll `<Paragraph role="alert">` under a field.
+- `aria-label` on `Input`/`TextArea` is optional when a visible `FormField` label names the control; a control with no visible label must still pass it.
+- Forms validate on submit, not by disabling the primary button: the submit handler sets the error and `FormField.Error` shows it. Disable the primary action only while a request is in flight or when nothing has changed.
 
 ### Select popup / Dropdown menu / Combobox list
 - Popup: `min-w-[var(--anchor-width)] rounded-lg border border-secondary bg-primary shadow-lg p-1`.
@@ -199,7 +224,8 @@ Use these semantic pairs instead of making a status legible through color alone.
 - Label `Label.sm font-medium text-secondary`, hint `Paragraph.xs text-tertiary`, `gap-2`, row `min-h-control-sm` (phone `min-h-control-lg`).
 
 ### Toggle
-- `sm`: track `h-4 w-7` thumb `size-3`; `md` (default): track `h-5 w-9` thumb `size-4`. Off track `bg-quaternary`, on `bg-brand_solid`. Label `Label.sm font-medium text-secondary gap-2`.
+- `sm`: track `h-4 w-7` thumb `size-3`; `md` (default): track `h-5 w-9` thumb `size-4`. Off track `bg-quaternary` with an inset `ring-1 ring-border-primary` (3:1 against white and dark surfaces), on `bg-brand_solid` with a transparent ring. Label `Label.sm font-medium text-secondary gap-2`.
+- Focus: `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand`. Pointer target is at least 24x24 on desktop and 44x44 on phones (an `after:` pseudo-element widens it without changing the track).
 
 ### Badge
 - `inline-flex items-center gap-1 h-[22px] px-1.5 rounded-md border text-xs font-medium leading-4 whitespace-nowrap`.
@@ -268,17 +294,23 @@ Use these semantic pairs instead of making a status legible through color alone.
 
 ## 9. Overlays
 
+### Tooltip (`overlays/tooltip.ts`)
+- Compound `Tooltip.Provider` / `Root` / `Trigger` / `Content` over Base UI Tooltip. Popup: `rounded-md px-2 py-1 paragraph-xs`, inverse neutral surface (`bg-text-primary text-background-primary`), `shadow-lg`, `max-w-64`, 150ms fade. Opens after 400ms hover or on keyboard focus; hidden on touch-only devices (`[@media(hover:none)]:hidden`).
+- `TooltipLabel` echoes a control's accessible name as its tooltip; `Button.Icon`, `Button.IconLink` and the sidebar rail items use it. Each app root wraps the tree in `Tooltip.Provider` so neighbouring tips open instantly.
+
 ### Modal
 - Backdrop `bg-overlay/50 backdrop-blur-[2px]`.
 - Panel `w-full max-w-md rounded-xl border border-secondary bg-primary shadow-xl` (`max-w-lg` for forms, `max-w-2xl` for editors; pick via className). Phone: bottom sheet, `rounded-t-xl`.
-- `Modal.Header`: `flex items-center gap-3 min-h-14 px-5 py-3 border-b border-secondary`; title `Label.md text-primary` (+ optional `Paragraph.xs text-tertiary` under it); close `Button.Icon size="sm" variant="ghost"` pinned right.
+- `Modal.Header`: `flex items-center gap-3 min-h-14 px-5 py-3 border-b border-secondary`; the title is a real `<h2>` (children keep their `Label.md text-primary` style) with an optional `description` slot (`Paragraph.xs text-tertiary`); a close `Button.Icon size="sm" variant="ghost"` (`aria-label="Close"`) is **always** rendered, pinned right, as a sibling of the title. Never add a second close button inside a header.
+- Every close request (Escape, backdrop press, swipe, header close, `Modal.Close`) goes through `actions.close`. A modal whose Cancel button asks for confirmation registers that same handler with `useModalCloseGuard(requestClose)` (or passes it as `onOpenChange(false)`), so Escape and the header close ask too; do not disable Escape (`closeOnEscape={false}`) to avoid losing a draft. `closeOnEscape` is only for suspending dismissal while a save is in flight.
 - `Modal.Content`: `px-5 py-4 flex flex-col gap-4`.
 - `Modal.Footer`: `flex items-center justify-end gap-2 px-5 py-3 border-t border-secondary landscape:flex-col-reverse landscape:*:w-full`. Primary action last (right-most). Cancel is `secondary`.
+- `Modal.Form onSubmit={handler}` wraps `Modal.Content` + `Modal.Footer` of every create/edit modal so Enter submits. The primary footer button is `type="submit"` (no `onClick`); Cancel and other buttons stay `type="button"`. The form calls `preventDefault` and `stopPropagation` and turns browser validation off; the handler validates and reports through `FormField.Error`. Do not also bind Enter on a field.
 - Confirmation dialogs use the same metrics; destructive confirm is `danger`.
 
 ### Drawer
 - Panel `max-w-md` (filters, detail peeks) or `max-w-xl` (editors) with 8px inset, `rounded-xl border border-secondary shadow-xl`.
-- Header/Content/Footer paddings identical to Modal (`px-5`). Header `min-h-14`.
+- Header/Content/Footer paddings identical to Modal (`px-5`). Header `min-h-14`. Use `Drawer.Title` (a real `<h2>`, `Label.md`) for the heading beside a `Drawer.Close` button.
 - Filter drawers: group heading `Label.xs text-quaternary pb-2`; option grid `grid-cols-2 gap-x-4 gap-y-1`; checkbox rows `min-h-control-sm`.
 
 ### Dropdown / Popover
@@ -296,6 +328,8 @@ Use these semantic pairs instead of making a status legible through color alone.
 ### Collection pages (Requests, Equipment, Bookings, Venues, Streams, Checklists, Members, Messages)
 - Grouped list: group label (§8) → Card with `ListItemCard` rows → `gap-6` to the next group.
 - Row height target 56px; never three text lines on desktop.
+- Loading never blanks the page: render the header and toolbar immediately and put `Page.ContentLoading` (the Gather loader) in the content region. A deep-linked record opens its `SplitPanel` straight away with `SplitPanel.Pending`, then swaps in the record from the cached collection.
+- Dates and times come from `@moc/utils/date-format` (and `date-format-range`): `09:00`, `Sat 22 Nov` (year only outside the current year), `27 Nov, 07:00–13:00`, `21 Nov 14:00 → 23 Nov 12:00`. Do not format dates with `Intl` or `toLocale*` in features.
 - Everything in the header/toolbar is 36px tall and aligned on one baseline.
 
 ### Detail pages (`DetailPage`)

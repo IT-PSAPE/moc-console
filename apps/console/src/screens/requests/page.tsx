@@ -22,7 +22,6 @@ export function RequestsScreen() {
   const { filters, activeView, isLandscape } = meta;
   const CollectionContent = activeView === "kanban" ? Page.CollectionContent : Page.Content;
   const visibleRequests = meta.workViewRequests;
-  if (meta.isInitialLoading) return <Page.Loading />;
 
   function handleSearch(event: ChangeEvent<HTMLInputElement>) {
     filters.setSearch(event.target.value)
@@ -60,7 +59,7 @@ export function RequestsScreen() {
       {meta.categoriesError && !meta.collectionError && <RetryNotification title="Couldn't load request types" description={meta.categoriesError.message} onRetry={actions.retryCategories} />}
 
       <CollectionContent>
-      {meta.collectionError ? <ResourceLoadError title={meta.collectionErrorTitle} error={meta.collectionError} onRetry={actions.retryCollection} /> : <>
+      {meta.isInitialLoading ? <Page.ContentLoading /> : meta.collectionError ? <ResourceLoadError title={meta.collectionErrorTitle} error={meta.collectionError} onRetry={actions.retryCollection} /> : <>
         {meta.isLoadingArchived && <LoadingSpinner className="py-8" />}
         {!meta.isLoadingArchived && visibleRequests.length === 0 && <CollectionEmptyState
           icon={<DrawerIcon />}
@@ -79,7 +78,7 @@ export function RequestsScreen() {
       </SplitPanel.Primary>
       <SplitPanel.ResizeHandle />
       <SplitPanel.Detail>
-        {state.selectedRequest && <RequestPanelContent request={state.selectedRequest} open={state.detailOpen} onClose={actions.closeDetail} />}
+        {state.selectedRequest ? <RequestPanelContent request={state.selectedRequest} open={state.detailOpen} onClose={actions.closeDetail} /> : <SplitPanel.Pending aria-label="Close request" />}
       </SplitPanel.Detail>
     </SplitPanel>
   );

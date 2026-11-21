@@ -5,6 +5,7 @@ import { submitPublicBookingBatch } from '@/data/submit-booking'
 import { getEmptyBookingDraft, hasMeaningfulBookingDraft, loadSubmissionDraft } from '@/data/submission-draft-storage'
 import type { StoredSubmissionDraft } from '@/data/submission-draft-storage'
 import { getBookingSchedule, getBookingStepErrors } from '@/features/public-flow-validation'
+import { setEquipmentQuantity } from '@/features/requested-equipment'
 import { useStepValidation } from '@/features/hooks/use-step-validation'
 import { useSubmissionAttempt } from '@/features/hooks/use-submission-attempt'
 import type { BookingFormData } from '@/types/booking'
@@ -14,7 +15,7 @@ type BookingFormState = StoredSubmissionDraft<'booking'>
 const LAST_STEP = 3
 
 type BookingFormAction =
-  | { type: 'TOGGLE_REQUESTED_EQUIPMENT'; label: string }
+  | { type: 'SET_EQUIPMENT_QUANTITY'; label: string; quantity: number }
   | { type: 'SET_FIELD'; field: keyof BookingFormData; value: string }
   | { type: 'SET_DATE_PARTS'; field: 'checkedOutAtParts' | 'expectedReturnAtParts'; value: DateTimeFieldsDraftValue }
   | { type: 'NEXT_STEP' }
@@ -30,13 +31,8 @@ function getInitialState(): BookingFormState {
 
 function reducer(state: BookingFormState, action: BookingFormAction): BookingFormState {
   switch (action.type) {
-    case 'TOGGLE_REQUESTED_EQUIPMENT': {
-      const labels = state.data.requestedEquipment
-      const next = labels.includes(action.label)
-        ? labels.filter((label) => label !== action.label)
-        : [...labels, action.label]
-      return { ...state, data: { ...state.data, requestedEquipment: next } }
-    }
+    case 'SET_EQUIPMENT_QUANTITY':
+      return { ...state, data: setEquipmentQuantity(state.data, action.label, action.quantity) }
     case 'SET_FIELD':
       return { ...state, data: { ...state.data, [action.field]: action.value } }
     case 'SET_DATE_PARTS':
@@ -81,8 +77,8 @@ export function useBookingForm() {
     onFailure,
   })
 
-  const toggleRequestedEquipment = useCallback((label: string) => {
-    dispatch({ type: 'TOGGLE_REQUESTED_EQUIPMENT', label })
+  const changeEquipmentQuantity = useCallback((label: string, quantity: number) => {
+    dispatch({ type: 'SET_EQUIPMENT_QUANTITY', label, quantity })
     clearError('booking-equipment')
   }, [clearError])
 
@@ -124,6 +120,6 @@ export function useBookingForm() {
       checkoutLabel: state.step === LAST_STEP ? formatBrowserDateTimeInput(state.data.checkedOutAt) : '',
       expectedReturnLabel: state.step === LAST_STEP ? formatBrowserDateTimeInput(state.data.expectedReturnAt) : '',
     },
-    actions: { toggleRequestedEquipment, setField, setCheckedOutAtParts, setExpectedReturnAtParts, nextStep, prevStep, submit: attempt.actions.submit, validateCurrentStep },
+    actions: { changeEquipmentQuantity, setField, setCheckedOutAtParts, setExpectedReturnAtParts, nextStep, prevStep, submit: attempt.actions.submit, validateCurrentStep },
   }
 }

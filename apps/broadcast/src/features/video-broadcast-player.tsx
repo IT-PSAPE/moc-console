@@ -10,7 +10,7 @@ export function VideoBroadcastPlayer({ broadcast }: { broadcast: Broadcast }) {
           <BroadcastPlayer.Screen>
             <BroadcastVideoDecks />
           </BroadcastPlayer.Screen>
-          <BroadcastPlayer.NowPlaying secondaryAction={<BroadcastPlayer.Captions />} />
+          <BroadcastPlayer.NowPlaying secondaryAction={<BroadcastPlayer.Captions />} trailingAction={<BroadcastPlayer.Fullscreen />} />
         </BroadcastPlayer.Main>
         <BroadcastPlayer.Queue />
       </BroadcastPlayer.Stage>
