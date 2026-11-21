@@ -111,7 +111,7 @@ export type MiniAppRequest =
   | { op: "view"; initData: string; target: MiniAppTarget }
   | { op: "action"; initData: string; entityType: TelegramActionEntityType; entityId: string; action: TelegramAction }
   | { op: "checklist.toggle"; initData: string; checklistId: string; itemId: string; checked: boolean }
-  | { op: "booking.scan_complete"; initData: string; bookingId: string; mode: MiniAppScanMode; scannedItemIds: string[] };
+  | { op: "booking.scan_complete"; initData: string; bookingId: string; mode: MiniAppScanMode; scannedItemIds: string[]; idempotencyKey?: string };
 
 export type MiniAppErrorCode =
   | "unauthorized"

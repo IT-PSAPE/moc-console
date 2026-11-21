@@ -5,57 +5,61 @@ import { PublicLayout } from '@/features/components/public-layout'
 import { OptionCard } from '@/features/components/option-card'
 import { SubmissionDrafts } from '@/features/components/submission-drafts'
 import { useSubmissionDrafts } from '@/features/hooks/use-submission-drafts'
+import { publicPortalTitle, usePublicRouteHeading } from '@/features/hooks/use-public-route-heading'
 import { routes } from '@/screens/console-routes'
+import type { SubmissionDraftKind } from '@/data/submission-draft-storage'
 
+type SubmissionOption = { kind: SubmissionDraftKind; icon: string; title: string; description: string; reviewTitle: string }
+
+const submissionOptions: SubmissionOption[] = [
+  { kind: 'request', icon: 'inbox', title: 'Make a request', description: 'Submit a new production or media request with full details.', reviewTitle: 'Review request draft' },
+  { kind: 'booking', icon: 'toolbox', title: 'Request equipment', description: 'Tell the equipment team what you need and when.', reviewTitle: 'Review equipment request draft' },
+  { kind: 'venue', icon: 'venue', title: 'Book a venue', description: 'Choose a venue and reserve a block of time.', reviewTitle: 'Review venue booking draft' },
+]
 
 export function HomeScreen() {
   const navigate = useNavigate()
   const submissionDrafts = useSubmissionDrafts()
+  const headingRef = usePublicRouteHeading(publicPortalTitle)
 
-  const handleRequest = () => navigate(routes.publicRequest)
-  const handleBooking = () => navigate(routes.publicBooking)
-  const handleVenue = () => navigate(routes.publicVenue)
-  const handleTrack = () => navigate(routes.publicTrack)
+  function handleTrack() {
+    void navigate(routes.publicTrack)
+  }
 
-  function handleContinueDraft(route: string) {
-    navigate(route)
+  function renderOption({ kind, icon, title, description, reviewTitle }: SubmissionOption) {
+    const recovery = submissionDrafts.state.drafts.some((draft) => draft.kind === kind && draft.canReviewEarlierSubmission)
+
+    function openDraft() {
+      submissionDrafts.actions.openDraft(kind)
+    }
+
+    return <OptionCard
+      key={kind}
+      icon={<ColorSchemeImage lightSrc={`/assets/light/icon_${icon}.avif`} darkSrc={`/assets/dark/icon_${icon}.avif`} alt="" className="size-16" />}
+      title={recovery ? reviewTitle : title}
+      description={recovery ? 'View the earlier submission or start another with your saved changes.' : description}
+      onClick={openDraft}
+    />
   }
 
   return (
     <PublicLayout>
       <div className="py-12">
-        <Title.h1 className="title-h3 text-center">PE Church Request Portal</Title.h1>
+        <Title.h1 ref={headingRef} tabIndex={-1} className="title-h3 scroll-mt-20 text-center">{publicPortalTitle}</Title.h1>
       </div>
 
       <div className="w-full space-y-4">
         {submissionDrafts.state.drafts.length > 0 && (
           <SubmissionDrafts
             drafts={submissionDrafts.state.drafts}
-            onContinue={handleContinueDraft}
+            onContinue={submissionDrafts.actions.openDraft}
             discardOpen={submissionDrafts.state.isDiscardOpen}
             onDiscardOpenChange={submissionDrafts.actions.setDiscardOpen}
             onRequestDiscard={submissionDrafts.actions.requestDiscard}
             onConfirmDiscard={submissionDrafts.actions.confirmDiscard}
           />
         )}
-        <OptionCard
-          icon={<ColorSchemeImage lightSrc="/assets/light/icon_inbox.avif" darkSrc="/assets/dark/icon_inbox.avif" alt="" className="size-16" />}
-          title="Make a request"
-          description="Submit a new production or media request with full details."
-          onClick={handleRequest}
-        />
-        <OptionCard
-          icon={<ColorSchemeImage lightSrc="/assets/light/icon_toolbox.avif" darkSrc="/assets/dark/icon_toolbox.avif" alt="" className="size-16" />}
-          title="Book equipment"
-          description="Browse available equipment and reserve what you need."
-          onClick={handleBooking}
-        />
-        <OptionCard
-          icon={<ColorSchemeImage lightSrc="/assets/light/icon_venue.avif" darkSrc="/assets/dark/icon_venue.avif" alt="" className="size-16" />}
-          title="Book a venue"
-          description="Choose a venue and reserve a block of time."
-          onClick={handleVenue}
-        />
+        {submissionOptions.map(renderOption)}
         <OptionCard
           icon={<ColorSchemeImage lightSrc="/assets/light/icon_folder.avif" darkSrc="/assets/dark/icon_folder.avif" alt="" className="size-16" />}
           title="Track a submission"

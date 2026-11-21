@@ -1,17 +1,21 @@
 import { useState, type ChangeEvent } from "react";
 
 type UseBookingEquipmentPickerOptions = {
+  options: readonly string[];
+  selected: readonly string[];
   otherEquipment: string;
   onOtherChange: (text: string) => void;
   onToggle: (label: string) => void;
 };
 
-export function useBookingEquipmentPicker({ otherEquipment, onOtherChange, onToggle }: UseBookingEquipmentPickerOptions) {
-  const [isOtherOpen, setOtherOpen] = useState(otherEquipment.trim().length > 0);
+export function useBookingEquipmentPicker({ options, selected, otherEquipment, onOtherChange, onToggle }: UseBookingEquipmentPickerOptions) {
+  const [otherOpened, setOtherOpened] = useState(false);
+  const isOtherOpen = otherOpened || otherEquipment.trim().length > 0;
+  const equipmentOptions = [...new Set([...options, ...selected])];
 
   function toggleOther() {
     const nextOpen = !isOtherOpen;
-    setOtherOpen(nextOpen);
+    setOtherOpened(nextOpen);
     if (!nextOpen) onOtherChange("");
   }
 
@@ -20,8 +24,9 @@ export function useBookingEquipmentPicker({ otherEquipment, onOtherChange, onTog
   }
 
   function changeOther(event: ChangeEvent<HTMLTextAreaElement>) {
+    setOtherOpened(true);
     onOtherChange(event.target.value);
   }
 
-  return { state: { isOtherOpen }, actions: { changeEquipment, changeOther, toggleOther } };
+  return { state: { isOtherOpen, equipmentOptions }, actions: { changeEquipment, changeOther, toggleOther } };
 }

@@ -1,6 +1,6 @@
 import type { NotificationEventKey } from "@moc/notifications"
 import { applyCors, isAllowedOrigin } from "../cors.js"
-import { headerValue, type ApiRequest, type ApiResponse } from "../http.js"
+import { hasBoundedJsonBody, headerValue, type ApiRequest, type ApiResponse } from "../http.js"
 import { processPendingOutboxForEntity } from "../notifications/outbox.js"
 import { observeApiRequest } from "../observability.js"
 import {
@@ -12,7 +12,7 @@ import {
   type RateLimitDecision,
   type RateLimitPolicy,
 } from "../rate-limit.js"
-import { parseDeleteBody, parseLookupBody, parseUpdateBody, type SubmissionType } from "./input.js"
+import { MAX_PUBLIC_SUBMISSION_BODY_BYTES, parseDeleteBody, parseLookupBody, parseUpdateBody, type SubmissionType } from "./input.js"
 import {
   getPublicSubmissionStore,
   SubmissionInvalidError,
@@ -23,7 +23,6 @@ import {
   type PublicSubmissionStore,
 } from "./store.js"
 
-const MAX_BODY_BYTES = 32 * 1024
 const ALLOWED_METHODS = "POST, PATCH, DELETE, OPTIONS"
 
 const updatedEvents: Record<SubmissionType, NotificationEventKey> = {
@@ -44,18 +43,8 @@ export type PublicSubmissionHandlerDeps = {
   processOutbox: (entityType: string, entityId: string, eventType: NotificationEventKey) => Promise<{ attempted: number }>
 }
 
-function writeError(response: ApiResponse, status: number, error: string): void {
-  response.status(status).json({ error })
-}
-
-function hasBoundedBody(request: ApiRequest): boolean {
-  const contentLength = headerValue(request.headers, "content-length")
-  if (contentLength !== null) return /^\d+$/.test(contentLength) && Number(contentLength) <= MAX_BODY_BYTES
-  try {
-    return JSON.stringify(request.body ?? null).length <= MAX_BODY_BYTES
-  } catch {
-    return false
-  }
+function writeError(response: ApiResponse, status: number, error: string, code?: string): void {
+  response.status(status).json({ error, ...(code ? { code } : {}) })
 }
 
 async function limitRequest(request: ApiRequest, policy: RateLimitPolicy, operation: "lookup" | "mutation"): Promise<RateLimitDecision> {
@@ -86,10 +75,10 @@ async function applyRateLimit(request: ApiRequest, response: ApiResponse, deps: 
 
 function writeMutationError(response: ApiResponse, error: unknown): void {
   if (error instanceof SubmissionNotFoundError) return writeError(response, 404, "Submission not found")
-  if (error instanceof SubmissionStaleError) return writeError(response, 409, "This submission changed elsewhere. Refresh it and try again.")
-  if (error instanceof SubmissionLockedError) return writeError(response, 409, "This submission can no longer be changed.")
+  if (error instanceof SubmissionStaleError) return writeError(response, 409, "This submission changed elsewhere. Refresh it and try again.", "stale")
+  if (error instanceof SubmissionLockedError) return writeError(response, 409, "This submission can no longer be changed.", "locked")
   if (error instanceof SubmissionInvalidError) return writeError(response, 400, "The submission details are invalid.")
-  if (error instanceof SubmissionConflictError) return writeError(response, 409, "One or more repeated times have already been booked. Choose a different pattern or time.")
+  if (error instanceof SubmissionConflictError) return writeError(response, 409, "One or more selected times have already been booked. Choose a different time or repeat pattern.", "venue_slot_conflict")
   writeError(response, 500, "The submission could not be changed.")
 }
 
@@ -146,7 +135,7 @@ export async function handlePublicSubmission(request: ApiRequest, response: ApiR
   response.setHeader("Cache-Control", "no-store")
   if (applyCors(request, response)) return
   if (!isAllowedOrigin(headerValue(request.headers, "origin"))) return writeError(response, 403, "Forbidden origin")
-  if (!hasBoundedBody(request)) return writeError(response, 413, "Request body is too large")
+  if (!hasBoundedJsonBody(request, MAX_PUBLIC_SUBMISSION_BODY_BYTES)) return writeError(response, 413, "Request body is too large")
 
   if (request.method === "POST") return handleLookup(request, response, deps)
   if (request.method === "PATCH") return handleUpdate(request, response, deps)

@@ -1,5 +1,6 @@
 import { Input } from '@moc/ui/components/form/input'
 import { DateTimeFields } from '@moc/ui/components/form/date-time-fields'
+import type { DateTimeFieldsDraftValue } from '@moc/ui/components/form/date-time-fields'
 import { FormLabel } from '@moc/ui/components/form/form-label'
 import { FieldError } from '@/features/components/field-error'
 import type { StepValidationErrors } from '@/features/hooks/use-step-validation'
@@ -14,10 +15,18 @@ type RequestBasicInfoProps = {
   categoryUnavailable: boolean
   categoryPlaceholder: string
   onChange: (field: keyof RequestFormData, value: string) => void
+  onDueDatePartsChange?: (parts: DateTimeFieldsDraftValue) => void
   errors: StepValidationErrors
 }
 
-export function RequestBasicInfo({ data, categories, categoryUnavailable, categoryPlaceholder, onChange, errors }: RequestBasicInfoProps) {
+export function RequestBasicInfo({ data, categories, categoryUnavailable, categoryPlaceholder, onChange, onDueDatePartsChange, errors }: RequestBasicInfoProps) {
+  function isSelectedCategory(category: RequestCategoryOption): boolean {
+    return category.value === data.category
+  }
+
+  const categoryMissing = !categoryUnavailable && Boolean(data.category) && !categories.some(isSelectedCategory)
+  const categoryItems = categoryMissing ? [{ value: data.category, label: `${data.category} (unavailable)`, disabled: true }, ...categories] : categories
+  const categoryError = errors.category ?? (categoryMissing ? 'This category is no longer available. Choose another category.' : undefined)
   function handleTitleChange(event: ChangeEvent<HTMLInputElement>) {
     onChange('title', event.target.value)
   }
@@ -49,17 +58,21 @@ export function RequestBasicInfo({ data, categories, categoryUnavailable, catego
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <FormLabel label="Category" required />
+        <FormLabel label="Category" htmlFor="category" required />
         <SelectField
+          id="category"
           label="Category"
           name="category"
+          aria-required
+          aria-invalid={Boolean(categoryError) || undefined}
+          aria-describedby={categoryError ? 'category-error' : undefined}
           value={data.category}
-          items={categories}
+          items={categoryItems}
           disabled={categoryUnavailable}
           placeholder={categoryPlaceholder}
           onValueChange={handleCategoryChange}
         />
-        <FieldError id="category-error" message={errors.category} />
+        <FieldError id="category-error" message={categoryError} />
       </div>
 
       <DateTimeFields
@@ -67,8 +80,10 @@ export function RequestBasicInfo({ data, categories, categoryUnavailable, catego
         name="due-date"
         required
         value={data.dueDate}
+        draftValue={data.dueDateParts}
+        onDraftChange={onDueDatePartsChange}
         onChange={handleDueDateChange}
-        errorText={errors['due-date-date']}
+        errorText={errors['due-date-date'] ?? errors['due-date-time']}
       />
     </div>
   )

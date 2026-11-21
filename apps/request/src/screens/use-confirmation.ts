@@ -1,72 +1,98 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { routes } from "@/screens/console-routes"
+import { routes, submissionDraftRoutes } from "@/screens/console-routes"
 import { buildTrackingShareData } from "@/features/tracking-submission"
+import { loadSubmissionDraft, startAnotherSubmissionDraft } from "@/data/submission-draft-storage"
+import type { SubmissionConfirmationState } from "@/features/hooks/use-submission-confirmation"
+import { usePublicRouteHeading } from "@/features/hooks/use-public-route-heading"
 
-type ConfirmationState = {
-  type: "request" | "booking" | "venue_booking"
-  trackingCode: string
-  title?: string
-}
-
-const typeLabels: Record<ConfirmationState["type"], string> = {
+const typeLabels: Record<SubmissionConfirmationState["kind"], string> = {
   request: "Request",
-  booking: "Booking",
-  venue_booking: "Venue Booking",
+  booking: "Equipment request",
+  venue: "Venue Booking",
 }
+
+type ShareFeedback = { attempt: number; outcome: "success" | "error"; message: string }
 
 export function useConfirmation() {
   const location = useLocation()
   const navigate = useNavigate()
-  const confirmation = location.state as ConfirmationState | null
-  const [copied, setCopied] = useState(false)
-  const [shared, setShared] = useState(false)
-  const [shareError, setShareError] = useState<string | null>(null)
+  const confirmation = location.state as SubmissionConfirmationState | null
+  const trackingCode = confirmation?.trackingCode
+  const headingRef = usePublicRouteHeading(trackingCode ? 'Submission received' : null)
+  const [shareFeedback, setShareFeedback] = useState<ShareFeedback | null>(null)
+  const shareAttempt = useRef(0)
+  const [startingAnother, setStartingAnother] = useState(false)
+  const [draftError, setDraftError] = useState<string | null>(null)
+  const [canStartAnother] = useState(() => {
+    if (!confirmation?.detailsChanged || !confirmation.submissionId) return false
+    const draft = loadSubmissionDraft(confirmation.kind)
+    return Boolean(draft?.recoveryReceipt && draft.submissionId === confirmation.submissionId)
+  })
 
   function backToHome() {
     navigate(routes.publicHome)
   }
 
-  async function copy() {
-    if (!confirmation?.trackingCode) return
-    setShareError(null)
+  function viewSubmittedRecord(): void {
+    if (trackingCode) void navigate(routes.publicTrack, { state: { trackingCode } })
+  }
+
+  async function startAnother(): Promise<void> {
+    if (!confirmation?.submissionId || startingAnother) return
+    setStartingAnother(true)
+    setDraftError(null)
+    const started = await startAnotherSubmissionDraft(confirmation.kind, confirmation.submissionId).catch(() => false)
+    if (!headingRef.current) return
+    setStartingAnother(false)
+    if (started) void navigate(submissionDraftRoutes[confirmation.kind], { replace: true })
+    else setDraftError("The new draft couldn’t be started. Open your draft from Home and try again.")
+  }
+
+  function startShareAction(): number {
+    setShareFeedback(null)
+    return ++shareAttempt.current
+  }
+
+  function finishShareAction(attempt: number, outcome: ShareFeedback["outcome"], message: string): void {
+    if (attempt === shareAttempt.current) setShareFeedback({ attempt, outcome, message })
+  }
+
+  async function copyToClipboard(text: string, attempt: number, success: string, failure: string): Promise<void> {
+    if (attempt !== shareAttempt.current) return
     try {
-      await navigator.clipboard.writeText(confirmation.trackingCode)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2000)
+      await navigator.clipboard.writeText(text)
+      finishShareAction(attempt, "success", success)
     } catch {
-      setShareError("Your browser could not copy the tracking code. Select it and copy it manually.")
+      finishShareAction(attempt, "error", failure)
     }
   }
 
-  async function share() {
-    if (!confirmation?.trackingCode) return
-    const shareData = buildTrackingShareData(confirmation.trackingCode, window.location.origin)
-    setShared(false)
-    setShareError(null)
-    try {
-      if (navigator.share) {
-        await navigator.share(shareData)
-      } else {
-        await navigator.clipboard.writeText(shareData.text)
-      }
-      setShared(true)
-      window.setTimeout(() => setShared(false), 2000)
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return
+  async function copy(): Promise<void> {
+    if (!trackingCode) return
+    await copyToClipboard(trackingCode, startShareAction(), "Tracking code copied.", "Your browser could not copy the tracking code. Select it and copy it manually.")
+  }
+
+  async function share(): Promise<void> {
+    if (!trackingCode) return
+    const attempt = startShareAction()
+    const shareData = buildTrackingShareData(trackingCode, window.location.origin)
+    if (navigator.share) {
       try {
-        await navigator.clipboard.writeText(shareData.text)
-        setShared(true)
-        window.setTimeout(() => setShared(false), 2000)
-      } catch {
-        setShareError("Your browser could not share these details. Copy the tracking code manually instead.")
+        await navigator.share(shareData)
+        finishShareAction(attempt, "success", "Tracking details shared.")
+        return
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return
       }
     }
+    await copyToClipboard(shareData.text, attempt, "Tracking details copied to clipboard.", "Your browser could not share these details. Copy the tracking code manually instead.")
   }
 
   return {
-    state: { confirmation, copied, shared, shareError },
-    actions: { backToHome, copy, share },
-    meta: { typeLabel: confirmation ? typeLabels[confirmation.type] : "" },
+    state: { confirmation, shareFeedback, canStartAnother, startingAnother, draftError },
+    actions: { backToHome, copy, share, viewSubmittedRecord, startAnother },
+    meta: { typeLabel: confirmation ? typeLabels[confirmation.kind] : "" },
+    headingRef,
   }
 }

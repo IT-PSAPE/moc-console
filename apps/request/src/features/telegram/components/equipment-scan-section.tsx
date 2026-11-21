@@ -17,38 +17,38 @@ type EquipmentScanSectionProps = {
 
 export function EquipmentScanSection({ bookingId, items, scanMode, autoStart }: EquipmentScanSectionProps) {
   const { state, meta, actions } = useMiniAppContext()
+  const mutationPending = state.pendingMutation !== null
   const scan = useEquipmentScan({
     bookingId,
     items,
     scanMode,
-    initData: state.initData,
     webApp: meta.webApp,
-    onSubmitted: actions.applyResponse,
+    onSubmit: actions.completeBookingScan,
   })
-  useAutoStartScan({ autoStart, canStart: scanMode !== null && items.length > 0, start: scan.actions.start })
+  useAutoStartScan({ autoStart, canStart: !mutationPending && scanMode !== null && items.length > 0, start: scan.actions.start })
 
   const progress = scanMode ? `${scan.state.scannedCount}/${scan.state.totalCount} scanned` : undefined
 
   return (
     <Section>
       <Section.Header title={`Equipment (${items.length})`} description={progress} />
-      <Section.Body className="gap-4">
+      <Section.Body className="gap-4" aria-busy={state.pendingMutation === "booking.scan_complete" || undefined}>
         <EquipmentList items={items} scannedItemIds={scan.state.scannedItemIds} />
-        {scan.state.submitError && (
+        {scan.state.submitError && state.pendingMutation !== "action" && (
           <RetryNotification
             title="Couldn't submit scan"
             description={scan.state.submitError}
             onRetry={scan.actions.retrySubmission}
-            isRetrying={scan.state.isSubmitting}
+            isRetrying={mutationPending}
           />
         )}
         {scanMode && (
           <div className="flex gap-2">
-            <Button variant="secondary" icon={<ScanQrCode />} disabled={scan.state.isSubmitting} onClick={scan.actions.start}>
+            <Button variant="secondary" icon={<ScanQrCode />} disabled={mutationPending} onClick={scan.actions.start}>
               Scan items
             </Button>
             {scan.state.isScanning && (
-              <Button disabled={scan.state.isSubmitting} onClick={scan.actions.finish}>
+              <Button disabled={mutationPending} onClick={scan.actions.finish}>
                 Done
               </Button>
             )}

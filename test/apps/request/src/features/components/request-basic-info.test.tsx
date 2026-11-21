@@ -10,9 +10,9 @@ const data = {
   whenText: '', whereText: '', why: '', how: '', flow: '',
 }
 
-function renderRequestBasicInfo(categoryUnavailable: boolean, categoryPlaceholder: string, categories: RequestCategoryOption[] = []) {
+function renderRequestBasicInfo(categoryUnavailable: boolean, categoryPlaceholder: string, categories: RequestCategoryOption[] = [], category = '') {
   return renderToStaticMarkup(createElement(OverlayProvider, null, createElement(RequestBasicInfo, {
-    data,
+    data: { ...data, category },
     categories,
     categoryUnavailable,
     categoryPlaceholder,
@@ -41,5 +41,17 @@ describe('RequestBasicInfo category field', () => {
 
     expect(markup).toContain('Select a category')
     expect(markup).not.toContain('disabled=""')
+  })
+
+  test('associates a retired category error with the visibly labeled selector', () => {
+    const markup = renderRequestBasicInfo(false, 'Select a category', [{ value: 'general', label: 'General' }], 'retired')
+    const trigger = markup.match(/<button[^>]*\bid="category"[^>]*>/)?.[0]
+
+    expect(markup).toContain('for="category"')
+    expect(trigger).toContain('aria-label="Category"')
+    expect(trigger).toContain('aria-invalid="true"')
+    expect(trigger).toContain('aria-describedby="category-error"')
+    expect(markup).toContain('id="category-error"')
+    expect(markup).toContain('retired (unavailable)')
   })
 })

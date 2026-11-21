@@ -2,16 +2,19 @@ import { Badge } from '@moc/ui/components/display/badge'
 import { MetaRow } from '@moc/ui/components/display/meta-row'
 import { Divider } from '@moc/ui/components/display/divider'
 import { Label, Paragraph, Title } from '@moc/ui/components/display/text'
-import { Hash as Hashtag, Cube as Box, User, Calendar, FlagCheckered as WhiteFlag, Tag as LabelIcon, CalendarCheck, Building, Repeat } from '@phosphor-icons/react'
+import { Hash as Hashtag, Cube as Box, User, Calendar, FlagCheckered as WhiteFlag, Tag as LabelIcon, CalendarCheck, Building, Repeat, Target } from '@phosphor-icons/react'
 import { formatVenueRecurrenceEndLabel, formatVenueRecurrenceLabel, venueBookingPhaseLabel, venueBookingPhaseColor } from '@moc/types/venues'
 import type { VenueBookingPhase } from '@moc/types/venues'
 import { STATUS_LABELS, STATUS_COLORS } from '../constants'
 import { formatDate, formatDateTime } from '@/lib/utils'
 import type { TrackingResult as TrackingResultType } from '@/types/tracking'
+import type { TrackingBookingItem } from '@/types/booking'
+import { RequestedEquipmentSummary } from './requested-equipment-summary'
+import { RequestDetailsSummary } from './request-details-summary'
 
 const trackingTypeLabels: Record<TrackingResultType['type'], string> = {
   request: 'Request',
-  booking: 'Booking',
+  booking: 'Equipment request',
   venue_booking: 'Venue Booking',
 }
 
@@ -20,12 +23,25 @@ export function TrackingResult({ data }: { data: TrackingResultType }) {
   const isBooking = data.type === 'booking'
   const isVenueBooking = data.type === 'venue_booking'
   const recurrenceEndLabel = isVenueBooking ? formatVenueRecurrenceEndLabel(data.recurrence) : null
+  const allocatedEquipment = isBooking ? data.items ?? [] : []
+
+  function renderAllocatedItem(item: TrackingBookingItem, index: number) {
+    return (
+      <div key={item.id}>
+        {index > 0 && <Divider className="my-3" />}
+        <div className="flex min-w-0 items-center gap-2">
+          <Box className="size-4 shrink-0 text-tertiary" />
+          <Paragraph.sm className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.equipmentName}</Paragraph.sm>
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-5 [overflow-wrap:anywhere]">
       <section className="flex flex-col gap-3">
         <Label.xs className="text-tertiary uppercase tracking-wider">{trackingTypeLabels[data.type]}</Label.xs>
-        {data.title && <Title.h5>{data.title}</Title.h5>}
+        {data.title && <Title.h5 className="min-w-0 [overflow-wrap:anywhere]">{data.title}</Title.h5>}
         <div className="flex flex-col gap-3">
           <MetaRow icon={<Hashtag />} label="Tracking code">
             <span className="font-mono">{data.trackingCode}</span>
@@ -41,7 +57,7 @@ export function TrackingResult({ data }: { data: TrackingResultType }) {
               <MetaRow icon={<User />} label="Requested by">{data.requestedBy}</MetaRow>
               {data.category && (
                 <MetaRow icon={<LabelIcon />} label="Category">
-                  <Badge label={data.categoryName} color="blue" variant="outline" />
+                  <Badge label={data.categoryName} color="blue" variant="outline" className="max-w-full" />
                 </MetaRow>
               )}
               {data.dueDate && (
@@ -57,7 +73,7 @@ export function TrackingResult({ data }: { data: TrackingResultType }) {
                   <Badge label={STATUS_LABELS[data.status] ?? data.status} color={STATUS_COLORS[data.status] ?? 'gray'} />
                 </MetaRow>
               )}
-              <MetaRow icon={<User />} label="Booked by">{data.bookedBy}</MetaRow>
+              <MetaRow icon={<User />} label="Requested by">{data.bookedBy}</MetaRow>
               {data.checkedOutAt && (
                 <MetaRow icon={<Calendar />} label="Checkout">{formatDateTime(data.checkedOutAt)}</MetaRow>
               )}
@@ -83,11 +99,12 @@ export function TrackingResult({ data }: { data: TrackingResultType }) {
                   {data.venueName}{data.venueDescription ? ` · ${data.venueDescription}` : ''}
                 </MetaRow>
               )}
+              <MetaRow icon={<Target />} label="Event">{data.eventName ?? data.eventOther ?? data.title}</MetaRow>
               {data.startsAt && (
-                <MetaRow icon={<Calendar />} label="Starts">{formatDateTime(data.startsAt)}</MetaRow>
+                <MetaRow icon={<Calendar />} label="Starts">{formatDateTime(data.startsAt, data.timeZone)}</MetaRow>
               )}
               {data.endsAt && (
-                <MetaRow icon={<CalendarCheck />} label="Ends">{formatDateTime(data.endsAt)}</MetaRow>
+                <MetaRow icon={<CalendarCheck />} label="Ends">{formatDateTime(data.endsAt, data.timeZone)}</MetaRow>
               )}
               <MetaRow icon={<Repeat />} label="Repeats">
                 <div className="flex flex-col">
@@ -102,22 +119,29 @@ export function TrackingResult({ data }: { data: TrackingResultType }) {
         </div>
       </section>
 
-      {isBooking && data.items && data.items.length > 0 && (
+      {isRequest && (
+        <>
+          <Divider />
+          <RequestDetailsSummary {...data} />
+        </>
+      )}
+
+      {isBooking && Boolean(data.requestedEquipment?.length || data.otherEquipment) && (
+        <>
+          <Divider />
+          <RequestedEquipmentSummary requestedEquipment={data.requestedEquipment} otherEquipment={data.otherEquipment} />
+        </>
+      )}
+      {isBooking && (
         <>
           <Divider />
           <section className="flex flex-col gap-3">
-            <Label.xs className="text-tertiary uppercase tracking-wider">Equipment ({data.items.length})</Label.xs>
-            <div className="flex flex-col gap-0">
-              {data.items.map((item, i) => (
-                <div key={item.id}>
-                  {i > 0 && <Divider className="my-3" />}
-                  <div className="flex items-center gap-2">
-                    <Box className="size-4 text-tertiary shrink-0" />
-                    <Paragraph.sm>{item.equipmentName}</Paragraph.sm>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <Label.xs className="text-tertiary uppercase tracking-wider">Allocated equipment ({allocatedEquipment.length})</Label.xs>
+            {allocatedEquipment.length > 0 ? (
+              <div className="flex flex-col">{allocatedEquipment.map(renderAllocatedItem)}</div>
+            ) : (
+              <Paragraph.sm className="text-secondary">{data.status === 'booked' ? 'The equipment team has yet to allocate items.' : 'No equipment was allocated.'}</Paragraph.sm>
+            )}
           </section>
         </>
       )}

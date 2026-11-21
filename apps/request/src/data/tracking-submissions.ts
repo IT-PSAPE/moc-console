@@ -1,8 +1,8 @@
-import { PublicSubmissionApiError } from "@moc/sdk"
+import { PublicSubmissionApiError, type PublicSubmissionErrorCode } from "@moc/sdk"
 import { moc } from "@/lib/moc-client"
 import { queryClient } from "@/lib/query-client"
 import { workspaceId } from "@/lib/workspace"
-import { parseBrowserDateTimeInputToUtcIso } from "@moc/utils/browser-date-time"
+import { requireBrowserDateTimeInput } from "@moc/utils/browser-date-time"
 import type { BookingFormData } from "@/types/booking"
 import type { RequestFormData } from "@/types/request"
 import type { TrackingResult, TrackingVenueBookingResult } from "@/types/tracking"
@@ -10,11 +10,13 @@ import type { VenueBookingFormData } from "@/types/venue-booking"
 
 export class TrackingSubmissionError extends Error {
   readonly status: number
+  readonly code: PublicSubmissionErrorCode | null
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code: PublicSubmissionErrorCode | null = null) {
     super(message)
     this.name = "TrackingSubmissionError"
     this.status = status
+    this.code = code
   }
 }
 
@@ -22,7 +24,7 @@ async function retainTrackingError<T>(operation: Promise<T>): Promise<T> {
   try {
     return await operation
   } catch (error) {
-    if (error instanceof PublicSubmissionApiError) throw new TrackingSubmissionError(error.message, error.status)
+    if (error instanceof PublicSubmissionApiError) throw new TrackingSubmissionError(error.message, error.status, error.code)
     throw error
   }
 }
@@ -37,8 +39,10 @@ export async function updateTrackedRequest(result: Extract<TrackingResult, { typ
     type: result.type,
     updatedAt: result.updatedAt,
     data: {
-      ...data,
-      dueDate: parseBrowserDateTimeInputToUtcIso(data.dueDate),
+      title: data.title, requestedBy: data.requestedBy, category: data.category,
+      who: data.who, what: data.what, whenText: data.whenText, whereText: data.whereText,
+      why: data.why, how: data.how,
+      dueDate: requireBrowserDateTimeInput(data.dueDate, result.dueDate),
       flow: data.flow.trim(),
     },
   }))
@@ -52,8 +56,8 @@ export async function updateTrackedBooking(result: Extract<TrackingResult, { typ
     data: {
       title: data.title,
       bookedBy: data.bookedBy,
-      checkedOutAt: parseBrowserDateTimeInputToUtcIso(data.checkedOutAt),
-      expectedReturnAt: parseBrowserDateTimeInputToUtcIso(data.expectedReturnAt),
+      checkedOutAt: requireBrowserDateTimeInput(data.checkedOutAt, result.checkedOutAt),
+      expectedReturnAt: requireBrowserDateTimeInput(data.expectedReturnAt, result.expectedReturnAt),
       requestedEquipment: data.requestedEquipment,
       otherEquipment: data.otherEquipment.trim(),
     },

@@ -1,21 +1,23 @@
+import type { DateTimeFieldsDraftValue } from '@moc/ui/components/form/date-time-fields'
+
 export type BookingStatus = 'booked' | 'checked_out' | 'returned' | 'archived'
 
 export type BookingFormData = {
   title: string
-  equipmentIds: string[]
-  // Public bookings currently capture requested equipment labels rather than
-  // allocating inventory rows so the requester can safely edit them later.
   requestedEquipment: string[]
   otherEquipment: string
   bookedBy: string
   checkedOutAt: string
+  checkedOutAtParts?: DateTimeFieldsDraftValue
   expectedReturnAt: string
+  expectedReturnAtParts?: DateTimeFieldsDraftValue
 }
 
 export type SubmitBookingResult = {
   bookingId: string
   trackingCode: string
   title: string
+  detailsChanged: boolean
 }
 
 // Booking items carry no lifecycle of their own — status / returned_at

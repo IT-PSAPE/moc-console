@@ -1,5 +1,4 @@
-// The "checklist.toggle" op: a member may toggle any item when they hold
-// can_update; anyone assigned to the specific item may toggle it too.
+// The "checklist.toggle" op requires workspace read and update permission.
 
 import type { MiniAppResponse } from "@moc/notifications"
 import { loadChecklist, setChecklistItemChecked } from "./store/checklist-store.js"
@@ -26,7 +25,7 @@ export async function handleChecklistToggle(
 
   if (!permissions.canUpdate) return { ok: false, error: "forbidden", message: "You don't have permission to check off items." }
 
-  await setChecklistItemChecked(itemId, checked)
+  await setChecklistItemChecked({ workspaceId: checklist.workspaceId, userId: linked.userId, checklistId, itemId, checked })
 
   const refreshed = await loadChecklist(checklistId)
   if (!refreshed) return { ok: false, error: "not_found", message: "That checklist could not be found." }

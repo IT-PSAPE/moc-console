@@ -37,12 +37,14 @@ describe("public request query cache", () => {
       timeZone: "UTC",
       available: false,
     }
-    client.setQueryData(publicVenueListsQueryKey, { venues: [], events: [] })
+    client.setQueryData(publicVenueListsQueryKey, { venues: [], events: [], timeZone: "America/New_York" })
     client.setQueryData(publicVenueAvailabilityQueryKey("venue-1", "2026-10-21"), [slot])
 
     const matchingDate = renderQueryHook(() => useVenueAvailability("venue-1", "2026-10-21", [slot.slotStart]), client)
     const otherDate = renderQueryHook(() => useVenueAvailability("venue-1", "2026-10-22"), client)
 
+    expect(matchingDate.state.timeZone).toBe("America/New_York")
+    expect(otherDate.state.timeZone).toBe("America/New_York")
     expect(matchingDate.state.slots).toHaveLength(1)
     expect(matchingDate.state.slots[0]?.available).toBe(true)
     expect(matchingDate.state.slotsLoading).toBe(false)

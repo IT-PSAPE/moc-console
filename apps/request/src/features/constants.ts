@@ -3,7 +3,7 @@ export const STATUS_LABELS: Record<string, string> = {
   in_progress: 'In Progress',
   completed: 'Completed',
   archived: 'Archived',
-  booked: 'Booked',
+  booked: 'Requested',
   checked_out: 'Checked Out',
   returned: 'Returned',
 }

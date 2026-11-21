@@ -1,3 +1,6 @@
+import { formatUtcIsoForDateTimeInput } from '@moc/utils/zoned-date-time'
+import { resolveBrowserDateTimeInput } from '@moc/utils/browser-date-time'
+
 export function formatDate(dateStr: string): string {
   if (!dateStr) return ''
   const date = new Date(dateStr)
@@ -10,13 +13,17 @@ export function formatDate(dateStr: string): string {
 export function formatDateTime(dateStr: string, timeZone?: string): string {
   if (!dateStr) return ''
   const date = new Date(dateStr)
-  return date.toLocaleString('en-ZA', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone })
+  return date.toLocaleString('en-ZA', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone, timeZoneName: timeZone ? 'shortOffset' : undefined })
 }
 
-export function formatTime(dateStr: string, timeZone?: string): string {
+export function formatBrowserDateTimeInput(value: string): string {
+  return formatDateTime(resolveBrowserDateTimeInput(value) ?? '')
+}
+
+export function formatTime(dateStr: string, timeZone?: string, timeZoneName?: Intl.DateTimeFormatOptions['timeZoneName']): string {
   if (!dateStr) return ''
   const date = new Date(dateStr)
-  return date.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone })
+  return date.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone, timeZoneName })
 }
 
 // A calendar day chosen on DateSlotPicker is a plain browser-local Date (no
@@ -36,10 +43,11 @@ export function parseCalendarDateKey(value: string): Date | null {
   return new Date(year, month - 1, day)
 }
 
-export function isPastCalendarDay(date: Date): boolean {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const compareDate = new Date(date)
-  compareDate.setHours(0, 0, 0, 0)
-  return compareDate.getTime() < today.getTime()
+export function currentCalendarDateKey(timeZone?: string, now = new Date()): string {
+  if (!timeZone) return formatCalendarDateKey(now)
+  return formatUtcIsoForDateTimeInput(now.toISOString(), timeZone).slice(0, 10)
+}
+
+export function isPastCalendarDay(date: Date, timeZone?: string): boolean {
+  return formatCalendarDateKey(date) < currentCalendarDateKey(timeZone)
 }

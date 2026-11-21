@@ -1,7 +1,7 @@
 import { moc } from '@/lib/moc-client'
 import { workspaceId } from '@/lib/workspace'
-import type { PublicVenue } from '@moc/types/venues'
+import type { PublicVenueCatalog } from '@moc/sdk'
 
-export async function fetchPublicVenues(): Promise<PublicVenue[]> {
-  return moc.publicSubmissions.listVenues(workspaceId)
+export async function fetchPublicVenueCatalog(): Promise<PublicVenueCatalog> {
+  return moc.publicSubmissions.getVenueCatalog(workspaceId)
 }

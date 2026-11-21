@@ -54,6 +54,12 @@ describe("parseMiniAppRequest", () => {
     assert.deepEqual(parsed, { op: "booking.scan_complete", initData, bookingId: uuid, mode: "return", scannedItemIds: [uuid] })
   })
 
+  it("normalizes a scan submission ID and rejects malformed IDs", () => {
+    const body = { op: "booking.scan_complete", initData, bookingId: uuid, mode: "return", scannedItemIds: [uuid] }
+    assert.deepEqual(parseMiniAppRequest({ ...body, idempotencyKey: uuid.toUpperCase() }), { ...body, idempotencyKey: uuid })
+    assert.equal(parseMiniAppRequest({ ...body, idempotencyKey: "invalid" }), "Invalid scan submission id")
+  })
+
   it("rejects a booking.scan_complete request with too many or invalid scanned ids", () => {
     assert.equal(typeof parseMiniAppRequest({ op: "booking.scan_complete", initData, bookingId: uuid, mode: "return", scannedItemIds: ["not-a-uuid"] }), "string")
     assert.equal(typeof parseMiniAppRequest({ op: "booking.scan_complete", initData, bookingId: uuid, mode: "return", scannedItemIds: Array.from({ length: 201 }, () => uuid) }), "string")

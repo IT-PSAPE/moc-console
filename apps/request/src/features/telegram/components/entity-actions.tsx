@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { PublicFlow } from "@/features/components/public-flow"
+import { useMiniAppContext } from "@/features/telegram/mini-app-context"
 import { EntityActionButton } from "./entity-action-button"
 import type { MiniAppAction, TelegramAction, TelegramActionEntityType } from "@moc/notifications"
 
@@ -10,11 +11,11 @@ type EntityActionsProps = {
   entityType: TelegramActionEntityType
   entityId: string
   actions: MiniAppAction[]
-  actionPending: boolean
-  onRunAction: (entityType: TelegramActionEntityType, entityId: string, action: TelegramAction) => void
 }
 
-export function EntityActions({ entityType, entityId, actions, actionPending, onRunAction }: EntityActionsProps) {
+export function EntityActions({ entityType, entityId, actions }: EntityActionsProps) {
+  const { state, actions: { runAction } } = useMiniAppContext()
+  const mutationPending = state.pendingMutation !== null
   const [confirmAction, setConfirmAction] = useState<MiniAppAction | null>(null)
 
   function requestAction(action: MiniAppAction) {
@@ -22,7 +23,7 @@ export function EntityActions({ entityType, entityId, actions, actionPending, on
       setConfirmAction(action)
       return
     }
-    onRunAction(entityType, entityId, action.action)
+    void runAction(entityType, entityId, action.action)
   }
 
   function handleConfirmOpenChange(open: boolean) {
@@ -35,12 +36,12 @@ export function EntityActions({ entityType, entityId, actions, actionPending, on
     if (!confirmAction) {
       return
     }
-    onRunAction(entityType, entityId, confirmAction.action)
+    void runAction(entityType, entityId, confirmAction.action)
     setConfirmAction(null)
   }
 
   function renderAction(action: MiniAppAction) {
-    return <EntityActionButton key={action.action} action={action} disabled={actionPending} onRequest={requestAction} />
+    return <EntityActionButton key={action.action} action={action} disabled={mutationPending} onRequest={requestAction} />
   }
 
   if (actions.length === 0) {
@@ -49,7 +50,7 @@ export function EntityActions({ entityType, entityId, actions, actionPending, on
 
   return (
     <>
-      <PublicFlow.Actions className="mt-0">
+      <PublicFlow.Actions className="mt-0" aria-busy={state.pendingMutation === "action" || undefined}>
         {actions.map(renderAction)}
       </PublicFlow.Actions>
 
@@ -59,7 +60,7 @@ export function EntityActions({ entityType, entityId, actions, actionPending, on
         title={`${confirmAction?.label ?? "Confirm"}?`}
         description="This can't be undone from here."
         confirmLabel={confirmAction?.label ?? "Confirm"}
-        isConfirming={actionPending}
+        isConfirming={mutationPending}
         onConfirm={handleConfirm}
       />
     </>

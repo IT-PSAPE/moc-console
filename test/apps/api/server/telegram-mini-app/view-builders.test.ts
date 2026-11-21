@@ -38,6 +38,7 @@ function bookingRecord(overrides: Partial<BookingRecord> = {}): BookingRecord {
     status: "booked",
     bookedBy: "Craig",
     checkedOutAt: "2026-09-30T10:00:00.000Z",
+    actualCheckedOutAt: null,
     expectedReturnAt: "2026-09-30T18:00:00.000Z",
     returnedAt: null,
     items: [
@@ -111,6 +112,15 @@ describe("buildBookingDetail", () => {
 
     const returned = buildBookingDetail(bookingRecord({ status: "returned", returnedAt: "2026-09-30T19:00:00.000Z" }), format, [], true)
     assert.equal(returned.fields.some((f) => f.label === "Returned"), true)
+  })
+
+  it("keeps the planned checkout, planned return, and a later actual checkout visible", () => {
+    const detail = buildBookingDetail(bookingRecord({ status: "checked_out", actualCheckedOutAt: "2026-10-01T10:00:00.000Z" }), format, [], true)
+    const planned = buildBookingDetail(bookingRecord(), format, [], true)
+    assert.deepEqual(detail.fields.slice(0, 3), planned.fields.slice(0, 3))
+    assert.equal(planned.fields.some(field => field.label === "Checked out"), false)
+    assert.equal(detail.fields[3].label, "Checked out")
+    assert.notEqual(detail.fields[3].value, detail.fields[1].value)
   })
 
   it("computes scanMode from status, and always null when the viewer cannot update", () => {

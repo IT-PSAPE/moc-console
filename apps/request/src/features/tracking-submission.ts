@@ -1,6 +1,7 @@
 import { formatUtcIsoForBrowserDateTimeInput } from "@moc/utils/browser-date-time"
 import { formatUtcIsoForDateTimeInput } from "@moc/utils/zoned-date-time"
 import { VENUE_EVENT_OTHER_ID } from "@moc/types/venues"
+import { normalizeVenueSlotStarts } from "@/features/venue-slots"
 import type { BookingFormData } from "@/types/booking"
 import type { RequestFormData } from "@/types/request"
 import type { VenueBookingFormData } from "@/types/venue-booking"
@@ -64,7 +65,6 @@ export function toRequestEditData(result: TrackingRequestResult): RequestFormDat
 export function toBookingEditData(result: TrackingBookingResult): BookingFormData {
   return {
     title: result.title,
-    equipmentIds: result.items.map((item) => item.equipmentId),
     requestedEquipment: result.requestedEquipment,
     otherEquipment: result.otherEquipment,
     bookedBy: result.bookedBy,
@@ -80,7 +80,7 @@ export function toVenueEditData(result: TrackingVenueBookingResult): VenueBookin
     eventId: result.eventId ?? VENUE_EVENT_OTHER_ID,
     eventOther: result.eventOther ?? "",
     bookingDate: formatUtcIsoForDateTimeInput(result.startsAt, result.timeZone).slice(0, 10),
-    slotStarts: result.slotStarts,
+    slotStarts: normalizeVenueSlotStarts(result.slotStarts),
     recurrence: result.recurrence,
   }
 }

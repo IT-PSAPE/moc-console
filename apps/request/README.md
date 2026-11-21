@@ -1,6 +1,6 @@
 # MOC Request
 
-Public-facing form app for submitting requests, equipment bookings, and venue bookings into a MOC Console workspace. Platform operations go through typed `@moc/sdk` methods to the MOC API; admin management happens in the sibling [moc-console](https://github.com/IT-PSAPE/moc-console) app.
+Public-facing form app for submitting production requests, equipment requests, and venue bookings into a MOC Console workspace. Platform operations go through typed `@moc/sdk` methods to the MOC API; admin management happens in the sibling [moc-console](https://github.com/IT-PSAPE/moc-console) app.
 
 ## Stack
 
@@ -17,7 +17,7 @@ Routed in [src/App.tsx](src/App.tsx); paths defined in [src/screens/console-rout
 | ---------------- | ------------------ | -------------------------------------------------- |
 | `/`              | HomeScreen         | Landing — links to request, equipment, venue, and tracking flows. |
 | `/request`       | RequestScreen      | Submit a new request (title, category, details).    |
-| `/booking`       | BookingScreen      | Submit an equipment booking against a date range.  |
+| `/booking`       | BookingScreen      | Request equipment for a date range.                |
 | `/venue`         | VenueScreen        | Submit a venue booking against available time slots. |
 | `/confirmation`  | ConfirmationScreen | Success page after a submission; shows tracking code. |
 | `/track`         | TrackScreen        | View, edit, or delete a changeable submission using its tracking code. |
@@ -34,10 +34,16 @@ Tracking uses SDK methods from
 [src/data/tracking-submissions.ts](src/data/tracking-submissions.ts). The API
 owns the tracking secret, rate limits, and optimistic concurrency checks.
 
+Equipment requesters specify types or describe what they need. The equipment team allocates specific inventory items in MOC Console based on availability. Tracking shows the requested types and allocated items.
+
 The API contract is implemented by
 [`public.ts`](../api/server/platform/public.ts) and
 [`store.ts`](../api/server/public-submissions/store.ts). The database model is
 documented in the [schema reference](../../docs/schema-reference.md).
+
+## Install the portal
+
+On a supported browser, open the portal on an HTTPS origin and use the browser's install or Add to Home Screen command. The installed app opens the portal home page in a standalone window. Submitting and tracking requests require a connection to the API.
 
 ## Outbound notifications
 

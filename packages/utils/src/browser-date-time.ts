@@ -1,7 +1,6 @@
 import {
   formatUtcIsoForDateTimeInput,
   formatUtcIsoInTimezone,
-  parseDateTimeInputToUtcIso,
   validatedDateTimeInputToUtcIso,
 } from "./zoned-date-time"
 
@@ -32,8 +31,4 @@ export function requireBrowserDateTimeInput(value: string, original?: string | n
   const iso = resolveBrowserDateTimeInput(value, original)
   if (!iso) throw new Error(value ? invalidBrowserDateTimeMessage : "Date and time are both required.")
   return iso
-}
-
-export function parseBrowserDateTimeInputToUtcIso(value: string): string {
-  return parseDateTimeInputToUtcIso(value, getBrowserTimeZone())
 }

@@ -52,16 +52,84 @@ describe("public submission platform operations", () => {
     expect(calls[0]?.sql).not.toContain("$13")
   })
 
-  test("submits equipment selections with the eight-argument booking contract", async () => {
+  test("validates create text limits in code points before reaching PostgreSQL", async () => {
+    const { context, calls } = contextWithQuery(() => [{ result: { id: "saved", tracking_code: "REQ-ABC123" } }])
+    const data = { title: "😀".repeat(120), category: "general", dueDate: "2030-10-12T16:00:00.000Z", requestedBy: "😀".repeat(200), who: "😀".repeat(4000), what: "B", whenText: "C", whereText: "D", why: "E", how: "F", flow: "😀".repeat(10000) }
+    await expect(operations.submitRequest.run(context, { workspaceId, data })).resolves.toMatchObject({ id: "saved" })
+    await expect(operations.submitRequest.run(context, { workspaceId, data: { ...data, title: "😀".repeat(121) } })).rejects.toThrow("Invalid title")
+    await expect(operations.submitRequest.run(context, { workspaceId, data: { ...data, who: "😀".repeat(4001) } })).rejects.toThrow("Invalid who")
+    expect(calls).toHaveLength(1)
+  })
+
+  test.each([undefined, "22222222-2222-4222-8222-222222222222"])("rejects a missing request deadline before a database call (receipt %s)", async (submissionId) => {
+    const { context, calls } = contextWithQuery(() => [])
+    const data = { title: "Request", category: "general", dueDate: null, requestedBy: "A", who: "B", what: "C", whenText: "D", whereText: "E", why: "F", how: "G", flow: null }
+    await expect(operations.submitRequest.run(context, { workspaceId, data, submissionId })).rejects.toThrow("Invalid due date")
+    expect(calls).toHaveLength(0)
+  })
+
+  test("loads calendar metadata through the public catalog function", async () => {
+    const catalog = { venues: [], timeZone: "America/New_York" }
+    const { context, calls } = contextWithQuery(() => [{ result: catalog }])
+    expect(operations.getVenueCatalog.permission).toBe("public")
+    await expect(operations.getVenueCatalog.run(context, { workspaceId })).resolves.toEqual(catalog)
+    expect(calls[0]).toEqual({ sql: "SELECT public.public_venue_catalog($1::uuid) AS result", values: [workspaceId] })
+  })
+
+  test("submits equipment intent without requiring the legacy inventory field", async () => {
     const { context, calls } = contextWithQuery(() => [{ result: { booking_id: "33333333-3333-4333-8333-333333333333", tracking_code: "BKG-ABC123", title: "Sunday setup" } }])
 
     await expect(operations.submitBooking.run(context, {
       workspaceId,
-      data: { title: "Sunday setup", equipmentIds: [], bookedBy: "Craig", checkedOutAt: "2030-10-12T16:00:00.000Z", expectedReturnAt: "2030-10-12T18:00:00.000Z", requestedEquipment: ["Camera"], otherEquipment: "Tripod" },
+      data: { title: "Sunday setup", bookedBy: "Craig", checkedOutAt: "2030-10-12T16:00:00.000Z", expectedReturnAt: "2030-10-12T18:00:00.000Z", requestedEquipment: ["Camera"], otherEquipment: "Tripod" },
     })).resolves.toEqual({ bookingId: "33333333-3333-4333-8333-333333333333", trackingCode: "BKG-ABC123", title: "Sunday setup" })
 
     expect(calls[0]?.values).toEqual([workspaceId, "Sunday setup", [], "Craig", "2030-10-12T16:00:00.000Z", "2030-10-12T18:00:00.000Z", ["Camera"], "Tripod"])
     expect(calls[0]?.sql).not.toContain("$9")
+  })
+
+  test("only checks for an existing receipt when a legacy inventory field is populated", async () => {
+    const { context, calls } = contextWithQuery(() => [{ result: null }])
+    const data = { title: "Kit", equipmentIds: ["legacy-item"], bookedBy: "A", checkedOutAt: "2030-10-12T16:00:00.000Z", expectedReturnAt: "2030-10-12T18:00:00.000Z", requestedEquipment: ["Camera"], otherEquipment: null }
+    const submissionId = "22222222-2222-4222-8222-222222222222"
+
+    await expect(operations.submitBooking.run(context, { workspaceId, data })).rejects.toThrow("Equipment is assigned by staff")
+    expect(calls).toHaveLength(0)
+
+    await expect(operations.submitBooking.run(context, { workspaceId, data, submissionId })).rejects.toThrow("Equipment is assigned by staff")
+    expect(calls).toEqual([{
+      sql: "SELECT public.public_replay_booking_receipt($1::uuid, $2::uuid, $3::jsonb) AS result",
+      values: [workspaceId, submissionId, data],
+    }])
+  })
+
+  test("routes keyed submissions through the atomic receipt function", async () => {
+    const { context, calls } = contextWithQuery(() => [{ result: { id: "record", tracking_code: "REQ-ABC123", title: "Earlier request", details_changed: true } }])
+    const submissionId = "22222222-2222-4222-8222-222222222222"
+    const data = { title: "Changed request", category: "general", dueDate: "2030-10-12T16:00:00.000Z", requestedBy: "A", who: "B", what: "C", whenText: "D", whereText: "E", why: "F", how: "G", flow: null }
+    await expect(operations.submitRequest.run(context, { workspaceId, data, submissionId })).resolves.toEqual({
+      id: "record", trackingCode: "REQ-ABC123", title: "Earlier request", detailsChanged: true,
+    })
+    expect(calls[0]?.sql).toContain("public.public_submit_once(")
+    expect(calls[0]?.values).toEqual([workspaceId, "request", submissionId, data])
+    await expect(operations.submitRequest.run(context, { workspaceId, data, submissionId: "invalid" })).rejects.toThrow("Invalid submissionId")
+  })
+
+  test("scopes keyed equipment and venue bookings to their own receipt kinds", async () => {
+    const submissionId = "22222222-2222-4222-8222-222222222222"
+    const booking = { title: "Kit", equipmentIds: [], bookedBy: "A", checkedOutAt: "2030-10-12T16:00:00.000Z", expectedReturnAt: "2030-10-12T18:00:00.000Z", requestedEquipment: ["Camera"], otherEquipment: null }
+    const venue = { venueId: submissionId, requestedBy: "A", slotStarts: ["2030-10-12T16:00:00.000Z"], eventId: null, eventOther: "Youth night", recurrence: null }
+    const { context, calls } = contextWithQuery(() => [{ result: {
+      id: "venue-record", booking_id: "equipment-record", tracking_code: "CODE", title: "Saved",
+      starts_at: venue.slotStarts[0], ends_at: "2030-10-12T16:30:00.000Z", details_changed: true,
+    } }])
+    await expect(operations.submitBooking.run(context, { workspaceId, data: booking, submissionId })).resolves.toEqual({
+      bookingId: "equipment-record", trackingCode: "CODE", title: "Saved", detailsChanged: true,
+    })
+    await expect(operations.submitVenueBooking.run(context, { workspaceId, data: venue, submissionId })).resolves.toEqual({
+      id: "venue-record", trackingCode: "CODE", title: "Saved", startsAt: venue.slotStarts[0], endsAt: "2030-10-12T16:30:00.000Z", detailsChanged: true,
+    })
+    expect(calls.map(call => call.values)).toEqual([[workspaceId, "booking", submissionId, booking], [workspaceId, "venue", submissionId, venue]])
   })
 
   test("submits Other venue events with no event UUID and retains recurrence JSON", async () => {

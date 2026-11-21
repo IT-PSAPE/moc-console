@@ -19,7 +19,6 @@ const EMPTY_REQUEST_DRAFT: RequestFormData = {
 
 const EMPTY_BOOKING_DRAFT: BookingFormData = {
   title: '',
-  equipmentIds: [],
   requestedEquipment: [],
   otherEquipment: '',
   bookedBy: '',
@@ -27,11 +26,11 @@ const EMPTY_BOOKING_DRAFT: BookingFormData = {
   expectedReturnAt: '',
 }
 
-export const requestTextFields: Array<Exclude<keyof RequestFormData, 'category'>> = [
+export const requestTextFields: Array<Exclude<keyof RequestFormData, 'category' | 'dueDateParts'>> = [
   'title', 'requestedBy', 'dueDate', 'who', 'what', 'whenText', 'whereText', 'why', 'how', 'flow',
 ]
 
-export const bookingTextFields: Array<Exclude<keyof BookingFormData, 'equipmentIds' | 'requestedEquipment'>> = [
+export const bookingTextFields: Array<Exclude<keyof BookingFormData, 'requestedEquipment' | 'checkedOutAtParts' | 'expectedReturnAtParts'>> = [
   'title', 'otherEquipment', 'bookedBy', 'checkedOutAt', 'expectedReturnAt',
 ]
 
@@ -44,13 +43,14 @@ export function getEmptyRequestDraft(): RequestFormData {
 }
 
 export function getEmptyBookingDraft(): BookingFormData {
-  return { ...EMPTY_BOOKING_DRAFT, equipmentIds: [], requestedEquipment: [] }
+  return { ...EMPTY_BOOKING_DRAFT, requestedEquipment: [] }
 }
 
 export function restoreRequestDraft(data: RequestFormData): RequestFormData {
   const legacyNotes = 'notes' in data && typeof data.notes === 'string' ? data.notes : ''
   return {
     title: data.title, requestedBy: data.requestedBy, dueDate: data.dueDate, category: data.category,
+    ...(data.dueDateParts ? { dueDateParts: data.dueDateParts } : {}),
     who: data.who, what: legacyNotes.trim() ? [data.what, legacyNotes].filter(Boolean).join('\n\n') : data.what,
     whenText: data.whenText, whereText: data.whereText, why: data.why, how: data.how, flow: data.flow,
   }
@@ -58,9 +58,11 @@ export function restoreRequestDraft(data: RequestFormData): RequestFormData {
 
 export function restoreBookingDraft(data: BookingFormData): BookingFormData {
   return {
-    title: data.title, equipmentIds: data.equipmentIds, requestedEquipment: data.requestedEquipment,
+    title: data.title, requestedEquipment: data.requestedEquipment,
     otherEquipment: data.otherEquipment, bookedBy: data.bookedBy,
     checkedOutAt: data.checkedOutAt, expectedReturnAt: data.expectedReturnAt,
+    ...(data.checkedOutAtParts ? { checkedOutAtParts: data.checkedOutAtParts } : {}),
+    ...(data.expectedReturnAtParts ? { expectedReturnAtParts: data.expectedReturnAtParts } : {}),
   }
 }
 
@@ -71,12 +73,13 @@ export function getEmptyVenueBookingDraft(bookingDate = formatCalendarDateKey(ne
 export function hasMeaningfulRequestDraft(data: RequestFormData, defaultCategory: string): boolean {
   const hasCategoryChange = hasText(data.category) && data.category !== defaultCategory
   return hasCategoryChange
+    || Boolean(data.dueDateParts?.date || data.dueDateParts?.time)
     || requestTextFields.some((field) => hasText(data[field]))
 }
 
 export function hasMeaningfulBookingDraft(data: BookingFormData): boolean {
-  return data.equipmentIds.length > 0
-    || data.requestedEquipment.length > 0
+  return data.requestedEquipment.length > 0
+    || Boolean(data.checkedOutAtParts?.date || data.checkedOutAtParts?.time || data.expectedReturnAtParts?.date || data.expectedReturnAtParts?.time)
     || bookingTextFields.some((field) => hasText(data[field]))
 }
 

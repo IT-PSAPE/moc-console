@@ -1,47 +1,32 @@
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@moc/ui/components/controls/button'
 import { Alert } from '@moc/ui/components/feedback/alert'
-import { Notification } from '@moc/ui/components/feedback/notification'
-import { RetryNotification } from '@moc/ui/components/feedback/retry-notification'
 import { Spinner } from '@moc/ui/components/feedback/spinner'
-import { VENUE_EVENT_OTHER_ID } from '@moc/types/venues'
 import { PublicLayout } from '@/features/components/public-layout'
 import { VenueBookingDetails } from '@/features/components/venue-booking-details'
 import { VenueBookingReview } from '@/features/components/venue-booking-review'
 import { useVenueBookingForm } from '@/features/hooks/use-venue-booking-form'
-import { useVenueAvailability } from '@/features/hooks/use-venue-availability'
+import { useSubmissionConfirmation } from '@/features/hooks/use-submission-confirmation'
 import { routes } from '@/screens/console-routes'
 import { StepIndicatorBar } from '@/features/components/step-indicator-bar'
 import { FlowHeader } from '@/features/components/flow-header'
 import { PublicFlow } from '@/features/components/public-flow'
 import { StepErrorSummary } from '@/features/components/step-error-summary'
-import type { PublicVenueEvent } from '@moc/types/venues'
-import type { VenueBookingFormData } from '@/types/venue-booking'
 import type { FormEvent } from 'react'
 
-// What the booking will be called, resolved the same way the submit RPC
-// resolves it: the chosen event's name, or the description typed under
-// "Other".
-function resolveEventLabel(data: VenueBookingFormData, events: PublicVenueEvent[]): string {
-  if (data.eventId === VENUE_EVENT_OTHER_ID) return data.eventOther
-  return events.find((event) => event.id === data.eventId)?.name ?? ''
-}
+const stepLabels = ['Venue booking details', 'Review venue booking']
 
 export function VenueScreen() {
   const navigate = useNavigate()
-  const { state, actions, meta } = useVenueBookingForm()
-  const availability = useVenueAvailability(state.data.venueId, state.data.bookingDate)
-  const isAvailabilityLoading = availability.state.listsLoading || availability.state.slotsLoading
-  const hasNoVenues = !availability.state.listsLoading && !availability.state.listsError && availability.state.venues.length === 0
+  const { state, actions, meta, availability } = useVenueBookingForm()
+  const submitAndConfirm = useSubmissionConfirmation('venue', state, actions.submit)
 
   async function handleNext() {
+    if (state.submitting || !state.canContinue) return
     if (!actions.validateCurrentStep()) return
 
     if (meta.isLastStep) {
-      const result = await actions.submit()
-      if (result) {
-        navigate(routes.publicConfirmation, { state: { type: 'venue_booking', trackingCode: result.trackingCode, title: result.title } })
-      }
+      await submitAndConfirm()
     } else {
       actions.nextStep()
     }
@@ -60,6 +45,8 @@ export function VenueScreen() {
     void handleNext()
   }
 
+  if (state.recoveryReceipt) return null
+
   return (
     <PublicLayout className="py-12 portrait:py-8">
       <FlowHeader title="Book a venue" onBack={handleBack} />
@@ -71,14 +58,22 @@ export function VenueScreen() {
 
         <StepErrorSummary errors={state.validationErrors} />
 
-        {state.step === 1 && (
+        <PublicFlow.Step step={state.step} aria-label={stepLabels[state.step - 1]}>
+          {state.step === 1 && (
           <VenueBookingDetails
             data={state.data}
             venues={availability.state.venues}
             events={availability.state.events}
             listsLoading={availability.state.listsLoading}
+            listsError={availability.state.listsError}
+            onRetryLists={availability.actions.retryLists}
             slots={availability.state.slots}
+            selectedSlotIds={state.selectedSlotIds}
             slotsLoading={availability.state.slotsLoading}
+            slotsError={availability.state.slotsError}
+            onRetrySlots={availability.actions.retrySlots}
+            timeZone={availability.state.timeZone ?? undefined}
+            today={availability.state.today}
             onChange={actions.setField}
             onVenueChange={actions.setVenue}
             onEventChange={actions.setEvent}
@@ -87,26 +82,27 @@ export function VenueScreen() {
             onRecurrenceChange={actions.setRecurrence}
             errors={state.validationErrors}
           />
-        )}
-        {state.step === 2 && (
+          )}
+          {state.step === 2 && (
           <VenueBookingReview
             data={state.data}
-            venueName={availability.state.selectedVenue?.name ?? ''}
-            eventLabel={resolveEventLabel(state.data, availability.state.events)}
+            venueName={availability.state.selectedVenue?.name ?? (state.issue?.field === 'venue' ? 'Unavailable' : '—')}
+            eventLabel={state.eventName ?? (state.issue?.field === 'event' ? 'Unavailable' : '—')}
             bookingWindow={state.bookingWindow}
             timeZone={availability.state.timeZone}
           />
-        )}
+          )}
+        </PublicFlow.Step>
 
-        {state.error && <Notification title="Submission failed" description={state.error} variant="error" />}
-        {availability.state.listsError && <RetryNotification title="Booking options couldn't be loaded" description="Check your connection and try again. Your booking details are saved." onRetry={availability.actions.retryLists} isRetrying={availability.state.listsLoading} />}
-        {hasNoVenues && <Alert title="No venues are available" description="Ask a workspace manager to add a venue before you continue." variant="warning" style="filled" />}
-        {availability.state.slotsError && <RetryNotification title="Availability couldn't be loaded" description="Check your connection and try again. Your booking details are saved." onRetry={availability.actions.retrySlots} isRetrying={availability.state.slotsLoading} />}
 
         <PublicFlow.Actions>
-          <Button type="submit" disabled={state.submitting || isAvailabilityLoading || Boolean(availability.state.listsError) || hasNoVenues || Boolean(availability.state.slotsError)} className="rounded-full">
-            {state.submitting || isAvailabilityLoading ? <Spinner size="sm" /> : null}
-            {state.submitting ? 'Submitting…' : isAvailabilityLoading ? 'Loading availability…' : meta.isLastStep ? 'Submit' : 'Next'}
+          {state.issue && <Alert title={state.issue.title} description={state.issue.description} variant="error" action={
+            <Button type="button" variant="secondary" size="sm" onClick={actions.recoverSelection} disabled={state.submitting}>{state.issue.actionLabel}</Button>
+          } />}
+          {state.error && <Alert title="Submission failed" description={state.error} variant="error" />}
+          <Button type="submit" disabled={state.submitting || !state.canContinue} className="rounded-full">
+            {state.submitting || state.loadingAvailability ? <Spinner size="sm" /> : null}
+            {state.submitting ? 'Submitting…' : state.loadingAvailability ? 'Loading availability…' : meta.isLastStep ? 'Submit' : 'Next'}
           </Button>
         </PublicFlow.Actions>
       </PublicFlow>

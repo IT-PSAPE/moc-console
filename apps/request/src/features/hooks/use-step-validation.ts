@@ -33,8 +33,22 @@ export function useStepValidation() {
     })
   }, [])
 
+  const validateSteps = useCallback((step: number, lastStep: number, getErrors: (step: number) => StepValidationErrors, onInvalidStep: (step: number) => void, canReplay: boolean = false): boolean => {
+    // The keyed submit can recover an existing receipt before it checks current form rules.
+    if (step === lastStep && canReplay) return validate({})
+    const first = step === lastStep ? 1 : step
+    for (let current = first; current <= step; current += 1) {
+      const nextErrors = getErrors(current)
+      if (Object.keys(nextErrors).length > 0) {
+        onInvalidStep(current)
+        return validate(nextErrors)
+      }
+    }
+    return validate({})
+  }, [validate])
+
   return {
     state: { errors },
-    actions: { validate, clearError },
+    actions: { validate, clearError, validateSteps },
   }
 }

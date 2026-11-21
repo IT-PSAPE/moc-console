@@ -1,4 +1,4 @@
-import { queryRows } from '@moc/backend/database'
+import { queryRows, withActor } from '@moc/backend/database'
 import type { QueryResultRow } from 'pg'
 
 export type ChecklistItemRecord = { id: string; sectionId: string | null; label: string; checked: boolean; sortOrder: number; assigneeNames: string[] }
@@ -27,6 +27,18 @@ export async function loadChecklist(id: string): Promise<ChecklistRecord | null>
   }
 }
 
-export async function setChecklistItemChecked(itemId: string, checked: boolean): Promise<void> {
-  await queryRows('UPDATE public.checklist_items SET checked=$2 WHERE id=$1',[itemId,checked])
+type ChecklistToggle = { workspaceId: string; userId: string; checklistId: string; itemId: string; checked: boolean }
+
+export async function setChecklistItemChecked({ workspaceId, userId, checklistId, itemId, checked }: ChecklistToggle): Promise<void> {
+  await withActor({ workspaceId, userId, role: 'moc_app' }, async db => {
+    await db.query(`WITH locked AS MATERIALIZED (
+      SELECT id FROM public.checklists WHERE workspace_id=$1 AND id=$2 FOR UPDATE
+    ), changed AS (
+      UPDATE public.checklist_items item SET checked=$4 FROM locked
+      WHERE item.id=$3 AND item.checklist_id=locked.id AND item.checked IS DISTINCT FROM $4
+      RETURNING item.checklist_id
+    )
+    UPDATE public.checklists checklist SET updated_at=now() FROM changed WHERE checklist.id=changed.checklist_id`,
+    [workspaceId, checklistId, itemId, checked])
+  })
 }

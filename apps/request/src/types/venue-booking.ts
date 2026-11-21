@@ -30,6 +30,7 @@ export type SubmitVenueBookingResult = {
   title: string
   startsAt: string
   endsAt: string
+  detailsChanged: boolean
 }
 
 export type VenueAvailabilitySlot = {

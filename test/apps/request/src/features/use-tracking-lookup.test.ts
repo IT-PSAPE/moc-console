@@ -52,8 +52,14 @@ const lookupTrackingCode = vi.fn((code: string) => lookupImplementation(code))
 let deleteImplementation: (result: TrackingResult) => Promise<void> = () => Promise.resolve()
 const deleteTrackedSubmission = vi.fn((result: TrackingResult) => deleteImplementation(result))
 
+class TrackingSubmissionError extends Error {
+  constructor(message: string, readonly status: number) { super(message) }
+}
+
 vi.doMock("react", () => ({ ...React, ...createMockReactModule() }))
+vi.doMock("react-router-dom", () => ({ useBlocker: () => ({ state: "unblocked" }) }))
 vi.doMock("../../../../../apps/request/src/data/tracking-submissions", () => ({
+  TrackingSubmissionError,
   deleteTrackedSubmission(result: TrackingResult) {
     return deleteTrackedSubmission(result)
   },
@@ -72,7 +78,7 @@ describe("useTrackingLookup", () => {
     deleteTrackedSubmission.mockClear()
   })
 
-  test("clears loaded state on code change and ignores an old rejection while the newer lookup is pending", async () => {
+  test("retains the loaded result while typing and ignores an old rejection while a newer lookup is pending", async () => {
     const existingResult = createRequestResult("REQ-EXISTING")
     const oldLookup = createDeferred<TrackingResult | null>()
     const latestLookup = createDeferred<TrackingResult | null>()
@@ -91,9 +97,9 @@ describe("useTrackingLookup", () => {
     runtime.result?.actions.openDelete()
     runtime.result?.actions.setCode(" req-old ")
     runtime.rerender()
-    expect(runtime.result?.state.result).toBeNull()
-    expect(runtime.result?.state.editing).toBe(false)
-    expect(runtime.result?.state.deleteOpen).toBe(false)
+    expect(runtime.result?.state.result).toEqual(existingResult)
+    expect(runtime.result?.state.editing).toBe(true)
+    expect(runtime.result?.state.deleteOpen).toBe(true)
     expect(runtime.result?.state.error).toBeNull()
 
     lookupImplementation = (code) => code === "REQ-OLD" ? oldLookup.promise : latestLookup.promise
@@ -149,7 +155,7 @@ describe("useTrackingLookup", () => {
     expect(runtime.result?.state.loading).toBe(false)
   })
 
-  test("does not restore an edited result after the tracking code changes", async () => {
+  test("keeps saving to the active result while typing a different code", async () => {
     const originalResult = createRequestResult("REQ-ORIGINAL")
     const updatedResult = { ...originalResult, title: "Updated request" }
     lookupImplementation = () => Promise.resolve(originalResult)
@@ -169,8 +175,49 @@ describe("useTrackingLookup", () => {
     runtime.result?.actions.handleSaved(updatedResult)
     runtime.rerender()
 
-    expect(runtime.result?.state.result).toBeNull()
+    expect(runtime.result?.state.result).toEqual(updatedResult)
     expect(runtime.result?.state.editing).toBe(false)
+    expect(runtime.result?.state.code).toBe("req-next")
+  })
+
+  test.each(["cancel", "discard", "save", "save failed"] as const)("guards a dirty lookup change: %s", async (choice) => {
+    const original = createRequestResult("REQ-ORIGINAL")
+    const next = createRequestResult("REQ-NEXT")
+    lookupImplementation = (code) => Promise.resolve(code === original.trackingCode ? original : next)
+    const save = vi.fn(async (): Promise<boolean> => choice === "save")
+    const runtime = new HookRuntime(useTrackingLookup)
+
+    runtime.render(undefined)
+    runtime.result!.actions.setCode(original.trackingCode)
+    runtime.rerender()
+    await runtime.result!.actions.lookup()
+    runtime.rerender()
+    runtime.result!.actions.beginEdit()
+    runtime.rerender()
+    runtime.result!.actions.registerEditorGuard({ isDirty: true, save })
+    runtime.result!.actions.setCode(next.trackingCode)
+    runtime.rerender()
+
+    expect(runtime.result!.state.editing).toBe(true)
+    expect(runtime.result!.state.result).toEqual(original)
+    expect(lookupTrackingCode).toHaveBeenCalledTimes(1)
+    await runtime.result!.actions.lookup()
+    runtime.rerender()
+    expect(runtime.result!.state.changePending).toBe(true)
+    expect(lookupTrackingCode).toHaveBeenCalledTimes(1)
+
+    if (choice === "cancel") runtime.result!.actions.cancelChange()
+    else if (choice === "discard") runtime.result!.actions.discardAndContinue()
+    else await runtime.result!.actions.saveAndContinue()
+    await flushAsync()
+    runtime.rerender()
+
+    const proceeded = choice === "discard" || choice === "save"
+    expect(runtime.result!.state.changePending).toBe(false)
+    expect(runtime.result!.state.result).toEqual(proceeded ? next : original)
+    expect(runtime.result!.state.editing).toBe(!proceeded)
+    expect(lookupTrackingCode).toHaveBeenCalledTimes(proceeded ? 2 : 1)
+    expect(save).toHaveBeenCalledTimes(choice.startsWith("save") ? 1 : 0)
   })
 
   test("ignores an old save callback after a new tracking result enters edit mode", async () => {
@@ -269,5 +316,79 @@ describe("useTrackingLookup", () => {
     expect(runtime.result?.state.result?.trackingCode).toBe("REQ-NEWER")
     expect(runtime.result?.state.notice).toBeNull()
     expect(runtime.result?.state.deleting).toBe(false)
+  })
+
+  test("requires a new confirmation of the refreshed version after a stale delete", async () => {
+    const original = createRequestResult("REQ-DELETE")
+    const latest = { ...original, title: "Latest details", updatedAt: "2026-10-21T10:00:00Z" }
+    lookupImplementation = () => Promise.resolve(original)
+    deleteImplementation = () => Promise.reject(new TrackingSubmissionError("Changed elsewhere", 409))
+    const runtime = new HookRuntime(useTrackingLookup)
+
+    runtime.render(undefined)
+    runtime.result!.actions.setCode(original.trackingCode)
+    runtime.rerender()
+    await runtime.result!.actions.lookup()
+    runtime.rerender()
+    runtime.result!.actions.openDelete()
+    runtime.rerender()
+
+    await runtime.result!.actions.remove()
+    runtime.rerender()
+    expect(runtime.result!.state.deleteRecovery).toBe("retry")
+    expect(runtime.result!.state.deleteOpen).toBe(false)
+    runtime.result!.actions.openDelete()
+    runtime.rerender()
+    expect(runtime.result!.state.deleteOpen).toBe(false)
+
+    lookupImplementation = () => Promise.resolve(latest)
+    await runtime.result!.actions.retryDeleteRefresh()
+    runtime.rerender()
+    expect(runtime.result!.state.result).toEqual(latest)
+    expect(runtime.result!.state.deleteRecovery).toBe("review")
+    await runtime.result!.actions.remove()
+    expect(deleteTrackedSubmission).toHaveBeenCalledTimes(1)
+
+    runtime.result!.actions.openDelete()
+    runtime.rerender()
+    runtime.result!.actions.closeDelete()
+    runtime.rerender()
+    await runtime.result!.actions.remove()
+    expect(deleteTrackedSubmission).toHaveBeenCalledTimes(1)
+
+    deleteImplementation = () => Promise.resolve()
+    runtime.result!.actions.openDelete()
+    runtime.rerender()
+    await runtime.result!.actions.remove()
+    runtime.rerender()
+    expect(deleteTrackedSubmission.mock.calls).toEqual([[original], [latest]])
+    expect(runtime.result!.state.result).toBeNull()
+    expect(runtime.result!.state.notice).toBe("The submission has been deleted.")
+  })
+
+  test("refreshes an active edit in place and ignores refresh callbacks after cancellation", async () => {
+    const original = createRequestResult("REQ-REFRESH")
+    lookupImplementation = () => Promise.resolve(original)
+    const runtime = new HookRuntime(useTrackingLookup)
+    runtime.render(undefined)
+    runtime.result!.actions.setCode(original.trackingCode)
+    runtime.rerender()
+    await runtime.result!.actions.lookup()
+    runtime.rerender()
+    runtime.result!.actions.beginEdit()
+    runtime.rerender()
+    const refresh = runtime.result!.actions.handleRefreshed
+    const latest = { ...original, title: "Latest saved details", updatedAt: "2026-10-21T10:00:00Z" }
+    refresh(latest)
+    runtime.rerender()
+    expect(runtime.result!.state.result).toEqual(latest)
+    expect(runtime.result!.state.editing).toBe(true)
+    runtime.result!.actions.cancelEdit()
+    runtime.rerender()
+    refresh({ ...latest, title: "Late result" })
+    runtime.rerender()
+    expect(runtime.result!.state.result).toEqual(latest)
+    expect(runtime.result!.state.editing).toBe(false)
+    runtime.unmount()
   })
 })

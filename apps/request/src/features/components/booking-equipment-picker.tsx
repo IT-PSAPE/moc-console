@@ -28,12 +28,13 @@ type BookingEquipmentPickerProps = {
   otherEquipment: string
   onOtherChange: (text: string) => void
   errors: StepValidationErrors
+  required?: boolean
 }
 
-export function BookingEquipmentPicker({ selected, onToggle, otherEquipment, onOtherChange, errors }: BookingEquipmentPickerProps) {
-  const picker = useBookingEquipmentPicker({ otherEquipment, onOtherChange, onToggle })
+export function BookingEquipmentPicker({ selected, onToggle, otherEquipment, onOtherChange, errors, required = true }: BookingEquipmentPickerProps) {
+  const picker = useBookingEquipmentPicker({ options: BOOKABLE_EQUIPMENT, selected, otherEquipment, onOtherChange, onToggle })
 
-  function renderEquipment(label: typeof BOOKABLE_EQUIPMENT[number]) {
+  function renderEquipment(label: string) {
     return (
       <Checkbox
         key={label}
@@ -51,11 +52,11 @@ export function BookingEquipmentPicker({ selected, onToggle, otherEquipment, onO
 
   return (
     <fieldset aria-invalid={Boolean(errors['booking-equipment']) || undefined} aria-describedby={errors['booking-equipment'] ? 'booking-equipment-error' : undefined} className="flex flex-col gap-4">
-      <legend className="sr-only">Equipment</legend>
-      <FormLabel label="Equipment" required />
+      <legend className="sr-only">Requested equipment</legend>
+      <FormLabel label="Requested equipment" required={required} />
 
       <div className="grid grid-cols-2 gap-2 portrait:grid-cols-1">
-        {BOOKABLE_EQUIPMENT.map(renderEquipment)}
+        {picker.state.equipmentOptions.map(renderEquipment)}
         <Checkbox checked={picker.state.isOtherOpen} onChange={picker.actions.toggleOther} className="w-full rounded-lg border border-secondary px-3 py-2.5">
           <Label.sm>{OTHER_LABEL}</Label.sm>
         </Checkbox>

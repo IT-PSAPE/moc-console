@@ -2,7 +2,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 import { routes } from './screens/console-routes'
 import { Spinner } from '@moc/ui/components/feedback/spinner'
-import { useSystemTheme } from '@/hooks/use-system-theme'
+import { useSystemTheme } from '@moc/ui/hooks/use-system-theme'
 
 const HomeScreen = lazy(() => import('@/screens/home-screen').then((module) => ({ default: module.HomeScreen })))
 const RequestScreen = lazy(() => import('@/screens/request-screen').then((module) => ({ default: module.RequestScreen })))

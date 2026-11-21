@@ -1,6 +1,8 @@
 import type { PublicVenue, PublicVenueEvent, VenueRecurrence } from "@moc/types/venues";
 import type { MocTransport } from "./transport";
 
+export type PublicVenueCatalog = { venues: PublicVenue[]; timeZone: string };
+
 export type PublicRequestCategory = { value: string; label: string; description?: string | null };
 export type PublicVenueAvailability = {
   venueId: string;
@@ -14,7 +16,7 @@ export type PublicVenueAvailability = {
 export type PublicRequestInput = {
   title: string;
   category: string;
-  dueDate: string | null;
+  dueDate: string;
   requestedBy: string;
   who: string;
   what: string;
@@ -27,7 +29,8 @@ export type PublicRequestInput = {
 
 export type PublicBookingInput = {
   title: string;
-  equipmentIds: string[];
+  /** @deprecated Retained for replaying legacy submission receipts. Omit for new requests. */
+  equipmentIds?: string[];
   bookedBy: string;
   checkedOutAt: string;
   expectedReturnAt: string;
@@ -44,23 +47,31 @@ export type PublicVenueBookingInput = {
   recurrence: VenueRecurrence | null;
 };
 
-export type PublicSubmissionCreated = { id: string; trackingCode: string };
-export type PublicBookingCreated = { bookingId: string; trackingCode: string; title: string };
-export type PublicVenueBookingCreated = { id: string; trackingCode: string; title: string; startsAt: string; endsAt: string };
+export type PublicSubmissionCreated = { id: string; trackingCode: string; title?: string; detailsChanged?: boolean };
+export type PublicBookingCreated = { bookingId: string; trackingCode: string; title: string; detailsChanged?: boolean };
+export type PublicVenueBookingCreated = { id: string; trackingCode: string; title: string; startsAt: string; endsAt: string; detailsChanged?: boolean };
+
+export type PublicSubmissionErrorCode = "stale" | "locked" | "venue_slot_conflict";
 
 export class PublicSubmissionApiError extends Error {
   readonly status: number;
+  readonly code: PublicSubmissionErrorCode | null;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code: PublicSubmissionErrorCode | null = null) {
     super(message);
     this.name = "PublicSubmissionApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
 type TrackingResponse<T> = { submission: T };
 type TrackingInput = Record<string, unknown>;
-type TrackingError = { error?: unknown };
+type TrackingError = { error?: unknown; code?: unknown };
+
+function readTrackingErrorCode(code: unknown): PublicSubmissionErrorCode | null {
+  return code === "stale" || code === "locked" || code === "venue_slot_conflict" ? code : null;
+}
 
 export function createPublicSubmissionsClient(transport: MocTransport) {
   function publicCall<T>(operation: string, workspaceId: string, input: Record<string, unknown> = {}): Promise<T> {
@@ -74,20 +85,23 @@ export function createPublicSubmissionsClient(transport: MocTransport) {
     listVenues(workspaceId: string): Promise<PublicVenue[]> {
       return publicCall("listVenues", workspaceId);
     },
+    getVenueCatalog(workspaceId: string): Promise<PublicVenueCatalog> {
+      return publicCall("getVenueCatalog", workspaceId);
+    },
     listVenueEvents(workspaceId: string): Promise<PublicVenueEvent[]> {
       return publicCall("listVenueEvents", workspaceId);
     },
     getVenueAvailability(workspaceId: string, venueId: string, date: string): Promise<PublicVenueAvailability[]> {
       return publicCall("getVenueAvailability", workspaceId, { venueId, date });
     },
-    submitRequest(workspaceId: string, data: PublicRequestInput): Promise<PublicSubmissionCreated> {
-      return publicCall("submitRequest", workspaceId, { data });
+    submitRequest(workspaceId: string, data: PublicRequestInput, submissionId?: string): Promise<PublicSubmissionCreated> {
+      return publicCall("submitRequest", workspaceId, { data, ...(submissionId === undefined ? {} : { submissionId }) });
     },
-    submitBooking(workspaceId: string, data: PublicBookingInput): Promise<PublicBookingCreated> {
-      return publicCall("submitBooking", workspaceId, { data });
+    submitBooking(workspaceId: string, data: PublicBookingInput, submissionId?: string): Promise<PublicBookingCreated> {
+      return publicCall("submitBooking", workspaceId, { data, ...(submissionId === undefined ? {} : { submissionId }) });
     },
-    submitVenueBooking(workspaceId: string, data: PublicVenueBookingInput): Promise<PublicVenueBookingCreated> {
-      return publicCall("submitVenueBooking", workspaceId, { data });
+    submitVenueBooking(workspaceId: string, data: PublicVenueBookingInput, submissionId?: string): Promise<PublicVenueBookingCreated> {
+      return publicCall("submitVenueBooking", workspaceId, { data, ...(submissionId === undefined ? {} : { submissionId }) });
     },
     lookupTracking<T>(trackingCode: string): Promise<T | null> {
       return requestTracking<T>(transport, "POST", { trackingCode: trackingCode.trim().toUpperCase() }, true);
@@ -114,8 +128,9 @@ async function requestTracking<T>(transport: MocTransport, method: "POST" | "PAT
   if (lookup && response.status === 404) return null;
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const error = typeof body === "object" && body !== null ? (body as TrackingError).error : null;
-    throw new PublicSubmissionApiError(typeof error === "string" ? error : "The submission could not be updated.", response.status);
+    const error = typeof body === "object" && body !== null ? body as TrackingError : null;
+    const fallback = method === "POST" ? "The submission could not be loaded." : method === "DELETE" ? "The submission could not be deleted." : "The submission could not be updated.";
+    throw new PublicSubmissionApiError(typeof error?.error === "string" ? error.error : fallback, response.status, readTrackingErrorCode(error?.code));
   }
   if (method === "DELETE") return null;
   const result = typeof body === "object" && body !== null ? body as TrackingResponse<T> : null;

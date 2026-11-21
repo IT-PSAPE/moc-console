@@ -4,7 +4,7 @@ import { FormField, FormLabel } from '@moc/ui/components/form/form-label'
 import { Select } from '@moc/ui/components/form/select'
 import { Paragraph } from '@moc/ui/components/display/text'
 import { FieldError } from '@/features/components/field-error'
-import { inferVenueRecurrencePreset, venueRecurrencePresetItems, type VenueRecurrenceAction, type VenueRecurrencePreset } from '@/features/venue-recurrence'
+import { inferVenueRecurrencePreset, venueRecurrencePresetItems, venueRecurrenceWeekdays, type VenueRecurrenceAction, type VenueRecurrencePreset } from '@/features/venue-recurrence'
 import type { StepValidationErrors } from '@/features/hooks/use-step-validation'
 import type { VenueRecurrence, VenueRecurrenceEnd, VenueRecurrenceFrequency } from '@moc/types/venues'
 import type { ChangeEvent } from 'react'
@@ -13,11 +13,6 @@ const frequencyItems: Array<{ label: string; value: VenueRecurrenceFrequency }> 
   { label: 'day', value: 'day' },
   { label: 'week', value: 'week' },
   { label: 'month', value: 'month' },
-]
-
-const weekdays = [
-  { label: 'Mon', value: 1 }, { label: 'Tue', value: 2 }, { label: 'Wed', value: 3 },
-  { label: 'Thu', value: 4 }, { label: 'Fri', value: 5 }, { label: 'Sat', value: 6 }, { label: 'Sun', value: 7 },
 ]
 
 type VenueRecurrenceFieldsProps = {
@@ -66,7 +61,7 @@ export function VenueRecurrenceFields({ value, bookingDate, errors, onChange }: 
     return <Select.Item key={item.value} value={item.value}>{item.label}</Select.Item>
   }
 
-  function renderWeekday(item: (typeof weekdays)[number]) {
+  function renderWeekday(item: (typeof venueRecurrenceWeekdays)[number]) {
     return (
       <Checkbox key={item.value} value={String(item.value)} checked={value?.weekdays.includes(item.value) ?? false} onChange={handleWeekdayChange}>
         <Paragraph.xs>{item.label}</Paragraph.xs>
@@ -109,7 +104,7 @@ export function VenueRecurrenceFields({ value, bookingDate, errors, onChange }: 
           {value.frequency === 'week' && (
             <div className="flex flex-col gap-2">
               <FormLabel label="Repeat on" />
-              <div className="flex flex-wrap gap-x-4 gap-y-1">{weekdays.map(renderWeekday)}</div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">{venueRecurrenceWeekdays.map(renderWeekday)}</div>
             </div>
           )}
           <FieldError id="recurrence-error" message={errors.recurrence} />

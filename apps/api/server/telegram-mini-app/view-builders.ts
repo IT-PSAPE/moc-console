@@ -58,9 +58,10 @@ export function buildBookingDetail(
 ): MiniAppEntityDetail {
   const fields: MiniAppField[] = [
     { label: "Requester", value: booking.bookedBy },
-    { label: "Checked out", value: date(booking.checkedOutAt, format) },
+    { label: "Planned checkout", value: date(booking.checkedOutAt, format) },
     { label: "Expected return", value: date(booking.expectedReturnAt, format) },
   ]
+  if (booking.actualCheckedOutAt) fields.push({ label: "Checked out", value: date(booking.actualCheckedOutAt, format) })
   if (booking.returnedAt) fields.push({ label: "Returned", value: date(booking.returnedAt, format) })
   fields.push({ label: "Items", value: String(booking.items.length) })
 

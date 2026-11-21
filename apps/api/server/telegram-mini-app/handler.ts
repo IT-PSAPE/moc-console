@@ -4,7 +4,7 @@
 
 import type { MiniAppErrorCode, MiniAppRequest, MiniAppResponse } from "@moc/notifications"
 import { applyCors, isAllowedOrigin } from "../cors.js"
-import { headerValue, type ApiRequest, type ApiResponse } from "../http.js"
+import { hasBoundedJsonBody, headerValue, type ApiRequest, type ApiResponse } from "../http.js"
 import {
   RATE_LIMIT_POLICIES,
   consumeRateLimit,
@@ -34,7 +34,7 @@ async function dispatchOp(telegramUserId: string, request: MiniAppRequest): Prom
   if (request.op === "view") return handleView(telegramUserId, request.target)
   if (request.op === "action") return handleAction(telegramUserId, request.entityType, request.entityId, request.action)
   if (request.op === "checklist.toggle") return handleChecklistToggle(telegramUserId, request.checklistId, request.itemId, request.checked)
-  return handleScanComplete(telegramUserId, request.bookingId, request.mode, request.scannedItemIds)
+  return handleScanComplete(telegramUserId, request)
 }
 
 async function limitByTelegramUser(telegramUserId: string): Promise<RateLimitDecision> {
@@ -51,16 +51,6 @@ const defaultDependencies: TelegramMiniAppDeps = {
 
 function writeError(response: ApiResponse, status: number, error: string): void {
   response.status(status).json({ error })
-}
-
-function hasBoundedBody(request: ApiRequest): boolean {
-  const contentLength = headerValue(request.headers, "content-length")
-  if (contentLength !== null) return /^\d+$/.test(contentLength) && Number(contentLength) <= MAX_BODY_BYTES
-  try {
-    return JSON.stringify(request.body ?? null).length <= MAX_BODY_BYTES
-  } catch {
-    return false
-  }
 }
 
 const ERROR_STATUS: Record<MiniAppErrorCode, number> = {
@@ -92,7 +82,7 @@ export async function handleTelegramMiniApp(
     return writeError(response, 405, "Method not allowed")
   }
 
-  if (!hasBoundedBody(request)) return writeError(response, 413, "Request body is too large")
+  if (!hasBoundedJsonBody(request, MAX_BODY_BYTES)) return writeError(response, 413, "Request body is too large")
 
   const parsed = parseMiniAppRequest(request.body)
   if (typeof parsed === "string") return writeError(response, 400, parsed)
