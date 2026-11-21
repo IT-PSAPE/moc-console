@@ -24,7 +24,7 @@
     "test": "vitest run",
     "lint:test": "npm run lint --workspace=moc-tests",
     "build:neon": "tsc --project neon/tsconfig.json",
-    "test:browser": "bash test/scripts/run-console-browser-tests.sh"
+    "test:browser": "bash test/scripts/run-browser-tests.sh"
   },
   "devDependencies": {
     "@eslint/js": "9.39.4",

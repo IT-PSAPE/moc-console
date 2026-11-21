@@ -3,7 +3,7 @@
 async (page) => {
   if (new URL(page.url()).hostname !== '127.0.0.1') throw new Error('Use an isolated local fixture');
   await page.setViewportSize({ width: 1440, height: 1000 });
-  const editor = page.getByRole('textbox', { name: 'Rich text editor', exact: true });
+  const editor = page.getByRole('textbox', { name: 'Message template body', exact: true });
   await editor.waitFor();
   if (await editor.locator('span[data-variable]').count()) throw new Error('Variables must render as code');
   const title = editor.locator('code[data-variable]').first();
