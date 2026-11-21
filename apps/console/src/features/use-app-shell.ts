@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react"
 import { createPath, useLocation, type Location } from "react-router-dom"
-import { useSidebar } from "@moc/ui/components/navigation/sidebar"
 import { useSignOut } from "@/hooks/use-sign-out"
 import { useScheduledMessageAccess } from './scheduled-messages/use-scheduled-message-access'
 
@@ -9,15 +8,9 @@ type NavigationFocusState = { focusMain?: boolean; returnTo?: string; returnFocu
 export function useAppShell() {
   const canManageScheduledMessages = useScheduledMessageAccess()
   const location: Location<NavigationFocusState> = useLocation()
-  const { state: sidebarState, actions: sidebarActions } = useSidebar()
-  const { closeLandscape, setLandscapeOpen } = sidebarActions
   const previousLocation = useRef<Location<NavigationFocusState> | null>(null)
   const signOut = useSignOut()
   const [profileOpen, setProfileOpen] = useState(false)
-
-  useEffect(() => {
-    closeLandscape()
-  }, [closeLandscape, location.pathname])
 
   useEffect(() => {
     const previous = previousLocation.current
@@ -40,12 +33,11 @@ export function useAppShell() {
   }, [location])
 
   function openProfile() {
-    closeLandscape()
     setProfileOpen(true)
   }
 
   return {
-    state: { isSigningOut: signOut.state.isSigningOut, profileOpen, landscapeSidebarOpen: sidebarState.isLandscapeOpen, canManageScheduledMessages },
-    actions: { signOut: signOut.actions.signOut, openProfile, setProfileOpen, closeLandscapeSidebar: closeLandscape, setLandscapeSidebarOpen: setLandscapeOpen },
+    state: { isSigningOut: signOut.state.isSigningOut, profileOpen, canManageScheduledMessages },
+    actions: { signOut: signOut.actions.signOut, openProfile, setProfileOpen },
   }
 }

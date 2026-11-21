@@ -1,12 +1,9 @@
 import { createContext, useContext } from 'react'
 
 export type SidebarContextValue = {
-    state: { isCollapsed: boolean; isLandscapeOpen: boolean; isResizing: boolean; width: number }
+    state: { isCollapsed: boolean; isResizing: boolean; width: number }
     actions: {
         toggleCollapsed: () => void
-        openLandscape: () => void
-        closeLandscape: () => void
-        setLandscapeOpen: (open: boolean) => void
         expand: () => void
         /** Set the secondary sidebar width in px; clamped to [minWidth, maxWidth]. */
         setWidth: (width: number) => void

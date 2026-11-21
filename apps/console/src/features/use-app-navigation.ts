@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useSidebar } from '@moc/ui/components/navigation/sidebar'
 import type { PopoverChangeEventDetails } from '@moc/ui/components/overlays/popover'
 import { useWorkspace } from '@/lib/workspace-context'
-import { isNavigationSection, navigationDestinations, navigationEntryRoute, navigationSectionForPath, navigationSections, type NavigationSection } from './navigation-sections'
+import { isNavigationSection, moreNavigationGroups, navigationDestinations, navigationEntryRoute, navigationSectionForPath, navigationSections, type NavigationSection } from './navigation-sections'
 
 export function useAppNavigation(canManageScheduledMessages: boolean) {
     const { pathname, key: locationKey } = useLocation()
@@ -16,6 +16,7 @@ export function useAppNavigation(canManageScheduledMessages: boolean) {
     const canManageMembers = role?.can_update === true || role?.can_manage_roles === true
     const access = { canManageMembers, canManageScheduledMessages, canManageTelegram, canManageQuotes: role?.can_manage_roles === true }
     const [preview, setPreview] = useState<{ section: NavigationSection; locationKey: string; isOpen: boolean } | null>(null)
+    const moreGroups = moreNavigationGroups(access)
 
     if (preview && preview.locationKey !== locationKey) setPreview(null)
 
@@ -51,33 +52,28 @@ export function useAppNavigation(canManageScheduledMessages: boolean) {
         sidebar.actions.expand()
     }
 
-    function selectSection(event: MouseEvent<HTMLElement>): void {
+    function selectDesktopSection(event: MouseEvent<HTMLElement>): void {
         const section = event.currentTarget.dataset.section
         if (!isNavigationSection(section)) return
         closePreview()
-        if (navigationSections.find(destination => destination.id === section)?.route) {
-            sidebar.actions.closeLandscape()
-            return
-        }
         const entryRoute = navigationEntryRoute(section, access)
-        if (!entryRoute) return
-        navigate(`/${entryRoute}`)
-        sidebar.actions.closeLandscape()
+        if (entryRoute) navigate(`/${entryRoute}`)
     }
 
     function isRouteActive(route: string): boolean {
-        return pathname === `/${route}` || pathname.startsWith(`/${route}/`)
+        return pathname === `/${route}` || pathname.startsWith(`/${route}/`) || navigationSections.some(section => section.route === route && section.id === activeSection)
     }
 
     return {
-        state: { activeSection, isCollapsed: sidebar.state.isCollapsed, isPreviewOpen: sidebar.state.isCollapsed && preview?.isOpen === true },
-        actions: { selectSection, pinPreview, changePreview, closePreview, openPreviewWithKeyboard, toggleCollapsed: sidebar.actions.toggleCollapsed, isRouteActive },
+        state: { activeSection, isMoreActive: moreGroups.some(group => group.destinations.some(item => isRouteActive(item.route))), isCollapsed: sidebar.state.isCollapsed, isPreviewOpen: sidebar.state.isCollapsed && preview?.isOpen === true },
+        actions: { selectDesktopSection, pinPreview, changePreview, closePreview, openPreviewWithKeyboard, toggleCollapsed: sidebar.actions.toggleCollapsed, isRouteActive },
         meta: {
             railRef,
             previewTriggerId: preview ? `navigation-preview-${preview.section}` : null,
             previewTitle: navigationSections.find(section => section.id === preview?.section)?.title ?? 'Navigation',
             previewDestinations: preview ? navigationDestinations(preview.section, access) : [],
             sections: navigationSections.filter(section => section.id !== 'communications' || canManageScheduledMessages || canManageTelegram),
+            moreGroups,
             title: navigationSections.find(section => section.id === activeSection)?.title ?? 'Navigation',
             destinations: activeSection ? navigationDestinations(activeSection, access) : [],
         },

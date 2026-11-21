@@ -182,6 +182,10 @@
   --spacing-control-lg: 2.75rem;
 }
 
+body:has([data-bottom-navigation]) {
+  --bottom-navigation-height: calc(3.75rem + env(safe-area-inset-bottom));
+}
+
 @media (width < 48rem) {
   :root {
     --spacing-page-gutter: 0.75rem;

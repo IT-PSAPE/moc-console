@@ -18,7 +18,7 @@ export function ToastViewport() {
     // Keep shadows inside the scroll area while preserving the cards' screen insets.
     return (
         <BaseToast.Portal container={fullscreenElement ?? state.rootElement}>
-            <BaseToast.Viewport className="pointer-events-auto fixed right-[max(1.5rem,env(safe-area-inset-right))] bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-[10000] -mr-6 -mb-6 flex max-h-svh w-[25rem] max-w-full flex-col-reverse gap-3 overflow-y-auto overscroll-contain p-6 outline-none empty:hidden landscape:right-auto landscape:bottom-[max(1rem,env(safe-area-inset-bottom))] landscape:left-1/2 landscape:mr-0 landscape:-mb-4 landscape:max-h-[calc(60svh+2rem)] landscape:w-full landscape:max-w-[30rem] landscape:-translate-x-1/2 landscape:p-4">
+            <BaseToast.Viewport className="pointer-events-auto fixed right-[max(1.5rem,env(safe-area-inset-right))] bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-[10000] -mr-6 -mb-6 flex max-h-svh w-[25rem] max-w-full flex-col-reverse gap-3 overflow-y-auto overscroll-contain p-6 outline-none empty:hidden landscape:right-auto landscape:bottom-[max(calc(1rem+var(--bottom-navigation-height,0px)),env(safe-area-inset-bottom))] landscape:left-1/2 landscape:mr-0 landscape:-mb-4 landscape:max-h-[calc(60svh+2rem)] landscape:w-full landscape:max-w-[30rem] landscape:-translate-x-1/2 landscape:p-4">
                 {toasts.map(renderToast)}
             </BaseToast.Viewport>
         </BaseToast.Portal>

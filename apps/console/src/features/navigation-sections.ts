@@ -6,9 +6,15 @@ export type NavigationDestination = { title: string; route: string; icon: typeof
 export type NavigationAccess = { canManageMembers: boolean; canManageScheduledMessages: boolean; canManageTelegram: boolean; canManageQuotes: boolean }
 type PrimaryDestination = { id: NavigationSection; title: string; icon: typeof ViewGrid; route?: string }
 
+const overview = { id: 'overview', title: 'Overview', icon: ViewGrid, route: routes.overview } as const
+const work = { id: 'work', title: 'Work', icon: Suitcase, route: routes.work } as const
+const checklists = { title: 'Checklists', icon: TaskList, route: routes.checklists }
+
+export const mobilePrimaryDestinations: NavigationDestination[] = [overview, work, checklists]
+
 export const navigationSections: PrimaryDestination[] = [
-    { id: 'overview', title: 'Overview', icon: ViewGrid, route: routes.overview },
-    { id: 'work', title: 'Work', icon: Suitcase, route: routes.work },
+    overview,
+    work,
     { id: 'production', title: 'Production', icon: Movie },
     { id: 'communications', title: 'Communications', icon: ChatLines },
     { id: 'people', title: 'People & resources', icon: Group },
@@ -16,7 +22,7 @@ export const navigationSections: PrimaryDestination[] = [
 const productionDestinations: NavigationDestination[] = [
     { title: 'Streams', route: routes.streams, icon: AntennaSignal },
     { title: 'Broadcast', route: routes.broadcasts, icon: Megaphone },
-    { title: 'Checklists', route: routes.checklists, icon: TaskList },
+    checklists,
 ]
 const communicationDestinations: NavigationDestination[] = [
     { title: 'Messages', route: routes.scheduledMessages, icon: Message },
@@ -40,6 +46,13 @@ export function navigationEntryRoute(section: NavigationSection, access: Navigat
     return navigationSections.find(destination => destination.id === section)?.route
         ?? navigationDestinations(section, access)[0]?.route
         ?? null
+}
+
+export function moreNavigationGroups(access: NavigationAccess): { title: string; destinations: NavigationDestination[] }[] {
+    return navigationSections.map(section => ({
+        title: section.title,
+        destinations: navigationDestinations(section.id, access).filter(item => !mobilePrimaryDestinations.some(primary => primary.route === item.route)),
+    })).filter(group => group.destinations.length > 0)
 }
 
 export function isNavigationSection(value: string | undefined): value is NavigationSection {

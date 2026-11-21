@@ -70,19 +70,26 @@ _Avoid_: "the maintenance page"
 
 ## Console navigation
 
-The sidebar is flat — one item, one destination, no expand/collapse and no section landing pages:
+The primary rail opens Overview and Work directly. Production, Communications, and People & resources use contextual secondary navigation. On phones, the bottom bar opens Overview, Work, and Checklists. More lists the remaining permitted destinations by section. The account and workspace menu opens from the avatar in the header.
 
-| Item | Route | Content |
-| --- | --- | --- |
-| Requests | `/requests` | All submitted requests; archived ones behind the status filter |
-| Equipment | `/equipment` | Full inventory, filterable by status incl. maintenance |
-| Equipment bookings | `/bookings` | Equipment reservations and returns |
-| Venues | `/venues` | Venue bookings |
-| Broadcast | `/broadcasts` | Broadcast queue and playback management |
-| Checklists | `/checklists` | Active and completed checklist runs; reusable templates at `/checklists/templates` |
-| Streams | `/streams` | YouTube streams and Zoom meetings |
+| Group | Destination | Route | Content |
+| --- | --- | --- | --- |
+| Overview | Overview | `/overview` | Signed-in landing page with a personal agenda |
+| Work | Work | `/work` | Shared schedule of requests, equipment bookings, and venue bookings |
+| Work | Requests | `/requests` | Submitted requests with **Archived** in the status filter |
+| Work | Equipment bookings | `/bookings` | Equipment reservations and returns |
+| Work | Venue bookings | `/venues` | Venue booking collection |
+| Production | Streams | `/streams` | YouTube streams and Zoom meetings |
+| Production | Broadcast | `/broadcasts` | Broadcast queue and playback management |
+| Production | Checklists | `/checklists` | Active and completed checklist runs with reusable templates at `/checklists/templates` |
+| Communications | Messages | `/scheduled-messages` | Scheduled messages |
+| Communications | Telegram | `/telegram` | Telegram review and configuration |
+| People & resources | Members | `/members` | Workspace members |
+| People & resources | Equipment | `/equipment` | Full inventory with **Maintenance** in the status filter |
+| People & resources | Venues | `/venue-catalog` | Venue and event type catalogues |
+| People & resources | Daily quotes | `/daily-quotes` | Daily quote management |
 
-Two things that read like features but are filters: **Archive** (a request status) and **Maintenance** (an equipment status).
+Open **Collections** in the Work header to reach Requests, Equipment bookings, or Venue bookings. On small screens the menu opens as a bottom sheet. Workspace permissions control access to management destinations.
 
 ## Removed features
 
@@ -96,7 +103,7 @@ Removed features are kept here so the terms are recognised as *gone*, not merely
 - **Media library** — the `media` table. The private `media` storage bucket remains for stream thumbnails, with access through the API.
 - **Maintenance page** — folded into the Equipment page's status filter.
 - **Archive page** — folded into the Requests page's status filter (removed 2026-07-28, after briefly existing as its own route).
-- Section **overview pages** for Requests, Equipment, Broadcast and Cue Sheet — the flat sidebar has no section landings.
+- Legacy section **overview pages** for Requests, Equipment, Broadcast and Cue Sheet.
 - **Per-frontend server code** — `apps/console/api`, `apps/console/server` and `apps/request/api` all moved to **MOC API**. See [ADR-0008](./docs/adr/0008-extract-moc-api-app.md).
 
 See [ADR-0007](./docs/adr/0007-simplify-console-to-five-features.md) for the removal decision and the [schema reference](./docs/schema-reference.md) for the current database model.

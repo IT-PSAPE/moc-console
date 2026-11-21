@@ -1,6 +1,6 @@
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { cn } from '@moc/utils/cn'
-import { useCallback, useMemo, useState, type HTMLAttributes, type MouseEventHandler, type ReactElement, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ComponentProps, type HTMLAttributes, type ReactNode } from 'react'
 import { Label } from '../display/text'
 import { SidebarRailItem } from './sidebar-rail-item'
 import { SidebarRailButton } from './sidebar-rail-button'
@@ -37,13 +37,10 @@ function writeStoredWidth(width: number): void {
 
 export function SidebarProvider({ children }: { children: ReactNode }) {
     const [isCollapsed, setIsCollapsed] = useState(false)
-    const [isLandscapeOpen, setIsLandscapeOpen] = useState(false)
     const [isResizing, setResizing] = useState(false)
     const [width, setWidthState] = useState(readStoredWidth)
 
     const toggleCollapsed = useCallback(() => setIsCollapsed(prev => !prev), [])
-    const openLandscape = useCallback(() => setIsLandscapeOpen(true), [])
-    const closeLandscape = useCallback(() => setIsLandscapeOpen(false), [])
     const expand = useCallback(() => setIsCollapsed(false), [])
     const setWidth = useCallback((next: number) => {
         const clamped = clampWidth(next)
@@ -54,20 +51,17 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
 
     const actions = useMemo(() => ({
         toggleCollapsed,
-        openLandscape,
-        closeLandscape,
-        setLandscapeOpen: setIsLandscapeOpen,
         expand,
         setWidth,
         resetWidth,
         setResizing,
-    }), [toggleCollapsed, openLandscape, closeLandscape, expand, setWidth, resetWidth])
+    }), [toggleCollapsed, expand, setWidth, resetWidth])
 
     const value: SidebarContextValue = useMemo(() => ({
-        state: { isCollapsed, isLandscapeOpen, isResizing, width },
+        state: { isCollapsed, isResizing, width },
         actions,
         meta: { minWidth: SIDEBAR_MIN_WIDTH, maxWidth: SIDEBAR_MAX_WIDTH, defaultWidth: SIDEBAR_DEFAULT_WIDTH },
-    }), [isCollapsed, isLandscapeOpen, isResizing, width, actions])
+    }), [isCollapsed, isResizing, width, actions])
 
     return (
         <BaseTooltip.Provider delay={350} closeDelay={100}>
@@ -122,9 +116,9 @@ function SidebarFooter({ children, className }: HTMLAttributes<HTMLDivElement>) 
     )
 }
 
-function SidebarGroup({ children, className }: HTMLAttributes<HTMLDivElement>) {
+function SidebarGroup({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
     return (
-        <div className={cn("w-full py-2 inline-flex flex-col justify-start items-start", className)}>
+        <div className={cn("w-full py-2 inline-flex flex-col justify-start items-start", className)} {...props}>
             {children}
         </div>
     )
@@ -146,15 +140,13 @@ function SidebarGroupContent({ children, className }: HTMLAttributes<HTMLDivElem
     )
 }
 
-type SidebarMenuItemProps = {
+type SidebarMenuItemProps = Omit<ComponentProps<typeof NavigationList.Item>, 'children' | 'tone' | 'nativeButton' | 'role'> & {
     icon?: ReactNode
-    active?: boolean
-    onClick?: MouseEventHandler<HTMLButtonElement>
-    render?: ReactElement
+    trailing?: ReactNode
     title: string
 }
 
-function SidebarMenuItem({ title, icon, active = false, onClick, render }: SidebarMenuItemProps) {
+function SidebarMenuItem({ title, icon, trailing, active = false, render, ...props }: SidebarMenuItemProps) {
     return (
         <NavigationList.Item
             active={active}
@@ -162,18 +154,17 @@ function SidebarMenuItem({ title, icon, active = false, onClick, render }: Sideb
             nativeButton={render === undefined}
             render={render}
             type={render ? undefined : 'button'}
-            onClick={onClick}
             aria-current={render && active ? 'page' : undefined}
             role={render ? 'link' : undefined}
+            {...props}
         >
-                <div className="flex-1 flex items-center gap-2.5">
-                    <div className={cn('size-5 shrink-0 flex items-center justify-center overflow-hidden', active ? 'text-inherit' : 'text-quaternary')}>
-                        {icon}
-                    </div>
-                        <Label.sm className="flex-1 text-left whitespace-nowrap text-inherit">
-                            {title}
-                        </Label.sm>
+            <div className="flex flex-1 items-center gap-2.5">
+                <div className={cn('flex size-5 shrink-0 items-center justify-center overflow-hidden', active ? 'text-inherit' : 'text-quaternary')}>
+                    {icon}
                 </div>
+                <Label.sm className="flex-1 text-left whitespace-nowrap text-inherit">{title}</Label.sm>
+            </div>
+            {trailing}
         </NavigationList.Item>
     )
 
