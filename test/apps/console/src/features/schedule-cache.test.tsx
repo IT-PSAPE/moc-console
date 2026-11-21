@@ -17,7 +17,7 @@ vi.mock('../../../../../apps/console/src/features/preferences/user-preferences-p
 
 const request = { id: 'request', title: 'Cached work', status: 'not_started', dueDate: '2030-01-01', category: 'crew' } as Request
 
-function readSchedule(): ReturnType<typeof useSchedule> {
+function readSchedule(search = 'view=agenda'): ReturnType<typeof useSchedule> {
   let result: ReturnType<typeof useSchedule> | undefined
   function Probe() {
     result = useSchedule()
@@ -25,7 +25,7 @@ function readSchedule(): ReturnType<typeof useSchedule> {
   }
   renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/work?view=agenda&workScope=workspace']}>
+      <MemoryRouter initialEntries={[`/work?${search}&workScope=workspace`]}>
         <RequestsProvider><EquipmentProvider><VenueBookingsProvider><Probe /></VenueBookingsProvider></EquipmentProvider></RequestsProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -62,10 +62,13 @@ test('saved collection changes appear in Work without reloading all three collec
   expect(queryClient.getQueryState(workspaceResourceKey('workspace', 'venue-bookings'))?.isInvalidated).toBe(false)
 })
 
-test('an unfetched collection still shows initial loading rather than an incomplete calendar', () => {
+test('an unfetched visible collection is still loading while cached siblings are available', () => {
   setWorkspaceResourceData('workspace', 'requests:active', [request])
   setWorkspaceResourceData('workspace', 'bookings', [])
-  expect(readSchedule().state.isInitialLoading).toBe(true)
+  const result = readSchedule()
+  expect(result.state.isInitialLoading).toBe(true)
+  expect(result.state.events.map((event) => event.data?.title)).toEqual(['Cached work'])
+  expect(readSchedule('view=agenda&types=equipment').state.isInitialLoading).toBe(false)
 })
 
 test('cached Work stays visible when a collection background refresh fails', async () => {
@@ -75,6 +78,6 @@ test('cached Work stays visible when a collection background refresh fails', asy
   await queryClient.fetchQuery({ queryKey: workspaceResourceKey('workspace', 'requests:active'), staleTime: 0, queryFn: async () => { throw new Error('Offline') } }).catch(() => undefined)
   const result = readSchedule()
   expect(result.state.isInitialLoading).toBe(false)
-  expect(result.state.error).toBeNull()
+  expect(result.state.failures).toEqual([])
   expect(result.state.events.map((event) => event.data?.title)).toEqual(['Cached work'])
 })

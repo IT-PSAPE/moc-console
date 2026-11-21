@@ -1,9 +1,10 @@
+import { useCurrentTime } from "@moc/ui/hooks/use-current-time";
 import { getScheduleAgendaGroups, getScheduleEventItem } from "./schedule-agenda";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type MouseEvent } from "react";
 import { getAgendaEvents, getScheduleEvents, matchesScheduleFilters } from "@/features/schedule/schedule-events";
 import { useWorkspace } from "@/lib/workspace-context";
 import { useSearchParams } from "react-router-dom";
-import type { ScheduleData } from "./schedule-types";
+import type { ScheduleData, ScheduleEventType } from "./schedule-types";
 import { getBrowserTimeZone } from "@moc/utils/browser-date-time";
 import { getCalendarDateRange, getCalendarDayEvents, getCalendarMonthDays } from "@moc/utils/calendar-date-range";
 import { getScheduleCalendarDates, parseScheduleItemType, updateScheduleDateQuery } from "@/features/schedule/schedule-query";
@@ -13,14 +14,23 @@ import { useRequests } from "@/features/requests/request-provider";
 import { useEquipment } from "@/features/equipment/equipment-provider";
 import { useVenueBookings } from "@/features/venues/venue-bookings-provider";
 import { useManagedVenueEventOptions, useManagedVenueOptions } from "@/features/venues/use-managed-venue-option-resource";
+import { getWorkspaceResourceState } from "@/data/workspace-resource-cache";
 
 function parseList(value: string | null): string[] { return [...new Set(value?.split(",").filter(Boolean) ?? [])]; }
 function hasCustomVenueEvent(bookings: ScheduleData["venueBookings"]): boolean { return bookings.some(booking => booking.eventOther !== null); }
 
+type ScheduleSource = { resource: string; domain: ScheduleEventType; label: string; error: Error | null; reload: () => Promise<void> };
+type ScheduleEventSource = ScheduleSource & { isLoading: boolean };
+type ScheduleSourceFailure = { key: string; label: string; description: string; isRetrying: boolean; retry: (event: MouseEvent<HTMLButtonElement>) => Promise<void> };
+
 export function useSchedule() {
+  const today = useCurrentTime("day");
   const [currentTimeScrollRequest, setCurrentTimeScrollRequest] = useState(0);
-  const { state: preferences, actions: { retry: retryPreferences } } = useUserPreferences();
+  const { state: preferences } = useUserPreferences();
   const { currentWorkspaceId } = useWorkspace();
+  const [retryErrors, setRetryErrors] = useState<Partial<Record<string, Error>>>({});
+  const [recovery, setRecovery] = useState<{ workspaceId: string | null; message: string } | null>(null);
+  const calendarId = useId();
   const { state: requestState, actions: requestActions } = useRequests();
   const { state: equipmentState, actions: equipmentActions } = useEquipment();
   const { state: venueBookingState, actions: venueBookingActions } = useVenueBookings();
@@ -29,8 +39,8 @@ export function useSchedule() {
   const { loadActiveRequests, retryActiveRequests, retryCategories } = requestActions;
   const { loadBookings, retryBookings } = equipmentActions;
   const { loadBookings: loadVenueBookings, retryBookings: retryVenueBookings } = venueBookingActions;
-  const { load: loadVenues } = managedVenues;
-  const { load: loadVenueEvents } = managedVenueEvents;
+  function retryVenues(): Promise<void> { return managedVenues.load(true); }
+  function retryVenueEvents(): Promise<void> { return managedVenueEvents.load(true); }
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
     const scope = searchParams.get("workScope");
@@ -41,7 +51,7 @@ export function useSchedule() {
     next.set("workScope", nextScope);
     setSearchParams(next, { replace: true });
   }, [currentWorkspaceId, searchParams, setSearchParams]);
-  const { month, date: selectedDate } = useMemo(() => getScheduleCalendarDates(searchParams), [searchParams]);
+  const { month, date: selectedDate } = useMemo(() => getScheduleCalendarDates(searchParams, today), [searchParams, today]);
   const view = getCalendarView(searchParams.get("view"), preferences.defaultCalendarView);
   const itemType = parseScheduleItemType(searchParams.get("types"));
   const search = searchParams.get("q") ?? "";
@@ -61,14 +71,14 @@ export function useSchedule() {
   }, [loadActiveRequests, loadBookings, loadVenueBookings]);
   const allEvents = useMemo(() => getScheduleEvents(data, displayTimezone), [data, displayTimezone]);
   const viewEvents = useMemo(() => {
-    if (view === "agenda") return getAgendaEvents(allEvents);
+    if (view === "agenda") return getAgendaEvents(allEvents, today);
     if (view === "month") {
       const days = getCalendarMonthDays(month);
       return allEvents.filter(event => days.some(day => getCalendarDayEvents([event], day).length > 0));
     }
     const days = getCalendarDateRange(selectedDate, view === "week" ? 7 : 1);
     return allEvents.filter(event => days.some(day => getCalendarDayEvents([event], day).length > 0));
-  }, [allEvents, month, selectedDate, view]);
+  }, [allEvents, month, selectedDate, today, view]);
   const events = useMemo(() => viewEvents.filter(event => matchesScheduleFilters(event, { types: itemType === "all" ? [] : [itemType], search, categories: selectedCategories, venueEvents: selectedVenueEvents, venues: selectedVenues })), [viewEvents, itemType, search, selectedCategories, selectedVenueEvents, selectedVenues]);
   const filterSelections = useMemo(() => ({ categories: selectedCategories, venueEvents: selectedVenueEvents, venues: selectedVenues }), [selectedCategories, selectedVenueEvents, selectedVenues]);
   const filterOptions = useMemo(() => ({
@@ -79,7 +89,7 @@ export function useSchedule() {
     ],
     venues: managedVenues.options.map(({ id, name, active }) => ({ value: id, label: name, active })),
   }), [data.venueBookings, managedVenueEvents.options, managedVenues.options, requestState.requestCategories]);
-  const agendaGroups = useMemo(() => getScheduleAgendaGroups(events, filterOptions), [events, filterOptions]);
+  const agendaGroups = useMemo(() => getScheduleAgendaGroups(events, filterOptions, today), [events, filterOptions, today]);
   const eventDetails = useMemo(() => new Map(events.flatMap(event => {
     const item = getScheduleEventItem(event, filterOptions);
     return item && event.id ? [[event.id, item] as const] : [];
@@ -137,26 +147,68 @@ export function useSchedule() {
     ["categories", "venueEvents", "venues"].forEach(key => next.delete(key));
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
-  const retry = useCallback(() => {
-    retryPreferences();
-    void retryActiveRequests();
-    void retryBookings();
-    void retryVenueBookings();
-    void retryCategories();
-    void loadVenues(true);
-    void loadVenueEvents(true);
-  }, [retryActiveRequests, retryBookings, retryVenueBookings, loadVenues, loadVenueEvents, retryCategories, retryPreferences]);
-  const initialLoading = preferences.isLoading || requestState.isInitialLoadingActive || equipmentState.isInitialLoadingBookings || venueBookingState.isInitialLoading || requestState.isInitialLoadingCategories || managedVenues.isInitialLoading || managedVenueEvents.isInitialLoading;
-  const loading = requestState.isLoadingActive || equipmentState.isLoadingBookings || venueBookingState.isLoading || requestState.isLoadingCategories || managedVenues.isLoading || managedVenueEvents.isLoading;
-  const error = requestState.activeError ?? equipmentState.bookingsError ?? venueBookingState.error ?? requestState.categoriesError ?? managedVenues.error ?? managedVenueEvents.error;
+  const eventSources: ScheduleEventSource[] = [
+    { resource: 'requests:active', domain: 'request', label: 'requests', isLoading: requestState.isInitialLoadingActive, error: requestState.activeError, reload: retryActiveRequests },
+    { resource: 'bookings', domain: 'equipment', label: 'equipment bookings', isLoading: equipmentState.isInitialLoadingBookings, error: equipmentState.bookingsError, reload: retryBookings },
+    { resource: 'venue-bookings', domain: 'venue', label: 'venue bookings', isLoading: venueBookingState.isInitialLoading, error: venueBookingState.error, reload: retryVenueBookings },
+  ];
+  const filterSources: ScheduleSource[] = [
+    { resource: 'request-categories', domain: 'request', label: 'request types', error: requestState.categoriesError, reload: retryCategories },
+    { resource: 'venue-events', domain: 'venue', label: 'venue event types', error: managedVenueEvents.error, reload: retryVenueEvents },
+    { resource: 'venues', domain: 'venue', label: 'venue locations', error: managedVenues.error, reload: retryVenues },
+  ];
+  const visibleEventSources = eventSources.filter(isVisibleSource);
+  const eventFailures = visibleEventSources.flatMap(getSourceFailure);
+  const failures = [...eventFailures, ...filterSources.filter(isVisibleSource).flatMap(getSourceFailure)];
+  const isInitialLoading = visibleEventSources.some(source => source.isLoading && !retryErrors[getSourceKey(source)]);
+  const isLoadingDefaultView = preferences.isLoading && !calendarViewOptions.some(option => option.value === searchParams.get('view'));
+
+  function isVisibleSource(source: ScheduleSource): boolean {
+    return itemType === 'all' || source.domain === itemType;
+  }
+
+  function getSourceKey(source: ScheduleSource): string {
+    return `${currentWorkspaceId}:${source.resource}`;
+  }
+
+  function getSourceFailure(source: ScheduleSource): ScheduleSourceFailure[] {
+    const key = getSourceKey(source);
+    const previousError = retryErrors[key];
+    const error = source.error ?? previousError;
+    if (!error) return [];
+
+    async function retry(event: MouseEvent<HTMLButtonElement>): Promise<void> {
+      if (!error || previousError) return;
+      const trigger = event.currentTarget;
+      setRetryErrors(current => ({ ...current, [key]: error }));
+      setRecovery(null);
+      try {
+        await source.reload();
+        if (trigger.isConnected && getWorkspaceResourceState(currentWorkspaceId, source.resource).isLoaded) {
+          const document = trigger.ownerDocument;
+          if (document.activeElement === trigger) document.getElementById(calendarId)?.focus();
+          setRecovery({ workspaceId: currentWorkspaceId, message: `Finished loading ${source.label}.` });
+        }
+      } finally {
+        setRetryErrors(current => {
+          const next = { ...current };
+          delete next[key];
+          return next;
+        });
+      }
+    }
+
+    return [{ key, label: source.label, description: error.message, isRetrying: Boolean(previousError), retry }];
+  }
+
   return {
-    state: { events, agendaGroups, eventDetails, error, isLoading: loading, isInitialLoading: initialLoading, month, date: selectedDate, view, itemType, search, selectedCategories, selectedVenueEvents, selectedVenues, hasActiveFilters, currentTimeScrollRequest },
+    state: { events, agendaGroups, eventDetails, failures, recoveryMessage: recovery?.workspaceId === currentWorkspaceId ? recovery.message : '', hasIncompleteEvents: eventFailures.length > 0, isInitialLoading, isLoadingDefaultView, month, date: selectedDate, view, itemType, search, selectedCategories, selectedVenueEvents, selectedVenues, hasActiveFilters, currentTimeScrollRequest },
     actions: {
       changeView, changeItemType, changeSearch, changePeriod, selectDate, goToToday, resetFilters,
       toggleFilter,
-      retry,
     },
     meta: {
+      calendarId,
       categoryOptions: filterOptions.categories,
       venueEventOptions: filterOptions.venueEvents,
       venueOptions: filterOptions.venues,

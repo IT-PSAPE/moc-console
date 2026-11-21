@@ -98,3 +98,15 @@ describe("Work agenda events", () => {
     expect(event?.allDay).toBe(false);
   });
 });
+
+
+test("keeps overnight venue events until their final local calendar day without treating them as overdue", () => {
+  const today = new Date(2026, 10, 18, 12);
+  const events = getScheduleEvents({ requests: [], bookings: [], venueBookings: [{ ...baseData.venueBookings[0], id: "multi-day", occurrences: [{ index: 0, startsAt: "2026-11-17T22:00:00Z", endsAt: "2026-11-19T01:00:00Z" }] }] }, "UTC");
+  expect(getAgendaEvents(events, today)).toEqual(events);
+  expect(getAgendaGroups(events, today)[0].date).toEqual(new Date(2026, 10, 18));
+  expect(getAgendaEvents(events, new Date(2026, 10, 19, 23))).toEqual(events);
+  expect(getAgendaEvents(events, new Date(2026, 10, 20))).toEqual([]);
+  const midnightEnd = [{ ...events[0], endDate: new Date(2026, 10, 18) }];
+  expect(getAgendaEvents(midnightEnd, today)).toEqual([]);
+});

@@ -1,5 +1,4 @@
 import type { CalendarEvent } from "@moc/ui/components/display/calendar";
-import { groupCalendarEventsByDate } from "@moc/utils/calendar-date-range";
 import type { Booking } from "@moc/types/equipment/booking";
 import type { Request } from "@moc/types/requests";
 import type { VenueBooking } from "@moc/types/venues";
@@ -69,17 +68,25 @@ export function getAgendaEvents(events: CalendarEvent<ScheduleEvent>[], today = 
     const data = event.data;
     if (!data) return false;
     if (!isBeforeToday(event.date, today)) return true;
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    if (event.endDate && event.endDate > todayStart) return true;
     return (data.kind === "request" && data.unfinished === true) || (data.kind === "equipment-return" && data.outstanding === true);
   });
 }
 
 
-export function getAgendaGroups(events: CalendarEvent<ScheduleEvent>[]): { date: Date; events: CalendarEvent<ScheduleEvent>[] }[] {
-  return [...groupCalendarEventsByDate(events).values()].map((group) => {
-    const event = group[0];
-    const date = new Date(event.date.getFullYear(), event.date.getMonth(), event.date.getDate());
-    return { date, events: group };
-  }).sort((left, right) => left.date.getTime() - right.date.getTime());
+export function getAgendaGroups(events: CalendarEvent<ScheduleEvent>[], today?: Date): { date: Date; events: CalendarEvent<ScheduleEvent>[] }[] {
+  const todayStart = today ? new Date(today.getFullYear(), today.getMonth(), today.getDate()) : null;
+  const groups = new Map<number, { date: Date; events: CalendarEvent<ScheduleEvent>[] }>();
+  for (const event of events) {
+    if (!Number.isFinite(event.date.getTime())) continue;
+    const date = todayStart && event.date < todayStart && event.endDate && event.endDate > todayStart ? todayStart : new Date(event.date.getFullYear(), event.date.getMonth(), event.date.getDate());
+    const key = date.getTime();
+    const group = groups.get(key);
+    if (group) group.events.push(event);
+    else groups.set(key, { date, events: [event] });
+  }
+  return [...groups.values()].sort((left, right) => left.date.getTime() - right.date.getTime());
 }
 
 export type ScheduleFilters = { types: ScheduleEventType[]; categories: string[]; venueEvents: string[]; venues: string[]; search?: string };

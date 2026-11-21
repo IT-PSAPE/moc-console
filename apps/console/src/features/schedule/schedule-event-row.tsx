@@ -15,9 +15,9 @@ export function ScheduleEventRow({ item, returnTo }: { item: ScheduleAgendaItem;
       <ListItemCard.Content className="basis-0">
         <ListItemCard.Title className="flex items-baseline gap-2 text-current" title={item.title}>
           <span className="min-w-0 flex-1 truncate">{item.title}</span>
-          <Label.xs className="shrink-0 font-normal text-current opacity-80 tabular-nums">{item.timeLabel}</Label.xs>
+          <Label.xs className="shrink-0 font-normal text-current tabular-nums">{item.timeLabel}</Label.xs>
         </ListItemCard.Title>
-        <ListItemCard.Subtitle className="paragraph-xs whitespace-normal text-current opacity-80" title={item.detail}><span className="line-clamp-2">{item.detail}</span></ListItemCard.Subtitle>
+        <ListItemCard.Subtitle className="paragraph-xs whitespace-normal text-current" title={item.detail}><span className="line-clamp-2">{item.detail}</span></ListItemCard.Subtitle>
       </ListItemCard.Content>
     </ListItemCard.Root>
   </InteractiveSurface.Link>

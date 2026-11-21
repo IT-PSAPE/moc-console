@@ -68,7 +68,7 @@ export function getScheduleAgendaGroups(events: CalendarEvent<ScheduleEvent>[], 
   const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
   const overdue: ScheduleAgendaGroup = { key: 'overdue', label: 'Overdue', items: [] }
   const groups: ScheduleAgendaGroup[] = []
-  for (const group of getAgendaGroups(events)) {
+  for (const group of getAgendaGroups(events, today)) {
     const items = [...group.events].sort(compareEvents).flatMap(event => {
       const item = getScheduleEventItem(event, options)
       return item ? [item] : []
