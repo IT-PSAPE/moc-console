@@ -13,8 +13,8 @@ export async function fetchWorkspaceInvitations(workspaceId: string): Promise<Wo
   return moc.users.invitations(workspaceId)
 }
 
-export async function inviteWorkspaceEmail(workspaceId: string, email: string): Promise<{ invitation: WorkspaceInvitation; emailSent: boolean }> {
-  return moc.users.invite(workspaceId, email)
+export async function inviteWorkspaceEmail(workspaceId: string, email: string, roleId?: string): Promise<{ invitation: WorkspaceInvitation; emailSent: boolean }> {
+  return moc.users.invite(workspaceId, email, roleId)
 }
 
 export async function resendWorkspaceInvitation(workspaceId: string, invitationId: string): Promise<{ invitation: WorkspaceInvitation; emailSent: boolean }> {

@@ -3,6 +3,10 @@ import { useSearchParams } from "react-router-dom";
 import { areSetsEqual } from "@/utils/sets";
 import { parseSortValue } from "@/utils/parse-sort-value";
 
+type FilterChanges = Record<string, string | null>;
+/** Changes, or a function that derives them from the latest filter params so rapid updates compose. */
+type FilterUpdate = FilterChanges | ((latestFilterParams: URLSearchParams) => FilterChanges);
+
 const emptyParams = new URLSearchParams();
 const scopeKey = "filterScope";
 
@@ -19,9 +23,10 @@ export function useCollectionFilterQuery(filterKeys: readonly string[], scope?: 
 
   useEffect(() => { pending.current = null; }, [searchParams]);
 
-  function update(changes: Record<string, string | null>): void {
+  function update(request: FilterUpdate): void {
     const latest = pending.current?.rendered === searchParams.toString() ? pending.current.params : searchParams;
     const latestFilterParams = scope === undefined ? latest : getScopedFilterParams(latest, scope);
+    const changes = typeof request === "function" ? request(latestFilterParams) : request;
     const next = new URLSearchParams(latest);
     const updatesScopedFilters = scope !== undefined && filterKeys.some((key) => key in changes);
     if (updatesScopedFilters && latestFilterParams !== latest) {
@@ -54,11 +59,16 @@ export function readFilterSet<T extends string>(raw: string | null, allowed: rea
   return raw === "" || selected.size > 0 ? selected : defaults;
 }
 
-export function toggleFilterValue<T extends string>(current: Set<T>, value: T, defaults: Set<T>): string | null {
+function toggleFilterValue<T extends string>(current: Set<T>, value: T, defaults: Set<T>): string | null {
   const next = new Set(current);
   if (next.has(value)) next.delete(value);
   else next.add(value);
   return areSetsEqual(next, defaults) ? null : [...next].join(",");
+}
+
+/** A `update` argument that toggles one value of a multi-select filter, based on the latest URL. */
+export function toggleFilterChange<T extends string>(key: string, allowed: readonly T[], value: T, defaults: Set<T>): (latestFilterParams: URLSearchParams) => FilterChanges {
+  return (latestFilterParams) => ({ [key]: toggleFilterValue(readFilterSet(latestFilterParams.get(key), allowed, defaults), value, defaults) });
 }
 
 type SortDirection = "asc" | "desc";

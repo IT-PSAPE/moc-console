@@ -41,8 +41,7 @@ function createEntry(id: string, title: string, kind: 'stream' | 'meeting' | 'me
   if (!Number.isFinite(date.getTime())) return null
   const timeLabel = ongoing ? 'Live now' : formatTimeRange(date, endDate, { timeZone: timezone })
   const detail = kind === 'stream' ? 'YouTube stream' : kind === 'meeting' ? 'Zoom meeting' : 'Scheduled message'
-  const color = kind === 'message' ? 'green' : 'purple'
-  const item: ScheduleAgendaItem = { id, title, kind, href, timeLabel, detail, color, accessibleLabel: `${title}, ${timeLabel}, ${detail}` }
+  const item: ScheduleAgendaItem = { id, title, kind, href, timeLabel, detail, accessibleLabel: `${title}, ${timeLabel}, ${detail}` }
   return { id, label: title, date, endDate, kind: kind === 'message' ? 'message' : 'stream', item, ongoing }
 }
 

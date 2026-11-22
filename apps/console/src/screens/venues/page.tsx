@@ -32,10 +32,10 @@ export function VenueBookingsScreen() {
       <Page>
       <Page.Header>
         <Page.Heading>
-          <Page.Title>Venues</Page.Title>
+          <Page.Title>Venue bookings</Page.Title>
         </Page.Heading>
         <Page.Controls>
-          <Input aria-label="Search venue bookings" name="venue-booking-search" autoComplete="off" icon={<Search />} placeholder="Search bookings…" value={filters.filters.search} onChange={handleSearch} />
+          <Input aria-label="Search venue bookings" name="venue-booking-search" autoComplete="off" icon={<Search />} placeholder="Search venue bookings…" value={filters.filters.search} onChange={handleSearch} />
           <Drawer mobileSide="bottom" defaultSnapPoint={1}>
             <Drawer.Trigger>
               <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter venue bookings">Filter</CollectionToolbar.FilterButton>

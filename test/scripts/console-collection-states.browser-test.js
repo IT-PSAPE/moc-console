@@ -328,7 +328,7 @@ async (previousPage) => {
     await navigate('/bookings?view=calendar');
     await heading('November 2026').waitFor();
     await changeFilters('Filter bookings', ['Booked', 'Checked Out', 'Returned']);
-    const search = page.getByRole('textbox', { name: 'Search bookings', exact: true });
+    const search = page.getByRole('textbox', { name: 'Search equipment bookings', exact: true });
     await search.fill('Returned studio');
     // The app labels days `Friday 20 November 2026` independent of the browser locale (formatLongDate).
     const dayLabel = await page.evaluate(value => {

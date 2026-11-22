@@ -8,6 +8,9 @@ type ConsoleQueryPolicy = {
   refetchOnReconnect: true
 }
 
+/** Marks a query whose failures the screen already shows inline with a retry, so the global refresh notice stays quiet for it. */
+export const inlineErrorQueryMeta = { inlineError: true }
+
 const MINUTE = 60_000
 const referenceResources = new Set([
   'request-categories', 'member-types', 'venues', 'venue-events',

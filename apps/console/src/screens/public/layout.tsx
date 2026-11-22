@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
+import { BrandMark } from "@moc/ui/components/display/brand-mark"
 import { routes } from "@/screens/console-routes"
 
 export function PublicLayout({ children }: { children: ReactNode }) {
@@ -8,9 +9,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       <header className="border-b border-secondary">
         <div className="mx-auto flex max-w-content-md items-center gap-4 px-page-gutter py-4">
           <Link to="/" className="flex items-center gap-2">
-            <div className="size-7 rounded-lg bg-brand_solid">
-              <img src="/logo.svg" alt="" width="28" height="28" className="h-full w-full" />
-            </div>
+            <BrandMark className="size-7" />
             <span className="label-md">MOC Console</span>
           </Link>
           <nav className="ml-auto flex items-center gap-5 portrait:gap-4">

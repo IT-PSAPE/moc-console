@@ -14,14 +14,14 @@ export function ScheduleAgendaList({ groups, returnTo, emptyTitle = 'No work ite
   }
   function renderGroup(group: ScheduleAgendaGroup) {
     return <GroupedList.Group key={group.key} aria-label={group.label}>
-      <GroupedList.Header className="gap-2 px-2">
+      <GroupedList.Header>
         {group.relativeLabel && <Label.xs className="text-brand">{group.relativeLabel}</Label.xs>}
         <h2><Label.xs className={group.tone === 'error' ? 'text-error' : undefined}>{group.label}</Label.xs></h2>
       </GroupedList.Header>
-      <GroupedList.Content className="gap-2 overflow-visible rounded-none border-0 bg-transparent shadow-none divide-y-0">{group.items.map(renderItem)}</GroupedList.Content>
+      <GroupedList.Content>{group.items.map(renderItem)}</GroupedList.Content>
     </GroupedList.Group>
   }
-  return <section aria-label="Agenda" className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto p-2', className)}>
+  return <section aria-label="Agenda" className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto px-page-gutter py-4', className)}>
     {groups.length ? <GroupedList>{groups.map(renderGroup)}</GroupedList> : <EmptyState icon={<Calendar />} title={emptyTitle} />}
   </section>
 }

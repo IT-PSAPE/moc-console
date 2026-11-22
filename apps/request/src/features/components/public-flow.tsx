@@ -21,11 +21,11 @@ function PublicFlowNarrow<T extends ElementType = 'div'>({ as, className, ...pro
 }
 
 function PublicFlowProgress({ className, ...props }: ComponentPropsWithoutRef<'div'>) {
-  return <div className={cn("my-16 portrait:my-10", className)} {...props} />
+  return <div className={cn("my-8 portrait:my-6", className)} {...props} />
 }
 
 function PublicFlowActions({ className, ...props }: ComponentPropsWithoutRef<'div'>) {
-  return <div className={cn("mt-10 flex w-full flex-col gap-2 *:w-full", className)} {...props} />
+  return <div className={cn("mt-6 flex w-full flex-col gap-2 *:w-full", className)} {...props} />
 }
 
 function PublicFlowStep({ step, className, ...props }: ComponentPropsWithoutRef<'div'> & { step: number }) {

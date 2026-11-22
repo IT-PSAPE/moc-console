@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { DEFAULT_TIMEZONE, type ScheduledOccurrence, type ScheduledSnapshot } from '@moc/notifications'
 import { workspaceResourceKey } from '@/data/workspace-resource-cache'
-import { consoleQueryPolicy } from '@/lib/console-query-policy'
+import { consoleQueryPolicy, inlineErrorQueryMeta } from '@/lib/console-query-policy'
 import { useWorkspace } from '@/lib/workspace-context'
 import { fetchScheduledMessages } from './services/scheduled-message-service'
 
@@ -13,6 +13,7 @@ export function useScheduledMessageHistory(enabled: boolean) {
     const ready = Boolean(currentWorkspaceId) && role?.can_update === true && enabled
     const query = useInfiniteQuery({
         ...consoleQueryPolicy('scheduled-messages'),
+        meta: inlineErrorQueryMeta,
         queryKey: workspaceResourceKey(currentWorkspaceId, 'scheduled-messages:history-pages'),
         queryFn: loadPage,
         initialPageParam: undefined as string | undefined,

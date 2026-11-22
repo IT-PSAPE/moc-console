@@ -33,4 +33,5 @@
 \ir public-booking-intent.sql
 \ir booking-equipment-quantities.sql
 \ir request-category-management.sql
+\ir workspace-invitation-roles.sql
 \ir verify-final-state.sql

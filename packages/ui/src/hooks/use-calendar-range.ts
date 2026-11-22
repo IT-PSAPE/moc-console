@@ -1,4 +1,4 @@
-import { formatCalendarDate, formatCalendarWeekday, getCalendarCurrentTimeScrollTop, isCalendarEventPast } from '@moc/utils/calendar-presentation'
+import { calendarHourHeight, formatCalendarDate, formatCalendarWeekday, getCalendarCurrentTimeScrollTop, isCalendarEventPast } from '@moc/utils/calendar-presentation'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { getCalendarDateKey, getCalendarDateRange, getCalendarDayEvents } from '@moc/utils/calendar-date-range'
 import { getCalendarTimedLayout } from '@moc/utils/calendar-time-layout'
@@ -38,7 +38,7 @@ export function useCalendarRange<T>(date: Date, events: CalendarEvent<T>[], days
             const headerHeight = viewport.querySelector<HTMLElement>('[data-calendar-range-header]')?.offsetHeight ?? 0
             viewport.scrollTop = getCalendarCurrentTimeScrollTop(new Date(), viewport.clientHeight, headerHeight, viewport.scrollHeight)
         } else if (!initialScrollSet.current) {
-            viewport.scrollTop = 7 * 128
+            viewport.scrollTop = 7 * calendarHourHeight
         }
         initialScrollSet.current = true
         // Data refreshes and clock ticks preserve manual scroll; navigation and Today restore it.

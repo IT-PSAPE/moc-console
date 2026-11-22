@@ -17,7 +17,7 @@ export function RequestDetails({ data, onChange, errors }: RequestDetailsProps) 
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <FormField label="Who" htmlFor="who" required>
         <TextArea id="who" aria-label="Who" aria-invalid={Boolean(errors.who) || undefined} aria-describedby={errors.who ? 'who-error' : undefined} name="who" placeholder="Who is involved or responsible?" value={data.who} onChange={handleChange} rows={2} required />
         <FieldError id="who-error" message={errors.who} />

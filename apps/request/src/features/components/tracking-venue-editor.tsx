@@ -24,7 +24,7 @@ export function TrackingVenueEditor({ result, onSaved, onCancel, onRefreshed, re
   }
 
   return (
-    <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
+    <form className="flex flex-col gap-6" noValidate onSubmit={handleSubmit}>
       <StepErrorSummary errors={editor.state.validationErrors} />
       <VenueBookingDetails
         data={editor.state.data}

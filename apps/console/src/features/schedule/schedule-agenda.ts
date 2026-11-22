@@ -15,7 +15,6 @@ export type ScheduleAgendaItem = {
   timeLabel: string
   detail: string
   accessibleLabel: string
-  color: CalendarEvent['color']
   /** Compact reason the item needs attention, e.g. `Overdue · due Fri 20 Nov`. */
   attention?: string
 }
@@ -62,7 +61,7 @@ export function getScheduleEventItem(event: CalendarEvent<ScheduleEvent>, option
   const detail = getDetail(data, options)
   const attention = data.attention ? getAttentionReason(data.attention, now, timezone) : undefined
   const accessibleLabel = `${data.title}, ${attention ? `${attention}, ` : ''}${timeLabel}, ${detail}`
-  return { id: event.id ?? `${data.kind}:${data.id}:${event.date.toISOString()}`, title: data.title, kind: data.kind, href: data.href, timeLabel, detail, color: event.color, accessibleLabel, ...(attention ? { attention } : {}) }
+  return { id: event.id ?? `${data.kind}:${data.id}:${event.date.toISOString()}`, title: data.title, kind: data.kind, href: data.href, timeLabel, detail, accessibleLabel, ...(attention ? { attention } : {}) }
 }
 
 function compareEvents(left: CalendarEvent, right: CalendarEvent): number {

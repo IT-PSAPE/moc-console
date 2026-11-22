@@ -27,7 +27,7 @@ export function PreferencesSection() {
           </Select.Root>
         </SettingsRow>
         <SettingsRow label="Overview shows">
-          <CheckboxGroup.Root label="Default overview items" values={state.overviewItemKinds} onValueChange={actions.changeOverviewItemKinds}>
+          <CheckboxGroup.Root label="Default overview items" className="grid w-full grid-cols-2 gap-x-4 gap-y-1 portrait:grid-cols-1" values={state.overviewItemKinds} onValueChange={actions.changeOverviewItemKinds}>
             {meta.overviewItemOptions.map(renderOverviewKind)}
           </CheckboxGroup.Root>
         </SettingsRow>

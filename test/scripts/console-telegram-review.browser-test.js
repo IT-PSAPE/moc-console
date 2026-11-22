@@ -123,11 +123,10 @@ async (page) => {
       await more.click();
       await page.getByText('Older notifications are temporarily unavailable.', { exact: true }).first().waitFor();
       if (!await row().isVisible()) throw new Error('A page failure hid already loaded jobs.');
-      // The workspace refresh notice for the failed page overlaps the control on phones; dismiss it as a user would.
+      // The inline error owns this failure; the global refresh notice must not cover the retry control.
       const staleNotice = page.getByRole('region', { name: 'Notifications', exact: true }).locator('[role=alertdialog]').filter({ hasText: 'Some information may be out of date' });
-      await staleNotice.waitFor();
-      await staleNotice.getByLabel('Dismiss').click();
-      await staleNotice.waitFor({ state: 'hidden' });
+      await page.waitForTimeout(500);
+      if (await staleNotice.count()) throw new Error('A failed page raised the global refresh notice over its inline retry.');
       await more.click();
       await row(blocked.title).waitFor();
       if (await row(blocked.title).getByRole('button', { name: 'Resume', exact: true }).count()) throw new Error('A missing entity can be resumed.');

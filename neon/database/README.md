@@ -8,6 +8,8 @@ Personal calendar defaults are installed by `user-preferences.sql`. Apply this a
 
 Apply `workspace-invitations.sql` to existing databases before deploying invitation management. Fresh database builds apply it after the domain baseline. Workspace invitation access is scoped to workspace managers for application operations; auth acceptance runs as the internal worker in one transaction. The migration does not alter existing users, identities, memberships, or roles.
 
+`workspace-invitation-roles.sql` adds a nullable `role_id` to `workspace_invitations`, listed in `current-contract.sql`. Roles are global rows, so no workspace-consistency check applies. Existing and role-less invitations stay NULL and admit the invitee as viewer; the API validates that a chosen role exists and that the inviter can manage roles. Re-running it is a no-op.
+
 `20-domain-final.sql` is the authoritative final-state domain baseline. It contains the approved schema, functions, policies, and seed rows, and has no runtime dependency on migration history. It rewrites all application actor checks through `moc_private.actor_id()` and links public profiles to `moc_auth."user"`. Better Auth profile creation and email synchronization run through auth service hooks.
 
 Request priority removal is enabled by `remove-request-priority.sql`. Deploy API code that no longer reads or writes request priority, then apply this migration with a migration-owner connection. It replaces request lookup/edit/submission functions, removes the column and enum without `CASCADE`, and preserves other request data. Fresh databases already omit the priority field and enum in `20-domain-final.sql`; do not run the forward migration against a fresh baseline.

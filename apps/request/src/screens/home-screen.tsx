@@ -44,8 +44,8 @@ export function HomeScreen() {
 
   return (
     <PublicLayout>
-      <div className="py-12">
-        <Title.h1 ref={headingRef} tabIndex={-1} className="title-h3 scroll-mt-20 text-center">{publicPortalTitle}</Title.h1>
+      <div className="py-8">
+        <Title.h1 ref={headingRef} tabIndex={-1} className="title-h5 scroll-mt-20 text-center outline-none">{publicPortalTitle}</Title.h1>
       </div>
 
       <div className="w-full space-y-4">

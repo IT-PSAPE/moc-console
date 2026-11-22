@@ -6,10 +6,10 @@ export function OverviewPage() {
     return <Overview.Root>
         <Page>
             <Overview.Header />
-            <Page.Container>
+            <Page.Container width="standard">
                 <Overview.Banner />
             </Page.Container>
-            <Page.Content width="standard" className="pt-8">
+            <Page.Content width="standard" className="pt-6">
                 <Section>
                     <Section.Header title="Coming up" actions={<Overview.FilterTrigger />} />
                     <Overview.Agenda />

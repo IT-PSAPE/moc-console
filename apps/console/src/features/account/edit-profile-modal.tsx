@@ -99,10 +99,10 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
 
                     <div className="grid grid-cols-2 gap-3 portrait:grid-cols-1">
                       <FormField label="First name" htmlFor="given-name" required>
-                        <Input id="given-name" aria-label="First name" autoComplete="given-name" name="given-name" value={state.name} onChange={handleNameChange} placeholder="First name" />
+                        <Input id="given-name" aria-label="First name" autoComplete="given-name" name="given-name" value={state.name} onChange={handleNameChange} />
                       </FormField>
                       <FormField label="Last name" htmlFor="family-name" required>
-                        <Input id="family-name" aria-label="Last name" autoComplete="family-name" name="family-name" value={state.surname} onChange={handleSurnameChange} placeholder="Last name" />
+                        <Input id="family-name" aria-label="Last name" autoComplete="family-name" name="family-name" value={state.surname} onChange={handleSurnameChange} />
                       </FormField>
                     </div>
 

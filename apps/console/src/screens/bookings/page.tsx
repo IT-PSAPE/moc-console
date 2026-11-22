@@ -31,10 +31,10 @@ export function BookingsScreen() {
       <Page>
       <Page.Header>
         <Page.Heading>
-          <Page.Title>Equipment Bookings</Page.Title>
+          <Page.Title>Equipment bookings</Page.Title>
         </Page.Heading>
         <Page.Controls>
-          <Input aria-label="Search bookings" name="booking-search" autoComplete="off" icon={<Search />} placeholder="Search bookings…" value={filters.filters.search} onChange={handleSearch} />
+          <Input aria-label="Search equipment bookings" name="booking-search" autoComplete="off" icon={<Search />} placeholder="Search equipment bookings…" value={filters.filters.search} onChange={handleSearch} />
           <Drawer mobileSide="bottom" defaultSnapPoint={1}>
             <Drawer.Trigger>
               <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter bookings">Filter</CollectionToolbar.FilterButton>

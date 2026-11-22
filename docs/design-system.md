@@ -160,7 +160,9 @@ same-origin file keeps `script-src 'self'` valid; no inline script). It reads
 `prefers-color-scheme` before CSS and JS, so dark-OS users never see a light flash.
 `useSystemTheme` (`@moc/ui/hooks`) then keeps the attribute in sync with later OS
 changes and Telegram's override. The broadcast app is dark-only and ships
-`data-theme="dark"` in its HTML.
+`data-theme="dark"` in its HTML. Tailwind's `dark:` variant is bound to that
+attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
+`dark:` always agrees with the tokens.
 
 ## 6. Icons
 
@@ -266,6 +268,12 @@ changes and Telegram's override. The broadcast app is dark-only and ships
 - Meta items (`Paragraph.xs text-tertiary`, icon `size-3.5`, `gap-1`) live in `Trailing` on desktop (`flex items-center gap-3`), and wrap under the title only on phones (`landscape:`).
 - Trailing controls use `size="sm"` (32px). Row hover `hover:bg-secondary` when clickable.
 
+### Agenda row (Overview "Coming up", Work agenda, month day preview)
+- A `ListItemCard` row, not a tinted card: neutral `bg-primary` inside a `GroupedList` card (hover `bg-secondary`), a day label above each group (`Label.xs text-quaternary`, `Today` in `text-brand`).
+- Leading `size-8 rounded-lg` icon tile coloured by kind (`features/schedule/schedule-item-tones.ts`): request blue, equipment orange, venue purple, stream brand, meeting green, message yellow. Titles stay `text-primary`; time (`Label.xs`) and detail line (`Paragraph.sm text-tertiary`, two lines at most) are quiet.
+- Needs attention uses the error tone on the **icon tile** and on the reason text only (`bg-error text-error` tile, `text-error` reason); the row itself stays neutral.
+- Overview aligns its greeting, quote banner and agenda on one `standard` (64rem) column.
+
 ### ListColumnHeaders
 - `display/list-column-headers.tsx`: a `h-9 bg-secondary` header row (`Label.xs text-quaternary`) placed first inside a `DividedList` when rows align trailing controls in fixed-width columns (Members: Name, Role, Member type). Rows then carry no per-control labels. It is decorative (`aria-hidden`) and hidden on phones, so controls keep their own accessible names.
 
@@ -283,6 +291,7 @@ changes and Telegram's override. The broadcast app is dark-only and ships
 - Use `Spinner` inline and `LoadingSpinner` for a centered loader. Both accept `size` (`sm`/`md`/`lg`, 16/20/32px) and `duration` (1600ms by default).
 - Customize the color with `--gather-color` and the interior opacity with `--gather-fill-opacity` (20% by default). Both CSS properties can be set on the loader or a parent.
 - Four outlined blocks expand, rotate together, then gather. The cluster stays inside the loader footprint during its turn. Reduced motion freezes the blocks in their gathered pose.
+- **Delayed visibility.** A wait under ~250ms shows nothing, so fast loads never flash a spinner. `DelayedVisibility` (`feedback/delayed-visibility.tsx`, over `useDelayedVisibility`) wraps the loader in `Page.Loading`, `Page.ContentLoading` and `SplitPanel.Pending`; the Console `BootScreen` (session and workspace check, full screen) wraps the brand mark and loader the same way. Inline spinners inside a control (a button that is busy) are not delayed. The loader is a deliberate personal touch for slow loads; do not replace it with a skeleton or a bar.
 
 ### SettingsRow
 - Inside a Card. `grid grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] items-center gap-6 px-4 py-3 portrait:grid-cols-1 portrait:gap-2`.
@@ -290,7 +299,7 @@ changes and Telegram's override. The broadcast app is dark-only and ships
 
 ### MetaRow (detail label/value)
 - Use a fluid label column capped at `9rem`. Align the start of plain text and ghost control values on the same axis, and let multiline values determine row height.
-- In the value column, direct ghost Select and Combobox controls share a desktop width of up to `16rem` measured from the text axis. They fill the available width below `768px`. Ghost date and time pairs use consistent widths on desktop and a compact stack at phone widths.
+- In the value column, direct ghost Select and Combobox controls share a desktop width of up to `16rem` measured from the text axis. They fill the available width below `768px`. Ghost date and time pairs (`DateTimeFields style="ghost"`) sit on one line at `10rem` (date) and `6.5rem` (time) with a 16px gap, the pair no wider than its content; below `768px` the date fills the remaining width beside the `6.5rem` time, and below `480px` they stack. Separate Due date / Due time rows cap their inputs at `max-w-40` and `max-w-26` to match.
 
 ### EmptyState
 - `flex flex-col items-center text-center gap-2 py-12 max-w-sm mx-auto`.
@@ -334,6 +343,13 @@ changes and Telegram's override. The broadcast app is dark-only and ships
 - `Page.Toolbar`: `flex items-center gap-2 pb-4` holding the `SegmentedControl` and secondary scope controls.
 - Content starts immediately below; no extra top margin.
 
+### Work (calendar page)
+- Header (title, search), then **one** toolbar row: item-type `SegmentedControl` (the `leading` slot of `Calendar.Toolbar`), date navigation (`Previous`, `Today`, `Next`) with the period title, then the view `Select` and the filter on the right. Nothing else sits above the calendar. On narrower widths the row wraps (type control full width on phones, then navigation and title, then view and filter); it is never three stacked bars.
+- The toolbar has no date stamp tile: the period title (`Label.md`) and range (`Paragraph.sm text-tertiary`, hidden on small phones) share a baseline.
+- Week and day views draw an hour at `calendarHourHeight` = 56px (a day is 1344px); timed events shorter than an hour show title only. Collection month cells are `min-h-28`.
+- On phones (`landscape:` and below) the page opens on the agenda view unless the URL names a view (`?view=`); the saved default applies to desktop.
+- Work has its own secondary sidebar (Calendar, Requests, Equipment bookings, Venue bookings) like the other groups; there is no Collections menu. Page titles equal their nav labels in sentence case.
+
 ### Collection pages (Requests, Equipment, Bookings, Venues, Streams, Checklists, Members, Messages)
 - Grouped list: group label (§8) → Card with `ListItemCard` rows → `gap-6` to the next group.
 - Row height target 56px; never three text lines on desktop.
@@ -351,8 +367,14 @@ changes and Telegram's override. The broadcast app is dark-only and ships
 - `Page.Content width="standard"`; sections stacked with `gap-8`; each section: `Label.md` title (no description that restates it), then `pt-3` → Card of `SettingsRow`s or list rows. Settings has one save model: every setting autosaves (selects, checkboxes and toggles on change, text on blur or Enter) and the section shows `SaveStatus` in its header. Invalid text shows `FormField.Error` and stays in the field; it is never silently reverted. There are no section Save buttons.
 
 ### Auth and public pages
-- Card `max-w-sm w-full rounded-xl border border-secondary bg-primary shadow-xs p-6 flex flex-col gap-5`; title `title-h5`; fields `gap-4`; submit full width `h-control`.
+- Console auth (`AuthLayout`: sign-in, workspace access required, session errors) is one of only three warm surfaces (the others are the Overview quote banner and the Gather loader). On desktop it splits into the watercolour landscape (`daily-quote-landscape.webp` over the `quote-art` token, the `BrandMark` top left, art dimmed to 50% in dark mode) and a centred sign-in card; on phones a 144px art band sits above the card, which overlaps it by 40px.
+- Card `max-w-sm w-full rounded-xl border border-secondary bg-primary shadow-xs p-6 flex flex-col gap-5`; title `title-h5`; fields `gap-4`; submit full width `h-control`. "Continue with Google" is the page's single `primary` action; while connecting it swaps the Google mark for the Gather loader.
+- The boot screen (session and workspace check) shows the brand mark and Gather loader after the 250ms delay.
 - Public documents: `max-w-content-sm`, `title-h5` page title, `Label.md` section titles, `Paragraph.md` body.
+- MOC Request pages follow the same rules: `title-h5` page titles with `outline-none` (the heading takes programmatic focus but must not draw a box), default `rounded-lg` buttons (no pills), `gap-4` between fields, and `my-8`/`mt-6` around the progress bar and actions. The friendly home cards and illustrations stay.
+
+### Quote banner (Overview)
+- `OverviewBanner`: `rounded-xl`, `min-h-[12.5rem]` (about 200px; 9.5rem on phones with a short art band above the quote card), no hard-coded colours. Surface `bg-quote-art`, attribution rule `border-quote-accent` (both tokens in `index.css` with dark values), quote card `bg-primary rounded-lg`. In dark mode the illustration and any uploaded image are dimmed (`dark:opacity-60/70`). It fades in once on load (`motion-safe:animate-fade-in`). The serif quote and the illustration are deliberate and stay.
 
 ### Navigation
 - Rail: items `size-control rounded-lg` icon `size-5`, active `bg-brand text-brand`, `gap-1` between items, `p-2` rail padding.
@@ -368,6 +390,10 @@ changes and Telegram's override. The broadcast app is dark-only and ships
 - Vertical cell borders in tables.
 - 40px avatars in list rows → `sm`.
 - `title-h5` page titles inside the shell → `title-h6`.
+- Date + time ghost controls each stretched to half the value column → one compact pair (§8 MetaRow).
+- Stacked toolbars above a calendar → one toolbar row (§10 Work).
+- Fully tinted agenda cards or pill buttons in MOC Request → neutral rows with a coloured icon tile; `rounded-lg` buttons.
+- Placeholders that repeat the field label.
 - Three-line list rows on desktop.
 - Pill `Tabs` used as a view switcher → `SegmentedControl`.
 - Hard-coded colours (`text-neutral-500`, `bg-white`, hex) → tokens.

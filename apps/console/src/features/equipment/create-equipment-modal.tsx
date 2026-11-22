@@ -38,7 +38,6 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
                   aria-label="Equipment name"
                   name="equipment-name"
                   autoComplete="off"
-                  placeholder="Equipment name"
                   value={form.name}
                   disabled={state.isSubmitting}
                   onChange={actions.changeName}
@@ -50,7 +49,6 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
                   aria-label="Serial number"
                   name="serial-number"
                   autoComplete="off"
-                  placeholder="Serial number"
                   value={form.serialNumber}
                   disabled={state.isSubmitting}
                   onChange={actions.changeSerialNumber}
@@ -68,7 +66,6 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
                   aria-label="Equipment location"
                   name="equipment-location"
                   autoComplete="off"
-                  placeholder="Storage location"
                   value={form.location}
                   disabled={state.isSubmitting}
                   onChange={actions.changeLocation}

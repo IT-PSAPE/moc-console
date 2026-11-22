@@ -5,15 +5,16 @@ import { BottomNavigation } from '@moc/ui/components/navigation/bottom-navigatio
 import { Modal } from '@moc/ui/components/overlays/modal'
 import { useNavigation } from './app-navigation-context'
 import { AppNavigationMenu } from './app-navigation-menu'
-import { mobilePrimaryDestinations, type NavigationDestination } from './navigation-sections'
+import { mobilePrimaryDestinations, type MobilePrimaryDestination } from './navigation-sections'
 import { useMoreNavigation } from './use-more-navigation'
 
 export function AppNavigationBottom() {
     const { state, actions, meta } = useNavigation()
     const more = useMoreNavigation()
 
-    function renderPrimary({ title, route, icon: Icon }: NavigationDestination) {
-        const active = actions.isRouteActive(route)
+    function renderPrimary(destination: MobilePrimaryDestination) {
+        const { title, route, icon: Icon } = destination
+        const active = actions.isMobilePrimaryActive(destination)
         return <BottomNavigation.Item key={route} label={title} icon={<Icon weight={active ? 'fill' : 'regular'} aria-hidden="true" />} active={active} nativeButton={false} role="link" aria-current={active ? 'page' : undefined} render={<PrefetchLink to={`/${route}`} />} />
     }
 

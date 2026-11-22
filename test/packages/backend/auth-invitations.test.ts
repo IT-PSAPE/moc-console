@@ -8,6 +8,7 @@ import { acceptInvitations, canSignInWithEmail, hasWorkspaceMembership, normaliz
 const workspaceA = "00000000-0000-4000-8000-000000000010"
 const workspaceB = "00000000-0000-4000-8000-000000000011"
 const userId = "00000000-0000-4000-8000-000000000001"
+const editorRoleId = "00000000-0000-4000-8000-000000000020"
 
 describe("auth invitation admission repository", () => {
   beforeEach(() => {
@@ -17,7 +18,7 @@ describe("auth invitation admission repository", () => {
       const client = {
         query: async (text: string, values: readonly unknown[] = []) => {
           mocks.queries.push({ text, values })
-          if (text.includes("SELECT workspace_id, id FROM public.workspace_invitations")) return { rows: [{ workspace_id: workspaceA, id: "invite-a" }, { workspace_id: workspaceB, id: "invite-b" }], rowCount: 2 }
+          if (text.includes("SELECT workspace_id, id, role_id FROM public.workspace_invitations")) return { rows: [{ workspace_id: workspaceA, id: "invite-a", role_id: editorRoleId }, { workspace_id: workspaceB, id: "invite-b", role_id: null }], rowCount: 2 }
           if (text.includes("SELECT EXISTS")) return { rows: [{ exists: true }], rowCount: 1 }
           if (text.includes("INSERT INTO public.workspace_users")) return { rows: [], rowCount: 1 }
           if (text.includes("UPDATE public.workspace_invitations")) return { rows: [], rowCount: 1 }
@@ -53,9 +54,17 @@ describe("auth invitation admission repository", () => {
     expect(mocks.queries.filter(({ text }) => text.includes("UPDATE public.workspace_invitations"))).toHaveLength(2)
   })
 
+  test("joins with the invited role and falls back to viewer for older invitations", async () => {
+    await acceptInvitations({ id: userId, email: "person@example.test", name: "Person" })
+
+    const inserts = mocks.queries.filter(({ text }) => text.includes("INSERT INTO public.workspace_users"))
+    expect(inserts.map(({ values }) => values)).toEqual([[workspaceA, userId, editorRoleId], [workspaceB, userId, null]])
+    expect(inserts[0]?.text).toContain("coalesce($3::uuid, (SELECT id FROM public.roles WHERE name = 'viewer'))")
+  })
+
   test("does not accept an account without a valid invitation or membership", async () => {
     mocks.withActor.mockImplementationOnce(async (_actor, work) => {
-      const client = { query: async (text: string) => text.includes("SELECT workspace_id, id FROM public.workspace_invitations") ? { rows: [], rowCount: 0 } : { rows: [{ exists: false }], rowCount: 1 } }
+      const client = { query: async (text: string) => text.includes("SELECT workspace_id, id, role_id FROM public.workspace_invitations") ? { rows: [], rowCount: 0 } : { rows: [{ exists: false }], rowCount: 1 } }
       return work(client as never)
     })
 

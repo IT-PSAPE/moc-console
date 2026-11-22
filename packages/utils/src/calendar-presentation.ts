@@ -1,6 +1,9 @@
 import { getCalendarDateRange, type CalendarEventLike } from './calendar-date-range'
 import { formatLongDate, formatMonthYear, formatShortDate, formatTime, getDateParts } from './date-format'
 
+/** Week and day views draw one hour at this many pixels, so a full day is 24 times it. */
+export const calendarHourHeight = 56
+
 export function formatCalendarDate(date: Date): string { return formatLongDate(date) }
 export function formatCalendarWeekday(date: Date): string { return getDateParts(date).weekday }
 export function formatCalendarTime(date: Date): string { return formatTime(date) }
@@ -27,15 +30,15 @@ export function prioritizeCalendarEvents<T extends CalendarEventLike>(events: T[
 export function getCalendarCurrentTimeScrollTop(now: Date, viewportHeight: number, headerHeight: number, scrollHeight: number): number {
     const currentMinute = now.getHours() * 60 + now.getMinutes()
     const availableHeight = Math.max(0, viewportHeight - headerHeight)
-    const target = currentMinute * 128 / 60 - availableHeight / 3
+    const target = currentMinute * calendarHourHeight / 60 - availableHeight / 3
     return Math.max(0, Math.min(target, scrollHeight - viewportHeight))
 }
 
-export function getCalendarToolbarLabels(date: Date, view: string): { title: string; range: string | undefined; stamp: string; day: number } {
+export function getCalendarToolbarLabels(date: Date, view: string): { title: string; range: string | undefined } {
     const week = getCalendarDateRange(date, 7)
     const monthStart = new Date(date.getFullYear(), date.getMonth(), 1)
     const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0)
-    const title = view === 'day' ? formatCalendarDate(date) : view === 'agenda' ? 'Agenda' : formatMonthYear(date)
+    const title = view === 'day' ? formatCalendarDate(date) : formatMonthYear(date)
     const range = view === 'week' ? `${formatShortDate(week[0])} – ${formatShortDate(week[6])}` : view === 'month' ? `${formatShortDate(monthStart)} – ${formatShortDate(monthEnd)}` : undefined
-    return { title, range, stamp: getDateParts(date).month, day: date.getDate() }
+    return { title, range }
 }

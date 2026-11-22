@@ -12,7 +12,7 @@ export type UserWithRole = User & {
   memberTypeId: string
 }
 
-export type WorkspaceInvitation = { id: string; email: string; createdAt: string; expiresAt: string }
+export type WorkspaceInvitation = { id: string; email: string; createdAt: string; expiresAt: string; role: Pick<Role, "id" | "name"> | null }
 export type WorkspaceInvitationResult = { invitation: WorkspaceInvitation; emailSent: boolean }
 
 export type UserProfileUpdate = {
@@ -31,7 +31,7 @@ export function createUsersClient(transport: MocTransport) {
     all: (workspaceId: string) => transport.call<User[]>("users", "all", undefined, workspaceId),
     withRoles: (workspaceId: string) => transport.call<UserWithRole[]>("users", "withRoles", undefined, workspaceId),
     invitations: (workspaceId: string) => transport.call<WorkspaceInvitation[]>("users", "invitations", undefined, workspaceId),
-    invite: (workspaceId: string, email: string) => transport.call<WorkspaceInvitationResult>("users", "invite", { email }, workspaceId),
+    invite: (workspaceId: string, email: string, roleId?: string) => transport.call<WorkspaceInvitationResult>("users", "invite", { email, roleId }, workspaceId),
     resendInvitation: (workspaceId: string, invitationId: string) => transport.call<WorkspaceInvitationResult>("users", "resendInvitation", { invitationId }, workspaceId),
     revokeInvitation: (workspaceId: string, invitationId: string) => transport.call<void>("users", "revokeInvitation", { invitationId }, workspaceId),
     availableRoles: () => transport.call<Role[]>("users", "availableRoles"),

@@ -1,10 +1,16 @@
 import type { PlatformOperation } from "./context.js"
-import { objectInput, stringField, uuidField } from "./input.js"
+import { objectInput, optionalUuidField, stringField, uuidField } from "./input.js"
 import { sendInvitationEmail } from "./user-invitation-email.js"
 import { inviteWorkspaceEmail, listInvitations, resendWorkspaceInvitation, revokeWorkspaceInvitation, type InvitationRow } from "./user-invitation-store.js"
 
 function mapInvitation(row: InvitationRow) {
-  return { id: row.id, email: row.email, createdAt: row.created_at, expiresAt: row.expires_at }
+  return {
+    id: row.id,
+    email: row.email,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    role: row.role_id && row.role_name ? { id: row.role_id, name: row.role_name } : null,
+  }
 }
 
 function emptyInput(input: unknown): void {
@@ -27,8 +33,8 @@ export const invitationOperations: Record<string, PlatformOperation> = {
   invite: {
     permission: "can_manage_roles",
     async run(context, input) {
-      const record = objectInput(input, ["email"])
-      const invitation = await inviteWorkspaceEmail(context, stringField(record, "email"))
+      const record = objectInput(input, ["email", "roleId"])
+      const invitation = await inviteWorkspaceEmail(context, stringField(record, "email"), optionalUuidField(record, "roleId") ?? null)
       return invitationResult(invitation)
     },
   },

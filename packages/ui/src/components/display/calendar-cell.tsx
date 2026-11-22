@@ -33,7 +33,7 @@ export function CalendarCell<T = unknown>({ date, events, isCurrentMonth, isLand
     if (isLandscape) return <InteractiveSurface aria-label={dayLabel} aria-haspopup="dialog" aria-pressed={isSelected} onClick={selectDate} className={cn('flex min-h-20 min-w-0 flex-col items-center gap-1 border-r border-b border-secondary px-0.5 py-2', !isCurrentMonth && 'bg-secondary', isSelected && 'bg-brand')}>
         <span className={dateClass}>{date.getDate()}</span><span className="flex flex-wrap justify-center gap-0.5" aria-hidden="true">{events.slice(0, 3).map(renderDot)}{events.length > 3 && <span className="text-[9px] text-tertiary">+{events.length - 3}</span>}</span>
     </InteractiveSurface>
-    return <div className={cn('flex min-h-36 min-w-0 flex-col gap-1 border-r border-b border-secondary p-2', !isCurrentMonth && 'bg-secondary/60')}>
+    return <div className={cn('flex min-h-28 min-w-0 flex-col gap-1 border-r border-b border-secondary p-2', !isCurrentMonth && 'bg-secondary/60')}>
         <InteractiveSurface aria-label={dayLabel} aria-haspopup="dialog" onClick={selectDate} className={cn(dateClass, 'self-start hover:ring-2 hover:ring-border-secondary')}>{date.getDate()}</InteractiveSurface>
         <div className="flex min-w-0 flex-col gap-1">{events.slice(0, 3).map(renderItem)}</div>
         {events.length > 3 && <InteractiveSurface onClick={selectDate} aria-label={`Show all ${events.length} items on ${formatCalendarDate(date)}`} className="px-1 text-left label-xs text-tertiary hover:text-primary">{events.length - 3} more…</InteractiveSurface>}

@@ -44,7 +44,7 @@ export function RequestBasicInfo({ data, categories, categoryUnavailable, catego
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <FormLabel label="Title" htmlFor="title" required />
         <Input id="title" aria-label="Title" aria-invalid={Boolean(errors.title) || undefined} aria-describedby={errors.title ? 'title-error' : undefined} name="title" autoComplete="off" placeholder="e.g. Easter service recap video" value={data.title} onChange={handleTitleChange} required />

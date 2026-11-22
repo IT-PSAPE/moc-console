@@ -5,6 +5,7 @@ import { Alert } from '@moc/ui/components/feedback/alert'
 import { LoadingSpinner } from '@moc/ui/components/feedback/spinner'
 import { Input } from '@moc/ui/components/form/input'
 import { Button } from '@moc/ui/components/controls/button'
+import { SelectField } from '@moc/ui/components/form/select-field'
 import { Label, Paragraph } from '@moc/ui/components/display/text'
 import { Page } from '@moc/ui/components/layout/page'
 import { RetryNotification } from '@moc/ui/components/feedback/retry-notification'
@@ -18,7 +19,7 @@ export function MembersContent() {
   const { state, actions, meta } = useMembersScreen()
 
   function renderInvitation(invitation: (typeof meta.invitations)[number]) {
-    return <InvitationRow key={invitation.id} email={invitation.email} formattedExpiry={invitation.formattedExpiry} busyAction={invitation.busyAction} disabled={invitation.disabled} error={invitation.error} onResend={invitation.onResend} onRevoke={invitation.onRevoke} />
+    return <InvitationRow key={invitation.id} email={invitation.email} roleName={invitation.roleName} formattedExpiry={invitation.formattedExpiry} busyAction={invitation.busyAction} disabled={invitation.disabled} error={invitation.error} onResend={invitation.onResend} onRevoke={invitation.onRevoke} />
   }
 
   return (
@@ -43,9 +44,15 @@ export function MembersContent() {
                 <Section.Header title="Invitations" />
                 <Section.Body className="gap-4">
                   <form onSubmit={actions.submitInvitation} className="flex flex-col gap-2">
-                    <Label.sm>Email address</Label.sm>
-                    <div className="flex flex-wrap gap-2">
-                      <Input id="member-invite-email" aria-label="Email address to invite" name="invite-email" autoComplete="email" type="email" placeholder="person@example.com" disabled={state.isBusy} value={state.email} onChange={actions.changeEmail} required className="min-w-56 flex-1" />
+                    <div className="flex flex-wrap items-end gap-2">
+                      <div className="flex min-w-56 flex-1 flex-col gap-2">
+                        <Label.sm>Email address</Label.sm>
+                        <Input id="member-invite-email" aria-label="Email address to invite" name="invite-email" autoComplete="email" type="email" placeholder="person@example.com" disabled={state.isBusy} value={state.email} onChange={actions.changeEmail} required />
+                      </div>
+                      <div className="flex w-40 flex-col gap-2 landscape:w-full">
+                        <Label.sm>Role</Label.sm>
+                        <SelectField name="invite-role" label="Role for invitation" className="capitalize" items={meta.roleItems} disabled={state.isBusy} value={state.inviteRoleId} onValueChange={actions.changeInviteRole} />
+                      </div>
                       <Button type="submit" disabled={state.isBusy}>{state.isInviting ? "Sending…" : "Invite"}</Button>
                     </div>
                     {state.invitationError && <Alert {...state.invitationError} variant="error" />}

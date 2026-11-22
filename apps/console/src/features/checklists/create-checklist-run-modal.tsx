@@ -30,11 +30,11 @@ export function CreateChecklistRunModal({ open, onOpenChange, template, onSubmit
                         <Modal.Form onSubmit={actions.submit}>
                         <Modal.Content>
                             <FormField label="Name" htmlFor="checklist-run-name" required>
-                                <Input id="checklist-run-name" aria-label="Checklist name" name="checklist-name" autoComplete="off" placeholder="Checklist name" value={state.name} onChange={actions.changeName} disabled={state.isSubmitting} />
+                                <Input id="checklist-run-name" aria-label="Checklist name" name="checklist-name" autoComplete="off" value={state.name} onChange={actions.changeName} disabled={state.isSubmitting} />
                                 {state.nameError ? <FormField.Error>{state.nameError}</FormField.Error> : null}
                             </FormField>
                             <FormField label="Description" htmlFor="checklist-run-description" optional>
-                                <Input id="checklist-run-description" aria-label="Checklist description" name="checklist-description" autoComplete="off" placeholder="Brief description" value={state.description} onChange={actions.changeDescription} disabled={state.isSubmitting} />
+                                <Input id="checklist-run-description" aria-label="Checklist description" name="checklist-description" autoComplete="off" value={state.description} onChange={actions.changeDescription} disabled={state.isSubmitting} />
                             </FormField>
                         </Modal.Content>
                         <Modal.Footer feedback={state.error && <Alert title={state.error.title} description={state.error.description} variant="error" action={state.error.reviewHref ? <Button.Link variant="secondary" render={<a href={state.error.reviewHref} target="_blank" rel="noreferrer" />}>Review saved checklist</Button.Link> : undefined} />}>

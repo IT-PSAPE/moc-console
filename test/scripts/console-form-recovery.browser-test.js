@@ -6,6 +6,7 @@ async (page) => {
   const pageErrors=[],missing=[],calls=[],results=[];page.on('pageerror',e=>pageErrors.push(e.message));
   const user={id:'rec-user',email:'recovery@example.test',name:'Recovery',surname:'Reviewer',emailVerified:true,image:null};
   const role={id:'admin',name:'Admin',can_create:true,can_read:true,can_update:true,can_delete:true,can_manage_roles:true};
+  const viewerRole={id:'viewer',name:'Viewer',can_create:false,can_read:true,can_update:false,can_delete:false,can_manage_roles:false};
   const workspaceId='rec-workspace';
   let reviewedResets = 0;
   let failStreamSync = false;
@@ -31,8 +32,8 @@ async (page) => {
     else if(key==='users.getProfile')json=profile;
     else if(key==='users.getPreferences')json={defaultCalendarView:'week',overviewItemKinds:['request']};
     else if(key==='workspaces.directory')json={workspaces:[{id:workspaceId,name:'Recovery team',slug:'recovery-team',description:null}],memberships:[{workspaceId,userId:user.id,role}]};
-    else if(key==='users.availableRoles')json=[role];
-    else if(key==='users.invitations')json=[{id:'rec-invite',email:'pending@example.test',createdAt:'2026-11-18T00:00:00Z',expiresAt:'2030-01-01T00:00:00Z'}];
+    else if(key==='users.availableRoles')json=[role,viewerRole];
+    else if(key==='users.invitations')json=[{id:'rec-invite',email:'pending@example.test',createdAt:'2026-11-18T00:00:00Z',expiresAt:'2030-01-01T00:00:00Z',role:viewerRole}];
     else if(key==='users.withRoles')json=[{...user,role,memberTypeId:null}];
     else if(key==='users.updateProfile'){profile={...profile,...route.request().postDataJSON().input};json=null;}
     else if(path.startsWith('/api/notifications/'))json={delivered:0,skipped:0,failed:0};
@@ -175,7 +176,15 @@ async (page) => {
       await page.goto(origin + '/members');
       const email = page.getByRole('textbox', { name: 'Email address to invite', exact: true });
       await email.fill('retained@example.test');
+      const inviteRole = page.getByRole('combobox', { name: 'Role for invitation', exact: true });
+      await inviteRole.waitFor();
+      if ((await inviteRole.innerText()).trim() !== 'Viewer') throw Error('Invitation role does not default to the least privileged role');
+      await page.getByText('Viewer', { exact: true }).first().waitFor();
+      const inviteRequest = page.waitForRequest(request => routeKey({ request: () => request }) === 'users.invite');
       await probe('invitation-create', 'users.invite', page.getByRole('button', { name: 'Invite', exact: true }), email);
+      const invitedInput = (await inviteRequest).postDataJSON().input;
+      if (invitedInput.roleId !== 'viewer' || invitedInput.email !== 'retained@example.test') throw Error('Invitation did not send the selected role: ' + JSON.stringify(invitedInput));
+      if (await inviteRole.isDisabled()) throw Error('Invitation role stayed locked after the failed request');
       for (const [action, label] of [['resendInvitation', 'Resend'], ['revokeInvitation', 'Revoke']]) {
         await page.goto(origin + '/members');
         const confirmRevoke = label === 'Revoke' ? page.getByRole('alertdialog', { name: 'Revoke invitation?', exact: true }).getByRole('button', { name: 'Revoke', exact: true }) : undefined;

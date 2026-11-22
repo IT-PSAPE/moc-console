@@ -55,7 +55,6 @@ export function StreamBasicFields({ title, titleError, description, scheduledSta
           autoComplete="off"
           value={title}
           onChange={handleTitleChange}
-          placeholder="Stream title"
         />
         {titleError ? <FormField.Error>{titleError}</FormField.Error> : null}
       </FormField>
@@ -67,7 +66,6 @@ export function StreamBasicFields({ title, titleError, description, scheduledSta
           name="stream-description"
           value={description}
           onChange={handleDescriptionChange}
-          placeholder="Stream description…"
           rows={3}
         />
       </FormField>

@@ -62,7 +62,7 @@ are disabled.
 
 Apply `neon/database/workspace-invitations.sql` before deploying the new auth
 Function and API. Administrators invite from Members using an email address;
-new members receive the viewer role. Invitations expire after seven days and can
+the invitation may name a role, and an invitation without one gives the viewer role. Apply `neon/database/workspace-invitation-roles.sql` (included in `current-contract.sql`) before deploying the API that sends `roleId`. Invitations expire after seven days and can
 be resent or revoked. Existing member IDs, roles and edited profile names are
 preserved. Old pending join requests do not grant access. Revoking a pending
 invitation prevents acceptance; accepted access is controlled by membership.

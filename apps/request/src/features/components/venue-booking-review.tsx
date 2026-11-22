@@ -18,7 +18,7 @@ export function VenueBookingReview({ data, venueName, eventLabel, bookingWindow,
   const recurrenceEndLabel = formatVenueRecurrenceEndLabel(data.recurrence)
 
   return (
-    <div className="flex min-w-0 flex-col gap-5 [overflow-wrap:anywhere]">
+    <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
       <section className="flex flex-col gap-3">
         <Label.xs className="text-tertiary uppercase tracking-wider">Booking summary</Label.xs>
         <div className="flex flex-col gap-3">

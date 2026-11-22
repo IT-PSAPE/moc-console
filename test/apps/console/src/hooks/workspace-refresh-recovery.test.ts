@@ -1,6 +1,7 @@
 import { QueryObserver, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { afterEach, expect, test, vi } from 'vitest'
 import { createQueryClient } from '@moc/query'
+import { inlineErrorQueryMeta } from '../../../../../apps/console/src/lib/console-query-policy'
 import { setCurrentWorkspaceIdMirror } from '../../../../../apps/console/src/data/current-workspace'
 import { useWorkspaceRefreshRecovery } from '../../../../../apps/console/src/hooks/use-workspace-refresh-recovery'
 import { renderQueryHook } from '../../../../helpers/query-hook'
@@ -18,14 +19,14 @@ function createClient(): QueryClient {
   return client
 }
 
-async function failedQuery(client: QueryClient, queryKey: QueryKey, options: { cached?: boolean; active?: boolean; enabled?: boolean } = {}) {
-  const { cached = true, active = true, enabled = true } = options
+async function failedQuery(client: QueryClient, queryKey: QueryKey, options: { cached?: boolean; active?: boolean; enabled?: boolean; meta?: Record<string, unknown> } = {}) {
+  const { cached = true, active = true, enabled = true, meta } = options
   const fetcher = vi.fn<() => Promise<string[]>>().mockRejectedValue(new Error('Offline'))
   if (cached) client.setQueryData(queryKey, ['Last loaded value'])
-  const observer = new QueryObserver(client, { queryKey, queryFn: fetcher, enabled, staleTime: Infinity, retry: false })
+  const observer = new QueryObserver(client, { queryKey, queryFn: fetcher, enabled, meta, staleTime: Infinity, retry: false })
   const stop = observer.subscribe(() => undefined)
   cleanup.push(stop)
-  await client.fetchQuery({ queryKey, queryFn: fetcher, staleTime: 0, retry: false }).catch(() => undefined)
+  await client.fetchQuery({ queryKey, queryFn: fetcher, meta, staleTime: 0, retry: false }).catch(() => undefined)
   if (!active) stop()
   return { fetcher, stop }
 }
@@ -53,6 +54,14 @@ test('initial failures, inactive queries, disabled queries and other scopes do n
   await failedQuery(client, ['user', 'user-a', 'preferences'])
   expect(renderQueryHook(() => useWorkspaceRefreshRecovery('workspace-a'), client).state.hasRefreshError).toBe(false)
   expect(renderQueryHook(() => useWorkspaceRefreshRecovery(null), client).state.hasRefreshError).toBe(false)
+})
+
+test('a failure the screen already shows inline, like a failed Load more, does not raise the global notice', async () => {
+  const client = createClient()
+  await failedQuery(client, ['workspace', 'workspace-a', 'notification-destination-reviews'], { meta: inlineErrorQueryMeta })
+  expect(renderQueryHook(() => useWorkspaceRefreshRecovery('workspace-a'), client).state.hasRefreshError).toBe(false)
+  await failedQuery(client, ['workspace', 'workspace-a', 'requests:active'])
+  expect(renderQueryHook(() => useWorkspaceRefreshRecovery('workspace-a'), client).state.hasRefreshError).toBe(true)
 })
 
 test('retry touches only failed active queries in the selected workspace', async () => {

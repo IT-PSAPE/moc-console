@@ -1,4 +1,5 @@
 import { useCurrentTime } from "@moc/ui/hooks/use-current-time";
+import { useIsLandscape } from "@moc/ui/hooks/use-is-landscape";
 import { getScheduleAgendaGroups, getScheduleEventItem, getScheduleSearchGroups } from "./schedule-agenda";
 import { useCallback, useEffect, useId, useMemo, useState, type MouseEvent } from "react";
 import { getAgendaEvents, getScheduleEvents, matchesScheduleFilters } from "@/features/schedule/schedule-events";
@@ -53,7 +54,9 @@ export function useSchedule() {
     setSearchParams(next, { replace: true });
   }, [currentWorkspaceId, searchParams, setSearchParams]);
   const { month, date: selectedDate } = useMemo(() => getScheduleCalendarDates(searchParams, today), [searchParams, today]);
-  const view = getCalendarView(searchParams.get("view"), preferences.defaultCalendarView);
+  const isLandscape = useIsLandscape();
+  // Phones open the agenda; an explicit ?view= always wins.
+  const view = getCalendarView(searchParams.get("view"), isLandscape ? "agenda" : preferences.defaultCalendarView);
   const itemType = parseScheduleItemType(searchParams.get("types"));
   const search = searchParams.get("q") ?? "";
   const selectedCategories = useMemo(() => parseList(searchParams.get("categories")), [searchParams]);
@@ -165,7 +168,7 @@ export function useSchedule() {
   const eventFailures = visibleEventSources.flatMap(getSourceFailure);
   const failures = [...eventFailures, ...filterSources.filter(isVisibleSource).flatMap(getSourceFailure)];
   const isInitialLoading = visibleEventSources.some(source => source.isLoading && !retryErrors[getSourceKey(source)]);
-  const isLoadingDefaultView = preferences.isLoading && !calendarViewOptions.some(option => option.value === searchParams.get('view'));
+  const isLoadingDefaultView = !isLandscape && preferences.isLoading && !calendarViewOptions.some(option => option.value === searchParams.get('view'));
 
   function isVisibleSource(source: ScheduleSource): boolean {
     return itemType === 'all' || source.domain === itemType;
@@ -213,6 +216,7 @@ export function useSchedule() {
     },
     meta: {
       calendarId,
+      isLandscape,
       categoryOptions: filterOptions.categories,
       venueEventOptions: filterOptions.venueEvents,
       venueOptions: filterOptions.venues,

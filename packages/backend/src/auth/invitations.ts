@@ -1,7 +1,7 @@
 import { withActor } from "../database.js"
 import type { QueryResultRow } from "pg"
 
-type InvitationRow = QueryResultRow & { workspace_id: string; id: string }
+type InvitationRow = QueryResultRow & { workspace_id: string; id: string; role_id: string | null }
 type MembershipRow = QueryResultRow & { exists: boolean }
 type InvitationUser = { id: string; email: string; name: string; surname?: string | null; image?: string | null }
 
@@ -39,7 +39,7 @@ export async function acceptInvitations(user: InvitationUser): Promise<void> {
   const normalizedEmail = normalizeInvitationEmail(user.email)
   await withActor({ userId: null, workspaceId: null, role: "moc_worker" }, async (client) => {
     const invitations = await client.query<InvitationRow>(
-      `SELECT workspace_id, id FROM public.workspace_invitations
+      `SELECT workspace_id, id, role_id FROM public.workspace_invitations
        WHERE normalized_email = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()
        ORDER BY workspace_id, id FOR UPDATE`,
       [normalizedEmail],
@@ -71,9 +71,9 @@ export async function acceptInvitations(user: InvitationUser): Promise<void> {
            WHERE workspace_id = $1::uuid AND is_default
            ORDER BY id LIMIT 1
          ) member_type
-         WHERE role.name = 'viewer'
+         WHERE role.id = coalesce($3::uuid, (SELECT id FROM public.roles WHERE name = 'viewer'))
          ON CONFLICT (workspace_id, user_id) DO NOTHING`,
-        [invitation.workspace_id, user.id],
+        [invitation.workspace_id, user.id, invitation.role_id],
       )
       const membership = await client.query<MembershipRow>(
         "SELECT EXISTS (SELECT 1 FROM public.workspace_users WHERE workspace_id = $1::uuid AND user_id = $2::uuid) AS exists",

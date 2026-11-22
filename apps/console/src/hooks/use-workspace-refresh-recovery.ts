@@ -10,7 +10,7 @@ export function useWorkspaceRefreshRecovery(workspaceId: string | null) {
   const filters = useMemo<QueryFilters>(() => ({
     queryKey: ['workspace', workspaceId],
     type: 'active',
-    predicate: query => Boolean(workspaceId) && query.state.data !== undefined && query.state.error !== null,
+    predicate: query => Boolean(workspaceId) && query.meta?.inlineError !== true && query.state.data !== undefined && query.state.error !== null,
   }), [workspaceId])
   const subscribe = useCallback((onChange: () => void): (() => void) => cache.subscribe(onChange), [cache])
   const readFailureCount = useCallback((): number => cache.findAll(filters).length, [cache, filters])

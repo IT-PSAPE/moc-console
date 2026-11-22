@@ -34,7 +34,7 @@ export function BookingDetails({ data, onChange, onCheckedOutAtPartsChange, onEx
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <FormLabel label="Title" htmlFor="title" required />
         <Input id="title" aria-label="Title" aria-invalid={Boolean(errors.title) || undefined} aria-describedby={errors.title ? 'title-error' : undefined} name="title" autoComplete="off" placeholder="e.g. Sunday service setup" value={data.title} onChange={handleTitleChange} required />

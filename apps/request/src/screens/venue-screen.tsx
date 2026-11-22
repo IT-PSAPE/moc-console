@@ -48,7 +48,7 @@ export function VenueScreen() {
   if (state.recoveryReceipt) return null
 
   return (
-    <PublicLayout className="py-12 portrait:py-8">
+    <PublicLayout className="py-8 portrait:py-6">
       <FlowHeader title="Book a venue" onBack={handleBack} />
 
       <PublicFlow as="form" noValidate onSubmit={handleSubmit}>
@@ -100,7 +100,7 @@ export function VenueScreen() {
             <Button type="button" variant="secondary" size="sm" onClick={actions.recoverSelection} disabled={state.submitting}>{state.issue.actionLabel}</Button>
           } />}
           {state.error && <Alert title="Submission failed" description={state.error} variant="error" />}
-          <Button type="submit" disabled={state.submitting || !state.canContinue} className="rounded-full">
+          <Button type="submit" disabled={state.submitting || !state.canContinue}>
             {state.submitting || state.loadingAvailability ? <Spinner size="sm" /> : null}
             {state.submitting ? 'Submitting…' : state.loadingAvailability ? 'Loading availability…' : meta.isLastStep ? 'Submit' : 'Next'}
           </Button>

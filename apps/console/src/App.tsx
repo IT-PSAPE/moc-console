@@ -20,6 +20,7 @@ import { TopBarProvider } from './features/topbar'
 import { WorkspaceProvider } from './lib/workspace-context'
 import { useWorkspace } from './lib/workspace-context'
 import { AuthLayout } from './screens/auth/auth-layout'
+import { BootScreen } from './components/feedback/boot-screen'
 import { AuthSessionGate } from './screens/auth/auth-session-gate'
 import { ResourceLoadError } from './components/feedback/resource-load-error'
 import { WorkspaceAccessRequired } from './screens/auth/workspace-access-required'
@@ -65,7 +66,7 @@ const ScheduledMessageComposeScreen = lazy(routeModules.scheduledMessageComposeS
 const workspaceLinkRoutes = [routes.requestsDetail, routes.equipmentDetail, routes.bookingDetail, routes.checklistDetail, routes.venueBookingDetail]
 
 function SuspenseRoute({ children }: { children: React.ReactNode }) {
-    return <Suspense fallback={<Page.Loading />}>{children}</Suspense>
+    return <Suspense fallback={<BootScreen />}>{children}</Suspense>
 }
 
 function RequireAuth() {
@@ -96,7 +97,7 @@ function WorkspaceAccessGate() {
     }
 
     if (loading || linkedWorkspaceStatus === 'switching') {
-        return <Page.Loading />
+        return <BootScreen />
     }
 
     if (error) {

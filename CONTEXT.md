@@ -71,12 +71,12 @@ _Avoid_: "the maintenance page"
 
 ## Console navigation
 
-The primary rail opens Overview and Work directly. Production, Communications, and People & resources use contextual secondary navigation. On phones, the bottom bar opens Overview, Work, and Checklists. More lists the remaining permitted destinations by section. The account and workspace menu opens from the avatar in the header.
+The primary rail opens Overview directly. Work, Production, Communications, and People & resources use contextual secondary navigation. On phones, the bottom bar opens Overview, Work (the calendar), and Checklists. More lists the remaining permitted destinations by section, including Work's Requests, Equipment bookings, and Venue bookings. The account and workspace menu opens from the avatar in the header.
 
 | Group | Destination | Route | Content |
 | --- | --- | --- | --- |
 | Overview | Overview | `/overview` | Signed-in landing page with a personal agenda |
-| Work | Work | `/work` | Shared schedule of requests, equipment bookings, and venue bookings |
+| Work | Calendar | `/work` | Shared schedule of requests, equipment bookings, and venue bookings; opens on the agenda on phones |
 | Work | Requests | `/requests` | Submitted requests with **Archived** in the status filter |
 | Work | Equipment bookings | `/bookings` | Equipment reservations and returns |
 | Work | Venue bookings | `/venues` | Venue booking collection |
@@ -90,7 +90,7 @@ The primary rail opens Overview and Work directly. Production, Communications, a
 | People & resources | Venues | `/venue-catalog` | Venue and event type catalogues |
 | People & resources | Daily quotes | `/daily-quotes` | Daily quote management |
 
-Open **Collections** in the Work header to reach Requests, Equipment bookings, or Venue bookings. On small screens the menu opens as a bottom sheet. Workspace permissions control access to management destinations.
+Work's secondary sidebar holds Calendar (`/work`) and the three collections; there is no separate Collections menu. Workspace permissions control access to management destinations.
 
 ## Removed features
 

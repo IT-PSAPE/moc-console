@@ -4,7 +4,7 @@ import type { Status } from "@moc/types/requests/status";
 import { isWithinCalendarDateRange } from "@moc/utils/calendar-date-range";
 import { areSetsEqual } from "@/utils/sets";
 import { compareDueDates } from "./request-due-sort";
-import { readFilterDateRange, readFilterSet, readFilterSort, toggleFilterValue, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
+import { readFilterDateRange, readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 import { useWorkspace } from "@/lib/workspace-context";
 
 // ─── Filter / Sort state ───────────────────────────────
@@ -98,7 +98,7 @@ export function useRequestFilters(requests: Request[]) {
     }
 
     function toggleStatus(status: Status) {
-        update({ status: toggleFilterValue(filters.statuses, status, defaultFilters.statuses) });
+        update(toggleFilterChange("status", statuses, status, defaultFilters.statuses));
     }
 
     function setDateStart(start: string) {

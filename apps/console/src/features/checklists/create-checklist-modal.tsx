@@ -31,7 +31,6 @@ export function CreateChecklistModal({ open, onOpenChange, onCreate }: CreateChe
                                     aria-label="Checklist name"
                                     name="checklist-name"
                                     autoComplete="off"
-                                    placeholder="Checklist name"
                                     value={state.form.name}
                                     disabled={state.isSubmitting}
                                     onChange={actions.changeName}
@@ -43,7 +42,6 @@ export function CreateChecklistModal({ open, onOpenChange, onCreate }: CreateChe
                                     aria-label="Checklist description"
                                     name="checklist-description"
                                     autoComplete="off"
-                                    placeholder="Brief description"
                                     value={state.form.description}
                                     disabled={state.isSubmitting}
                                     onChange={actions.changeDescription}

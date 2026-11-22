@@ -9,7 +9,7 @@ const changeRole = vi.fn()
 const admin = { id: "admin", name: "Admin", can_read: true, can_create: true, can_update: true, can_delete: true, can_manage_roles: true }
 const viewer = { id: "viewer", name: "Viewer", can_read: true, can_create: false, can_update: false, can_delete: false, can_manage_roles: false }
 const people = [{ id: "me", role: admin }, { id: "other", role: admin }]
-let invitations: Array<{ id: string; email: string; createdAt: string; expiresAt: string }> = []
+let invitations: Array<{ id: string; email: string; createdAt: string; expiresAt: string; role: { id: string; name: string } | null }> = []
 vi.doMock("react", () => ({ ...React, ...createMockReactModule() }))
 vi.doMock("../../../../../../apps/console/src/features/users/users-provider", () => ({
   useUsers: () => ({
@@ -44,9 +44,40 @@ test("creates an invitation using a trimmed lowercase email and reports successf
   await result.actions.submitInvitation({ preventDefault } as unknown as React.FormEvent<HTMLFormElement>)
 
   expect(preventDefault).toHaveBeenCalledOnce()
-  expect(invite).toHaveBeenCalledWith("person@example.com")
+  expect(invite).toHaveBeenCalledWith("person@example.com", "viewer")
   expect(toast).toHaveBeenCalledWith({ title: "Invitation sent", variant: "success" })
   expect(runtime.rerender().state.email).toBe("")
+  runtime.unmount()
+})
+
+test("defaults the invitation role to the least privileged role and sends a chosen role once", async () => {
+  const runtime = new HookRuntime(useMembersScreen)
+  expect(runtime.render().state.inviteRoleId).toBe("viewer")
+  runtime.rerender().actions.changeInviteRole("admin")
+  expect(runtime.rerender().state.inviteRoleId).toBe("admin")
+  runtime.rerender().actions.changeEmail({ target: { value: "person@example.com" } } as React.ChangeEvent<HTMLInputElement>)
+  await runtime.rerender().actions.submitInvitation({ preventDefault: vi.fn() } as unknown as React.FormEvent<HTMLFormElement>)
+
+  expect(invite).toHaveBeenCalledExactlyOnceWith("person@example.com", "admin")
+  expect(runtime.rerender().state.inviteRoleId).toBe("viewer")
+  runtime.unmount()
+})
+
+test("keeps the chosen role when an invitation fails so it can be retried", async () => {
+  invite.mockRejectedValueOnce(new Error("Network down"))
+  const runtime = new HookRuntime(useMembersScreen)
+  runtime.render().actions.changeInviteRole("admin")
+  runtime.rerender().actions.changeEmail({ target: { value: "person@example.com" } } as React.ChangeEvent<HTMLInputElement>)
+  await runtime.rerender().actions.submitInvitation({ preventDefault: vi.fn() } as unknown as React.FormEvent<HTMLFormElement>)
+
+  expect(runtime.rerender().state).toMatchObject({ inviteRoleId: "admin", email: "person@example.com" })
+  runtime.unmount()
+})
+
+test("lists the role each pending invitation will receive", () => {
+  invitations = [{ id: "invite-1", email: "a@example.com", createdAt: "2026-10-24T00:00:00Z", expiresAt: "2099-10-31T00:00:00Z", role: { id: "admin", name: "Admin" } }, { id: "invite-2", email: "b@example.com", createdAt: "2026-10-24T00:00:00Z", expiresAt: "2099-10-31T00:00:00Z", role: null }]
+  const runtime = new HookRuntime(useMembersScreen)
+  expect(runtime.render().meta.invitations.map(row => row.roleName)).toEqual(["Admin", undefined])
   runtime.unmount()
 })
 
@@ -64,7 +95,7 @@ test("reports when an invitation is saved but email delivery fails", async () =>
 })
 
 test("labels expired invitations as expired instead of as upcoming expiries", () => {
-  invitations = [{ id: "invite-old", email: "old@example.com", createdAt: "1999-01-01T00:00:00Z", expiresAt: "2000-01-01T00:00:00Z" }]
+  invitations = [{ id: "invite-old", email: "old@example.com", createdAt: "1999-01-01T00:00:00Z", expiresAt: "2000-01-01T00:00:00Z", role: null }]
   const runtime = new HookRuntime(useMembersScreen)
   const result = runtime.render()
   expect(result.meta.invitations[0]?.formattedExpiry).toContain("Expired")
@@ -84,12 +115,12 @@ test("pending invitation email is locked even through stale programmatic handler
   expect(runtime.rerender().state).toMatchObject({ email: "first@example.test", isBusy: true })
   release({ emailSent: true })
   await pending
-  expect(invite).toHaveBeenCalledExactlyOnceWith("first@example.test")
+  expect(invite).toHaveBeenCalledExactlyOnceWith("first@example.test", "viewer")
   runtime.unmount()
 })
 
 test("revoking an invitation asks first and only revokes once confirmed", async () => {
-  invitations = [{ id: "invite-1", email: "person@example.com", createdAt: "2026-10-24T00:00:00Z", expiresAt: "2099-10-31T00:00:00Z" }]
+  invitations = [{ id: "invite-1", email: "person@example.com", createdAt: "2026-10-24T00:00:00Z", expiresAt: "2099-10-31T00:00:00Z", role: { id: "viewer", name: "Viewer" } }]
   const runtime = new HookRuntime(useMembersScreen)
   runtime.render().meta.invitations[0].onRevoke()
   expect(revokeInvitation).not.toHaveBeenCalled()

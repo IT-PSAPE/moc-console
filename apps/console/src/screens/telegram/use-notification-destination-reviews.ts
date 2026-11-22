@@ -9,7 +9,7 @@ import { invalidateWorkspaceScope } from '@/data/workspace-entity-cache'
 import { workspaceResourceKey } from '@/data/workspace-resource-cache'
 import { useTaskLifetime } from '@/hooks/use-task-lifetime'
 import { useWorkspaceCacheScope } from '@/hooks/use-workspace-cache-lifecycle'
-import { consoleQueryPolicy } from '@/lib/console-query-policy'
+import { consoleQueryPolicy, inlineErrorQueryMeta } from '@/lib/console-query-policy'
 import { useWorkspace } from '@/lib/workspace-context'
 import type { TelegramGroup } from '@/data/fetch-telegram-groups'
 
@@ -30,6 +30,7 @@ export function useNotificationDestinationReviews(groups: TelegramGroup[]) {
   const ready = Boolean(scope) && canManage
   const query = useInfiniteQuery({
     ...consoleQueryPolicy(resource),
+    meta: inlineErrorQueryMeta,
     queryKey: workspaceResourceKey(currentWorkspaceId, resource),
     queryFn: loadPage,
     initialPageParam: undefined as string | undefined,

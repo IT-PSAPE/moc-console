@@ -1,5 +1,6 @@
 import { cn } from '@moc/utils/cn'
 import type { HTMLAttributes, Ref } from 'react'
+import { DelayedVisibility } from '../feedback/delayed-visibility'
 import { Spinner } from '../feedback/spinner'
 
 type PageWidth = 'wide' | 'standard' | 'readable'
@@ -107,12 +108,12 @@ function PageMain({ children, className, width = 'full', ref, ...props }: PageMa
 }
 
 function PageLoading({ className, ...props }: HTMLAttributes<HTMLElement>) {
-    return <section className={cn('flex min-h-[calc(100dvh-var(--spacing-header)-1rem)] items-center justify-center landscape:min-h-[calc(100dvh-var(--spacing-header))]', className)} {...props}><Spinner size="lg" /></section>
+    return <section className={cn('flex min-h-[calc(100dvh-var(--spacing-header)-1rem)] items-center justify-center landscape:min-h-[calc(100dvh-var(--spacing-header))]', className)} {...props}><DelayedVisibility><Spinner size="lg" /></DelayedVisibility></section>
 }
 
 /** Inline loader for the content region, so the header and toolbar stay visible while data arrives. */
 function PageContentLoading({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-    return <div className={cn('flex min-h-[40dvh] items-center justify-center', className)} {...props}><Spinner size="lg" /></div>
+    return <div className={cn('flex min-h-[40dvh] items-center justify-center', className)} {...props}><DelayedVisibility><Spinner size="lg" /></DelayedVisibility></div>
 }
 
 function PageCollectionContent({ children, className, ...props }: Omit<PageContainerProps, 'width'>) {

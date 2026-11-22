@@ -137,8 +137,18 @@ async (page) => {
         const memberTypeControl = page.getByRole('combobox', { name: 'Member type for Casey', exact: true });
         await roleControl.waitFor();
         await memberTypeControl.waitFor();
-        const headersVisible = await page.getByText('Role', { exact: true }).isVisible() && await page.getByText('Member type', { exact: true }).isVisible() && await page.getByText('Name', { exact: true }).isVisible();
+        const headerRow = page.locator('div[aria-hidden="true"]').filter({ has: page.getByText('Name', { exact: true }) }).filter({ has: page.getByText('Member type', { exact: true }) });
+        const headersVisible = await headerRow.first().isVisible();
+        const columnLabels = await roleControl.evaluate((control) => {
+          let row = control;
+          while (row && !row.textContent.includes('consumer@example.test')) row = row.parentElement;
+          return [...row.querySelectorAll('span')].filter((span) => ['Role', 'Member type'].includes(span.textContent.trim())).map((span) => ({ text: span.textContent.trim(), visible: span.checkVisibility() }));
+        });
+        const visibleColumnLabels = columnLabels.filter((entry) => entry.visible).map((entry) => entry.text).sort().join('|');
         if (width >= 768 && !headersVisible) throw new Error(`${label}: member column headers are not visible`);
+        if (width >= 768 && visibleColumnLabels) throw new Error(`${label}: member rows repeat the column labels beside the headers`);
+        if (width < 768 && headersVisible) throw new Error(`${label}: member column headers should be hidden on phones`);
+        if (width < 768 && visibleColumnLabels !== 'Member type|Role') throw new Error(`${label}: member rows do not label Role and Member type on phones (${visibleColumnLabels || 'none'})`);
         await assertContained(`${label} members`);
         await page.screenshot({ path: `output/playwright/consumer-members-${label}.png` });
 
@@ -188,7 +198,7 @@ async (page) => {
         await assertReturnedFocus(edit, `${label} Edit quote`, 'Edit quote');
         await assertContained(`${label} daily quotes`);
         await page.screenshot({ path: `output/playwright/consumer-quotes-${label}.png` });
-        evidence.push({ viewport: label, venue: 'mouse/touch rename saved; toggle and save independently hit-testable', members: 'Role and Member type visible', templates: 'chevron remains trailing', quotes: 'Add and Edit keyboard opening, Escape/Cancel restore opener; Edit retains quote' });
+        evidence.push({ viewport: label, venue: 'mouse/touch rename saved; toggle and save independently hit-testable', members: 'Role and Member type headers on wider screens; inline field labels on phones', templates: 'chevron remains trailing', quotes: 'Add and Edit keyboard opening, Escape/Cancel restore opener; Edit retains quote' });
       }
     }
     await visit('/daily-quotes');

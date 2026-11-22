@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { Page } from '@moc/ui/components/layout/page'
 import { RetryNotification } from '@moc/ui/components/feedback/retry-notification'
+import { BootScreen } from '@/components/feedback/boot-screen'
 import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 import { useAuth } from '@/lib/auth-context'
 import { AuthLayout } from './auth-layout'
@@ -8,7 +8,7 @@ import { AuthLayout } from './auth-layout'
 export function AuthSessionGate({ children }: { children: ReactNode }) {
   const { session, loading, restoreError, isRefreshingSession, retrySession } = useAuth()
 
-  if (loading) return <Page.Loading />
+  if (loading) return <BootScreen />
   if (!session && restoreError) {
     return <AuthLayout><ResourceLoadError error={restoreError} title="Couldn't check your sign-in status" onRetry={retrySession} /></AuthLayout>
   }

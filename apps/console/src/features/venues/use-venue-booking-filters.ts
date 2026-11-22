@@ -3,7 +3,7 @@ import type { VenueBooking, VenueBookingPhase } from "@moc/types/venues";
 import { deriveVenueBookingPhase, deriveVenueBookingSeriesPhase, venueBookingPhaseColor, venueBookingPhaseGroups } from "@moc/types/venues";
 import type { CalendarEvent } from "@moc/ui/components/display/calendar";
 import { areSetsEqual } from "@/utils/sets";
-import { readFilterDateRange, readFilterSet, readFilterSort, toggleFilterValue, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
+import { readFilterDateRange, readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 import { useVenueBookings } from "./venue-bookings-provider";
 import { venueBookingOverlapsDateRange, venueBookingWindowOverlapsDateRange } from "./venue-booking-date-range";
 import { useWorkspace } from "@/lib/workspace-context";
@@ -119,7 +119,7 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
     // ─── Actions ───────────────────────────────────────
 
     function togglePhase(phase: VenueBookingPhase) {
-        update({ phase: toggleFilterValue(filters.phases, phase, defaultFilters.phases) });
+        update(toggleFilterChange("phase", phases, phase, defaultFilters.phases));
     }
 
     function setDateStart(start: string) {

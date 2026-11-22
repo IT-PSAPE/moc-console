@@ -69,7 +69,7 @@ export function BookingDetailContent({ booking }: { booking: Booking }) {
 
         <DetailPage.Section className="space-y-3">
           <MetaRow icon={<Refresh />} label="Status"><BookingStatusSelect status={draft.status} onSelectStatus={editor.actions.selectStatus} disabled={!editor.meta.canEdit} /></MetaRow>
-          <MetaRow icon={<User />} label="Booked by"><Input disabled={!editor.meta.canEdit} aria-label="Booked by" name="booked-by" autoComplete="name" type="text" value={draft.bookedBy} onChange={editor.actions.changeBookedBy} placeholder="Enter name" style="ghost" /></MetaRow>
+          <MetaRow icon={<User />} label="Booked by"><Input disabled={!editor.meta.canEdit} aria-label="Booked by" name="booked-by" autoComplete="name" type="text" value={draft.bookedBy} onChange={editor.actions.changeBookedBy} style="ghost" /></MetaRow>
           <BookingScheduleFields
             schedule={editor.state.schedule}
             disabled={!editor.meta.canEdit}

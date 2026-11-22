@@ -8,6 +8,7 @@ import { OverlayContent, OverlayFooter, OverlayHeader, type OverlayFooterProps }
 import { useIsLandscape } from '../../hooks/use-is-landscape'
 import { useSplitPanelSize } from '../../hooks/use-split-panel-size'
 import { Drawer } from '../overlays/drawer'
+import { DelayedVisibility } from '../feedback/delayed-visibility'
 import { LoadingSpinner } from '../feedback/spinner'
 
 type SplitPanelContextValue = {
@@ -256,7 +257,7 @@ function SplitPanelPending({ 'aria-label': closeLabel = 'Close detail panel' }: 
     return (
         <>
             <SplitPanelHeader className="gap-2"><SplitPanelClose aria-label={closeLabel} size="sm" /></SplitPanelHeader>
-            <SplitPanelContent className="items-center justify-center"><LoadingSpinner size="lg" /></SplitPanelContent>
+            <SplitPanelContent className="items-center justify-center"><DelayedVisibility><LoadingSpinner size="lg" /></DelayedVisibility></SplitPanelContent>
         </>
     )
 }

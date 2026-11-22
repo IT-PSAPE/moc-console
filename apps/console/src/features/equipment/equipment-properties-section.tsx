@@ -92,7 +92,6 @@ export function EquipmentPropertiesSection({ draft, onUpdateField, disabled }: E
           type="text"
           value={draft.location}
           onChange={handleLocationChange}
-          placeholder="Enter location"
           style={"ghost"}
         />
       </MetaRow>

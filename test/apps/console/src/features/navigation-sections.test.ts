@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isNavigationSection, navigationDestinations, navigationEntryRoute, navigationSectionForPath } from '../../../../../apps/console/src/features/navigation-sections'
+import { isNavigationSection, mobilePrimaryDestinations, moreNavigationGroups, navigationDestinations, navigationEntryRoute, navigationSectionForPath } from '../../../../../apps/console/src/features/navigation-sections'
 
 it('shows quote management only to admins and resolves its navigation section', () => {
     const editor = { canManageMembers: true, canManageScheduledMessages: true, canManageTelegram: false, canManageQuotes: false }
@@ -27,13 +27,22 @@ describe('workspace navigation', () => {
         expect(navigationDestinations('production', privileged).map(item => item.route)).toEqual(['streams', 'broadcasts', 'checklists'])
     })
 
-    it('keeps direct destinations free of a secondary menu and separates communications permissions', () => {
+    it('keeps Overview free of a secondary menu and separates communications permissions', () => {
         const editor = { canManageMembers: true, canManageScheduledMessages: true, canManageTelegram: false, canManageQuotes: false }
         const admin = { ...editor, canManageTelegram: true, canManageQuotes: true }
         expect(navigationDestinations('overview', admin)).toEqual([])
-        expect(navigationDestinations('work', admin)).toEqual([])
         expect(navigationDestinations('communications', editor).map(item => item.route)).toEqual(['scheduled-messages'])
         expect(navigationDestinations('communications', admin).map(item => item.route)).toEqual(['scheduled-messages', 'telegram'])
+    })
+
+    it('gives Work its own secondary menu and lists its collections in the phone More sheet', () => {
+        const viewer = { canManageMembers: false, canManageScheduledMessages: false, canManageTelegram: false, canManageQuotes: false }
+        expect(navigationDestinations('work', viewer).map(item => [item.title, item.route])).toEqual([
+            ['Calendar', 'work'], ['Requests', 'requests'], ['Equipment bookings', 'bookings'], ['Venue bookings', 'venues'],
+        ])
+        expect(mobilePrimaryDestinations.map(item => item.title)).toEqual(['Overview', 'Work', 'Checklists'])
+        const work = moreNavigationGroups(viewer).find(group => group.title === 'Work')
+        expect(work?.destinations.map(item => item.title)).toEqual(['Requests', 'Equipment bookings', 'Venue bookings'])
     })
 
     it('opens the first permitted page when entering a main navigation group', () => {

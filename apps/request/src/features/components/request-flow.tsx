@@ -17,7 +17,7 @@ export function RequestFlow({ data, onChange, errors }: RequestFlowProps) {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <FormLabel label="Flow of events" htmlFor="flow" optional />
         <TextArea id="flow" aria-label="Flow of events" aria-invalid={Boolean(errors.flow) || undefined} aria-describedby={errors.flow ? 'flow-error' : undefined} name="flow" placeholder="Describe the sequence or flow of events…" value={data.flow} onChange={handleChange} rows={6} />

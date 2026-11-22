@@ -213,6 +213,41 @@ describe("workspace invitation storage against isolated Neon", { skip: !hasDatab
     expect(existing.rows).toEqual([{ id: existingUserId, auth_name: "Edited Name", name: "Edited Name", surname: "Edited Surname", role: "admin", member_type_id: customTypeId }])
   })
 
+  test("assigns the invited role on acceptance, lists it, and treats role-less invitations as viewer", async () => {
+    const editor = await pool.query<{ id: string }>("SELECT id FROM public.roles WHERE name = 'editor'")
+    const editorId = editor.rows[0]?.id
+    if (!editorId) throw new Error("Editor role is missing")
+    const roledEmail = `role-invite-${randomUUID()}@example.test`
+    const plainEmail = `plain-invite-${randomUUID()}@example.test`
+
+    const result = await operations.invite.run(managerContext(managerA, workspaceA), { email: roledEmail, roleId: editorId }) as { invitation: { role: { name: string } | null } }
+    expect(result.invitation.role).toEqual({ id: editorId, name: "editor" })
+    await operations.invite.run(managerContext(managerA, workspaceA), { email: plainEmail })
+    await expect(operations.invite.run(managerContext(managerA, workspaceA), { email: `unknown-role-${randomUUID()}@example.test`, roleId: randomUUID() }))
+      .rejects.toMatchObject({ status: 400, message: "Unknown role" })
+
+    const listed = await withActor({ userId: managerA, workspaceId: workspaceA, role: "moc_app" }, async (client) =>
+      operations.invitations.run({ db: client, userId: managerA, workspaceId: workspaceA }, null) as Promise<Array<{ email: string; role: { name: string } | null }>>,
+    )
+    expect(listed.find((item) => item.email === roledEmail)?.role?.name).toBe("editor")
+    expect(listed.find((item) => item.email === plainEmail)?.role?.name).toBe("viewer")
+
+    const reinvited = await operations.invite.run(managerContext(managerA, workspaceA), { email: roledEmail }) as { invitation: { role: { name: string } | null } }
+    expect(reinvited.invitation.role?.name).toBe("editor")
+
+    const roledUser = await createIdentity(roledEmail, "Roled")
+    const plainUser = await createIdentity(plainEmail, "Plain")
+    await acceptInvitations({ id: roledUser, email: roledEmail, name: "Roled" })
+    await acceptInvitations({ id: plainUser, email: plainEmail, name: "Plain" })
+    const roles = await pool.query<{ user_id: string; role: string }>(
+      `SELECT membership.user_id, role.name AS role FROM public.workspace_users membership
+       JOIN public.roles role ON role.id = membership.role_id
+       WHERE membership.workspace_id = $1::uuid AND membership.user_id = ANY($2::uuid[])`,
+      [workspaceA, [roledUser, plainUser]],
+    )
+    expect(Object.fromEntries(roles.rows.map((row) => [row.user_id, row.role]))).toEqual({ [roledUser]: "editor", [plainUser]: "viewer" })
+  })
+
   test("rejects expired and revoked invitations for sign-in and acceptance", async () => {
     const expired = `expired-${randomUUID()}@example.test`
     const revoked = `revoked-${randomUUID()}@example.test`

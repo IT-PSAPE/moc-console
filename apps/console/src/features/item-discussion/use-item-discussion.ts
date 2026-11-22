@@ -6,7 +6,7 @@ import { getErrorMessage } from '@moc/utils/get-error-message'
 import { createItemComment, fetchItemActivity, fetchItemComments } from '@/data/item-discussion'
 import { getCurrentWorkspaceGeneration } from '@/data/current-workspace'
 import { workspaceResourceKey } from '@/data/workspace-resource-cache'
-import { consoleQueryPolicy } from '@/lib/console-query-policy'
+import { consoleQueryPolicy, inlineErrorQueryMeta } from '@/lib/console-query-policy'
 import { useWorkspace } from '@/lib/workspace-context'
 import { formatItemComments, groupItemActivity } from './activity-formatters'
 import { useDiscussionCommentScroll } from './use-discussion-comment-scroll'
@@ -29,6 +29,7 @@ export function useItemDiscussion(kind: ItemKind, itemId: string, enabled: boole
 
     const activity = useInfiniteQuery({
         ...consoleQueryPolicy('item-activity'),
+        meta: inlineErrorQueryMeta,
         queryKey: activityKey,
         queryFn: loadActivity,
         initialPageParam: undefined as string | undefined,
@@ -37,6 +38,7 @@ export function useItemDiscussion(kind: ItemKind, itemId: string, enabled: boole
     })
     const comments = useInfiniteQuery({
         ...consoleQueryPolicy('item-comments'),
+        meta: inlineErrorQueryMeta,
         queryKey: commentsKey,
         queryFn: loadComments,
         initialPageParam: undefined as string | undefined,

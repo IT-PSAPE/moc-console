@@ -26,7 +26,7 @@ export function TrackingRequestEditor({ result, onSaved, onCancel, onRefreshed, 
   }
 
   return (
-    <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
+    <form className="flex flex-col gap-6" noValidate onSubmit={handleSubmit}>
       <StepErrorSummary errors={editor.state.validationErrors} />
       {editor.state.categoriesError && <RetryNotification title="Request categories unavailable" description="Your current category stays selected. Retry to load other choices." onRetry={editor.actions.retryCategories} isRetrying={editor.state.categoriesLoading} />}
       <RequestBasicInfo data={editor.state.data} categories={editor.state.categories} categoryUnavailable={editor.state.categoryAvailability.unavailable} categoryPlaceholder={editor.state.categoryAvailability.placeholder} onChange={editor.actions.setField} onDueDatePartsChange={editor.actions.setDueDateParts} errors={editor.state.validationErrors} />

@@ -42,7 +42,6 @@ export function GeneralSection() {
                 onChange={handleNameChange}
                 onBlur={handleNameBlur}
                 onKeyDown={blurOnEnter}
-                placeholder="Workspace name"
                 disabled={!meta.canManage}
               />
               {state.validationError ? <FormField.Error>{state.validationError}</FormField.Error> : null}

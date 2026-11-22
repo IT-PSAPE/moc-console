@@ -116,7 +116,6 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
               disabled={!editor.meta.canEdit}
               value={draft.bookedBy}
               onChange={editor.actions.changeBookedBy}
-              placeholder="Enter name"
               style="ghost"
             />
           </MetaRow>

@@ -80,7 +80,7 @@ export function VenueBookingDetails({ data, venues, events, listsLoading, listsE
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <FormField label="Requested by" htmlFor="requested-by" required>
         <Input id="requested-by" aria-label="Requested by" aria-invalid={Boolean(errors['requested-by']) || undefined} aria-describedby={errors['requested-by'] ? 'requested-by-error' : undefined} name="requestedBy" autoComplete="name" placeholder="Who is booking this venue?" value={data.requestedBy} onChange={handleInputChange} required />
         <FieldError id="requested-by-error" message={errors['requested-by']} />
@@ -88,7 +88,7 @@ export function VenueBookingDetails({ data, venues, events, listsLoading, listsE
 
       {listsError && <Alert title="Booking options couldn't be loaded" description="Your details are saved. Check your connection and try again." variant="error" action={<Button type="button" variant="secondary" size="sm" onClick={onRetryLists}>Retry</Button>} />}
       {!listsLoading && !listsError && venues.length === 0 && <Alert title="No venues are available" description="Try again later." variant="warning" style="filled" />}
-      <div className="grid grid-cols-2 gap-5 portrait:grid-cols-1">
+      <div className="grid grid-cols-2 gap-4 portrait:grid-cols-1">
         <FormField label="Venue" htmlFor="venue" required>
           <Select.Root name="venue" items={venues.map((venue) => ({ label: venue.name, value: venue.id }))} value={data.venueId || null} onValueChange={handleVenueChange} disabled={listsLoading || Boolean(listsError)}>
             <Select.Trigger id="venue" aria-label="Venue" placeholder={listsLoading ? 'Loading…' : listsError ? 'Booking options unavailable' : 'Choose a venue'} aria-invalid={Boolean(errors.venue) || undefined} aria-describedby={errors.venue ? 'venue-error' : undefined} />

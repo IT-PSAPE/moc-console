@@ -3,22 +3,13 @@ import { Badge } from "@moc/ui/components/display/badge"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
 import { UserAvatar } from "@moc/ui/components/display/user-avatar"
 import type { Role } from "@moc/types/requests/assignee"
-import { Shield } from '@moc/ui/icons'
 import { UserRoleSelect } from "./user-role-select"
+import { RoleBadge } from "./role-badge"
+import { MemberColumn } from "./member-column"
 import { useUserMemberType } from '@/features/users/use-user-member-type'
 import { ManagedOptionPicker } from '@moc/ui/components/form/managed-option-picker'
 import { TelegramLinkedBadge } from './telegram-linked-badge'
 import { memberTypeColumnClass, roleColumnClass } from './member-columns'
-
-const roleColor: Record<string, "blue" | "purple" | "green" | "gray"> = {
-  admin: "purple",
-  editor: "blue",
-  viewer: "green",
-}
-
-function getRoleColor(name: string | undefined) {
-  return name ? roleColor[name.toLowerCase()] ?? "gray" : "gray"
-}
 
 type UserCardProps = {
   user: UserWithRole
@@ -55,13 +46,13 @@ export function UserCard({ user, roles, canManage, onRoleChange }: UserCardProps
         <ListItemCard.Subtitle>{user.email}</ListItemCard.Subtitle>
       </ListItemCard.Content>
       <ListItemCard.Trailing className="flex-nowrap items-center">
-        <div className={roleColumnClass}>
+        <MemberColumn label="Role" className={roleColumnClass}>
           {canManage
             ? <UserRoleSelect userId={user.id} userName={user.name} role={user.role} roles={roles} onChange={onRoleChange} />
-            : <Badge label={user.role?.name ?? "No role"} color={getRoleColor(user.role?.name)} icon={<Shield />} />
+            : <RoleBadge name={user.role?.name} />
           }
-        </div>
-        <div className={memberTypeColumnClass}>
+        </MemberColumn>
+        <MemberColumn label="Member type" className={memberTypeColumnClass}>
           {memberType.meta.canEdit
             ? <ManagedOptionPicker.Root key={memberType.meta.workspaceId} options={memberType.meta.types} value={memberType.meta.selected?.id ?? null} onValueChange={handleMemberTypeChange} getOptionKey={getMemberTypeKey} getOptionLabel={getMemberTypeLabel} onCreate={memberType.actions.create} onRename={memberType.actions.rename} label={`Member type for ${user.name}`} placeholder="Choose member type">
                 <ManagedOptionPicker.Field size="sm" className="w-full capitalize" />
@@ -69,7 +60,7 @@ export function UserCard({ user, roles, canManage, onRoleChange }: UserCardProps
               </ManagedOptionPicker.Root>
             : <Badge label={memberType.meta.name} color="gray" />
           }
-        </div>
+        </MemberColumn>
       </ListItemCard.Trailing>
     </ListItemCard.Root>
   )

@@ -190,12 +190,12 @@ async (page) => {
   await page.goto(`${origin}/requests`);
   await page.getByRole('button',{name:/^Sunday service livestream/}).click();
   await page.getByRole('textbox',{name:'Requested by',exact:true}).fill('Navigation draft');
-  await page.getByRole('link',{name:'Work',exact:true}).click();
+  await page.getByRole('button',{name:'Work',exact:true}).click();
   await prompt.waitFor();
   await prompt.getByRole('button',{name:'Cancel',exact:true}).click();
   await prompt.waitFor({state:'hidden'});
   check((await page.getByRole('textbox',{name:'Requested by',exact:true}).inputValue())==='Navigation draft','Request cancel lost draft');
-  await page.getByRole('link',{name:'Work',exact:true}).click();
+  await page.getByRole('button',{name:'Work',exact:true}).click();
   await prompt.getByRole('button',{name:'Discard',exact:true}).click();
   await page.waitForURL(url=>url.pathname==='/work');
   results.push({id:'Q094-request-router',pass:true});
@@ -221,7 +221,7 @@ async (page) => {
   await openSettings();
   await page.getByRole('textbox',{name:'Workspace name',exact:true}).waitFor();
   const workspaceName = page.locator('input[name="workspace-name"]');
-  const workLink = page.getByRole('link',{name:'Work',exact:true});
+  const workLink = page.getByRole('button',{name:'Work',exact:true});
   const cancelChanges = prompt.getByRole('button',{name:'Cancel',exact:true});
   const discardChanges = prompt.getByRole('button',{name:'Discard',exact:true});
   const workspaceStatus = page.getByRole('status').filter({hasText:/^(Saving…|Saved|Couldn.t save)/});
@@ -453,7 +453,7 @@ async (page) => {
   check((await page.getByRole('button',{name:'More request actions',exact:true}).count())===0,'Competing lifecycle menu enabled while saving');
   check(statusWrites===0 && deleteWrites===0,'Lifecycle wrote during save');
   check(await page.getByRole('button',{name:'Discard',exact:true}).isDisabled(),'Discard enabled during save');
-  await page.getByRole('link',{name:'Work',exact:true}).click();
+  await page.getByRole('button',{name:'Work',exact:true}).click();
   await prompt.waitFor();
   check(await prompt.getByRole('button',{name:'Discard',exact:true}).isDisabled(),'Guard discarded a pending save');
   await prompt.getByRole('button',{name:'Cancel',exact:true}).click();

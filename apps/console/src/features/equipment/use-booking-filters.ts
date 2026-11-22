@@ -3,7 +3,7 @@ import { bookingStatusLabel } from "@moc/types/equipment";
 import type { Booking, BookingStatus } from "@moc/types/equipment";
 import { areSetsEqual } from "@/utils/sets";
 import { getBookingNextTime } from "./booking-next-time";
-import { readFilterSet, readFilterSort, toggleFilterValue, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
+import { readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 
 // ─── Filter / Sort state ───────────────────────────────
 
@@ -77,7 +77,7 @@ export function useBookingFilters(bookings: Booking[]) {
   // ─── Actions ─────────────────────────────────────────
 
   function toggleStatus(status: BookingStatus) {
-    update({ status: toggleFilterValue(filters.statuses, status, defaultFilters.statuses) });
+    update(toggleFilterChange("status", statuses, status, defaultFilters.statuses));
   }
 
   function setSort(field: BookingSortField, direction: SortDirection) {

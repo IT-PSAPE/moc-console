@@ -13,7 +13,7 @@ type EntityStatusHeaderProps = {
 export function EntityStatusHeader({ title, status, trackingCode }: EntityStatusHeaderProps) {
   return (
     <header className="flex flex-col gap-3">
-      <Title.h1 className="title-h4">{title}</Title.h1>
+      <Title.h1 className="title-h5">{title}</Title.h1>
       <Badge label={status.label} color={status.color} />
       {trackingCode && (
         <MetaRow icon={<Hashtag />} label="Tracking code">

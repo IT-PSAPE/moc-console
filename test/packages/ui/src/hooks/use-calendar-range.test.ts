@@ -1,11 +1,12 @@
 import * as React from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createMockReactModule, HookRuntime } from '../../../../apps/broadcast/src/features/test-hook-runtime'
+import { calendarHourHeight } from '../../../../../packages/utils/src/calendar-presentation'
 import type { CalendarEvent } from '../../../../../packages/ui/src/components/display/calendar-types'
 
 vi.doMock('react', () => ({ ...React, ...createMockReactModule() }))
 const { useCalendarRange } = await import('../../../../../packages/ui/src/hooks/use-calendar-range')
-const viewport = { scrollTop: 0, clientHeight: 600, scrollHeight: 3152, clientWidth: 700, scrollWidth: 700, querySelector: () => ({ offsetHeight: 80 }) }
+const viewport = { scrollTop: 0, clientHeight: 600, scrollHeight: 24 * calendarHourHeight + 80, clientWidth: 700, scrollWidth: 700, querySelector: () => ({ offsetHeight: 80 }) }
 
 function useRange({ date, events = [], request = 0, days = 7 }: { date: Date; events?: CalendarEvent[]; request?: number; days?: number }) {
     const result = useCalendarRange(date, events, days, request)
@@ -24,7 +25,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 test('opens the current week at the time line and preserves a manual scroll on data and clock updates', () => {
     const runtime = new HookRuntime(useRange)
     runtime.render({ date: new Date(2026, 9, 29) })
-    expect(viewport.scrollTop).toBeGreaterThan(1500)
+    expect(viewport.scrollTop).toBeGreaterThan(8 * calendarHourHeight)
     viewport.scrollTop = 250
     runtime.render({ date: new Date(2026, 9, 29), events: [{ date: new Date(2026, 9, 29, 16), label: 'New item' }] })
     expect(viewport.scrollTop).toBe(250)
@@ -52,13 +53,13 @@ test('a repeated Today request scrolls even when the displayed week and date hav
 test('navigating back to the current week restores the time line without scrolling unrelated weeks', () => {
     const runtime = new HookRuntime(useRange)
     runtime.render({ date: new Date(2026, 9, 5) })
-    expect(viewport.scrollTop).toBe(7 * 128)
+    expect(viewport.scrollTop).toBe(7 * calendarHourHeight)
     viewport.scrollTop = 300
     runtime.render({ date: new Date(2026, 9, 12) })
     expect(viewport.scrollTop).toBe(300)
     const result = runtime.render({ date: new Date(2026, 9, 29) })
     expect(result.state.hasToday).toBe(true)
-    expect(viewport.scrollTop).toBeGreaterThan(1500)
+    expect(viewport.scrollTop).toBeGreaterThan(8 * calendarHourHeight)
     runtime.unmount()
 })
 
@@ -67,7 +68,7 @@ test('day view scrolls only when its date is today and past-event states update 
     const event = { date: new Date(2026, 9, 29, 14), endDate: new Date(2026, 9, 29, 14, 31), label: 'Finishing soon' }
     const initial = runtime.render({ date: new Date(2026, 9, 29), days: 1, events: [event] })
     expect(initial.state.dates[0].timedEvents[0].isPast).toBe(false)
-    expect(viewport.scrollTop).toBeGreaterThan(1500)
+    expect(viewport.scrollTop).toBeGreaterThan(8 * calendarHourHeight)
     viewport.scrollTop = 500
     vi.advanceTimersByTime(60_000)
     expect(runtime.rerender().state.dates[0].timedEvents[0].isPast).toBe(true)

@@ -53,7 +53,7 @@ export function BookingScreen() {
   if (state.recoveryReceipt) return null
 
   return (
-    <PublicLayout className="py-12 portrait:py-8">
+    <PublicLayout className="py-8 portrait:py-6">
       <FlowHeader title="Request equipment" description="The equipment team allocates specific items based on availability." onBack={handleBack} />
 
       <PublicFlow.Narrow as="form" noValidate onSubmit={handleSubmit}>
@@ -79,7 +79,7 @@ export function BookingScreen() {
         </PublicFlow.Step>
         <PublicFlow.Actions>
           {state.error && <Alert title="Submission failed" description={state.error} variant="error" />}
-          <Button type="submit" disabled={state.submitting} className="rounded-full">
+          <Button type="submit" disabled={state.submitting}>
             {state.submitting ? <Spinner size="sm" /> : null}
             {state.submitting ? 'Submitting…' : isLastStep ? 'Submit' : 'Next'}
           </Button>

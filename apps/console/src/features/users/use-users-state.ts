@@ -28,7 +28,7 @@ export type UsersContextValue = {
     retryUsers: () => Promise<void>
     updateProfile: (userId: string, fields: { name?: string; surname?: string }) => Promise<void>
     changeRole: (userId: string, roleId: string) => Promise<void>
-    invite: (email: string) => Promise<InvitationResult>
+    invite: (email: string, roleId?: string) => Promise<InvitationResult>
     resendInvitation: (invitationId: string) => Promise<InvitationResult>
     revokeInvitation: (invitationId: string) => Promise<void>
     memberTypes: ReturnType<typeof useMemberTypes>["actions"]
@@ -79,8 +79,8 @@ export function useUsersState(): UsersContextValue {
     })
   }, [cacheScope, mutate, refresh])
 
-  const invite = useCallback(async (email: string) => {
-    return mutate(`invitation:${email}`, workspaceId => inviteWorkspaceEmail(workspaceId, email))
+  const invite = useCallback(async (email: string, roleId?: string) => {
+    return mutate(`invitation:${email}`, workspaceId => inviteWorkspaceEmail(workspaceId, email, roleId))
   }, [mutate])
 
   const resendInvitation = useCallback(async (invitationId: string) => {

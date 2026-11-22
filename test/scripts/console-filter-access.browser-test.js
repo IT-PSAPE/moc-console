@@ -147,14 +147,15 @@ async (page) => {
       if (width === 390) await tap(trigger);
       else { await trigger.focus(); await trigger.press('Enter'); }
       await waitForDialog();
+      await assertGroup('Work', ['Requests', 'Equipment bookings', 'Venue bookings']);
       await assertGroup('Production', ['Streams', 'Broadcast']);
       await assertGroup('Communications', ['Messages', 'Telegram']);
       await assertGroup('People & resources', ['Members', 'Equipment', 'Venues', 'Daily quotes']);
-      if (await sheet.getByRole('link').count() !== 8) throw new Error('More duplicated a primary destination');
+      if (await sheet.getByRole('link').count() !== 11) throw new Error('More duplicated a primary destination');
       await page.screenshot({ path: `output/playwright/console-more-navigation-${width}.png` });
       if (width === 390) await tap(broadcast);
       else {
-        for (let index = 0; index < 4 && !await broadcast.evaluate(el => el === document.activeElement); index++) await page.keyboard.press('Tab');
+        for (let index = 0; index < 8 && !await broadcast.evaluate(el => el === document.activeElement); index++) await page.keyboard.press('Tab');
         if ((await checkFocusedControl('More Broadcast link')).name !== 'Broadcast') throw new Error('Broadcast is missing from the sheet keyboard order');
         await page.keyboard.press('Enter');
       }
@@ -185,6 +186,7 @@ async (page) => {
     role = { ...reader, id: 'filter-editor', name: 'Editor', can_update: true };
     await page.goto(`${origin}/equipment`);
     await trigger.click();
+    await assertGroup('Work', ['Requests', 'Equipment bookings', 'Venue bookings']);
     await assertGroup('Communications', ['Messages']);
     await assertGroup('People & resources', ['Members', 'Equipment', 'Venues']);
 
@@ -192,6 +194,7 @@ async (page) => {
     await page.goto(`${origin}/requests`);
     await assertCurrent(bar.getByRole('link', { name: 'Work', exact: true }));
     await trigger.click();
+    await assertGroup('Work', ['Requests', 'Equipment bookings', 'Venue bookings']);
     await assertGroup('People & resources', ['Equipment', 'Venues']);
     if (await sheet.getByRole('group', { name: 'Communications' }).count()) throw new Error('Communications was exposed without a permitted destination');
     await sheet.getByRole('button', { name: 'Close', exact: true }).click();
@@ -225,9 +228,9 @@ async (page) => {
 
   const surfaces = [
     { path: '/requests?view=list&workView=all', title: 'Requests', trigger: 'Filter requests' },
-    { path: '/bookings?view=list', title: 'Equipment Bookings', trigger: 'Filter bookings' },
+    { path: '/bookings?view=list', title: 'Equipment bookings', trigger: 'Filter bookings' },
     { path: '/equipment', title: 'Equipment', trigger: 'Filter equipment' },
-    { path: '/venues?view=list', title: 'Venues', trigger: 'Filter venue bookings' },
+    { path: '/venues?view=list', title: 'Venue bookings', trigger: 'Filter venue bookings' },
     { path: '/streams', title: 'Streams', trigger: 'Filter YouTube streams' },
     { path: '/streams', title: 'Streams', trigger: 'Filter Zoom meetings' },
   ];

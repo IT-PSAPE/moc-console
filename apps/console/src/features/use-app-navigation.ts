@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useSidebar } from '@moc/ui/components/navigation/sidebar'
 import type { PopoverChangeEventDetails } from '@moc/ui/components/overlays/popover'
 import { useWorkspace } from '@/lib/workspace-context'
-import { isNavigationSection, moreNavigationGroups, navigationDestinations, navigationEntryRoute, navigationSectionForPath, navigationSections, type NavigationSection } from './navigation-sections'
+import { isNavigationSection, mobilePrimaryDestinations, moreNavigationGroups, navigationDestinations, navigationEntryRoute, navigationSectionForPath, navigationSections, type MobilePrimaryDestination, type NavigationSection } from './navigation-sections'
 
 export function useAppNavigation(canManageScheduledMessages: boolean) {
     const { pathname, key: locationKey } = useLocation()
@@ -61,12 +61,18 @@ export function useAppNavigation(canManageScheduledMessages: boolean) {
     }
 
     function isRouteActive(route: string): boolean {
-        return pathname === `/${route}` || pathname.startsWith(`/${route}/`) || navigationSections.some(section => section.route === route && section.id === activeSection)
+        return pathname === `/${route}` || pathname.startsWith(`/${route}/`)
     }
 
+    function isMobilePrimaryActive({ route, section }: MobilePrimaryDestination): boolean {
+        return section ? activeSection === section : isRouteActive(route)
+    }
+
+    const isMoreActive = !mobilePrimaryDestinations.some(isMobilePrimaryActive) && moreGroups.some(group => group.destinations.some(item => isRouteActive(item.route)))
+
     return {
-        state: { activeSection, isMoreActive: moreGroups.some(group => group.destinations.some(item => isRouteActive(item.route))), isCollapsed: sidebar.state.isCollapsed, isPreviewOpen: sidebar.state.isCollapsed && preview?.isOpen === true },
-        actions: { selectDesktopSection, pinPreview, changePreview, closePreview, openPreviewWithKeyboard, toggleCollapsed: sidebar.actions.toggleCollapsed, isRouteActive },
+        state: { activeSection, isMoreActive, isCollapsed: sidebar.state.isCollapsed, isPreviewOpen: sidebar.state.isCollapsed && preview?.isOpen === true },
+        actions: { selectDesktopSection, pinPreview, changePreview, closePreview, openPreviewWithKeyboard, toggleCollapsed: sidebar.actions.toggleCollapsed, isRouteActive, isMobilePrimaryActive },
         meta: {
             railRef,
             previewTriggerId: preview ? `navigation-preview-${preview.section}` : null,

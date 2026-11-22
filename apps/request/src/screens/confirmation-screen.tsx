@@ -20,9 +20,9 @@ export function ConfirmationScreen() {
   const { trackingCode, title } = confirmationState
 
   return (
-    <PublicLayout className="py-12 portrait:py-8">
+    <PublicLayout className="py-8 portrait:py-6">
       <ColorSchemeImage lightSrc="/assets/light/icon_check.avif" darkSrc="/assets/dark/icon_check.avif" alt="" width="240" height="240" className="mx-auto mb-8 size-60" />
-      <Title.h1 ref={headingRef} tabIndex={-1} className="title-h3 scroll-mt-20 text-center">Submission received</Title.h1>
+      <Title.h1 ref={headingRef} tabIndex={-1} className="title-h5 scroll-mt-20 text-center outline-none">Submission received</Title.h1>
       {confirmationState.detailsChanged && <Alert className="mx-auto mt-6 max-w-sm" title="Your earlier submission was received" description={state.canStartAnother ? 'Your revised details are saved as a draft.' : undefined} />}
 
       {title && (
@@ -48,13 +48,13 @@ export function ConfirmationScreen() {
       </Paragraph.sm>
 
       <PublicFlow.Actions className="mx-auto mt-5 max-w-sm">
-        {confirmationState.detailsChanged && <Button onClick={actions.viewSubmittedRecord} className="rounded-full">View submitted record</Button>}
-        {state.canStartAnother && <Button variant="secondary" onClick={actions.startAnother} disabled={state.startingAnother} className="rounded-full">Start another with these changes</Button>}
+        {confirmationState.detailsChanged && <Button onClick={actions.viewSubmittedRecord}>View submitted record</Button>}
+        {state.canStartAnother && <Button variant="secondary" onClick={actions.startAnother} disabled={state.startingAnother}>Start another with these changes</Button>}
         {state.draftError && <Alert variant="error" title={state.draftError} />}
-        <Button variant="secondary" icon={<ShareAndroid />} onClick={actions.share} className="rounded-full px-6 py-3">
+        <Button variant="secondary" icon={<ShareAndroid />} onClick={actions.share}>
           Share tracking details
         </Button>
-        <Button variant="secondary" onClick={actions.backToHome} className="rounded-full px-6 py-3">
+        <Button variant="secondary" onClick={actions.backToHome}>
           Back to home
         </Button>
       </PublicFlow.Actions>

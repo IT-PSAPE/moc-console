@@ -72,7 +72,7 @@ describe('agenda presentation', () => {
       event('venue', new Date(2026, 9, 16, 8, 45), { endDate: new Date(2026, 9, 16, 10), color: 'purple' }, { type: 'venue', kind: 'venue', venueId: 'studio', eventId: 'training', href: '/venues/booking-1' }),
       event('request', new Date(2026, 9, 16, 11)),
     ], options, today)
-    expect(groups[0].items[0]).toMatchObject({ timeLabel: '08:45–10:00', detail: 'Venue booking · Studio A · Training', href: '/venues/booking-1', color: 'purple' })
+    expect(groups[0].items[0]).toMatchObject({ timeLabel: '08:45–10:00', detail: 'Venue booking · Studio A · Training', href: '/venues/booking-1' })
     expect(groups[0].items[1].detail).toBe('Request · Photography')
     expect(groups[0].items[1].timeLabel).toBe('11:00')
   })
@@ -94,7 +94,7 @@ describe('agenda presentation', () => {
     ], options, today)
     expect(groups.map(group => group.key)).toEqual(['overdue', '2026-9-16'])
     expect(groups[0]).toMatchObject({ label: 'Overdue', tone: 'error' })
-    expect(groups[0].items[0]).toMatchObject({ id: 'unreturned', color: 'red', attention: 'Not returned · due 07:00' })
+    expect(groups[0].items[0]).toMatchObject({ id: 'unreturned', attention: 'Not returned · due 07:00' })
     expect(groups[0].items[0].detail).toBe('Equipment return')
     expect(groups[0].items[0].accessibleLabel).toContain('Not returned · due 07:00')
     expect(groups[1].items.map(item => item.id)).toEqual(['upcoming'])

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { getCalendarCurrentTimeScrollTop, isCalendarEventPast, prioritizeCalendarEvents } from '../../../../packages/utils/src/calendar-presentation'
+import { calendarHourHeight, getCalendarCurrentTimeScrollTop, isCalendarEventPast, prioritizeCalendarEvents } from '../../../../packages/utils/src/calendar-presentation'
 
 function at(hour: number, minute = 0): Date { return new Date(2026, 9, 29, hour, minute) }
 
@@ -44,9 +44,9 @@ describe('calendar event priority', () => {
 test('positions the current-time line below the sticky header and clamps at the day boundaries', () => {
     const height = 600
     const header = 80
-    const scrollHeight = 3072 + header
+    const scrollHeight = 24 * calendarHourHeight + header
     const scrollTop = getCalendarCurrentTimeScrollTop(at(14, 30), height, header, scrollHeight)
-    const lineInViewport = header + (14 * 60 + 30) * 128 / 60 - scrollTop
+    const lineInViewport = header + (14 * 60 + 30) * calendarHourHeight / 60 - scrollTop
     expect(lineInViewport).toBeGreaterThan(header)
     expect(lineInViewport).toBeLessThan(height)
     expect(getCalendarCurrentTimeScrollTop(at(0), height, header, scrollHeight)).toBe(0)

@@ -13,7 +13,7 @@ export function ChecklistScreen({ detail }: { detail: MiniAppChecklistDetail }) 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <Title.h1 className="title-h4">{detail.name}</Title.h1>
+        <Title.h1 className="title-h5">{detail.name}</Title.h1>
         {detail.description && <Paragraph.sm className="text-secondary">{detail.description}</Paragraph.sm>}
         {detail.scheduledAt && <Paragraph.xs className="text-tertiary">{detail.scheduledAt}</Paragraph.xs>}
       </header>

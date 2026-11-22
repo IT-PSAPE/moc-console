@@ -4,7 +4,7 @@ import { useOverviewContext } from './overview-context'
 
 export function OverviewHeader() {
   const { state } = useOverviewContext()
-  return <Page.Header>
+  return <Page.Header width="standard">
     <Page.Heading>
       <Paragraph.xs className="text-tertiary">{state.dateLabel}</Paragraph.xs>
       <Page.Title>{state.greeting}</Page.Title>

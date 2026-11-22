@@ -4,7 +4,7 @@ import type { Equipment } from "@moc/types/equipment/equipment";
 import type { EquipmentCategory } from "@moc/types/equipment/category";
 import type { EquipmentStatus } from "@moc/types/equipment/status";
 import { areSetsEqual } from "@/utils/sets";
-import { readFilterSet, readFilterSort, toggleFilterValue, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
+import { readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 
 // ─── Filter / Sort state ───────────────────────────────
 
@@ -83,11 +83,11 @@ export function useEquipmentFilters(equipment: Equipment[]) {
   // ─── Actions ─────────────────────────────────────────
 
   function toggleCategory(category: EquipmentCategory) {
-    update({ category: toggleFilterValue(filters.categories, category, defaultFilters.categories) });
+    update(toggleFilterChange("category", categories, category, defaultFilters.categories));
   }
 
   function toggleStatus(status: EquipmentStatus) {
-    update({ status: toggleFilterValue(filters.statuses, status, defaultFilters.statuses) });
+    update(toggleFilterChange("status", statuses, status, defaultFilters.statuses));
   }
 
   function setSort(field: SortField, direction: SortDirection) {

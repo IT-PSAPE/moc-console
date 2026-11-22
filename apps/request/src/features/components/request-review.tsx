@@ -8,7 +8,7 @@ import { RequestDetailsSummary } from './request-details-summary'
 
 export function RequestReview({ data, categoryName, dueDateLabel }: { data: RequestFormData; categoryName: string; dueDateLabel: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-5 [overflow-wrap:anywhere]">
+    <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
       <section className="flex flex-col gap-3">
         <Label.xs className="text-tertiary uppercase tracking-wider">Basic info</Label.xs>
         <div className="flex flex-col gap-3">

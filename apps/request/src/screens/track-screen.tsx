@@ -57,7 +57,7 @@ export function TrackScreen() {
   }
 
   return (
-    <PublicLayout className="py-12 portrait:py-8">
+    <PublicLayout className="py-8 portrait:py-6">
       <FlowHeader title="Track submission" description="Enter your tracking code to view its status." onBack={handleBack} />
 
       <PublicFlow>

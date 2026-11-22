@@ -59,7 +59,7 @@ export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitl
       <Modal.Content aria-busy={state.isSubmitting}>
         <Fieldset disabled={state.isSubmitting || state.creation.isReviewing}>
         <FormField label="Topic" htmlFor="meeting-topic" required>
-          <Input id="meeting-topic" aria-label="Meeting topic" name="meeting-topic" autoComplete="off" value={state.topic} onChange={actions.changeTopic} placeholder="Meeting topic" />
+          <Input id="meeting-topic" aria-label="Meeting topic" name="meeting-topic" autoComplete="off" value={state.topic} onChange={actions.changeTopic} />
           {state.topicError ? <FormField.Error>{state.topicError}</FormField.Error> : null}
         </FormField>
 

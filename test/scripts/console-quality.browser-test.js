@@ -149,7 +149,7 @@ async (page) => {
   if (!(await equipmentOpener.evaluate(element => element === document.activeElement))) throw new Error('Closing desktop details lost opener focus');
   failRefresh = true;
   await page.evaluate(() => { const now = Date.now(); Date.now = () => now + 3_600_000; });
-  await page.getByRole('link', { name: 'Work', exact: true }).click();
+  await page.getByRole('button', { name: 'Work', exact: true }).click();
   await page.getByRole('button', { name: 'People & resources', exact: true }).click();
   await page.getByRole('link', { name: 'Equipment', exact: true }).click();
   await page.getByText('Some information may be out of date', { exact: true }).first().waitFor();

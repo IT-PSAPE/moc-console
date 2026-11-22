@@ -118,21 +118,24 @@ async (page) => {
     const workPath = '/work?view=agenda&types=request&q=production';
     const button = name => collectionPage.getByRole('button', { name, exact: true });
     const heading = name => collectionPage.getByRole('heading', { name, exact: true, level: 1 });
-    const trigger = button('Collections');
-    const menu = collectionPage.getByRole('menu', { name: 'Collections', exact: true });
-    const links = menu.getByRole('menuitem');
+    // Desktop widths use the Work sidebar; phones reach the same destinations from the More sheet.
+    const nav = hasTouch
+      ? collectionPage.getByRole('dialog', { name: 'More', exact: true })
+      : collectionPage.getByRole('navigation', { name: 'Work navigation', exact: true });
+    const links = nav.getByRole('link');
     const focused = collectionPage.locator(':focus');
     const workSearch = collectionPage.getByRole('textbox', { name: 'Search work', exact: true });
     const collections = [
       { label: 'Requests', route: '/requests', heading: 'Requests', item: request.title, filter: 'Filter requests' },
-      { label: 'Equipment bookings', route: '/bookings', heading: 'Equipment Bookings', item: booking.title, filter: 'Filter bookings' },
-      { label: 'Venue bookings', route: '/venues', heading: 'Venues', item: venue.title, filter: 'Filter venue bookings' },
+      { label: 'Equipment bookings', route: '/bookings', heading: 'Equipment bookings', item: booking.title, filter: 'Filter bookings' },
+      { label: 'Venue bookings', route: '/venues', heading: 'Venue bookings', item: venue.title, filter: 'Filter venue bookings' },
     ];
+    const expectedLinks = hasTouch ? collections.map(collection => collection.route) : ['/work', ...collections.map(collection => collection.route)];
 
-    async function openMenu() {
-      if (hasTouch) await trigger.tap();
-      else await trigger.press('Enter');
-      await menu.waitFor();
+    async function openNav() {
+      if (!hasTouch) return;
+      await button('More').tap();
+      await nav.waitFor();
     }
 
     try {
@@ -140,7 +143,7 @@ async (page) => {
       await collectionPage.goto(origin + workPath);
       const workRecord = collectionPage.getByRole('link', { name: /Sunday production request/ });
       await workRecord.waitFor();
-      await trigger.waitFor();
+      await workSearch.waitFor();
       const returnUrl = collectionPage.url();
       if (width === 820) {
         await workRecord.click();
@@ -148,38 +151,33 @@ async (page) => {
         if (await button('More request actions').count()) throw new Error('A read-only user gained request actions');
         await collectionPage.getByRole('link', { name: 'Back', exact: true }).click();
         await collectionPage.waitForURL(returnUrl);
-        await trigger.waitFor();
+        await workSearch.waitFor();
       }
       await collectionPage.screenshot({ path: `output/playwright/work-collections-${width}-closed.png` });
-      await openMenu();
+      await openNav();
       const briefs = await links.evaluateAll(elements => elements.map(element => {
         const rect = element.getBoundingClientRect();
-        return { href: element.getAttribute('href'), visible: rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight, height: rect.height };
+        return { href: element.getAttribute('href'), current: element.getAttribute('aria-current'), visible: rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight, height: rect.height };
       }));
-      if (briefs.length !== 3 || briefs.some((link, index) => link.href !== collections[index].route || !link.visible || (hasTouch && link.height < 44))) {
-        throw new Error(`${width}px collection menu is clipped or has unusable links: ${JSON.stringify(briefs)}`);
+      const workGroup = hasTouch ? briefs.slice(0, 3) : briefs.slice(0, 4);
+      if (workGroup.length !== expectedLinks.length || workGroup.some((link, index) => link.href !== expectedLinks[index] || !link.visible || (hasTouch && link.height < 44))) {
+        throw new Error(`${width}px Work navigation is clipped or has unusable links: ${JSON.stringify(briefs)}`);
       }
+      if (!hasTouch && workGroup[0].current !== 'page') throw new Error('Calendar is not the current Work destination on /work');
+      if (hasTouch && briefs.some(link => link.current === 'page')) throw new Error('More marked a destination current on /work');
       await collectionPage.screenshot({ path: `output/playwright/work-collections-${width}-open.png` });
-      if (!hasTouch) await links.first().and(focused).waitFor();
-      await collectionPage.keyboard.press('Escape');
-      await menu.waitFor({ state: 'hidden' });
-      await trigger.and(focused).waitFor();
-      if (!hasTouch) {
-        await collectionPage.keyboard.press('Tab');
-        await workSearch.and(focused).waitFor();
+      if (hasTouch) {
+        await collectionPage.keyboard.press('Escape');
+        await nav.waitFor({ state: 'hidden' });
       }
-      for (const [index, collection] of collections.entries()) {
+      for (const collection of collections) {
         const archivedReads = operations.filter(key => key === 'requests.listArchived').length;
-        await openMenu();
-        const link = menu.getByRole('menuitem', { name: collection.label, exact: true });
+        await openNav();
+        const link = nav.getByRole('link', { name: collection.label, exact: true });
         if (hasTouch) await link.tap();
         else {
-          // Enter starts at the first item. Reach the selected link by arrow keys alone.
-          await links.first().and(focused).waitFor();
-          for (let step = 1; step <= index; step++) {
-            await collectionPage.keyboard.press('ArrowDown');
-            await links.nth(step).and(focused).waitFor();
-          }
+          // Reach each destination by keyboard alone.
+          await link.focus();
           await link.and(focused).waitFor();
           await collectionPage.keyboard.press('Enter');
         }
@@ -189,7 +187,10 @@ async (page) => {
         await item.waitFor();
         await button(collection.filter).waitFor();
         if (!hasTouch) {
-          await collectionPage.locator('#main-content').and(focused).waitFor();
+          const current = nav.getByRole('link', { name: collection.label, exact: true });
+          if (await current.getAttribute('aria-current') !== 'page') throw new Error(`${collection.label} is not marked current in the Work sidebar`);
+          if (await nav.getByRole('link', { name: 'Calendar', exact: true }).getAttribute('aria-current') === 'page') throw new Error('Calendar stayed current on a collection page');
+          await heading(collection.heading).and(focused).waitFor();
           await collectionPage.keyboard.press('Tab');
           await collectionPage.getByRole('textbox', { name: /^Search/ }).and(focused).waitFor();
         }
@@ -213,7 +214,7 @@ async (page) => {
         }
         await collectionPage.goBack();
         await collectionPage.waitForURL(returnUrl);
-        await trigger.waitFor();
+        await workSearch.waitFor();
         if (await workSearch.inputValue() !== 'production') throw new Error('Returning to Work lost the search filter');
       }
     } finally {
@@ -284,7 +285,7 @@ async (page) => {
     results.push('Hidden failures and pending data stay out of Equipment. All retains healthy work while requests, request types, and venue bookings recover independently. A pending or failed keyboard retry retains focus. Success focuses Work schedule and announces the restored source.');
 
     for (const width of [820, 390, 320, 1440]) await verifyCollections(width);
-    results.push('Work reaches all three collections by keyboard at 820px and 1440px and by touch at 320px and 390px. The existing collection calendars, Archived filter, and contextual return all work for a read-only member.');
+    results.push('Work reaches all three collections from its sidebar by keyboard at 820px and 1440px and from the More sheet by touch at 320px and 390px. The existing collection calendars, Archived filter, and contextual return all work for a read-only member.');
 
     for (const [timezoneId, todayDate, colorScheme, width] of [
       ['America/Los_Angeles', '2026-10-21', 'dark', 390],

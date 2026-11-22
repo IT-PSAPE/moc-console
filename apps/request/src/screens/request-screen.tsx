@@ -51,7 +51,7 @@ export function RequestScreen() {
   if (state.recoveryReceipt) return null
 
   return (
-    <PublicLayout className="py-12 portrait:py-8">
+    <PublicLayout className="py-8 portrait:py-6">
       <FlowHeader title="New request" onBack={handleBack} />
 
       <PublicFlow.Narrow as="form" noValidate onSubmit={handleSubmit}>
@@ -74,7 +74,7 @@ export function RequestScreen() {
         <PublicFlow.Actions>
           {state.categoryIssue && <Alert title="Request category unavailable" description={state.categoryIssue} variant="error" action={<Button type="button" variant="secondary" size="sm" onClick={actions.recoverCategory}>Choose another category</Button>} />}
           {state.error && <Alert title="Submission failed" description={state.error} variant="error" />}
-          <Button type="submit" disabled={state.submitting || !state.canContinue} className="rounded-full">
+          <Button type="submit" disabled={state.submitting || !state.canContinue}>
             {state.submitting || state.loadingCategories ? <Spinner size="sm" /> : null}
             {state.submitting ? 'Submitting…' : state.loadingCategories ? 'Loading options…' : meta.isLastStep ? 'Submit' : 'Next'}
           </Button>

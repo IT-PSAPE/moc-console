@@ -16,6 +16,8 @@
 @custom-variant tablet (@media (width < 62rem));
 @custom-variant landscape (@media (width < 48rem));
 @custom-variant portrait (@media (width < 30rem));
+/* Theme is the `data-theme` attribute (see docs/design-system.md), not the OS media query. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
   /* FONT FAMILY */
@@ -142,6 +144,8 @@
   --color-utility-yellow-700: #94661CFF;
   --color-utility-purple-50: #ECE9FEFF;
   --color-utility-purple-700: #4A31BFFF;
+  --color-quote-art: #C6D3BCFF;
+  --color-quote-accent: #92A184FF;
   --text-color-primary: var(--color-text-primary);
   --text-color-on-brand: var(--color-text-on-brand);
   --text-color-secondary: var(--color-text-secondary);
@@ -180,6 +184,11 @@
   --spacing-control-sm: 2rem;
   --spacing-control: 2.25rem;
   --spacing-control-lg: 2.75rem;
+  /* Only the start is keyframed, so the element fades up to whatever opacity it already has (dimmed art stays dimmed). */
+  --animate-fade-in: fade-in 500ms ease-out backwards;
+  @keyframes fade-in {
+    from { opacity: 0; }
+  }
 }
 
 body:has([data-bottom-navigation]) {
@@ -501,6 +510,8 @@ select:focus-visible {
     --color-utility-yellow-700: #FFDA8FFF;
     --color-utility-purple-50: #2B1E68FF;
     --color-utility-purple-700: #9A90FCFF;
+    --color-quote-art: #232B21FF;
+    --color-quote-accent: #7E9071FF;
   }
 }
 
