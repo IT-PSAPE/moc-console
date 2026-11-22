@@ -12,7 +12,7 @@ type UseCreateChecklistRunOptions = {
   open: boolean;
   template: Checklist | null;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (input: ChecklistRunSubmit) => Promise<void> | void;
+  onSubmit: (input: ChecklistRunSubmit, isCurrent: () => boolean) => Promise<void> | void;
 };
 
 export function useCreateChecklistRun({ open, template, onOpenChange, onSubmit, initialName }: UseCreateChecklistRunOptions) {
@@ -43,9 +43,9 @@ export function useCreateChecklistRun({ open, template, onOpenChange, onSubmit, 
     setDraft(current => ({ scope: draftScope, name: current.scope === draftScope ? current.name : name, description: value }));
   }
 
-  async function create(id: string): Promise<void> {
+  async function create(id: string, isCurrent: () => boolean): Promise<void> {
     const shared = { id, name: name.trim(), description: description.trim() };
-    await onSubmit(template ? { kind: "template", template, ...shared } : { kind: "blank", ...shared });
+    await onSubmit(template ? { kind: "template", template, ...shared } : { kind: "blank", ...shared }, isCurrent);
   }
 
   const nameError = submission.state.attempted && !name.trim() ? "Enter a name." : undefined;

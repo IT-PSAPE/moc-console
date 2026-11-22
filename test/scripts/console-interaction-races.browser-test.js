@@ -114,7 +114,12 @@ async (page) => {
   async function enableStatus(capability, label) {
     await page.getByRole('button', { name: `Filter ${capability}`, exact: true }).click();
     const status = page.getByRole('checkbox', { name: label, exact: true });
-    await status.check();
+    // Some statuses are on by default. The checkbox is controlled by the URL filter, which commits after
+    // the click, so wait for the checked state instead of check(), which reads it once.
+    if (await status.getAttribute('aria-checked') !== 'true') {
+      await status.click();
+      await status.and(page.locator('[aria-checked=true]')).waitFor();
+    }
     await page.getByRole('button', { name: 'Done', exact: true }).click();
     await status.waitFor({ state: 'hidden' });
   }

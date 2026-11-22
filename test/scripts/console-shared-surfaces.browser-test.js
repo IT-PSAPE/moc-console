@@ -26,6 +26,7 @@ async (page) => {
   const missing = new Set();
   const evidence = [];
   page.on('pageerror', error => errors.push(error.message));
+  page.removeAllListeners('dialog');
   page.on('dialog', dialog => dialog.accept());
   await page.unroute('**/api/**');
   await page.route('**/api/**', async route => {

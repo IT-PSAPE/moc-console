@@ -133,7 +133,12 @@ async (page) => {
         await visit(`/members`);
         await page.getByRole('heading', { name: 'Members', exact: true }).waitFor();
         await page.getByText('consumer@example.test', { exact: true }).waitFor();
-        if (!await page.getByText('Role', { exact: true }).isVisible() || !await page.getByText('Member type', { exact: true }).isVisible()) throw new Error(`${label}: member controls lack visible labels`);
+        const roleControl = page.getByRole('combobox', { name: 'Role for Casey', exact: true });
+        const memberTypeControl = page.getByRole('combobox', { name: 'Member type for Casey', exact: true });
+        await roleControl.waitFor();
+        await memberTypeControl.waitFor();
+        const headersVisible = await page.getByText('Role', { exact: true }).isVisible() && await page.getByText('Member type', { exact: true }).isVisible() && await page.getByText('Name', { exact: true }).isVisible();
+        if (width >= 768 && !headersVisible) throw new Error(`${label}: member column headers are not visible`);
         await assertContained(`${label} members`);
         await page.screenshot({ path: `output/playwright/consumer-members-${label}.png` });
 

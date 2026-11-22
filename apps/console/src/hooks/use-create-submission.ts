@@ -5,7 +5,8 @@ import { randomId } from '@moc/utils/random-id'
 type CreateSubmissionOptions = {
   open: boolean
   canSubmit: boolean
-  create: (attemptId: string) => Promise<void>
+  /** `isCurrent` turns false once the form is discarded, so a late completion can skip follow-up navigation. */
+  create: (attemptId: string, isCurrent: () => boolean) => Promise<void>
   reset: () => void
   onOpenChange: (open: boolean) => void
   scope: string
@@ -29,7 +30,8 @@ export function useCreateSubmission({ open, canSubmit, create, reset, onOpenChan
   }, [reset])
 
   function createAttempt(): Promise<void> {
-    return create(lifetime.current.attemptId)
+    const request = lifetime.current
+    return create(request.attemptId, () => request.active)
   }
 
   const feedback = useSaveFeedback({ save: createAttempt, discard, scope: `${scope}:${open}`, successTitle, errorTitle, errorMessage })

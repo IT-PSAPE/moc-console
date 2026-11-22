@@ -122,8 +122,12 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         update({ phase: toggleFilterValue(filters.phases, phase, defaultFilters.phases) });
     }
 
-    function setDateRange(start: string, end: string) {
-        update({ start: start || null, end: end || null });
+    function setDateStart(start: string) {
+        update({ start: start || null });
+    }
+
+    function setDateEnd(end: string) {
+        update({ end: end || null });
     }
 
     function setVenueId(venueId: string | null) {
@@ -161,7 +165,8 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         hasResultFilters,
         setSearch,
         togglePhase,
-        setDateRange,
+        setDateStart,
+        setDateEnd,
         setVenueId,
         setEventId,
         setSort,

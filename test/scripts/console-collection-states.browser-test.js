@@ -84,7 +84,13 @@ async (previousPage) => {
     await button(trigger).click();
     const drawer = page.getByRole('dialog');
     await drawer.waitFor();
-    for (const status of statuses) await drawer.getByRole('checkbox', { name: status, exact: true }).click();
+    for (const status of statuses) {
+      const checkbox = drawer.getByRole('checkbox', { name: status, exact: true });
+      const toggled = await checkbox.getAttribute('aria-checked') === 'true' ? 'false' : 'true';
+      await checkbox.click();
+      // The checkbox is controlled by the URL filter; wait for the commit so the next toggle starts from it.
+      await checkbox.and(page.locator(`[aria-checked=${toggled}]`)).waitFor();
+    }
     if (range) {
       await drawer.getByLabel(`${range.label} timeline start date`, { exact: true }).fill(range.start);
       await drawer.getByLabel(`${range.label} timeline end date`, { exact: true }).fill(range.end);
@@ -324,7 +330,12 @@ async (previousPage) => {
     await changeFilters('Filter bookings', ['Booked', 'Checked Out', 'Returned']);
     const search = page.getByRole('textbox', { name: 'Search bookings', exact: true });
     await search.fill('Returned studio');
-    const dayLabel = await page.evaluate(value => new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(value)), checkedOutDate);
+    // The app labels days `Friday 20 November 2026` independent of the browser locale (formatLongDate).
+    const dayLabel = await page.evaluate(value => {
+      const parts = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).formatToParts(new Date(value));
+      const pick = type => parts.find(part => part.type === type).value;
+      return `${pick('weekday')} ${pick('day')} ${pick('month')} ${pick('year')}`;
+    }, checkedOutDate);
     const day = page.getByRole('button', { name: `${dayLabel}, 1 item`, exact: true });
     await day.click();
     const preview = page.getByRole('dialog').filter({ has: heading(dayLabel) });

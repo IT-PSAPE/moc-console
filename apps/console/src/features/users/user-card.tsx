@@ -57,7 +57,7 @@ export function UserCard({ user, roles, canManage, onRoleChange }: UserCardProps
       <ListItemCard.Trailing className="flex-nowrap items-center">
         <div className={roleColumnClass}>
           {canManage
-            ? <UserRoleSelect userId={user.id} role={user.role} roles={roles} onChange={onRoleChange} />
+            ? <UserRoleSelect userId={user.id} userName={user.name} role={user.role} roles={roles} onChange={onRoleChange} />
             : <Badge label={user.role?.name ?? "No role"} color={getRoleColor(user.role?.name)} icon={<Shield />} />
           }
         </div>

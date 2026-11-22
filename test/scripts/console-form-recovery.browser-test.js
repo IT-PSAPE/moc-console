@@ -68,6 +68,7 @@ async (page) => {
   }
   const errorTitles = { 'venue-create': 'Could not add venue', 'venue-rename': 'Could not update venue', 'venue-cancel': 'Failed to cancel booking', 'venue-reject': "Couldn't complete action", 'profile-text': 'Could not update profile', 'profile-photo': 'Could not upload photo', 'stream-edit': 'Failed to update stream', 'meeting-edit': 'Failed to update meeting', 'template-save': "Couldn't save template", 'invitation-create': 'Could not send invitation', 'invitation-resend': 'Could not update invitation', 'invitation-revoke': 'Could not update invitation' };
   async function settle() { await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))); }
+  async function confirmAndSettle(confirm) { await confirm.click(); await confirm.waitFor({ state: 'hidden' }); }
   async function probe(name, key, button, field, confirm) {
     let release, captured;
     let attempts = 0;
@@ -84,7 +85,7 @@ async (page) => {
       const retained = field ? await field.inputValue() : null;
       const failed = page.waitForResponse(response => routeKey({ request: () => response.request() }) === key && response.status() === 503);
       await button.click();
-      if (confirm) await confirm.click();
+      if (confirm) await confirmAndSettle(confirm);
       await Promise.race([started, new Promise((_, reject) => setTimeout(() => reject(Error(name + ' mutation was not reached')), 8000))]);
       if (field && !(await field.isDisabled())) throw Error(name + ' accepts new input while its request is pending');
       release();
@@ -93,7 +94,7 @@ async (page) => {
       if (field && await field.inputValue() !== retained) throw Error(name + ' discarded its failed draft');
       const retry = page.waitForResponse(response => routeKey({ request: () => response.request() }) === key && response.status() === 503);
       await button.click();
-      if (confirm) await confirm.click();
+      if (confirm) await confirmAndSettle(confirm);
       await retry;
       await page.locator('[role=alert][aria-live=assertive]').filter({ hasText: errorTitles[name] }).first().waitFor();
       await button.and(page.locator('button:enabled')).waitFor();
@@ -111,7 +112,7 @@ async (page) => {
       const touchRetry = page.waitForResponse(response => routeKey({ request: () => response.request() }) === key && response.status() === 503);
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }] });
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      if (confirm) await confirm.click();
+      if (confirm) await confirmAndSettle(confirm);
       await touchRetry;
       await settle();
       await button.scrollIntoViewIfNeeded();

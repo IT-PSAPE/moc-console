@@ -159,7 +159,9 @@ async (page) => {
         await page.keyboard.press('Enter');
       }
       await page.waitForURL('**/broadcasts');
-      await assertClosedWithFocus();
+      // Following a link moves focus to the destination's page title instead of back to More.
+      await sheet.waitFor({ state: 'hidden' });
+      await page.getByRole('heading', { name: 'Broadcast', exact: true }).and(page.locator(':focus')).waitFor();
       await assertCurrent(trigger);
       await trigger.click();
       if (await broadcast.getAttribute('aria-current') !== 'page') throw new Error('More lost the current Broadcast destination');

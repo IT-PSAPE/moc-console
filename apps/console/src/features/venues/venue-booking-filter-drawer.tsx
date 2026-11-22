@@ -27,7 +27,7 @@ type VenueBookingFilterDrawerProps = {
 };
 
 export function VenueBookingFilterDrawer({ filters }: VenueBookingFilterDrawerProps) {
-    const { filters: state, togglePhase, setDateRange, setVenueId, setEventId, setSort, reset, hasActiveFilters, options } = filters;
+    const { filters: state, togglePhase, setDateStart, setDateEnd, setVenueId, setEventId, setSort, reset, hasActiveFilters, options } = filters;
 
     const sortValue = `${state.sortField}-${state.sortDirection}`;
 
@@ -41,11 +41,11 @@ export function VenueBookingFilterDrawer({ filters }: VenueBookingFilterDrawerPr
     }
 
     function handleStartDateChange(event: ChangeEvent<HTMLInputElement>) {
-        setDateRange(event.target.value, state.dateRange.end);
+        setDateStart(event.target.value);
     }
 
     function handleEndDateChange(event: ChangeEvent<HTMLInputElement>) {
-        setDateRange(state.dateRange.start, event.target.value);
+        setDateEnd(event.target.value);
     }
 
     function handleVenueChange(venue: Venue | null) {

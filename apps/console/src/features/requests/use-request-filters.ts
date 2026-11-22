@@ -101,8 +101,12 @@ export function useRequestFilters(requests: Request[]) {
         update({ status: toggleFilterValue(filters.statuses, status, defaultFilters.statuses) });
     }
 
-    function setDateRange(start: string, end: string) {
-        update({ start: start || null, end: end || null });
+    function setDateStart(start: string) {
+        update({ start: start || null });
+    }
+
+    function setDateEnd(end: string) {
+        update({ end: end || null });
     }
 
     function setSort(field: SortField, direction: SortDirection) {
@@ -134,7 +138,8 @@ export function useRequestFilters(requests: Request[]) {
         setSearch,
         setCategory,
         toggleStatus,
-        setDateRange,
+        setDateStart,
+        setDateEnd,
         setSort,
         reset,
     };

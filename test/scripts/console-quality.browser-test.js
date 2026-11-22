@@ -264,6 +264,9 @@ async (page) => {
   const scanner = page.getByRole('dialog', { name: 'Scan booking items', exact: true });
   await scanner.getByRole('textbox', { name: 'Equipment code', exact: true }).fill('FX3-001');
   await scanner.getByRole('textbox', { name: 'Equipment code', exact: true }).press('Enter');
+  await scanner.getByText('1 of 1 scanned', { exact: true }).waitFor();
+  await scanner.getByRole('button', { name: 'Check out', exact: true }).and(page.locator('button:enabled')).waitFor();
+  await scanner.getByRole('button', { name: 'Close', exact: true }).filter({ hasText: 'Close' }).click();
   await scanner.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'All scanned', exact: true }).waitFor();
   const bookedBy = page.getByRole('textbox', { name: 'Booked by', exact: true });

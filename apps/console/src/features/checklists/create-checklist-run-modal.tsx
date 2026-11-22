@@ -12,7 +12,7 @@ type Props = {
     open: boolean
     onOpenChange: (open: boolean) => void
     template: Checklist | null
-    onSubmit: (input: ChecklistRunSubmit) => Promise<void> | void
+    onSubmit: (input: ChecklistRunSubmit, isCurrent: () => boolean) => Promise<void> | void
 }
 
 export function CreateChecklistRunModal({ open, onOpenChange, template, onSubmit, initialName }: Props) {

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { areSetsEqual } from "@/utils/sets";
 import { parseSortValue } from "@/utils/parse-sort-value";
@@ -13,11 +14,17 @@ export function useCollectionFilterQuery(filterKeys: readonly string[], scope?: 
   const [searchParams, setSearchParams] = useSearchParams();
   const filterParams = scope === undefined ? searchParams : getScopedFilterParams(searchParams, scope);
   const search = searchParams.get("q") ?? "";
+  // Navigation renders after the event handler returns, so a second update before then must build on the first.
+  const pending = useRef<{ rendered: string; params: URLSearchParams } | null>(null);
+
+  useEffect(() => { pending.current = null; }, [searchParams]);
 
   function update(changes: Record<string, string | null>): void {
-    const next = new URLSearchParams(searchParams);
+    const latest = pending.current?.rendered === searchParams.toString() ? pending.current.params : searchParams;
+    const latestFilterParams = scope === undefined ? latest : getScopedFilterParams(latest, scope);
+    const next = new URLSearchParams(latest);
     const updatesScopedFilters = scope !== undefined && filterKeys.some((key) => key in changes);
-    if (updatesScopedFilters && filterParams !== searchParams) {
+    if (updatesScopedFilters && latestFilterParams !== latest) {
       for (const key of filterKeys) next.delete(key);
     }
     for (const [key, value] of Object.entries(changes)) {
@@ -28,7 +35,9 @@ export function useCollectionFilterQuery(filterKeys: readonly string[], scope?: 
       if (filterKeys.some((key) => next.has(key))) next.set(scopeKey, scope);
       else next.delete(scopeKey);
     }
-    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
+    if (next.toString() === latest.toString()) return;
+    pending.current = { rendered: searchParams.toString(), params: next };
+    setSearchParams(next, { replace: true });
   }
 
   function setSearch(value: string): void {

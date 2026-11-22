@@ -47,7 +47,7 @@ export function useChecklistsScreen() {
         setModalOpen(true)
     }, [])
 
-    const submit = useCallback(async (input: ChecklistRunSubmit) => {
+    const submit = useCallback(async (input: ChecklistRunSubmit, isCurrent: () => boolean) => {
         if (!permissions.canCreate) throw new Error("Creating checklist runs requires create permission.")
         const saved = input.kind === 'template'
             ? await createChecklistInstance(input.template, { id: input.id, name: input.name, description: input.description })
@@ -55,6 +55,7 @@ export function useChecklistsScreen() {
         if (saved.name !== input.name || saved.description !== input.description) {
             throw new CreatedRecordReviewError("The earlier checklist run was created with different details. Review it before starting a new form.", `/checklists/${saved.id}`)
         }
+        if (!isCurrent()) return
         if (isPhone) navigate(`/${routes.checklists}/${saved.id}`)
         else selectChecklist(saved)
     }, [createBlankChecklist, createChecklistInstance, isPhone, navigate, permissions.canCreate, selectChecklist])

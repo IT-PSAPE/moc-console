@@ -111,6 +111,7 @@ async (page) => {
       await page.getByRole('region', { name: 'Notifications' }).getByText(leaseMessage, { exact: true }).waitFor();
       if (connections[provider].size) throw new Error('A pending remote revoke was shown as a healthy connection');
       const retryControls = page.getByRole('button', { name: 'Connect', exact: true });
+      await retryControls.nth(1).waitFor();
       if (await retryControls.count() !== 2) throw new Error('Pending revocation did not preserve connect controls');
       for (const button of await retryControls.all()) if (!(await button.isEnabled())) throw new Error('Connection retry remained disabled after the lease error');
       await retryControls.nth(provider === 'youtube' ? 0 : 1).scrollIntoViewIfNeeded();

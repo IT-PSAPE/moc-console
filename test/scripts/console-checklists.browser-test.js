@@ -126,6 +126,8 @@ async (page) => {
   await modal.waitFor({ state: 'hidden' });
   if (writes.at(-1).input.checklist.id !== writes[before].input.checklist.id) throw new Error('Retry used a new run identity');
   if (checklists.filter(item => item.name === 'Retry blank run').length !== 1) throw new Error('Retry duplicated the run');
+  const details = page.getByRole('region', { name: 'Checklist details', exact: true });
+  await details.getByText('Retry blank run', { exact: true }).waitFor();
 
   modal = await openRun();
   await fill(modal, 'Canceled pending run');
@@ -142,10 +144,12 @@ async (page) => {
   await idle();
   await assertDraft(modal, 'Newer draft');
   if (!(await modal.isVisible()) || await modal.getByRole('alert').count()) throw new Error('Late completion changed the reopened run form');
+  if (await details.getByText('Canceled pending run', { exact: true }).count() || !await details.getByText('Retry blank run', { exact: true }).isVisible()) throw new Error('Late completion of a canceled run opened it over the reopened form');
   await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
   await modal.waitFor({ state: 'hidden' });
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + '/checklists');
   modal = await openRun(true);
   await fill(modal, 'Readback retry run');
   readFailures = 2;
@@ -158,6 +162,7 @@ async (page) => {
   await modal.getByRole('button', { name: 'Create', exact: true }).click();
   await modal.waitFor({ state: 'hidden' });
   if (writes.at(-1).input.overrides.id !== writes[templateStart].input.overrides.id || checklists.filter(item => item.name === 'Readback retry run').length !== 1) throw new Error('Readback failure created a duplicate run');
+  await page.waitForURL(`${origin}/checklists/${writes[templateStart].input.overrides.id}`);
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(origin + '/checklists/' + run.id);

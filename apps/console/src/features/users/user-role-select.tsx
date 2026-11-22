@@ -3,12 +3,13 @@ import type { Role } from "@moc/types/requests/assignee"
 
 type UserRoleSelectProps = {
   userId: string
+  userName: string
   role: Role | null
   roles: Role[]
   onChange: (userId: string, roleId: string) => void
 }
 
-export function UserRoleSelect({ userId, role, roles, onChange }: UserRoleSelectProps) {
+export function UserRoleSelect({ userId, userName, role, roles, onChange }: UserRoleSelectProps) {
   const items = roles.map((item) => ({ label: item.name, value: item.id }))
 
   function handleChange(roleId: string | null) {
@@ -21,7 +22,7 @@ export function UserRoleSelect({ userId, role, roles, onChange }: UserRoleSelect
 
   return (
     <Select.Root name={`role-${userId}`} items={items} value={role?.id ?? null} onValueChange={handleChange}>
-      <Select.Trigger size="sm" aria-label="Member role" className="w-full capitalize" />
+      <Select.Trigger size="sm" aria-label={`Role for ${userName}`} className="w-full capitalize" />
       <Select.Content>{roles.map(renderRole)}</Select.Content>
     </Select.Root>
   )

@@ -118,7 +118,9 @@ async (page) => {
     if (saveAttempts !== 1) throw new Error('The save did not receive exactly one server denial.');
 
     role = null;
-    await page.getByRole('tab', { name: 'Comments', exact: true }).click();
+    // Interaction rechecks access, but a background recheck can unmount the request before the click lands.
+    // Either path ends in the same confirmed read loss, which the assertions below require.
+    await page.getByRole('tab', { name: 'Comments', exact: true }).click({ timeout: 3_000 }).catch(error => { if (error.name !== 'TimeoutError') throw error; });
     await remainingWorkspace.waitFor();
     await page.getByRole('heading', { name: 'Request not found', exact: true }).waitFor();
     if (confirmedReadLoss === 0 || await savedTitle.count() || await draftPreview.count() || await page.getByText(record.what, { exact: true }).count()) {

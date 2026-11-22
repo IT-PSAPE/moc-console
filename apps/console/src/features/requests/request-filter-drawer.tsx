@@ -26,7 +26,7 @@ function getRequestTypeLabel(category: RequestCategoryDefinition): string { retu
 function getRequestTypeActive(category: RequestCategoryDefinition): boolean { return category.active; }
 
 export function RequestFilterDrawer({ filters, workView, onReset }: RequestFilterDrawerProps) {
-    const { filters: state, toggleStatus, setDateRange, setSort, hasActiveFilters } = filters;
+    const { filters: state, toggleStatus, setDateStart, setDateEnd, setSort, hasActiveFilters } = filters;
     const { role, currentWorkspaceId } = useWorkspace();
     const { state: requestState, actions: requestActions } = useRequests();
     const canManageTypes = role?.can_manage_roles === true;
@@ -51,11 +51,11 @@ export function RequestFilterDrawer({ filters, workView, onReset }: RequestFilte
     }
 
     function handleStartDateChange(event: ChangeEvent<HTMLInputElement>) {
-        setDateRange(event.target.value, state.dateRange.end);
+        setDateStart(event.target.value);
     }
 
     function handleEndDateChange(event: ChangeEvent<HTMLInputElement>) {
-        setDateRange(state.dateRange.start, event.target.value);
+        setDateEnd(event.target.value);
     }
 
     return (
