@@ -92,7 +92,7 @@ export function useBookingEditor(booking: Booking, onDeleted?: () => void) {
         discard: discardDraft,
         scope,
         successTitle: 'Booking saved',
-        errorTitle: 'Failed to save booking',
+        errorTitle: "Couldn't save booking",
         errorMessage: 'The booking could not be saved.',
     })
     const conflictFeedback = useEditConflictFeedback({ store, fields: conflictFields, canResolve: canEdit, clearError: saveWithFeedback.actions.clear, onUseLatest })
@@ -178,7 +178,7 @@ export function useBookingEditor(booking: Booking, onDeleted?: () => void) {
         deleteDialog: deletion.dialog,
         state: { saveError: store.state.hasConflicts ? null : saveWithFeedback.state.error, conflictFeedback, schedule },
         meta: { canEdit, canUpdate, canDelete: canDelete && !operation.state.isPending },
-        quickAction: { label: quickAction.state.action?.label ?? '', isVisible: quickAction.state.action !== null, isDisabled: !quickAction.meta.canRun || allocation.state.isSaving, run: quickAction.actions.run },
+        quickAction: { label: quickAction.state.action?.label ?? '', pendingLabel: quickAction.state.action?.pendingLabel ?? '', isPending: quickAction.state.isPending, reason: quickAction.state.blockedReason, isVisible: quickAction.state.action !== null, isDisabled: !quickAction.meta.canRun || allocation.state.isSaving, run: quickAction.actions.run },
         scanCheckOut: canCheckOutFromScan && collection.state.isComplete ? { label: 'Check out', onClick: checkOutFromScan, disabled: quickAction.state.isPending } : undefined,
         actions: { save, discard: saveWithFeedback.actions.discard, openDelete, selectStatus, changeBookedBy },
     }

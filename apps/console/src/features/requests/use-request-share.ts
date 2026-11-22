@@ -55,7 +55,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
     } catch (error) {
       if (!isShareCancelled(error)) {
         toast({
-          title: 'Could not share link',
+          title: "Couldn't share link",
           description: getErrorMessage(error, 'The request link could not be shared.'),
           variant: 'error',
         })
@@ -78,7 +78,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
     const target = targetRef.current
     if (!target) {
       toast({
-        title: 'Could not share screenshot',
+        title: "Couldn't share screenshot",
         description: 'The request details are not ready yet.',
         variant: 'error',
       })
@@ -107,7 +107,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
     } catch (error) {
       if (!isShareCancelled(error)) {
         toast({
-          title: 'Could not share screenshot',
+          title: "Couldn't share screenshot",
           description: getErrorMessage(error, 'The request screenshot could not be shared.'),
           variant: 'error',
         })
@@ -130,7 +130,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
     const target = targetRef.current
     if (!target) {
       toast({
-        title: 'Could not copy screenshot',
+        title: "Couldn't copy screenshot",
         description: 'The request details are not ready yet.',
         variant: 'error',
       })
@@ -169,7 +169,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
       toast({ title: 'Screenshot copied', variant: 'success' })
     } catch (error) {
       toast({
-        title: 'Could not copy screenshot',
+        title: "Couldn't copy screenshot",
         description: getErrorMessage(error, 'The request screenshot could not be copied.'),
         variant: 'error',
       })

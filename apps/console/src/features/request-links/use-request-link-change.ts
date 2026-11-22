@@ -19,7 +19,7 @@ export function useRequestLinkChange(scope: WorkspaceCacheScope | null, source: 
       } catch (error) {
         if (signal.aborted) return
         if (!shouldRefreshRequestLink(error)) {
-          setFeedback({ key, notice: { title: "Could not update request link", description: "Try the change again.", variant: "error" } })
+          setFeedback({ key, notice: { title: "Couldn't update request link", description: "Try the change again.", variant: "error" } })
           return
         }
         const notice: RequestLinkNotice = error.status === 404

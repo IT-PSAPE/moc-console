@@ -10,7 +10,7 @@ export function useCreateChecklistForm(open: boolean, onOpenChange: (open: boole
   const { currentWorkspaceId } = useWorkspace();
   const canSubmit = form.name.trim().length > 0;
   const reset = useCallback(() => setForm(initialState), []);
-  const submission = useCreateSubmission({ open, canSubmit, create, reset, onOpenChange, scope: `create-checklist-template:${currentWorkspaceId ?? ''}`, successTitle: 'Checklist template created', errorTitle: 'Failed to create checklist template', errorMessage: 'The checklist template could not be created.' });
+  const submission = useCreateSubmission({ open, canSubmit, create, reset, onOpenChange, scope: `create-checklist-template:${currentWorkspaceId ?? ''}`, successTitle: 'Checklist template created', errorTitle: "Couldn't create checklist template", errorMessage: 'The checklist template could not be created.' });
 
   function create(attemptId: string): Promise<void> {
     return onCreate({ name: form.name.trim(), description: form.description.trim() }, attemptId);

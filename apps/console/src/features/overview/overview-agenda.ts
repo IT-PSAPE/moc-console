@@ -26,9 +26,10 @@ export function getOverviewAgendaGroups({ work, streams, meetings, messages, kin
     ...getOverviewWorkEntries(work, options, timezone, now),
     ...getOverviewStreamEntries(streams, meetings, now, timezone),
     ...getOverviewMessageEntries(messages, timezone),
-  ].filter((entry) => kinds.includes(entry.kind))
+  ]
+  // Kind filters shape the day groups only; work that needs attention is never hidden by them.
   const attention = all.filter((entry) => entry.attention).sort((left, right) => left.date.getTime() - right.date.getTime())
-  const entries = all.filter((entry) => !entry.attention && (entry.ongoing || !isCalendarEventPast(entry, now)))
+  const entries = all.filter((entry) => !entry.attention && kinds.includes(entry.kind) && (entry.ongoing || !isCalendarEventPast(entry, now)))
     .sort((left, right) => left.date.getTime() - right.date.getTime())
   const groups = new Map<string, ScheduleAgendaGroup>()
   for (const entry of entries) {

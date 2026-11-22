@@ -22,7 +22,7 @@ export function useChecklistAssignees(checklistId: string) {
   const { invalidate, cacheScope, data: assigneesMap, error } = resource;
 
   useEffect(() => {
-    if (error) toast({ title: "Failed to load assignees", description: getErrorMessage(error, "Could not load checklist assignees."), variant: "error" });
+    if (error) toast({ title: "Couldn't load assignees", description: getErrorMessage(error, "Could not load checklist assignees."), variant: "error" });
   }, [error, toast]);
 
   const change = useCallback(async (mutate: (itemId: string, userId: string) => Promise<void>, itemId: string, userId: string, title: string) => {
@@ -39,8 +39,8 @@ export function useChecklistAssignees(checklistId: string) {
     }
   }, [cacheScope, generation, invalidate, lifetime, toast]);
 
-  const add = useCallback((itemId: string, userId: string) => change(addChecklistItemAssignee, itemId, userId, "Failed to add assignee"), [change]);
-  const remove = useCallback((itemId: string, userId: string) => change(removeChecklistItemAssignee, itemId, userId, "Failed to remove assignee"), [change]);
+  const add = useCallback((itemId: string, userId: string) => change(addChecklistItemAssignee, itemId, userId, "Couldn't add assignee"), [change]);
+  const remove = useCallback((itemId: string, userId: string) => change(removeChecklistItemAssignee, itemId, userId, "Couldn't remove assignee"), [change]);
 
   return { state: { assigneesMap }, actions: { add, remove } };
 }

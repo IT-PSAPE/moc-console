@@ -25,7 +25,11 @@ export function RequestScreen() {
   const categoryAvailability = categoryOptions.state.categoryAvailability
 
   async function handleNext() {
-    if (state.submitting || !state.canContinue) return
+    if (state.submitting) return
+    if (!state.canContinue) {
+      actions.explainBlocked()
+      return
+    }
     if (!actions.validateCurrentStep()) return
 
     if (meta.isLastStep) {
@@ -74,7 +78,7 @@ export function RequestScreen() {
         <PublicFlow.Actions>
           {state.categoryIssue && <Alert title="Request category unavailable" description={state.categoryIssue} variant="error" action={<Button type="button" variant="secondary" size="sm" onClick={actions.recoverCategory}>Choose another category</Button>} />}
           {state.error && <Alert title="Submission failed" description={state.error} variant="error" />}
-          <Button type="submit" disabled={state.submitting || !state.canContinue}>
+          <Button type="submit" disabled={state.submitting}>
             {state.submitting || state.loadingCategories ? <Spinner size="sm" /> : null}
             {state.submitting ? 'Submitting…' : state.loadingCategories ? 'Loading options…' : meta.isLastStep ? 'Submit' : 'Next'}
           </Button>

@@ -18,8 +18,6 @@ import { useMessageTemplateEditor } from "./use-message-template-editor";
 export function MessageTemplateEditor({ messageType }: { messageType: MessageType }) {
     const { state, actions, templateMeta, textareaRef, variables } = useMessageTemplateEditor(messageType);
 
-    if (state.isLoading) return <Page.Loading />;
-
     return (
         <DetailPage>
             <DetailPage.Back render={<Link to={MESSAGE_TEMPLATES_PATH} />}>Message templates</DetailPage.Back>
@@ -30,7 +28,7 @@ export function MessageTemplateEditor({ messageType }: { messageType: MessageTyp
                 </Header.Lead>
             </DetailPage.Header>
 
-            <DetailPage.Section>
+            {state.isLoading ? <Page.ContentLoading /> : <DetailPage.Section>
                 {state.loadError ? <ResourceLoadError title="Couldn't load template" error={state.loadError} onRetry={actions.retryLoad} /> : (
                     <div className="flex flex-col gap-3">
                         <VariableTextEditor.Root aria-label="Message template body" source={state.body} html={state.editorHtml} variables={variables} disabled={state.saving} textareaRef={textareaRef} onSourceChange={actions.changeBody} onRichChange={actions.changeRichBody} onInsertVariable={actions.insertTokenFromButton} richFallback={state.unsupportedTags.length ? <Paragraph.sm>This template uses advanced blocks ({state.unsupportedTags.join(', ')}). Edit these in Source to preserve their formatting.</Paragraph.sm> : null}>
@@ -57,7 +55,7 @@ export function MessageTemplateEditor({ messageType }: { messageType: MessageTyp
                         </div>
                     </div>
                 )}
-            </DetailPage.Section>
+            </DetailPage.Section>}
 
             {!state.loadError && <UnsavedChangesModal
                 open={state.navigationBlocked}

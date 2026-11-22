@@ -29,7 +29,7 @@ export function TelegramGroupsSection() {
 
             <Section.Body className="gap-4">
                 {state.groupsError ? (
-                    <ResourceLoadError icon={<ChatLines />} title="Telegram groups couldn't be loaded" error={state.groupsError} onRetry={actions.loadGroups} />
+                    <ResourceLoadError icon={<ChatLines />} title="Couldn't load Telegram groups" error={state.groupsError} onRetry={actions.loadGroups} />
                 ) : (
                     <Decision value={state.groups}>
                         <Decision.Empty>

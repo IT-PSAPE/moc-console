@@ -1,33 +1,18 @@
 import { lazy, Suspense } from 'react'
-import { createBrowserRouter, Link, matchPath, Navigate, Outlet, RouterProvider, useLocation } from 'react-router-dom'
-import { routes, workspaceLinkParam } from './screens/console-routes'
+import type { ReactNode } from 'react'
+import { createBrowserRouter, Link, matchPath, Navigate, RouterProvider, useLocation } from 'react-router-dom'
+import { routes } from './screens/console-routes'
 import { routeModules } from './lib/route-modules'
 import { Page } from '@moc/ui/components/layout/page'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { Button } from '@moc/ui/components/controls/button'
-import { Lock, Question as HelpCircle } from '@moc/ui/icons'
-import { ErrorBoundary } from '@/components/feedback/error-boundary'
+import { Question as HelpCircle } from '@moc/ui/icons'
 import { useAuth } from './lib/auth-context'
-import { AppShell } from './features/app-shell'
-import { RequestsProvider } from '@/features/requests/request-provider'
-import { EquipmentProvider } from '@/features/equipment/equipment-provider'
-import { StreamsProvider } from '@/features/streams/streams-provider'
-import { ChecklistsProvider } from '@/features/checklists/checklists-provider'
-import { VenueBookingsProvider } from '@/features/venues/venue-bookings-provider'
-import { BreadcrumbProvider } from '@moc/ui/components/navigation/breadcrumb'
-import { SidebarProvider } from '@moc/ui/components/navigation/sidebar'
-import { TopBarProvider } from './features/topbar'
-import { WorkspaceProvider } from './lib/workspace-context'
 import { useWorkspace } from './lib/workspace-context'
-import { AuthLayout } from './screens/auth/auth-layout'
 import { BootScreen } from './components/feedback/boot-screen'
 import { AuthSessionGate } from './screens/auth/auth-session-gate'
-import { ResourceLoadError } from './components/feedback/resource-load-error'
-import { WorkspaceAccessRequired } from './screens/auth/workspace-access-required'
-import { UserPreferencesProvider } from './features/preferences/user-preferences-provider'
 import { WorkspacePermissionRoute } from './components/routing/workspace-permission-route'
 import { RoutePresentationLayout } from './components/routing/route-presentation-layout'
-import { useSignOut } from './hooks/use-sign-out'
 import { loginHref, readAuthReturnPath } from './lib/auth-return'
 
 const StreamsScreen = lazy(routeModules.streamsScreen)
@@ -51,6 +36,7 @@ const RequestDetailScreen = lazy(routeModules.requestDetailScreen)
 const ChecklistsScreen = lazy(routeModules.checklistsScreen)
 const ChecklistTemplatesScreen = lazy(routeModules.checklistTemplatesScreen)
 const ChecklistDetailScreen = lazy(routeModules.checklistDetailScreen)
+const AuthenticatedApp = lazy(routeModules.authenticatedApp)
 const LoginScreen = lazy(routeModules.loginScreen)
 const PrivacyPolicyScreen = lazy(routeModules.privacyPolicyScreen)
 const TermsOfUseScreen = lazy(routeModules.termsOfUseScreen)
@@ -63,9 +49,14 @@ const ScheduledMessagesLayout = lazy(routeModules.scheduledMessagesLayout)
 const ScheduledMessagesScreen = lazy(routeModules.scheduledMessagesScreen)
 const ScheduledMessageComposeScreen = lazy(routeModules.scheduledMessageComposeScreen)
 
-const workspaceLinkRoutes = [routes.requestsDetail, routes.equipmentDetail, routes.bookingDetail, routes.checklistDetail, routes.venueBookingDetail]
+const publicPaths = [routes.login, routes.privacy, routes.terms, routes.support, routes.zoomDocs, routes.zoomReviewTestPlan]
 
-function SuspenseRoute({ children }: { children: React.ReactNode }) {
+// Signed-in screens need the app shell, so fetch it beside the session check instead of after it. Sign-in and public pages skip it.
+if (!publicPaths.some((path) => matchPath(path, window.location.pathname))) {
+    routeModules.authenticatedApp().catch(() => undefined)
+}
+
+function SuspenseRoute({ children }: { children: ReactNode }) {
     return <Suspense fallback={<BootScreen />}>{children}</Suspense>
 }
 
@@ -77,76 +68,10 @@ function RequireAuth() {
         return <Navigate to={loginHref(`${pathname}${search}${hash}`, window.location.origin)} replace />
     }
 
-    const hasWorkspaceLink = !matchPath(routes.checklistTemplates, pathname) && workspaceLinkRoutes.some((path) => matchPath(path, pathname))
-    const linkedWorkspaceId = hasWorkspaceLink
-        ? new URLSearchParams(search).get(workspaceLinkParam)
-        : null
-    return (
-        <UserPreferencesProvider key={`${session.user.id}:${session.id}`}><WorkspaceProvider linkedWorkspaceId={linkedWorkspaceId}>
-            <WorkspaceAccessGate />
-        </WorkspaceProvider></UserPreferencesProvider>
-    )
+    return <SuspenseRoute><AuthenticatedApp /></SuspenseRoute>
 }
 
-function WorkspaceAccessGate() {
-    const { currentWorkspaceId, readAccessRevision, linkedWorkspaceStatus, loading, error, refresh } = useWorkspace()
-    const signOut = useSignOut()
-
-    function retryWorkspaceAccess(): void {
-        void refresh()
-    }
-
-    if (loading || linkedWorkspaceStatus === 'switching') {
-        return <BootScreen />
-    }
-
-    if (error) {
-        return <AuthLayout><ResourceLoadError error={error} title="Couldn't load workspace access" onRetry={retryWorkspaceAccess} /></AuthLayout>
-    }
-
-    if (!currentWorkspaceId) {
-        return <WorkspaceAccessRequired onSignOut={signOut.actions.signOut} isSigningOut={signOut.state.isSigningOut} />
-    }
-
-    return (
-        <>
-            <RequestsProvider key={readAccessRevision}>
-                <EquipmentProvider>
-                    <StreamsProvider>
-                        <ChecklistsProvider>
-                            <VenueBookingsProvider>
-                                <BreadcrumbProvider>
-                                    <SidebarProvider>
-                                        <TopBarProvider>
-                                            <AppShell>
-                                                <RouteErrorBoundary>
-                                                    <Suspense fallback={<Page.Loading />}>
-                                                        {linkedWorkspaceStatus === 'unavailable' ? (
-                                                            <Page><Page.Content width="standard" className="py-16">
-                                                                <EmptyState headingLevel="h1" icon={<Lock />} title="Workspace unavailable" description="This link requires access to the workspace where the record was shared." />
-                                                            </Page.Content></Page>
-                                                        ) : <Outlet />}
-                                                    </Suspense>
-                                                </RouteErrorBoundary>
-                                            </AppShell>
-                                        </TopBarProvider>
-                                    </SidebarProvider>
-                                </BreadcrumbProvider>
-                            </VenueBookingsProvider>
-                        </ChecklistsProvider>
-                    </StreamsProvider>
-                </EquipmentProvider>
-            </RequestsProvider>
-        </>
-    )
-}
-
-function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
-    const location = useLocation()
-    return <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
-}
-
-function RedirectIfAuth({ children }: { children: React.ReactNode }) {
+function RedirectIfAuth({ children }: { children: ReactNode }) {
     const { session } = useAuth()
     const { search } = useLocation()
 

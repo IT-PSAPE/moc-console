@@ -4,10 +4,12 @@ import type { Booking } from "@moc/types/equipment";
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider";
 import { getErrorMessage } from "@moc/utils/get-error-message";
 import { fetchBookingById } from "@/data/fetch-equipment";
-import { updateBookingStatus } from "@/data/mutate-booking";
+import { updateBooking, updateBookingStatus } from "@/data/mutate-booking";
 import type { useExclusiveTask } from "@/hooks/use-exclusive-task";
+import { useUndoNotification } from "@/hooks/use-undo-notification";
 import { useWorkspace } from "@/lib/workspace-context";
-import { getBookingQuickAction } from "./booking-quick-action";
+import { EditableConflictError } from "@/utils/editable-conflict-error";
+import { getBookingQuickAction, getBookingQuickActionBlock } from "./booking-quick-action";
 import { useEquipment } from "./equipment-provider";
 
 type UseBookingQuickActionOptions = {
@@ -17,13 +19,15 @@ type UseBookingQuickActionOptions = {
   operation: ReturnType<typeof useExclusiveTask>;
 };
 
-/** Saves the booking's next lifecycle step immediately through the status mutation the board uses. */
+/** Saves the booking's next lifecycle step immediately through the status mutation the board uses, with an Undo. */
 export function useBookingQuickAction({ booking, disabled, operation }: UseBookingQuickActionOptions) {
   const { toast } = useFeedback();
+  const notifyUndo = useUndoNotification();
   const { currentWorkspaceId } = useWorkspace();
   const { actions: { syncBooking, removeBooking, refreshEquipment } } = useEquipment();
   const action = getBookingQuickAction(booking.status);
-  const canRun = action !== null && !disabled && Boolean(booking.updatedAt) && Boolean(currentWorkspaceId);
+  const blockedReason = getBookingQuickActionBlock(action, booking);
+  const canRun = action !== null && blockedReason === null && !disabled && Boolean(booking.updatedAt) && Boolean(currentWorkspaceId);
 
   const reviewLatest = useCallback(async (): Promise<void> => {
     if (!currentWorkspaceId) return;
@@ -37,6 +41,18 @@ export function useBookingQuickAction({ booking, disabled, operation }: UseBooki
     }
   }, [booking.id, currentWorkspaceId, removeBooking, syncBooking, toast]);
 
+  /** Restores the previous status through the editor's full update, which also clears a returned date and fails if the booking changed since. */
+  const undo = useCallback(async (saved: Booking, previous: Booking): Promise<void> => {
+    try {
+      const reverted = await updateBooking({ ...saved, status: previous.status, returnedDate: previous.returnedDate });
+      syncBooking(reverted);
+      void refreshEquipment().catch(() => undefined);
+    } catch (error) {
+      if (error instanceof EditableConflictError) syncBooking(error.latest as Booking);
+      toast({ title: "Couldn't undo", description: getErrorMessage(error, "The booking could not be restored."), variant: "error" });
+    }
+  }, [refreshEquipment, syncBooking, toast]);
+
   const run = useCallback(async (): Promise<boolean> => {
     if (!action || !canRun) return false;
     const succeeded = await operation.actions.run(async (signal) => {
@@ -45,7 +61,7 @@ export function useBookingQuickAction({ booking, disabled, operation }: UseBooki
         if (signal.aborted) return false;
         syncBooking(saved);
         void refreshEquipment().catch(() => undefined);
-        toast({ title: action.successTitle, description: saved.title, variant: "success" });
+        notifyUndo(action.successTitle, function revert() { void undo(saved, booking); }, saved.title);
         return true;
       } catch (error) {
         if (signal.aborted) return false;
@@ -55,7 +71,7 @@ export function useBookingQuickAction({ booking, disabled, operation }: UseBooki
       }
     });
     return succeeded ?? false;
-  }, [action, booking.id, booking.updatedAt, canRun, operation.actions, refreshEquipment, reviewLatest, syncBooking, toast]);
+  }, [action, booking, canRun, notifyUndo, operation.actions, refreshEquipment, reviewLatest, syncBooking, toast, undo]);
 
-  return { state: { action, isPending: operation.state.isPending }, meta: { canRun }, actions: { run } };
+  return { state: { action, blockedReason, isPending: operation.state.isPending }, meta: { canRun }, actions: { run } };
 }

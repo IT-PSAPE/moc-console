@@ -43,7 +43,7 @@ export function BroadcastMain({ children }: { children: ReactNode }) {
         "flex max-h-full w-[calc(min(26rem,max(12rem,100cqh_-_16rem))+0.5rem)] min-w-0 max-w-106 flex-col gap-5 overflow-y-auto p-1",
         "tablet:max-h-none tablet:w-full tablet:max-w-104 tablet:overflow-visible tablet:p-0",
         "group-[:fullscreen]/video:max-h-none group-[:fullscreen]/video:w-full group-[:fullscreen]/video:max-w-none group-[:fullscreen]/video:gap-0 group-[:fullscreen]/video:overflow-y-auto group-[:fullscreen]/video:p-0",
-        "group-[:fullscreen]/video:[@media_(orientation:landscape)_and_(width>=30rem)_and_(height<30rem)]:flex-row",
+        "group-[:fullscreen]/video:short:flex-row",
       )}>
         {children}
       </div>

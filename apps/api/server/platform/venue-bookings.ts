@@ -129,7 +129,7 @@ async function transition(context: PlatformContext, input: unknown, operation: "
   const reason = operation === "cancel" ? stringField(record, "reason").trim() : null
   const values: Record<string, unknown> = {
     cancel: { status: "cancelled", cancelled_at: new Date().toISOString(), cancelled_by: context.userId, cancel_reason: reason, approved_at: null, approved_by: null, where: ["auto", "approved"] },
-    restore: { status: "auto", cancelled_at: null, cancelled_by: null, cancel_reason: null, approved_at: null, approved_by: null, rejected_at: null, rejected_by: null, where: ["cancelled", "rejected"] },
+    restore: { status: "auto", cancelled_at: null, cancelled_by: null, cancel_reason: null, approved_at: null, approved_by: null, rejected_at: null, rejected_by: null, where: ["cancelled", "rejected", "approved"] },
     approve: { status: "approved", approved_at: new Date().toISOString(), approved_by: context.userId, rejected_at: null, rejected_by: null, where: ["auto"] },
     reject: { status: "rejected", rejected_at: new Date().toISOString(), rejected_by: context.userId, approved_at: null, approved_by: null, where: ["auto", "approved"] },
   }[operation]

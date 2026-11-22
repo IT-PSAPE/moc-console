@@ -114,7 +114,7 @@ export function useBroadcastDetail(broadcast: Broadcast) {
       await persist(next)
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return
-      toast({ title: "Broadcast not updated", description: getErrorMessage(error, "The change could not be saved."), variant: "error" })
+      toast({ title: "Couldn't update broadcast", description: getErrorMessage(error, "The change could not be saved."), variant: "error" })
     }
   }
 
@@ -167,7 +167,7 @@ export function useBroadcastDetail(broadcast: Broadcast) {
       await persist(current, { caption: { itemId: item.id, file }, attempt })
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return
-      toast({ title: "Captions not updated", description: getErrorMessage(error, "The change could not be saved."), variant: "error" })
+      toast({ title: "Couldn't update captions", description: getErrorMessage(error, "The change could not be saved."), variant: "error" })
     } finally {
       await discardBroadcastAttempt(attempt, current)
     }

@@ -70,7 +70,7 @@ export function ScheduledOccurrenceList() {
         <Decision.Empty><EmptyState icon={<Activity />} title={title} action={isHistory ? undefined : <Button.Link render={<Link to={`/${routes.scheduledMessageNew}`} />}>New message</Button.Link>} /></Decision.Empty>
         <Decision.Data>
             <DividedList>{meta.occurrences.map(renderOccurrence)}</DividedList>
-            {state.historyPageError ? <RetryNotification title="Could not load older messages" description={state.historyPageError} onRetry={actions.loadMoreHistory} isRetrying={state.historyLoadingMore} /> : null}
+            {state.historyPageError ? <RetryNotification title="Couldn't load older messages" description={state.historyPageError} onRetry={actions.loadMoreHistory} isRetrying={state.historyLoadingMore} /> : null}
             {meta.hasMoreHistory ? <Button variant="secondary" onClick={actions.loadMoreHistory} disabled={state.historyLoadingMore}>{state.historyLoadingMore ? 'Loading…' : 'Load more'}</Button> : null}
         </Decision.Data>
     </Decision>

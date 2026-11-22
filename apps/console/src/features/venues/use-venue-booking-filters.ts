@@ -3,6 +3,8 @@ import type { VenueBooking, VenueBookingPhase } from "@moc/types/venues";
 import { deriveVenueBookingPhase, deriveVenueBookingSeriesPhase, venueBookingPhaseColor, venueBookingPhaseGroups } from "@moc/types/venues";
 import type { CalendarEvent } from "@moc/ui/components/display/calendar";
 import { areSetsEqual } from "@/utils/sets";
+import { attentionScopeKey, readAttentionScope, writeAttentionScope, type AttentionScope } from "@/features/schedule/attention-scope";
+import { getVenueApprovalAttention } from "@/features/schedule/work-attention";
 import { readFilterDateRange, readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 import { useVenueBookings } from "./venue-bookings-provider";
 import { venueBookingOverlapsDateRange, venueBookingWindowOverlapsDateRange } from "./venue-booking-date-range";
@@ -20,6 +22,7 @@ export type VenueBookingFilters = {
     venueId: string | null;
     eventId: string | null;
     phases: Set<VenueBookingPhase>;
+    scope: AttentionScope;
     dateRange: { start: string; end: string };
     sortField: SortField;
     sortDirection: SortDirection;
@@ -30,13 +33,14 @@ const defaultFilters: VenueBookingFilters = {
     venueId: null,
     eventId: null,
     phases: new Set<VenueBookingPhase>(["booked", "approved", "in_progress"]),
+    scope: "all",
     dateRange: { start: "", end: "" },
     sortField: "startsAt",
     sortDirection: "asc",
 };
 const phases = venueBookingPhaseGroups.map(({ key }) => key);
 const sortFields: SortField[] = ["startsAt", "createdAt", "title", "venueName"];
-const filterKeys = ["venue", "event", "phase", "start", "end", "sort"];
+const filterKeys = ["venue", "event", "phase", attentionScopeKey, "start", "end", "sort"];
 
 function toFilteredCalendarEvents(bookings: VenueBooking[], filters: VenueBookingFilters, at: Date): CalendarEvent<VenueBooking>[] {
     return bookings.flatMap((booking) => {
@@ -69,6 +73,7 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         venueId: filterParams.get("venue") || null,
         eventId: filterParams.get("event") || null,
         phases: readFilterSet(filterParams.get("phase"), phases, defaultFilters.phases),
+        scope: readAttentionScope(filterParams.get(attentionScopeKey)),
         dateRange: readFilterDateRange(filterParams),
         ...readFilterSort(filterParams.get("sort"), sortFields, defaultFilters),
     }), [filterParams, search]);
@@ -94,6 +99,8 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         result = result.filter((booking) => venueBookingOverlapsDateRange(booking, filters.dateRange));
 
         result = result.filter((booking) => matchesVenueBookingOptions(booking, filters.venueId, filters.eventId));
+
+        if (filters.scope === "attention") result = result.filter((booking) => getVenueApprovalAttention(booking, at) !== null);
 
         // Sort
         const dir = filters.sortDirection === "asc" ? 1 : -1;
@@ -122,6 +129,15 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         update(toggleFilterChange("phase", phases, phase, defaultFilters.phases));
     }
 
+    function setScope(value: string) {
+        update({ [attentionScopeKey]: writeAttentionScope(value) });
+    }
+
+    /** Clears the default phase filter so completed, rejected and cancelled bookings show too. */
+    function showAll() {
+        update({ phase: phases.join(",") });
+    }
+
     function setDateStart(start: string) {
         update({ start: start || null });
     }
@@ -143,7 +159,7 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
     }
 
     function reset() {
-        update({ q: null, venue: null, event: null, phase: null, start: null, end: null, sort: null });
+        update({ q: null, venue: null, event: null, phase: null, [attentionScopeKey]: null, start: null, end: null, sort: null });
     }
 
     // Each filter group counts once; search and sort have their own controls.
@@ -153,7 +169,9 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         filters.eventId !== null,
         filters.dateRange.start !== "" || filters.dateRange.end !== "",
     ].filter(Boolean).length;
-    const hasResultFilters = Boolean(filters.search.trim()) || activeFilterCount > 0;
+    const hasResultFilters = Boolean(filters.search.trim()) || activeFilterCount > 0 || filters.scope !== defaultFilters.scope;
+    // Only the default phase filter can be hiding bookings: nothing else is narrowing the list.
+    const hidesByDefault = bookings.length > 0 && !hasResultFilters;
     const hasActiveFilters = hasResultFilters || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection;
 
     return {
@@ -163,8 +181,11 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         hasActiveFilters,
         activeFilterCount,
         hasResultFilters,
+        hidesByDefault,
         setSearch,
         togglePhase,
+        setScope,
+        showAll,
         setDateStart,
         setDateEnd,
         setVenueId,

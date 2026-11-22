@@ -50,7 +50,7 @@ export function useRequestWorkActions({ request, enabled, refreshRecords }: Opti
       if (controller.signal.aborted) return
       if (input.savePreset) {
         await saveStreamPreset(createStreamPreset(input, result.stream.thumbnailUrl), { workspaceId: currentWorkspaceId, signal: controller.signal }).catch((error: unknown) => {
-          if (!controller.signal.aborted) toast({ title: "Stream created; preset could not be saved", description: getErrorMessage(error, "Try saving the preset from Streams."), variant: "warning" })
+          if (!controller.signal.aborted) toast({ title: "Stream created; couldn't save preset", description: getErrorMessage(error, "Try saving the preset from Streams."), variant: "warning" })
         })
       }
       if (controller.signal.aborted) return

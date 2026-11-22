@@ -35,7 +35,7 @@ async (page) => {
       json = snapshot;
     } else if (operationKey === 'notification-settings.get') json = { workspaceId: workspace, timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
     else if (operationKey === 'dailyQuotes.getDaily') json = { quote: null, date: '2026-11-18', timezone: 'Africa/Johannesburg', overridden: false };
-    else if (['requests.listCategories','notification-settings.templates','overview.scheduledMessages','users.availableRoles','users.all','users.withRoles','users.memberTypes','requests.listAssignedIds', 'requests.listAssignees'].includes(operationKey)) json = [];
+    else if (['requests.listCategories','notification-settings.templates','overview.scheduledMessages','users.availableRoles','users.all','users.withRoles','users.memberTypes','requests.listAssignedIds', 'requests.listAssignees', 'requests.list', 'bookings.list', 'venueBookings.list'].includes(operationKey)) json = [];
     else { missing.add(operationKey);return route.fulfill({ status: 500, json: { error: { code: 'fixture_missing', message: operationKey } } }); }
     return route.fulfill({ json });
   });

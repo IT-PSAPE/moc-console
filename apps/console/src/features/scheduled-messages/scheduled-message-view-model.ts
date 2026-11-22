@@ -2,7 +2,7 @@ import { DEFAULT_TIMEZONE, scheduledMessageLabel, validateScheduledAttendanceGro
 import { formatDateTime } from '@moc/utils/date-format'
 import { formatUtcIsoForDateTimeInput } from '@moc/utils/zoned-date-time'
 import { scheduledMessagePreview } from './scheduled-message-preview'
-import type { NewMessageDraft } from './scheduled-message-payload'
+import { followUpMinutes, type NewMessageDraft } from './scheduled-message-payload'
 import { notifyDestinationKey } from '@moc/types/streams/notify-destination'
 
 export type ScheduledMessageOccurrenceView = ScheduledOccurrence & {
@@ -19,6 +19,15 @@ export type ScheduledMessageEditField = 'body' | 'attendanceGroups' | 'sendOn' |
 
 type ScheduledMessageDraft = NewMessageDraft & { memberSearch: string }
 type EditValue = { field: ScheduledMessageEditField; value: string }
+
+function followUpErrorMessage(draft: ScheduledMessageDraft): string {
+    try {
+        followUpMinutes(draft.followUpAmount, draft.followUpUnit)
+        return ''
+    } catch (reason) {
+        return reason instanceof Error ? reason.message : 'Enter a valid follow-up delay'
+    }
+}
 
 export function canSendScheduledOccurrence(occurrence: ScheduledOccurrence): boolean {
     return occurrence.state === 'scheduled' && occurrence.post_role === 'primary'
@@ -63,6 +72,7 @@ export function createScheduledMessageViewModel(snapshot: ScheduledSnapshot, dra
     const followUpPreview = isAttendance
         ? scheduledMessagePreview({ id: 'follow-up-preview', messageType: 'attendance', body: draft.body, postRole: 'follow_up', attendanceGroups: draft.attendanceGroups, timezone: composerSnapshot.workspaceTimezone }, composerSnapshot.members, draft.attendeeIds)
         : null
+    const followUpError = isAttendance ? followUpErrorMessage(draft) : ''
     const editFieldItems = editing
         ? [
             { value: 'body', label: 'Message body' },
@@ -90,6 +100,7 @@ export function createScheduledMessageViewModel(snapshot: ScheduledSnapshot, dra
         isAttendance,
         isRecurring: draft.frequency !== 'once',
         creationPreviewError: primaryPreview.error || followUpPreview?.error || '',
+        followUpError,
         primaryPreview,
         followUpPreview,
         editFieldItems,

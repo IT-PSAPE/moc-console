@@ -23,7 +23,12 @@ export function TopBarActions({ children }: { children: ReactNode }) {
 
 // ─── TopBar ────────────────────────────────────────────
 
-export function TopBar({ children }: HTMLAttributes<HTMLDivElement>) {
+type TopBarProps = HTMLAttributes<HTMLDivElement> & {
+    /** Shown after the page's action slot, at the end of the bar. */
+    trailing?: ReactNode
+}
+
+export function TopBar({ children, trailing }: TopBarProps) {
     const { setNode } = useContext(TopBarSlotContext)
     const slotRef = useCallback((el: HTMLDivElement | null) => setNode(el), [setNode])
 
@@ -33,6 +38,7 @@ export function TopBar({ children }: HTMLAttributes<HTMLDivElement>) {
         >
             {children}
             <div data-topbar-actions ref={slotRef} className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 landscape:[&_button:has(svg)]:min-w-control-lg landscape:[&_button:has(svg)>.label-sm]:sr-only" />
+            {trailing}
         </header>
     )
 }

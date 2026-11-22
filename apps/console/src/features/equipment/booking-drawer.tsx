@@ -11,6 +11,7 @@ import { useBookingEditor } from "./use-booking-editor";
 import { BookingItemsSection } from "./booking-items-section";
 import { BookingScheduleFields } from "./booking-schedule-fields";
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog";
+import { BookingQuickActionButton } from "./booking-quick-action-button";
 import { BookingScanModal } from "./booking-scan-modal";
 import { BookingStatusSelect } from "./booking-status-select";
 import { BookingThumbnail } from "./booking-thumbnail";
@@ -74,7 +75,7 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
       <SplitPanel.Header className="flex items-center gap-1">
         <Button.Icon ref={closeRef} aria-label="Close booking" variant="ghost" size="sm" icon={<Xmark />} onClick={guard.actions.requestClose} />
         <div className="flex-1" />
-        {editor.quickAction.isVisible && editor.meta.canUpdate && <Button size="sm" onClick={editor.quickAction.run} disabled={editor.quickAction.isDisabled}>{editor.quickAction.label}</Button>}
+        {editor.quickAction.isVisible && editor.meta.canUpdate && <BookingQuickActionButton label={editor.quickAction.label} pendingLabel={editor.quickAction.pendingLabel} isPending={editor.quickAction.isPending} reason={editor.quickAction.reason} disabled={editor.quickAction.isDisabled} onRun={editor.quickAction.run} />}
         <Button.Icon
           variant="secondary"
           size="sm"
@@ -93,7 +94,6 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
           <BookingThumbnail />
           <div className="min-w-0">
             <Label.md className="block truncate">{draft.title}</Label.md>
-            <Paragraph.sm className="text-tertiary">Booking</Paragraph.sm>
           </div>
         </div>
 

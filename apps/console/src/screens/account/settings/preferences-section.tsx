@@ -19,7 +19,7 @@ export function PreferencesSection() {
   return <Section>
     <Section.Header title="Preferences" actions={<SaveStatus status={state.saveStatus} onRetry={actions.retrySave} />} />
     <Section.Body>
-      {state.error ? <ResourceLoadError title="Preferences couldn't be loaded" error={state.error} onRetry={actions.retry} /> : state.isLoading ? <LoadingSpinner className="py-8" /> : <DividedList>
+      {state.error ? <ResourceLoadError title="Couldn't load preferences" error={state.error} onRetry={actions.retry} /> : state.isLoading ? <LoadingSpinner className="py-8" /> : <DividedList>
         <SettingsRow label="Default work view">
           <Select.Root name="default-calendar-view" items={meta.viewOptions} value={state.defaultCalendarView} onValueChange={actions.changeDefaultCalendarView}>
             <Select.Trigger aria-label="Default work view" className="max-w-md" />

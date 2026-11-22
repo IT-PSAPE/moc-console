@@ -117,7 +117,9 @@ async (page) => {
   const review = page.getByRole('group', { name: 'Review venue booking' })
   await review.getByText('3 April 2027 at 21:30 GMT-5', { exact: true }).waitFor()
   await review.getByText('3 April 2027 at 21:00 GMT-6', { exact: true }).waitFor()
-  if (await submitButton().isEnabled()) throw new Error('An unsent draft could submit with no slot data')
+  await submitButton().click()
+  await recoveryAlert('Check this step').waitFor()
+  if (submitted.length !== 0) throw new Error('An unsent draft could submit with no slot data')
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 })
     const errorBounds = await loadingError.boundingBox()
@@ -147,7 +149,10 @@ async (page) => {
     await openReview(false)
     const title = field === 'venue' ? 'Venue unavailable' : 'Event unavailable'
     await recoveryAlert(title).waitFor()
-    if (await submitButton().isEnabled()) throw new Error('Retired ' + field + ' still appeared submittable')
+    const sentBefore = submitted.length
+    await submitButton().click()
+    await recoveryAlert('Check this step').waitFor()
+    if (submitted.length !== sentBefore) throw new Error('Retired ' + field + ' still appeared submittable')
     await recoveryAlert(title).getByRole('button', { name: 'Choose another ' + field }).click()
     await page.waitForFunction(field => document.activeElement?.id === field, field)
   }

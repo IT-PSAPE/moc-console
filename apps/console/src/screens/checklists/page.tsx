@@ -1,5 +1,5 @@
 import { FilePlus as PagePlus, ListChecks as TaskList, Plus, MagnifyingGlass as Search } from '@moc/ui/icons'
-import { Button } from '@moc/ui/components/controls/button'
+import { CollapsingActionButton } from '@moc/ui/components/layout/collapsing-action-button'
 import { GroupedList } from '@moc/ui/components/display/grouped-list'
 import { Indicator } from '@moc/ui/components/display/indicator'
 import { Page } from '@moc/ui/components/layout/page'
@@ -46,7 +46,7 @@ export function ChecklistsScreen() {
                 <Input aria-label="Search checklists" name="checklist-search" autoComplete="off" icon={<Search />} placeholder="Search checklists…" value={state.search} onChange={handleSearchChange} />
                 {meta.canCreate && <Dropdown placement="bottom">
                     <Dropdown.Trigger>
-                        <Button.Icon aria-label="Create checklist" variant='secondary' icon={<Plus />} />
+                        <CollapsingActionButton label="New checklist" icon={<Plus />} />
                     </Dropdown.Trigger>
                     <Dropdown.Panel>
                         <Dropdown.Item onSelect={actions.pickBlank}>
@@ -66,7 +66,7 @@ export function ChecklistsScreen() {
             </Page.Header>
 
             <Page.Content>
-                {state.isInitialLoading ? <Page.ContentLoading /> : state.error ? <ResourceLoadError title="Could not load checklists" error={state.error} onRetry={actions.retry} /> : <Decision value={meta.filtered}>
+                {state.isInitialLoading ? <Page.ContentLoading /> : state.error ? <ResourceLoadError title="Couldn't load checklists" error={state.error} onRetry={actions.retry} /> : <Decision value={meta.filtered}>
                     <Decision.Empty>
                         <EmptyState
                             icon={<TaskList />}

@@ -23,7 +23,7 @@ export function useStreamConnections() {
       const [youtube, zoom] = await Promise.all([handleYouTubeCallback(), handleZoomCallback()])
       if (!active) return
       if (youtube.connected) toast({ title: "YouTube connected", description: youtube.workspaceId !== currentWorkspaceId ? 'Connected for the workspace where you started authorization.' : undefined, variant: "success" })
-      else if (youtube.error) toast({ title: "Failed to connect YouTube", description: youtube.error, variant: "error" })
+      else if (youtube.error) toast({ title: "Couldn't connect YouTube", description: youtube.error, variant: "error" })
       if (zoom.connected) {
         toast({ title: "Zoom connected", description: zoom.workspaceId !== currentWorkspaceId ? 'Connected for the workspace where you started authorization.' : undefined, variant: "success" })
         try {
@@ -32,10 +32,10 @@ export function useStreamConnections() {
             if (active) setZoomMeetings(meetings)
           }
         } catch (error) {
-          if (active) toast({ title: "Zoom connected, but meetings could not be synced", description: getErrorMessage(error, "Refresh the Streams screen to try again."), variant: "error" })
+          if (active) toast({ title: "Zoom connected, but couldn't sync meetings", description: getErrorMessage(error, "Refresh the Streams screen to try again."), variant: "error" })
         }
       }
-      else if (zoom.error) toast({ title: "Failed to connect Zoom", description: zoom.error, variant: "error" })
+      else if (zoom.error) toast({ title: "Couldn't connect Zoom", description: zoom.error, variant: "error" })
       if (active) await Promise.all([loadYouTubeConnection(), loadZoomConnection()])
     }
     void load()

@@ -79,7 +79,7 @@ test("submission failures stay inline, retain the draft, and allow a normal retr
   runtime.render(undefined)
   runtime.rerender().actions.update('title', "Retained stream")
   await expect(runtime.rerender().actions.handleSubmit()).resolves.toBeUndefined()
-  expect(runtime.rerender().state).toMatchObject({ title: "Retained stream", isSubmitting: false, saveError: { title: "Failed to create stream", description: "Offline" } })
+  expect(runtime.rerender().state).toMatchObject({ title: "Retained stream", isSubmitting: false, saveError: { title: "Couldn't create stream", description: "Offline" } })
   expect(close).not.toHaveBeenCalled()
   await runtime.rerender().actions.handleSubmit()
   expect(submit).toHaveBeenCalledTimes(2)

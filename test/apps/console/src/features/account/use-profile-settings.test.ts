@@ -20,9 +20,9 @@ const { useProfileSettings } = await import("../../../../../../apps/console/src/
 
 function expectFailureFeedback(action: "save" | "removeAvatar", hook: ReturnType<typeof useProfileSettings>): void {
   if (action === "save") {
-    expect(hook.state.saveError).toEqual({ title: "Could not update profile", description: "Offline" })
+    expect(hook.state.saveError).toEqual({ title: "Couldn't update profile", description: "Offline" })
     expect(toast).not.toHaveBeenCalled()
-  } else expect(toast).toHaveBeenCalledWith({ title: "Could not remove photo", description: "Offline", variant: "error" })
+  } else expect(toast).toHaveBeenCalledWith({ title: "Couldn't remove photo", description: "Offline", variant: "error" })
 }
 
 beforeEach(() => {
@@ -352,7 +352,7 @@ test("photo upload failures retain the crop and text draft with scoped inline fe
   runtime.render(true)
   runtime.rerender().actions.setName("Retained name")
   await runtime.rerender().actions.uploadAvatar(new Blob(["photo"]))
-  expect(runtime.rerender().state).toMatchObject({ name: "Retained name", avatarError: { title: "Could not upload photo", description: "Offline" }, isUploadingAvatar: false })
+  expect(runtime.rerender().state).toMatchObject({ name: "Retained name", avatarError: { title: "Couldn't upload photo", description: "Offline" }, isUploadingAvatar: false })
   expect(toast).not.toHaveBeenCalled()
   await runtime.rerender().actions.uploadAvatar(new Blob(["photo"]))
   expect(uploadUserAvatar).toHaveBeenCalledTimes(2)

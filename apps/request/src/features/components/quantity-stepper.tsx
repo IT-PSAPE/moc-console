@@ -24,7 +24,7 @@ export function QuantityStepper({ label, value, max, onChange, focusId }: Quanti
       <Label.sm className="min-w-0 [overflow-wrap:anywhere]">{label}</Label.sm>
       <div className="flex shrink-0 items-center gap-1">
         <Button.Icon variant="ghost" size="sm" icon={<Minus />} aria-label={`Decrease ${label}`} disabled={value <= 0} onClick={decrease} />
-        <Label.sm role="status" className="w-6 text-center tabular-nums">{value}</Label.sm>
+        <Label.sm className="w-6 text-center tabular-nums">{value}</Label.sm>
         <Button.Icon id={focusId} variant="ghost" size="sm" icon={<Plus />} aria-label={`Increase ${label}`} disabled={value >= max} onClick={increase} />
       </div>
     </div>

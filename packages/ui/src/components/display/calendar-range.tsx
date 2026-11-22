@@ -31,7 +31,7 @@ export function CalendarRange<T = unknown>({ date, events = [], days, renderEven
         return <div key={day.key} aria-label={`All-day items on ${day.fullLabel}`} className="flex min-h-8 min-w-0 flex-col gap-1 border-l border-secondary p-1">{day.allDayEvents.map(renderAllDayEvent)}</div>
     }
     function renderTimeLabel(slot: (typeof timeSlots)[number]) {
-        return <div key={slot.minute} className="relative" style={{ height: slotHeight }}>{slot.label && <span className="absolute right-2 top-1 text-[11px] text-tertiary">{slot.label}</span>}</div>
+        return <div key={slot.minute} className="relative" style={{ height: slotHeight }}>{slot.label && <span className="absolute right-2 top-1 text-xs text-tertiary">{slot.label}</span>}</div>
     }
     function renderTimeLine(slot: (typeof timeSlots)[number]) {
         return <div key={slot.minute} data-calendar-time-slot={slot.minute} style={{ height: slotHeight }} className={cn('border-t', slot.label ? 'border-secondary' : 'border-secondary/50')} />
@@ -56,7 +56,7 @@ export function CalendarRange<T = unknown>({ date, events = [], days, renderEven
         <div className={cn('min-w-0', days === 7 && 'min-w-[700px]')}>
             <div data-calendar-range-header="" className="sticky top-0 z-20 bg-primary">
                 {days > 1 && <div className={cn('grid border-b border-secondary', gridClass)}><div aria-hidden="true" className="sticky left-0 z-10 bg-primary" />{state.dates.map(renderDayHeader)}</div>}
-                <div className={cn('grid border-b border-secondary', gridClass)}><span data-calendar-range-gutter="" className="sticky left-0 z-10 flex min-h-8 items-center justify-end bg-primary px-2 py-1 text-[11px] text-tertiary">All day</span>{state.dates.map(renderAllDay)}</div>
+                <div className={cn('grid border-b border-secondary', gridClass)}><span data-calendar-range-gutter="" className="sticky left-0 z-10 flex min-h-8 items-center justify-end bg-primary px-2 py-1 text-xs text-tertiary">All day</span>{state.dates.map(renderAllDay)}</div>
             </div>
             <div className={cn('relative grid', gridClass)}>
                 <div data-calendar-range-time-gutter="" aria-hidden="true" style={{ height: dayHeight }} className="sticky left-0 z-15 bg-primary">{timeSlots.map(renderTimeLabel)}</div>

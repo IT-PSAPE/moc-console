@@ -1,5 +1,6 @@
-import { approveVenueBooking, rejectVenueBooking } from "@/data/mutate-venue-bookings";
-import { useVenueBookingConfirmation, useVenueBookingImmediateAction } from "./use-venue-booking-transition";
+import { rejectVenueBooking } from "@/data/mutate-venue-bookings";
+import { useVenueBookingApproval } from "./use-venue-booking-approval";
+import { useVenueBookingConfirmation } from "./use-venue-booking-transition";
 
 export function useVenueBookingDecision(surface = "board") {
     const rejection = useVenueBookingConfirmation(surface, {
@@ -8,12 +9,7 @@ export function useVenueBookingDecision(surface = "board") {
         errorTitle: "Failed to reject booking",
         errorMessage: "The booking could not be rejected.",
     });
-    const approval = useVenueBookingImmediateAction(surface, {
-        save: approveVenueBooking,
-        successTitle: "Booking approved",
-        errorTitle: "Failed to approve booking",
-        errorMessage: "The booking could not be approved.",
-    });
+    const approval = useVenueBookingApproval(surface);
     const { target, error, needsRefresh, isSubmitting } = rejection.state;
 
     return {

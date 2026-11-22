@@ -29,7 +29,7 @@ export function useCreateChecklistRun({ open, template, onOpenChange, onSubmit, 
     open, canSubmit: name.trim().length > 0, create, reset, onOpenChange,
     scope: `checklist-run:${currentWorkspaceId ?? ""}:${templateId ?? "blank"}:${initialName ?? ""}`,
     successTitle: "Checklist run created",
-    errorTitle: "Failed to create checklist run",
+    errorTitle: "Couldn't create checklist run",
     errorMessage: "The checklist run could not be created. Your details are kept here so you can retry.",
   });
 

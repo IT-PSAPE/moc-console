@@ -1,9 +1,9 @@
 import type { Broadcast } from "@moc/types/broadcast/broadcast"
-import { Button } from "@moc/ui/components/controls/button"
 import { Decision } from "@moc/ui/components/display/decision"
 import { GroupedList } from "@moc/ui/components/display/grouped-list"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 import { Input } from "@moc/ui/components/form/input"
+import { CollapsingActionButton } from "@moc/ui/components/layout/collapsing-action-button"
 import { Page } from "@moc/ui/components/layout/page"
 import { SplitPanel } from "@moc/ui/components/layout/split-panel"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
@@ -37,7 +37,7 @@ function BroadcastsCollection() {
         <Page>
           <Page.Header>
             <Page.Heading>
-              <Page.Title>Broadcast</Page.Title>
+              <Page.Title>Broadcasts</Page.Title>
             </Page.Heading>
             <Page.Controls>
               <Input
@@ -50,14 +50,14 @@ function BroadcastsCollection() {
                 onChange={handleSearchChange}
               />
               {meta.canCreate ? (
-                <Button.Icon aria-label="Create broadcast" variant="secondary" icon={<Plus />} onClick={actions.openCreate} />
+                <CollapsingActionButton label="New broadcast" icon={<Plus />} onClick={actions.openCreate} />
               ) : null}
             </Page.Controls>
           </Page.Header>
 
           <Page.Content className="flex flex-col gap-4">
             {state.isInitialLoadingBroadcasts ? <Page.ContentLoading /> : state.loadError ? (
-              <ResourceLoadError icon={<Antenna />} title="Broadcasts couldn't be loaded" error={state.loadError} onRetry={actions.retry} />
+              <ResourceLoadError icon={<Antenna />} title="Couldn't load broadcasts" error={state.loadError} onRetry={actions.retry} />
             ) : <Decision value={meta.filtered}>
               <Decision.Empty>
                 <EmptyState

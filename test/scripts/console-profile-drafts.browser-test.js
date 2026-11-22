@@ -97,8 +97,8 @@ async (page) => {
       phase = `${phone ? 'phone' : 'desktop'} failed save`;
       failProfileSave = true;
       await editor.getByRole('button', { name: 'Save', exact: true }).click();
-      await editor.getByRole('alert').getByText('Could not update profile', { exact: true }).waitFor();
-      if (await page.getByRole('region', { name: 'Notifications', exact: true }).getByText('Could not update profile', { exact: true }).count()) throw new Error('Profile save failure escaped into an overlay.');
+      await editor.getByRole('alert').getByText("Couldn't update profile", { exact: true }).waitFor();
+      if (await page.getByRole('region', { name: 'Notifications', exact: true }).getByText("Couldn't update profile", { exact: true }).count()) throw new Error('Profile save failure escaped into an overlay.');
       await expectFields({ 'given-name': 'Unsaved first name', 'family-name': 'Remote surname', duty: 'Visible-tab duty', status: 'Unsaved status' });
       await page.screenshot({ path: `output/playwright/profile-inline-failure-${phone ? 'phone' : 'desktop'}.png` });
       phase = `${phone ? 'phone' : 'desktop'} successful retry`;
@@ -115,7 +115,7 @@ async (page) => {
       phase = `${phone ? 'phone' : 'desktop'} unsaved guard failed save`;
       failProfileSave = true;
       await unsaved.getByRole('button', { name: 'Save changes', exact: true }).click();
-      await unsaved.getByRole('alert').getByText('Could not update profile', { exact: true }).waitFor();
+      await unsaved.getByRole('alert').getByText("Couldn't update profile", { exact: true }).waitFor();
       failProfileSave = false;
       await unsaved.getByRole('button', { name: 'Discard', exact: true }).click();
       await editor.waitFor({ state: 'hidden' });

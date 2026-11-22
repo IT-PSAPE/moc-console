@@ -5,18 +5,17 @@ import { Alert } from "@moc/ui/components/feedback/alert"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 import { Input } from "@moc/ui/components/form/input"
 import { CollectionToolbar } from "@moc/ui/components/layout/collection-toolbar"
+import { CollapsingActionButton } from "@moc/ui/components/layout/collapsing-action-button"
 import { Page } from "@moc/ui/components/layout/page"
 import { Drawer } from "@moc/ui/components/overlays/drawer"
-import { Plus, Radio as Antenna, ArrowsClockwise as RefreshDouble, MagnifyingGlass as Search } from '@moc/ui/icons'
+import { FunnelSimple as FilterList, Plus, Radio as Antenna, ArrowsClockwise as RefreshDouble, MagnifyingGlass as Search } from '@moc/ui/icons'
 import { CreateStreamModal } from "./create-stream-modal"
 import { MeetingModal } from "./meeting-modal"
-import { StreamFilterDrawer } from "./stream-filter-drawer"
+import { StreamsFilterDrawer } from "./streams-filter-drawer"
 import { StreamListDetail } from "./stream-list-detail"
 import { StreamModal } from "./stream-modal"
-import { StreamProviderIcon } from "./stream-provider-icon"
 import { StreamsList } from "./streams-list"
 import { useStreamsCollection } from "./use-streams-collection"
-import { ZoomMeetingFilterDrawer } from "./zoom-meeting-filter-drawer"
 import { providerFailureTitle } from "@/lib/provider-request-error"
 
 export function StreamsCollection() {
@@ -70,21 +69,14 @@ export function StreamsCollection() {
             value={state.searchQuery}
             onChange={handleSearchChange}
           />
-          {youtube.meta.isConnected ? (
-            <CollectionToolbar.ActionButton icon={<StreamProviderIcon provider="youtube" decorative />} variant="secondary" aria-label="Filter YouTube streams" onClick={youtube.actions.openFilters}>
-              YouTube filters
-            </CollectionToolbar.ActionButton>
-          ) : null}
-          {zoom.meta.isConnected ? (
-            <CollectionToolbar.ActionButton icon={<StreamProviderIcon provider="zoom" decorative />} variant="secondary" aria-label="Filter Zoom meetings" onClick={zoom.actions.openFilters}>
-              Zoom filters
-            </CollectionToolbar.ActionButton>
+          {meta.isConnected ? (
+            <CollectionToolbar.FilterButton icon={<FilterList />} count={meta.activeFilterCount} aria-label="Filter streams" onClick={actions.openFilters}>Filter</CollectionToolbar.FilterButton>
           ) : null}
           {meta.isConnected ? (
             <Button.Icon aria-label="Sync streams" variant="secondary" icon={<RefreshDouble />} onClick={handleSync} disabled={meta.isSyncing || !meta.canSync} />
           ) : null}
           {meta.canCreate ? (
-            <Button.Icon aria-label="Create stream" variant="secondary" icon={<Plus />} onClick={actions.openCreate} />
+            <CollapsingActionButton label="New stream" icon={<Plus />} onClick={actions.openCreate} />
           ) : null}
         </Page.Controls>
       </Page.Header>
@@ -107,10 +99,10 @@ export function StreamsCollection() {
           />
         ) : null}
         {youtube.state.loadError && meta.listEntries.length > 0 ? (
-          <Alert variant="error" title="Could not load YouTube streams" description={youtube.state.loadError} action={<Button variant="secondary" disabled={youtube.meta.isLoading} onClick={handleRetryYouTubeLoad}>Retry</Button>} />
+          <Alert variant="error" title="Couldn't load YouTube streams" description={youtube.state.loadError} action={<Button variant="secondary" disabled={youtube.meta.isLoading} onClick={handleRetryYouTubeLoad}>Retry</Button>} />
         ) : null}
         {zoom.state.loadError && meta.listEntries.length > 0 ? (
-          <Alert variant="error" title="Could not load Zoom meetings" description={zoom.state.loadError} action={<Button variant="secondary" disabled={zoom.meta.isLoading} onClick={handleRetryZoomLoad}>Retry</Button>} />
+          <Alert variant="error" title="Couldn't load Zoom meetings" description={zoom.state.loadError} action={<Button variant="secondary" disabled={zoom.meta.isLoading} onClick={handleRetryZoomLoad}>Retry</Button>} />
         ) : null}
         {youtube.state.syncError && !youtube.meta.needsReauth ? (
           <Alert variant="error" title={providerFailureTitle("YouTube", youtube.meta.providerFailure, "YouTube sync failed")} description={youtube.state.syncError} action={<Button variant="secondary" disabled={youtube.state.isSyncing} onClick={handleRetryYouTubeSync}>Retry sync</Button>} />
@@ -124,7 +116,7 @@ export function StreamsCollection() {
               youtube.state.loadError || zoom.state.loadError ? (
                 <EmptyState
                   icon={<Antenna />}
-                  title="Streams couldn't be loaded"
+                  title="Couldn't load streams"
                   action={<Button variant="secondary" onClick={handleRetryLoadErrors}>Retry</Button>}
                 />
               ) : (
@@ -147,15 +139,13 @@ export function StreamsCollection() {
         </Decision>}
       </Page.Content>
 
-      <Drawer mobileSide="bottom" defaultSnapPoint={1} open={youtube.state.filterOpen} onOpenChange={youtube.actions.setFilterOpen}>
-        <StreamFilterDrawer filters={youtube.meta.filters} />
-      </Drawer>
-      <Drawer mobileSide="bottom" defaultSnapPoint={1} open={zoom.state.filterOpen} onOpenChange={zoom.actions.setFilterOpen}>
-        <ZoomMeetingFilterDrawer filters={zoom.meta.filters} />
+      <Drawer mobileSide="bottom" defaultSnapPoint={1} open={state.filterOpen} onOpenChange={actions.setFilterOpen}>
+        <StreamsFilterDrawer youtubeFilters={youtube.meta.isConnected ? youtube.meta.filters : null} zoomFilters={zoom.meta.isConnected ? zoom.meta.filters : null} />
       </Drawer>
 
       <CreateStreamModal
         open={state.createOpen}
+        initialTab={state.createTab}
         onOpenChange={actions.setCreateOpen}
         youtubeAvailable={meta.youtubeAvailable}
         zoomAvailable={meta.zoomAvailable}

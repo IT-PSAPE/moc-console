@@ -101,6 +101,11 @@ export function useRequestFilters(requests: Request[]) {
         update(toggleFilterChange("status", statuses, status, defaultFilters.statuses));
     }
 
+    /** Clears the default status filter so completed and archived requests show too. */
+    function showAll() {
+        update({ status: statuses.join(",") });
+    }
+
     function setDateStart(start: string) {
         update({ start: start || null });
     }
@@ -138,6 +143,7 @@ export function useRequestFilters(requests: Request[]) {
         setSearch,
         setCategory,
         toggleStatus,
+        showAll,
         setDateStart,
         setDateEnd,
         setSort,

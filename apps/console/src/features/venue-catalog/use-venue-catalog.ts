@@ -3,6 +3,7 @@ import type { Venue } from "@moc/types/venues"
 import { isManagedOptionNameAvailable, normalizeManagedOptionLabel } from "@moc/ui/components/form/use-managed-option-picker"
 import { useManagedVenueOptions } from "@/features/venues/use-managed-venue-option-resource"
 import { useWorkspace } from "@/lib/workspace-context"
+import { useCreateIntent } from "@/hooks/use-create-intent"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { useTaskLifetime } from "@/hooks/use-task-lifetime"
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
@@ -26,9 +27,9 @@ export function useVenueCatalog() {
   const newName = newNameState.workspaceId === currentWorkspaceId ? newNameState.value : ""
   const [editState, setEditState] = useState<WorkspaceEditState>({ workspaceId: currentWorkspaceId, editingId: null, editName: "", saving: false })
   const currentEdit = editState.workspaceId === currentWorkspaceId ? editState : { workspaceId: currentWorkspaceId, editingId: null, editName: "", saving: false }
-  const createFeedback = useSaveFeedback({ save: persistCreate, discard: closeCreate, scope: `${currentWorkspaceId}:${createState.isOpen}`, successTitle: "Venue added", errorTitle: "Could not add venue", errorMessage: "Please try again." })
-  const editFeedback = useSaveFeedback({ save: persistRename, discard: cancelEdit, scope: `${currentWorkspaceId}:${currentEdit.editingId}`, successTitle: "Venue updated", errorTitle: "Could not update venue", errorMessage: "Please try again." })
-  const activeFeedback = useSaveFeedback({ save: persistActive, discard: cancelEdit, scope: `${currentWorkspaceId}`, errorTitle: "Could not update venue", errorMessage: "Please try again." })
+  const createFeedback = useSaveFeedback({ save: persistCreate, discard: closeCreate, scope: `${currentWorkspaceId}:${createState.isOpen}`, successTitle: "Venue added", errorTitle: "Couldn't add venue", errorMessage: "Please try again." })
+  const editFeedback = useSaveFeedback({ save: persistRename, discard: cancelEdit, scope: `${currentWorkspaceId}:${currentEdit.editingId}`, successTitle: "Venue updated", errorTitle: "Couldn't update venue", errorMessage: "Please try again." })
+  const activeFeedback = useSaveFeedback({ save: persistActive, discard: cancelEdit, scope: `${currentWorkspaceId}`, errorTitle: "Couldn't update venue", errorMessage: "Please try again." })
   const canCreate = role?.can_create === true
   const canUpdate = role?.can_update === true
   const normalizedNewName = normalizeManagedOptionLabel(newName)
@@ -43,6 +44,7 @@ export function useVenueCatalog() {
     setCreateAttempted(false)
     setCreateState({ workspaceId: currentWorkspaceId, isOpen: true })
   }
+  useCreateIntent({ venue: canCreate ? openCreate : undefined })
   function changeCreateOpen(open: boolean) {
     if (currentEdit.saving) return
     if (open) openCreate()

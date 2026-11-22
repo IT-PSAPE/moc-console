@@ -57,7 +57,7 @@ export function RequestsScreen() {
         <CollectionToolbar.Views>
           <SegmentedControl value={activeView} onValueChange={actions.changeView} fill={isLandscape} >
             <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
-            <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={isLandscape}>Kanban</CollectionToolbar.ViewItem>
+            <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={isLandscape}>Board</CollectionToolbar.ViewItem>
             <CollectionToolbar.ViewItem value="calendar" icon={<Calendar />}>Calendar</CollectionToolbar.ViewItem>
           </SegmentedControl>
         </CollectionToolbar.Views>
@@ -75,10 +75,11 @@ export function RequestsScreen() {
         {meta.isLoadingArchived && <LoadingSpinner className="py-8" />}
         {!meta.isLoadingArchived && visibleRequests.length === 0 && <CollectionEmptyState
           icon={<DrawerIcon />}
-          title={meta.emptyTitle}
+          title="No requests found"
           filteredTitle="No requests match your filters"
           isFiltered={meta.isFiltered}
           onReset={meta.canResetResultFilters ? actions.resetFilters : undefined}
+          hidden={meta.emptyHidden}
         />}
         {activeView === "list" && visibleRequests.length > 0 && <RequestListView requests={visibleRequests} onSelect={actions.selectRequest} />}
         {activeView === "kanban" && <RequestKanbanView requests={visibleRequests} />}

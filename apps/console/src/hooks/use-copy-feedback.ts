@@ -18,7 +18,7 @@ export function useCopyFeedback<Field extends string>(duration = 2000) {
       toast({ title: "Copied to clipboard", variant: "success" });
     } catch {
       setCopiedField(null);
-      toast({ title: "Could not copy to the clipboard", description: "Try again.", variant: "error" });
+      toast({ title: "Couldn't copy to the clipboard", description: "Try again.", variant: "error" });
     }
     if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
     timeoutRef.current = window.setTimeout(() => {

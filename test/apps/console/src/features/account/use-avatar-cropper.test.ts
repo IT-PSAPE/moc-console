@@ -28,7 +28,7 @@ test('failed previews block confirmation and a same-name replacement starts with
   const damaged = runtime.rerender()
   damaged.actions.failImage(imageEvent(damaged.state.objectUrl))
   const failed = runtime.rerender()
-  expect(failed.state).toMatchObject({ natural: null, decodeError: { title: 'Could not open this photo' } })
+  expect(failed.state).toMatchObject({ natural: null, decodeError: { title: "Couldn't open this photo" } })
   await failed.actions.confirm()
   expect(confirm).not.toHaveBeenCalled()
 
@@ -38,7 +38,7 @@ test('failed previews block confirmation and a same-name replacement starts with
   replacement.actions.failImage(imageEvent(damaged.state.objectUrl))
   expect(runtime.rerender().state.decodeError).toBeNull()
   replacement.actions.loadImage(imageEvent(replacement.state.objectUrl, 0, 240))
-  expect(runtime.rerender().state).toMatchObject({ natural: null, decodeError: { title: 'Could not open this photo' } })
+  expect(runtime.rerender().state).toMatchObject({ natural: null, decodeError: { title: "Couldn't open this photo" } })
 
   runtime.render(new File(['replacement'], 'photo.jpg', { type: 'image/jpeg' }))
   const valid = runtime.rerender()
@@ -66,6 +66,6 @@ test('crop export awaits upload, remains busy and blocks changed crop controls d
 test('decode, canvas or upload rejection becomes retryable inline feedback without an unhandled rejection', async () => {
   const runtime = prepare(vi.fn().mockRejectedValueOnce(new Error('Canvas failed')))
   await expect(runtime.rerender().actions.confirm()).resolves.toBeUndefined()
-  expect(runtime.rerender().state).toMatchObject({ isExporting: false, error: { title: 'Could not prepare photo', description: 'Canvas failed' } })
+  expect(runtime.rerender().state).toMatchObject({ isExporting: false, error: { title: "Couldn't prepare photo", description: 'Canvas failed' } })
   runtime.unmount()
 })

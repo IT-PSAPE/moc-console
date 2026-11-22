@@ -102,16 +102,15 @@ export function useZoomMeetingFilters(meetings: ZoomMeeting[]) {
     setFilters(defaultFilters)
   }, [])
 
-  const hasActiveFilters =
-    filters.recurrenceTypes.size > 0 ||
-    filters.dateRange.start !== "" ||
-    filters.dateRange.end !== "" ||
-    filters.showPast !== false
+  const hasDateRange = filters.dateRange.start !== "" || filters.dateRange.end !== ""
+  const activeFilterCount = filters.recurrenceTypes.size + (hasDateRange ? 1 : 0) + (filters.showPast ? 1 : 0)
+  const hasActiveFilters = activeFilterCount > 0
 
   return {
     filters,
     filtered: results,
     hasActiveFilters,
+    activeFilterCount,
     setSearch,
     toggleRecurrenceType,
     setDateRange,

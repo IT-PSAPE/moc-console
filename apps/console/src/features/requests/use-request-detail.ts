@@ -1,5 +1,5 @@
 import { useFeedback } from '@moc/ui/components/feedback/feedback-provider'
-import { archiveRequest, deleteRequest, unarchiveRequest } from '@/data/mutate-requests'
+import { archiveRequest, deleteRequest, unarchiveRequest, updateRequestStatus } from '@/data/mutate-requests'
 import { fetchRequestById } from '@/data/fetch-requests'
 import { MocApiError } from '@moc/sdk/error'
 import type { Request } from '@moc/types/requests'
@@ -11,6 +11,7 @@ import { useRequests } from './request-provider'
 import { getErrorMessage } from '@moc/utils/get-error-message'
 import { useWorkspace } from '@/lib/workspace-context'
 import { useExclusiveTask } from '@/hooks/use-exclusive-task'
+import { dismissUndoFor, useUndoNotification } from '@/hooks/use-undo-notification'
 import { useObservedDelete } from '@/hooks/use-observed-delete'
 import { useRequestAssignees } from './use-request-assignees'
 import { useCivilDateTimeDraft } from '@/hooks/use-civil-date-time-draft'
@@ -33,6 +34,7 @@ export function useRequestDetail({ request, syncRequest, assigneesEnabled = true
     const canUpdate = role?.can_update === true
     const canEdit = canUpdate && !operation.state.isPending
     const { toast } = useFeedback()
+    const notifyUndo = useUndoNotification()
     const { state: { requestCategories }, actions: { removeRequest } } = useRequests()
     const store = useRequestStore(request, { syncRequest, scope })
     const dueDate = useCivilDateTimeDraft({
@@ -42,7 +44,7 @@ export function useRequestDetail({ request, syncRequest, assigneesEnabled = true
     const isDirty = store.state.isDirty || dueDate.isInvalid
     const canDelete = Boolean(currentWorkspaceId && role?.can_delete === true && !isDirty)
     const assigneeStore = useRequestAssignees(request.id, { enabled: assigneesEnabled, isBusy: operation.state.isPending })
-    const saveFeedback = useSaveFeedback({ save: persist, discard: discardDraft, scope, successTitle: 'Request saved', errorTitle: 'Failed to save request', errorMessage: 'The request could not be saved.' })
+    const saveFeedback = useSaveFeedback({ save: persist, discard: discardDraft, scope, successTitle: 'Request saved', errorTitle: "Couldn't save request", errorMessage: 'The request could not be saved.' })
     const { discard } = saveFeedback.actions
     const conflictFeedback = useEditConflictFeedback({ store, fields: getRequestConflictFields(requestCategories), canResolve: canEdit, clearError: saveFeedback.actions.clear, onUseLatest })
 
@@ -73,6 +75,15 @@ export function useRequestDetail({ request, syncRequest, assigneesEnabled = true
         if (canEdit) store.actions.updateField(field, value)
     }, [canEdit, store.actions])
 
+    /** Puts the request back in the status it had before archiving, failing if it changed since. */
+    const undoArchive = useCallback(async (archived: Request, previous: Request) => {
+        try {
+            syncRequest(await updateRequestStatus(archived.id, previous.status, archived.updatedAt))
+        } catch (error) {
+            toast({ title: "Couldn't undo", description: getErrorMessage(error, 'The request could not be restored.'), variant: 'error' })
+        }
+    }, [syncRequest, toast])
+
     const handleArchiveToggle = useCallback(async () => {
         if (role?.can_update !== true || isDirty) return
         await operation.actions.run(async (signal) => {
@@ -83,7 +94,8 @@ export function useRequestDetail({ request, syncRequest, assigneesEnabled = true
                 if (signal.aborted) return
                 store.actions.reset(saved)
                 syncRequest(saved)
-                toast({ title: isArchived ? 'Request unarchived' : 'Request archived', variant: 'success' })
+                if (isArchived) toast({ title: 'Request unarchived', variant: 'success' })
+                else notifyUndo('Request archived', function revert() { void undoArchive(saved, request) }, saved.title, `request:${saved.id}`)
                 onArchiveChanged?.()
             } catch (error) {
                 if (signal.aborted) return
@@ -99,10 +111,10 @@ export function useRequestDetail({ request, syncRequest, assigneesEnabled = true
                         if (signal.aborted) return
                     }
                 }
-                toast({ title: 'Failed to update request', description: getErrorMessage(error, 'The request status could not be updated.'), variant: 'error' })
+                toast({ title: "Couldn't update request", description: getErrorMessage(error, 'The request status could not be updated.'), variant: 'error' })
             }
         })
-    }, [currentWorkspaceId, isDirty, onArchiveChanged, operation.actions, removeRequest, request, role, store.actions, syncRequest, toast])
+    }, [currentWorkspaceId, isDirty, notifyUndo, onArchiveChanged, operation.actions, removeRequest, request, role, store.actions, syncRequest, toast, undoArchive])
 
     function closeDeletedRequest() {
         if (onDeleted) onDeleted()
@@ -113,6 +125,8 @@ export function useRequestDetail({ request, syncRequest, assigneesEnabled = true
         if (!currentWorkspaceId) return
         await deleteRequest(target.id, expectedUpdatedAt, currentWorkspaceId)
         removeRequest(target.id)
+        // A deleted request can no longer be un-archived, so its pending Undo closes with it.
+        dismissUndoFor(`request:${target.id}`)
         if (signal.aborted) return
         store.actions.discard()
         toast({ title: 'Request deleted', variant: 'success' })

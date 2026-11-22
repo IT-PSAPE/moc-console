@@ -12,6 +12,7 @@ import { FileDropzone } from '@moc/ui/components/form/file-dropzone'
 import { Input } from '@moc/ui/components/form/input'
 import { TextArea } from '@moc/ui/components/form/text-area'
 import { Toggle } from '@moc/ui/components/form/toggle'
+import { CollapsingActionButton } from '@moc/ui/components/layout/collapsing-action-button'
 import { Page } from '@moc/ui/components/layout/page'
 import { Modal } from '@moc/ui/components/overlays/modal'
 import { ResourceLoadError } from '@/components/feedback/resource-load-error'
@@ -41,12 +42,12 @@ export function DailyQuotesScreen() {
       <Page.Controls>
         <Input aria-label="Search daily quotes" name="daily-quote-search" autoComplete="off" icon={<Search />} placeholder="Search quotes…" value={state.search} onChange={actions.changeSearch} />
         {meta.canManage && state.isOverridden ? <Button icon={<Undo />} variant="secondary" onClick={actions.restoreAutomaticRotation} disabled={state.isSaving}>Use automatic rotation</Button> : null}
-        {meta.canManage ? <Modal.Trigger><Button icon={<Plus />} variant="secondary" onClick={actions.openCreate}>Add quote</Button></Modal.Trigger> : null}
+        {meta.canManage ? <Modal.Trigger><CollapsingActionButton label="Add quote" icon={<Plus />} onClick={actions.openCreate} /></Modal.Trigger> : null}
       </Page.Controls>
     </Page.Header>
     <Page.Content>
-      {meta.refreshError ? <RetryNotification title="Quotes could not be refreshed" description={meta.refreshError.message} onRetry={actions.retry} /> : null}
-      {meta.selectionError ? <RetryNotification title="Today's quote could not be loaded" description={meta.selectionError.message} onRetry={actions.retrySelection} /> : null}
+      {meta.refreshError ? <RetryNotification title="Couldn't refresh quotes" description={meta.refreshError.message} onRetry={actions.retry} /> : null}
+      {meta.selectionError ? <RetryNotification title="Couldn't load today's quote" description={meta.selectionError.message} onRetry={actions.retrySelection} /> : null}
       {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load daily quotes" error={meta.error} onRetry={actions.retry} /> : state.visibleQuotes.length ? <Card><Table className="w-full table-fixed">
         <Table.Head><Table.Row><Table.Header className="landscape:px-3">Quote</Table.Header><Table.Header className="w-36 landscape:w-20 landscape:px-2">Status</Table.Header><Table.Header className="w-44 text-right landscape:w-28 landscape:px-2">Actions</Table.Header></Table.Row></Table.Head>
         <Table.Body>{state.visibleQuotes.map(renderQuote)}</Table.Body>

@@ -102,7 +102,7 @@ export function useWebPush(open: boolean) {
     } catch (cause) {
       if (currentProfileIdRef.current !== profileId) return
       setError(describeError(cause))
-      toast({ title: "Could not enable web notifications", description: describeError(cause), variant: "error" })
+      toast({ title: "Couldn't enable web notifications", description: describeError(cause), variant: "error" })
     } finally {
       setIsBusy(false)
     }
@@ -134,7 +134,7 @@ export function useWebPush(open: boolean) {
           : "Console could not confirm whether notifications were turned off. Try again."
       setError(message)
       toast({
-        title: isStillEnabled === false ? "Notifications stopped on this device" : "Could not turn off notifications",
+        title: isStillEnabled === false ? "Notifications stopped on this device" : "Couldn't turn off notifications",
         description: message,
         variant: isStillEnabled === false ? "info" : "error",
       })
@@ -163,7 +163,7 @@ export function useWebPush(open: boolean) {
     } catch (cause) {
       if (currentProfileIdRef.current !== profileId) return
       setError(describeError(cause))
-      toast({ title: "Could not send a test notification", description: describeError(cause), variant: "error" })
+      toast({ title: "Couldn't send a test notification", description: describeError(cause), variant: "error" })
     } finally {
       setIsTesting(false)
     }

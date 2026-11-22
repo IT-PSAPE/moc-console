@@ -287,7 +287,7 @@ async (page) => {
       await dialog.waitFor();
       for (const tab of ['Activity', 'Comments']) {
         await dialog.getByRole('tab', { name: tab, exact: true }).click();
-        await dialog.getByRole('heading', { name: `${tab} couldn't be loaded`, exact: true }).waitFor();
+        await dialog.getByRole('heading', { name: `Couldn't load ${tab.toLowerCase()}`, exact: true }).waitFor();
         if (await dialog.getByRole('button', { name: 'Retry', exact: true }).count() !== 1) throw new Error(`${tab}: initial failure has duplicate retry actions`);
         if (await page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Retry', exact: true }).count()) throw new Error(`${tab}: initial error leaked into a footer-covering notification`);
         await assertHitTarget(dialog.getByRole('button', { name: 'Close', exact: true }), `${tab} Close ${width} ${theme}`);

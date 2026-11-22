@@ -80,7 +80,7 @@ export function useMeetingForm({ meeting, open, onOpenChange, onSubmit, initialT
   const recurrenceDaysError = submitAttempted && weekdaysMissing ? "Choose at least one day." : undefined;
   const validSubmit = !isSubmitting;
   const hasChanges = !editableValueMatches(draft, baseline.current.draft);
-  const feedback = useSaveFeedback({ save: persistSubmit, discard: close, scope, errorTitle: isEditing ? "Failed to update meeting" : "Failed to schedule meeting", errorMessage: "The meeting could not be saved." });
+  const feedback = useSaveFeedback({ save: persistSubmit, discard: close, scope, errorTitle: isEditing ? "Couldn't update meeting" : "Couldn't schedule meeting", errorMessage: "The meeting could not be saved." });
   const creation = useProviderCreateDraft(`${currentWorkspaceId}:${user?.id}:zoom:${meeting?.id ?? "create"}`, feedback.state.cause, feedback.actions.clear);
   const canSubmit = validSubmit && !creation.meta.blocksSubmit && !creation.state.isReviewing;
 

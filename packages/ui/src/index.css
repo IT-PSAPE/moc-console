@@ -16,6 +16,8 @@
 @custom-variant tablet (@media (width < 62rem));
 @custom-variant landscape (@media (width < 48rem));
 @custom-variant portrait (@media (width < 30rem));
+/* A phone held sideways: wide enough to sit beside its controls, too short to stack them. Used by the fullscreen broadcast player. */
+@custom-variant short (@media (orientation: landscape) and (width >= 30rem) and (height < 30rem));
 /* Theme is the `data-theme` attribute (see docs/design-system.md), not the OS media query. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

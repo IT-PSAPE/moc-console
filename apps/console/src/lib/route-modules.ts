@@ -1,5 +1,6 @@
 /** Lazy route chunks, shared by the router and link prefetching so each screen loads from one place. */
 export const routeModules = {
+    authenticatedApp: () => import('@/components/routing/authenticated-app').then((m) => ({ default: m.AuthenticatedApp })),
     streamsScreen: () => import('@/screens/streams/page').then((m) => ({ default: m.StreamsScreen })),
     broadcastsScreen: () => import('@/screens/broadcasts/page').then((m) => ({ default: m.BroadcastsScreen })),
     streamDetailScreen: () => import('@/screens/streams/stream-detail/page').then((m) => ({ default: m.StreamDetailScreen })),

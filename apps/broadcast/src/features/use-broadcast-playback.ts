@@ -337,6 +337,7 @@ export function useBroadcastPlayback(broadcast: Broadcast) {
       hasStarted,
       isBuffering: isPlaying && mediaEvents.isBuffering,
       isPlaying,
+      isSeekable: Number.isFinite(durationSeconds) && durationSeconds > 0,
       playbackError,
     },
     actions: {

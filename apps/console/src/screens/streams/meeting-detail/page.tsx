@@ -19,6 +19,7 @@ import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dia
 import { Page } from "@moc/ui/components/layout/page"
 import { DetailPage } from "@moc/ui/components/layout/detail-page"
 import { ResourceLoadError } from "@/components/feedback/resource-load-error"
+import { DetailLoading } from "@/components/feedback/detail-loading"
 import { routes } from "@/screens/console-routes"
 import { Calendar, Check, Clock, Copy, ArrowSquareOut as OpenNewWindow, Globe as Internet, Key, Link as LinkIcon, ChatCircle as ChatBubble, Microphone, PencilSimple as EditPencil, Repeat, ShieldCheck, Trash, VideoCamera } from '@moc/ui/icons'
 
@@ -50,10 +51,10 @@ export function MeetingDetailScreen() {
     actions.setLocalDeleteOpen(true)
   }
 
-  if (isLoading) return <Page.Loading />;
+  if (isLoading) return <DetailLoading fallbackHref={`/${routes.streams}`} fallbackLabel="Back to streams" />;
 
   if (error) {
-    return <Page><Page.Content width="standard"><ResourceLoadError title="Could not load meeting" error={error} onRetry={actions.retry} /></Page.Content></Page>
+    return <Page><Page.Content width="standard"><ResourceLoadError title="Couldn't load meeting" error={error} onRetry={actions.retry} /></Page.Content></Page>
   }
 
   if (!meeting) {

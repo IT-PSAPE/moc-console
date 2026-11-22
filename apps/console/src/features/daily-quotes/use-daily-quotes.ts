@@ -9,6 +9,7 @@ import { getErrorMessage } from '@moc/utils/get-error-message'
 import { randomId } from '@moc/utils/random-id'
 import { getCurrentWorkspaceGeneration } from '@/data/current-workspace'
 import { useTaskLifetime } from '@/hooks/use-task-lifetime'
+import { useCreateIntent } from '@/hooks/use-create-intent'
 import { useWorkspaceResource } from '@/hooks/use-workspace-resource'
 import { useWorkspace } from '@/lib/workspace-context'
 import { captureWorkspaceCacheScope, isCurrentWorkspaceCacheScope } from '@/data/workspace-cache-scope'
@@ -107,6 +108,8 @@ export function useDailyQuotes() {
     if (canManage && !isSaving) setEditorState(createEditor(scope))
   }
 
+  useCreateIntent({ quote: canManage ? openCreate : undefined })
+
   function openEdit(quote: DailyQuote): void {
     if (!canManage || isSaving) return
     setEditorState({ ...emptyEditor(scope), open: true, id: quote.id, text: quote.text, attribution: quote.attribution ?? '', imageUrl: quote.imageUrl ?? null })
@@ -166,7 +169,7 @@ export function useDailyQuotes() {
   }
 
   function showMutationError(error: unknown): void {
-    toast({ title: 'Could not save quote', description: getErrorMessage(error, 'Please try again.'), variant: 'error' })
+    toast({ title: "Couldn't save quote", description: getErrorMessage(error, 'Please try again.'), variant: 'error' })
   }
 
   function showSaveError(error: unknown): void {

@@ -9,6 +9,7 @@ import { BookingListView } from "@/features/equipment/booking-list";
 import { BookingCalendarView } from "@/features/equipment/booking-calendar";
 import { BookingKanbanView } from "@/features/equipment/booking-kanban";
 import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
+import { AttentionScopeControl } from "@/features/schedule/attention-scope-control";
 import { useBookingsScreen } from "./use-bookings-screen";
 import { SplitPanel } from "@moc/ui/components/layout/split-panel";
 import { BookingPanelContent } from "@/features/equipment/booking-drawer";
@@ -44,14 +45,15 @@ export function BookingsScreen() {
         </Page.Controls>
       </Page.Header>
 
-      <CollectionToolbar>
+      <CollectionToolbar className="flex-wrap">
           <CollectionToolbar.Views>
             <SegmentedControl value={activeView} onValueChange={actions.changeView} fill={isLandscape}>
               <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
-              <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={isLandscape}>Kanban</CollectionToolbar.ViewItem>
+              <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={isLandscape}>Board</CollectionToolbar.ViewItem>
               <CollectionToolbar.ViewItem value="calendar" icon={<Calendar />}>Calendar</CollectionToolbar.ViewItem>
             </SegmentedControl>
           </CollectionToolbar.Views>
+          <AttentionScopeControl value={filters.filters.scope} onValueChange={filters.setScope} fill={isLandscape} />
       </CollectionToolbar>
 
       <CollectionContent className="flex flex-col gap-4">
@@ -62,6 +64,7 @@ export function BookingsScreen() {
             filteredTitle="No bookings match your filters"
             isFiltered={meta.isFiltered}
             onReset={filters.hasResultFilters ? filters.reset : undefined}
+            hidden={meta.emptyHidden}
           />}
           {activeView === "list" && visibleBookings.length > 0 && <BookingListView bookings={visibleBookings} onSelect={actions.selectBooking} />}
           {activeView === "kanban" && <BookingKanbanView bookings={visibleBookings} />}

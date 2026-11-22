@@ -23,7 +23,7 @@ export function useEquipmentQr(equipment: Equipment) {
       link.download = equipmentQrFileName(equipment)
       link.click()
     } catch {
-      toast({ title: 'Could not download the QR code', description: 'Try again.', variant: 'error' })
+      toast({ title: "Couldn't download the QR code", description: 'Try again.', variant: 'error' })
     }
   }
 
@@ -52,7 +52,7 @@ export function useEquipmentQr(equipment: Equipment) {
           printWindow?.print()
         } catch {
           closePrintWindow()
-          toast({ title: 'Could not print the QR code', description: 'Try downloading the image instead.', variant: 'error' })
+          toast({ title: "Couldn't print the QR code", description: 'Try downloading the image instead.', variant: 'error' })
         }
       }
 
@@ -66,7 +66,7 @@ export function useEquipmentQr(equipment: Equipment) {
     } catch {
       printWindowRef.current?.close()
       printWindowRef.current = null
-      toast({ title: 'Could not print the QR code', description: 'Try downloading the image instead.', variant: 'error' })
+      toast({ title: "Couldn't print the QR code", description: 'Try downloading the image instead.', variant: 'error' })
     }
   }
 

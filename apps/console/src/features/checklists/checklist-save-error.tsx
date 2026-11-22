@@ -13,7 +13,7 @@ export function ChecklistSaveError({ checklistId }: { checklistId: string }) {
 
   return (
     <Alert
-      title="Checklist changes couldn’t be saved"
+      title="Couldn't save checklist changes"
       description={failure.error.message}
       variant="error"
       action={(

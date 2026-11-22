@@ -24,7 +24,7 @@ export function useBroadcastForm({ onOpenChange, onSubmit, open }: BroadcastForm
   const [discardChangesOpen, setDiscardChangesOpen] = useState(false)
   const files = useBroadcastFiles({ kind, scope })
   const getAttempt = useBroadcastAttempt(scope, currentWorkspaceId, kind)
-  const feedback = useSaveFeedback({ save: onSubmit, discard: files.actions.reset, scope, errorTitle: "Broadcast not created", errorMessage: "The broadcast could not be created." })
+  const feedback = useSaveFeedback({ save: onSubmit, discard: files.actions.reset, scope, errorTitle: "Couldn't create broadcast", errorMessage: "The broadcast could not be created." })
   const isReconciling = feedback.state.cause instanceof BroadcastCreationPendingError
   const isEditingLocked = isSubmitting || isReconciling
   const isDirty = useMemo(() => title.trim().length > 0 || description.trim().length > 0 || files.state.items.length > 0, [description, files.state.items.length, title])

@@ -52,17 +52,17 @@ export function useOverview() {
   const { loadBookings, retryBookings } = equipment.actions
   const { loadBookings: loadVenueBookings, retryBookings: retryVenueBookings } = venues.actions
   const { loadStreams, loadZoomMeetings, retryStreams, retryZoomMeetings } = streams.actions
-  const venueOptions = useWorkspaceResource({ workspaceId: currentWorkspaceId, resource: 'venues', fetcher: fetchVenues, emptyValue: emptyVenues, enabled: showVenues })
-  const eventOptions = useWorkspaceResource({ workspaceId: currentWorkspaceId, resource: 'venue-events', fetcher: fetchVenueEvents, emptyValue: emptyEvents, enabled: showVenues })
+  const venueOptions = useWorkspaceResource({ workspaceId: currentWorkspaceId, resource: 'venues', fetcher: fetchVenues, emptyValue: emptyVenues, enabled: ready })
+  const eventOptions = useWorkspaceResource({ workspaceId: currentWorkspaceId, resource: 'venue-events', fetcher: fetchVenueEvents, emptyValue: emptyEvents, enabled: ready })
   const messages = useWorkspaceResource({ workspaceId: currentWorkspaceId, resource: 'overview-messages', fetcher: fetchUpcomingMessages, emptyValue: emptyMessages, enabled: showMessages })
-  useEffect(() => { if (showRequests) void loadActiveRequests() }, [showRequests, loadActiveRequests])
-  useEffect(() => { if (showEquipment) void loadBookings() }, [showEquipment, loadBookings])
-  useEffect(() => { if (showVenues) void loadVenueBookings() }, [showVenues, loadVenueBookings])
+  useEffect(() => { if (ready) void loadActiveRequests() }, [ready, loadActiveRequests])
+  useEffect(() => { if (ready) void loadBookings() }, [ready, loadBookings])
+  useEffect(() => { if (ready) void loadVenueBookings() }, [ready, loadVenueBookings])
   useEffect(() => {
     if (showStreams) { void loadStreams(); void loadZoomMeetings() }
   }, [showStreams, loadStreams, loadZoomMeetings])
   const groups = useMemo(() => getOverviewAgendaGroups({
-    work: { requests: showRequests ? requests.state.activeRequests : [], bookings: showEquipment ? equipment.state.bookings : [], venueBookings: showVenues ? venues.state.bookings : [] },
+    work: { requests: requests.state.activeRequests, bookings: equipment.state.bookings, venueBookings: venues.state.bookings },
     streams: showStreams ? streams.state.streams : [], meetings: showStreams ? streams.state.zoomMeetings : [], messages: messages.data,
     kinds, now, timezone: getBrowserTimeZone(),
     options: {
@@ -70,7 +70,7 @@ export function useOverview() {
       venues: venueOptions.data.map((venue) => ({ value: venue.id, label: venue.name })),
       venueEvents: eventOptions.data.map((event) => ({ value: event.id, label: event.name })),
     },
-  }), [showRequests, requests.state.activeRequests, requests.state.requestCategories, showEquipment, equipment.state.bookings, showVenues, venues.state.bookings, showStreams, streams.state.streams, streams.state.zoomMeetings, messages.data, kinds, now, venueOptions.data, eventOptions.data])
+  }), [requests.state.activeRequests, requests.state.requestCategories, equipment.state.bookings, venues.state.bookings, showStreams, streams.state.streams, streams.state.zoomMeetings, messages.data, kinds, now, venueOptions.data, eventOptions.data])
   const loading = preferences.isLoading || (showRequests && requests.state.isInitialLoadingActive) || (showEquipment && equipment.state.isInitialLoadingBookings) || (showVenues && venues.state.isInitialLoading) || (showStreams && (streams.state.isInitialLoadingStreams || streams.state.isInitialLoadingZoomMeetings)) || messages.isInitialLoading
   const error = preferences.error ?? (showRequests ? requests.state.activeError : null) ?? (showEquipment ? equipment.state.bookingsError : null) ?? (showVenues ? venues.state.error : null) ?? (showStreams ? streams.state.streamsError ?? streams.state.zoomMeetingsError : null) ?? (showMessages ? messages.error : null)
   const loadMessages = messages.load

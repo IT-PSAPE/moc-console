@@ -34,7 +34,7 @@ export function useProviderDisconnect({ connection, provider, resource, request,
       if (!isCurrentWorkspaceCacheScope(scope)) return
       const current = getWorkspaceResourceState<Connection | null>(scope.workspaceId, resource).data
       const sameEpoch = !current || (current.id === connection.id && current.generation === connection.generation)
-      if (!task.signal.aborted && sameEpoch) toast({ title: `Failed to disconnect ${provider}`, description: getErrorMessage(error, `The ${provider} connection could not be removed.`), variant: 'error' })
+      if (!task.signal.aborted && sameEpoch) toast({ title: `Couldn't disconnect ${provider}`, description: getErrorMessage(error, `The ${provider} connection could not be removed.`), variant: 'error' })
     } finally {
       finish(task)
       if (!task.signal.aborted) setPendingScope(null)

@@ -98,7 +98,7 @@ export function VenueBookingFilterDrawer({ filters }: VenueBookingFilterDrawerPr
                                     <ManagedOptionPicker.Field />
                                     <ManagedOptionPicker.Content />
                                 </ManagedOptionPicker.Root>
-                                {options.venues.error && <Notification title="Could not load venues" description={options.venues.error.message} variant="error" action={<Button variant="secondary" size="sm" onClick={retryVenues} disabled={options.venues.isLoading}>Retry</Button>} />}
+                                {options.venues.error && <Notification title="Couldn't load venues" description={options.venues.error.message} variant="error" action={<Button variant="secondary" size="sm" onClick={retryVenues} disabled={options.venues.isLoading}>Retry</Button>} />}
                             </FilterDrawer.Options>
                         </FilterDrawer.Group>
                         <FilterDrawer.Group label="Event type">
@@ -107,7 +107,7 @@ export function VenueBookingFilterDrawer({ filters }: VenueBookingFilterDrawerPr
                                     <ManagedOptionPicker.Field />
                                     <ManagedOptionPicker.Content />
                                 </ManagedOptionPicker.Root>
-                                {options.events.error && <Notification title="Could not load event types" description={options.events.error.message} variant="error" action={<Button variant="secondary" size="sm" onClick={retryEvents} disabled={options.events.isLoading}>Retry</Button>} />}
+                                {options.events.error && <Notification title="Couldn't load event types" description={options.events.error.message} variant="error" action={<Button variant="secondary" size="sm" onClick={retryEvents} disabled={options.events.isLoading}>Retry</Button>} />}
                             </FilterDrawer.Options>
                         </FilterDrawer.Group>
                         <FilterDrawer.Group label="Timeline">

@@ -81,7 +81,7 @@ export function useStreamDetail(id: string | undefined) {
       toast({ title: "Stream deleted", variant: "success" });
       navigate("/streams");
     } catch (error) {
-      toast({ title: "Failed to delete stream", description: getErrorMessage(error, "The stream could not be deleted."), variant: "error" });
+      toast({ title: "Couldn't delete stream", description: getErrorMessage(error, "The stream could not be deleted."), variant: "error" });
     } finally {
       setIsDeleting(false);
       setDeleteOpen(false);
@@ -97,7 +97,7 @@ export function useStreamDetail(id: string | undefined) {
       toast({ title: "Local stream record removed", variant: "success" });
       navigate("/streams");
     } catch (error) {
-      toast({ title: "Failed to remove local stream record", description: getErrorMessage(error, "The local record could not be removed."), variant: "error" });
+      toast({ title: "Couldn't remove local stream record", description: getErrorMessage(error, "The local record could not be removed."), variant: "error" });
     } finally {
       setIsRemovingLocal(false);
       setLocalDeleteOpen(false);

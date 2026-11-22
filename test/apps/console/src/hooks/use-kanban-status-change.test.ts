@@ -118,7 +118,7 @@ test('a version conflict reloads the item, drops queued moves, and leaves a fres
   expect(f.persist.mock.calls).toEqual([['camera', 'booked', 'v1']])
   expect(f.read).toHaveBeenCalledExactlyOnceWith('camera')
   expect(f.sync.mock.lastCall?.[0]).toEqual(authoritative)
-  expect(toast).toHaveBeenCalledExactlyOnceWith({ title: 'Failed to update status', description: 'Changed elsewhere', variant: 'error' })
+  expect(toast).toHaveBeenCalledExactlyOnceWith({ title: "Couldn't update status", description: 'Changed elsewhere', variant: 'error' })
   await board.actions.handleDragEnd(drag(authoritative, 'maintenance'))
   expect(f.persist.mock.lastCall).toEqual(['camera', 'maintenance', 'v4'])
   runtime.unmount()
@@ -156,7 +156,7 @@ test('a latest failure reads the server instead of restoring an obsolete whole i
   await Promise.all([one, two])
   expect(f.read).toHaveBeenCalledExactlyOnceWith('camera')
   expect(f.sync.mock.lastCall?.[0]).toEqual(authoritative)
-  expect(toast).toHaveBeenCalledExactlyOnceWith({ title: 'Failed to update status', description: 'Second write unavailable', variant: 'error' })
+  expect(toast).toHaveBeenCalledExactlyOnceWith({ title: "Couldn't update status", description: 'Second write unavailable', variant: 'error' })
   runtime.unmount()
 })
 
@@ -342,7 +342,7 @@ test('a failed last move restores an authoritative read without losing server me
   await Promise.all([one, two])
   expect(f.read).toHaveBeenCalledExactlyOnceWith('camera')
   expect(f.sync.mock.lastCall?.[0]).toEqual(latest)
-  expect(toast).toHaveBeenCalledExactlyOnceWith({ title: 'Failed to update status', description: 'Last write failed', variant: 'error' })
+  expect(toast).toHaveBeenCalledExactlyOnceWith({ title: "Couldn't update status", description: 'Last write failed', variant: 'error' })
   runtime.unmount()
 })
 

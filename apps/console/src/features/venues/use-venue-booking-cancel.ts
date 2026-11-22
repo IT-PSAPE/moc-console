@@ -5,13 +5,13 @@ export function useVenueBookingCancel(surface = "board") {
     const cancellation = useVenueBookingConfirmation(surface, {
         save: cancelVenueBooking,
         successTitle: "Booking cancelled",
-        errorTitle: "Failed to cancel booking",
+        errorTitle: "Couldn't cancel booking",
         errorMessage: "The booking could not be cancelled.",
     });
     const restore = useVenueBookingImmediateAction(surface, {
         save: restoreVenueBooking,
         successTitle: "Booking restored",
-        errorTitle: "Could not restore booking",
+        errorTitle: "Couldn't restore booking",
         errorMessage: "The booking could not be restored.",
     });
     const { target, error, needsRefresh, isSubmitting } = cancellation.state;

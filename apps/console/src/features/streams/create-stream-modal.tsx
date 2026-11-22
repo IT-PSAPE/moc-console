@@ -5,7 +5,7 @@ import { Tabs } from "@moc/ui/components/layout/tabs"
 import type { StreamPreset } from "@moc/types/streams/stream"
 import { MeetingForm } from "./meeting-form"
 import { StreamForm } from "./stream-form"
-import { CreateStreamDraftsContext } from "./create-stream-drafts-context"
+import { CreateStreamDraftsContext, type CreateStreamTab } from "./create-stream-drafts-context"
 import { StreamProviderIcon } from "./stream-provider-icon"
 import { useCreateStreamDrafts } from "./use-create-stream-drafts"
 import type { StreamFormData } from "./use-stream-form"
@@ -14,6 +14,7 @@ type CreateStreamModalProps = {
   initialTitle?: string
   initialScheduledAt?: string
   open: boolean
+  initialTab?: CreateStreamTab
   onOpenChange: (open: boolean) => void
   youtubeAvailable: boolean
   zoomAvailable: boolean
@@ -24,8 +25,8 @@ type CreateStreamModalProps = {
 
 const hiddenPanelClassName = "contents [&[hidden]]:hidden"
 
-export function CreateStreamModal({ open, onOpenChange, youtubeAvailable, zoomAvailable, youtubePreset, onCreateYouTube, onCreateZoom, initialTitle, initialScheduledAt }: CreateStreamModalProps) {
-  const drafts = useCreateStreamDrafts({ open, youtubeAvailable, onOpenChange })
+export function CreateStreamModal({ open, initialTab, onOpenChange, youtubeAvailable, zoomAvailable, youtubePreset, onCreateYouTube, onCreateZoom, initialTitle, initialScheduledAt }: CreateStreamModalProps) {
+  const drafts = useCreateStreamDrafts({ open, initialTab, youtubeAvailable, zoomAvailable, onOpenChange })
 
   return (
     <Modal open={open} onOpenChange={onOpenChange} closeOnBackdropClick={false}>
@@ -33,7 +34,7 @@ export function CreateStreamModal({ open, onOpenChange, youtubeAvailable, zoomAv
         <Modal.Backdrop />
         <Modal.Positioner>
           <Modal.FullScreenPanel className="w-full !max-w-lg landscape:!max-w-none">
-            <Modal.Header><Label.md>New stream</Label.md></Modal.Header>
+            <Modal.Header><Label.md>{drafts.state.title}</Label.md></Modal.Header>
             <CreateStreamDraftsContext value={drafts.context}>
               <Tabs value={drafts.state.tab} onValueChange={drafts.actions.changeTab} className="flex min-h-0 flex-1 flex-col">
                 <Tabs.List className="shrink-0 px-5">

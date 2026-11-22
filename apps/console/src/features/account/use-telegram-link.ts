@@ -57,7 +57,7 @@ export function useTelegramLink(userId: string, telegramChatId: string | null) {
     } catch (error) {
       if (popup && !popup.closed) popup.close()
       toast({
-        title: "Could not start Telegram link",
+        title: "Couldn't start Telegram link",
         description: error instanceof Error ? error.message : "Please try again.",
         variant: "error",
       })
@@ -83,7 +83,7 @@ export function useTelegramLink(userId: string, telegramChatId: string | null) {
       setUnlinkOpen(false)
     } catch (error) {
       toast({
-        title: "Could not disconnect Telegram",
+        title: "Couldn't disconnect Telegram",
         description: error instanceof Error ? error.message : "Please try again.",
         variant: "error",
       })

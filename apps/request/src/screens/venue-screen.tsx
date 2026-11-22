@@ -22,7 +22,11 @@ export function VenueScreen() {
   const submitAndConfirm = useSubmissionConfirmation('venue', state, actions.submit)
 
   async function handleNext() {
-    if (state.submitting || !state.canContinue) return
+    if (state.submitting) return
+    if (!state.canContinue) {
+      actions.explainBlocked()
+      return
+    }
     if (!actions.validateCurrentStep()) return
 
     if (meta.isLastStep) {
@@ -100,7 +104,7 @@ export function VenueScreen() {
             <Button type="button" variant="secondary" size="sm" onClick={actions.recoverSelection} disabled={state.submitting}>{state.issue.actionLabel}</Button>
           } />}
           {state.error && <Alert title="Submission failed" description={state.error} variant="error" />}
-          <Button type="submit" disabled={state.submitting || !state.canContinue}>
+          <Button type="submit" disabled={state.submitting}>
             {state.submitting || state.loadingAvailability ? <Spinner size="sm" /> : null}
             {state.submitting ? 'Submitting…' : state.loadingAvailability ? 'Loading availability…' : meta.isLastStep ? 'Submit' : 'Next'}
           </Button>

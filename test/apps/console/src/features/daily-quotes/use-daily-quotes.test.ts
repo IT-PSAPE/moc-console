@@ -23,6 +23,7 @@ let selectionLoaded = true
 vi.doMock('react', () => ({ ...React, ...createMockReactModule() }))
 vi.doMock('../../../../../../apps/console/src/lib/workspace-context', () => ({ useWorkspace: () => ({ currentWorkspaceId: workspaceId, role: { can_manage_roles: canManage } }) }))
 vi.doMock('../../../../../../apps/console/src/data/current-workspace', () => ({ getCurrentWorkspaceGeneration: () => generation }))
+vi.doMock('../../../../../../apps/console/src/hooks/use-create-intent', () => ({ useCreateIntent: vi.fn() }))
 vi.doMock('@moc/ui/components/feedback/feedback-provider', () => ({ useFeedback: () => ({ toast }) }))
 vi.doMock('../../../../../../apps/console/src/features/daily-quotes/daily-quote-service', () => ({ fetchDailyQuotes: vi.fn(), fetchDailyQuote: vi.fn(), saveDailyQuote, changeDailyQuoteActive, setTodayDailyQuote, uploadDailyQuoteImage }))
 vi.doMock('../../../../../../apps/console/src/hooks/use-workspace-resource', () => ({

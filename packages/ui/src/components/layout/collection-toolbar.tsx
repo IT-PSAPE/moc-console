@@ -57,7 +57,7 @@ function CollectionToolbarFilterButton({ children, count = 0, 'aria-label': labe
     return (
         <span className="relative inline-flex">
             <CollectionToolbarActionButton variant="secondary" aria-label={label} aria-description={count > 0 ? `${count} active` : undefined} {...props}>{children}</CollectionToolbarActionButton>
-            {count > 0 && <span aria-hidden="true" className="pointer-events-none absolute -top-1.5 -right-1.5"><Badge label={String(count)} className="h-4 min-w-4 justify-center border-transparent bg-brand_solid px-1 text-[10px] leading-none text-on-brand" /></span>}
+            {count > 0 && <span aria-hidden="true" className="pointer-events-none absolute -top-1.5 -right-1.5"><Badge label={String(count)} className="h-5 min-w-5 justify-center border-transparent bg-brand_solid px-1 text-xs leading-none text-on-brand" /></span>}
         </span>
     )
 }

@@ -28,7 +28,7 @@ test('failed creation retains fields, files and stable attempt for explicit retr
   runtime.rerender().actions.changeTitle(titleChange('  My broadcast  '))
   await runtime.rerender().actions.addFiles({ acceptedFiles: [file], rejections: [] })
   await runtime.rerender().actions.submit()
-  expect(runtime.rerender().state).toMatchObject({ title: '  My broadcast  ', isSubmitting: false, saveError: { title: 'Broadcast not created', description: 'Save is unavailable' }, items: [expect.objectContaining({ file })] })
+  expect(runtime.rerender().state).toMatchObject({ title: '  My broadcast  ', isSubmitting: false, saveError: { title: "Couldn't create broadcast", description: 'Save is unavailable' }, items: [expect.objectContaining({ file })] })
   const first = onSubmit.mock.calls[0][0] as BroadcastFormSubmit
   await runtime.rerender().actions.submit()
   const second = onSubmit.mock.calls[1][0] as BroadcastFormSubmit

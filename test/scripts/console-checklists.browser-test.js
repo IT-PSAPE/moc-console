@@ -79,7 +79,7 @@ async (page) => {
   }
   function responseFor(operation) { return response => /\/api\/platform\/checklists$/.test(response.url()) && response.request().postDataJSON().operation === operation; }
   async function openRun(fromTemplate = false) {
-    await page.getByRole('button', { name: 'Create checklist', exact: true }).click();
+    await page.getByRole('button', { name: 'New checklist', exact: true }).click();
     await page.getByRole('menuitem', { name: fromTemplate ? template.name : 'Blank checklist', exact: true }).click();
     const modal = page.getByRole('dialog', { name: fromTemplate ? `New run from “${template.name}”` : 'New blank checklist run', exact: true });
     await modal.getByRole('textbox', { name: 'Checklist name', exact: true }).waitFor();
@@ -96,7 +96,7 @@ async (page) => {
 
   await page.evaluate(() => localStorage.setItem('currentWorkspaceId', 'checklist-workspace'));
   await page.setViewportSize({ width: 1440, height: 1000 });
-  for (const [path, title] of [['/checklists', 'Could not load checklists'], ['/checklists/templates', 'Could not load checklist templates']]) {
+  for (const [path, title] of [['/checklists', "Couldn't load checklists"], ['/checklists/templates', "Couldn't load checklist templates"]]) {
     listFailures = 1;
     await page.goto(origin + path);
     const alert = page.getByRole('alert').filter({ hasText: title });
@@ -119,7 +119,7 @@ async (page) => {
   await pending.evaluate(element => element.click());
   if (writes.length !== before + 1) throw new Error('Pending run created twice');
   failed.release.resolve();
-  await modal.getByRole('alert').filter({ hasText: 'Failed to create checklist run' }).waitFor();
+  await modal.getByRole('alert').filter({ hasText: "Couldn't create checklist run" }).waitFor();
   await assertDraft(modal, 'Retry blank run');
   await page.screenshot({ path: 'output/playwright/checklist-run-create-error-desktop.png' });
   await modal.getByRole('button', { name: 'Create', exact: true }).click();
@@ -155,7 +155,7 @@ async (page) => {
   readFailures = 2;
   const templateStart = writes.length;
   await modal.getByRole('button', { name: 'Create', exact: true }).click();
-  await modal.getByRole('alert').filter({ hasText: 'Failed to create checklist run' }).waitFor();
+  await modal.getByRole('alert').filter({ hasText: "Couldn't create checklist run" }).waitFor();
   await assertDraft(modal, 'Readback retry run');
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Run failure overflows phone');
   await page.screenshot({ path: 'output/playwright/checklist-run-create-error-phone.png' });
@@ -183,7 +183,7 @@ async (page) => {
   await templateButton.evaluate(element => element.click());
   if (writes.length !== templateBefore + 1) throw new Error('Save as template submitted twice');
   templateAttempt.release.resolve();
-  await page.getByRole('region', { name: 'Notifications', exact: true }).getByText('Failed to create checklist template', { exact: true }).waitFor();
+  await page.getByRole('region', { name: 'Notifications', exact: true }).getByText("Couldn't create checklist template", { exact: true }).waitFor();
   await templateButton.click();
   await page.getByRole('region', { name: 'Notifications', exact: true }).getByText('Checklist template created', { exact: true }).waitFor();
   if (writes.at(-1).input.checklist.id !== writes[templateBefore].input.checklist.id || checklists.filter(item => item.name === run.name + ' Template').length !== 1) throw new Error('Save as template retry duplicated a committed template');
@@ -253,13 +253,13 @@ async (page) => {
     await page.getByRole('checkbox', { name: 'Mark ' + itemName + ' complete', exact: true }).click();
     await failure.started.promise;
     failure.release.resolve();
-    await page.getByRole('alert').filter({ hasText: 'Checklist changes couldn’t be saved' }).waitFor();
+    await page.getByRole('alert').filter({ hasText: "Couldn't save checklist changes" }).waitFor();
     await switchWorkspace('Media team', 'Other team');
-    if (await page.getByRole('alert').filter({ hasText: 'Checklist changes couldn’t be saved' }).count()) throw new Error('Workspace A draft error leaked into workspace B');
+    if (await page.getByRole('alert').filter({ hasText: "Couldn't save checklist changes" }).count()) throw new Error('Workspace A draft error leaked into workspace B');
     if (!(await page.evaluate(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; }))) throw new Error('Inactive workspace draft lost its reload protection');
     await switchWorkspace('Other team', 'Media team');
     await page.getByRole('button', { name: /^Production readiness/ }).click();
-    const retainedError = page.getByRole('alert').filter({ hasText: 'Checklist changes couldn’t be saved' });
+    const retainedError = page.getByRole('alert').filter({ hasText: "Couldn't save checklist changes" });
     await retainedError.waitFor();
     if (!(await page.getByRole('checkbox', { name: 'Mark ' + itemName + ' incomplete', exact: true }).isChecked())) throw new Error('Workspace round trip discarded the failed checklist intent');
     if (await retainedError.getByRole('button', { name: 'Retry changes', exact: true }).count() !== 1 || await retainedError.getByRole('button', { name: 'Discard and reload', exact: true }).count() !== 1) throw new Error('Retained checklist draft lost its explicit recovery choices');
@@ -281,7 +281,7 @@ async (page) => {
   await page.screenshot({ path: 'output/playwright/checklist-viewer-phone.png' });
   await page.goto(origin + '/checklists');
   await page.getByRole('heading', { name: 'Checklists', exact: true }).waitFor();
-  if (await page.getByRole('button', { name: 'Create checklist', exact: true }).count()) throw new Error('Viewer exposes create checklist');
+  if (await page.getByRole('button', { name: 'New checklist', exact: true }).count()) throw new Error('Viewer exposes new checklist');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('button', { name: /^Production readiness/ }).click();
   await page.getByRole('button', { name: 'Close checklist', exact: true }).waitFor();

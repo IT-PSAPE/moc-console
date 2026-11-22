@@ -22,6 +22,12 @@ The custom variants are *width tiers*, not device orientation:
 | `landscape:` | `< 48rem`   | **Phone.** Controls grow to touch size.  |
 | `portrait:`  | `< 30rem`   | Small phone. Stack columns.              |
 
+One further variant is a *viewport shape*, not a width tier: `short:` matches
+`(orientation: landscape) and (width >= 30rem) and (height < 30rem)`, a phone held
+sideways. It is defined in `index.css` like the tiers above (`@custom-variant short`)
+and exists for the fullscreen Broadcast player, which sits its controls beside the
+video there. Use it instead of an arbitrary `[@media_(…)]` variant.
+
 Rule: desktop is the default; add `landscape:` only to raise touch targets
 (controls to 44px), stack footers, or go full width. Never change type size or
 radius per tier, with one exception: **text-entry controls** (Input, TextArea,
@@ -122,6 +128,11 @@ letter-spacing.
 
 Never use `title-h1`–`h4`, `Label.lg/bg`, `Paragraph.lg/bg` inside the app
 shell. Never use raw `text-base`, `text-lg`, `text-xl`, `font-bold`.
+
+**12px is the smallest text anywhere.** Do not write `text-[9px]`, `text-[10px]` or
+`text-[11px]`; use `text-xs` (or `Label.xs` / `Paragraph.xs`) and enlarge the
+container instead. Counts on badges, avatar initials and calendar time labels all
+follow this (a filter-count badge is `h-5 min-w-5`, the `2xs` avatar is 24px).
 
 Colour roles: `text-primary` titles and values, `text-secondary` labels and
 button text, `text-tertiary` descriptions/meta, `text-quaternary` placeholders,
@@ -242,7 +253,7 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Badge is the **only** status/tag chip. Kbd/serial monospaced chips use the same metrics with `font-mono`.
 
 ### Avatar
-- Default in rows: `sm` (32). `md` (40) only in detail headers / account menu. `xs` (24) in dense meta, `2xs` (20) in avatar groups.
+- Default in rows: `sm` (32). `md` (40) only in detail headers / account menu. `xs` (24) in dense meta, `2xs` (24, round) in avatar groups. Initials are `text-xs`; the `+N` tail of an avatar group matches its avatar size.
 
 ### SegmentedControl (view switcher)
 - Container `inline-flex h-control p-0.5 gap-0.5 rounded-lg bg-secondary`; item `h-full px-3 rounded-md Label.sm text-tertiary hover:text-primary` pressed `bg-primary text-primary shadow-xs`. Icon `size-4`.
@@ -267,6 +278,7 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Content: `Title` `Label.sm truncate`, `Subtitle` `Paragraph.sm text-tertiary truncate`. Two lines maximum.
 - Meta items (`Paragraph.xs text-tertiary`, icon `size-3.5`, `gap-1`) live in `Trailing` on desktop (`flex items-center gap-3`), and wrap under the title only on phones (`landscape:`).
 - Trailing controls use `size="sm"` (32px). Row hover `hover:bg-secondary` when clickable.
+- A row with a one-tap action (Check out, Mark returned, Approve) composes `ActionRow` (`display/action-row.tsx`): `Main` holds the row's card, `Action` holds a `size="sm"` button beside it, because a button cannot nest in the card button. The row highlights as one unit, and the button shows its own pending label while it saves.
 
 ### Agenda row (Overview "Coming up", Work agenda, month day preview)
 - A `ListItemCard` row, not a tinted card: neutral `bg-primary` inside a `GroupedList` card (hover `bg-secondary`), a day label above each group (`Label.xs text-quaternary`, `Today` in `text-brand`).
@@ -309,6 +321,7 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 ### Alert / RetryAlert / Toast
 - `flex items-start gap-3 rounded-lg border p-3`; icon `size-4 mt-0.5`; title `Label.sm`, description `Paragraph.sm` (`opacity-80`); action button `size="sm"`; dismiss icon button `size="sm" variant="ghost"`.
 - Toast: `w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl shadow-xl border-secondary bg-primary p-3`.
+- Error titles and error toasts read "Couldn't <verb> <thing>" ("Couldn't load requests", "Couldn't save booking") with a straight apostrophe. Not "Could not…", "Failed to…", "<Thing> couldn't be loaded" or "<Thing> not saved".
 
 ## 9. Overlays
 
@@ -327,9 +340,18 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Confirmation dialogs use the same metrics; destructive confirm is `danger`.
 
 ### Drawer
-- Panel `max-w-md` (filters, detail peeks) or `max-w-xl` (editors) with 8px inset, `rounded-xl border border-secondary shadow-xl`.
+- Panel `max-w-md` (filters, detail peeks) or `max-w-xl` (editors) with 8px inset, `rounded-xl border border-secondary shadow-xl`. Top and bottom panels cap at `max-h-[80dvh]` (dynamic viewport units, so a phone's collapsing address bar never pushes the panel off screen).
 - Header/Content/Footer paddings identical to Modal (`px-5`). Header `min-h-14`. Use `Drawer.Title` (a real `<h2>`, `Label.md`) for the heading beside a `Drawer.Close` button.
 - Filter drawers: group heading `Label.xs text-quaternary pb-2`; option grid `grid-cols-2 gap-x-4 gap-y-1`; checkbox rows `min-h-control-sm`.
+- One collection has one filter button (`CollectionToolbar.FilterButton`, "Filter", with the active-filter count) and one drawer. Streams combines two providers in that drawer: Filters and Sort tabs, each holding a YouTube and a Zoom section (`StreamProviderSection`) for the connected providers; Reset clears both.
+
+### Command menu (`overlays/command-menu*.tsx`)
+- Compound `CommandMenu.Root` / `Body` / `Input` / `List` / `Item` over Base UI Dialog and an inline Autocomplete. `Root` is the dialog (labelled by `label`, focus returns to whatever opened it); its children mount only while open, so a `Body` that reads data costs nothing when closed. `Body` takes already-filtered `groups` (`{ value, items }`), the `query`, and `onSelect`; it filters nothing itself. The highlighted result follows arrow keys, Enter activates it, Escape closes.
+- Panel `max-w-xl rounded-xl shadow-xl`, anchored `12vh` from the top (top of the screen on phones). Input row `h-14` with a leading `Search` icon and `field-text`; items `min-h-control rounded-md px-2.5` highlighted `bg-secondary`; group label `Label.xs text-quaternary`.
+- Console wires it as `Search` (`features/search`): Cmd/Ctrl+K from anywhere (not behind another dialog), "/" focuses the page's search field, "?" opens the shortcuts dialog; the last two ignore typing in fields and editors. Results are grouped (Requests, Equipment bookings, Venue bookings, Equipment, Checklists, Streams, Meetings, Go to, Create), match on every word of the query including tracking codes and serial numbers, and open the way a collection row does (`?selected=` split pane on desktop, detail route on phones, detail route for streams and meetings).
+
+### Kbd (`display/kbd.tsx`)
+- A key or shortcut hint: Badge metrics (`h-[22px] min-w-[22px] px-1.5 rounded-md border border-secondary bg-primary`) in `font-mono text-xs font-medium text-tertiary`. Use it for shortcut hints in buttons and the shortcuts dialog.
 
 ### Dropdown / Popover
 - See §7 item spec. Trigger is a `Button`/`Button.Icon` (`variant="secondary"` or `"ghost"`), never a bare div.
@@ -340,12 +362,15 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - `flex flex-wrap items-center gap-3 pt-page-top pb-4 px-page-gutter min-h-control`.
 - Left: `Page.Title` (`title-h6`) + optional `Page.Description` (`Paragraph.sm text-tertiary`) stacked with `gap-1`.
 - Right (`Page.Actions`/`Page.Controls`): search `Input` (`w-64 max-w-full`), filter `Button variant="secondary"`, primary action `Button` — all `h-control`, `gap-2`.
+- The page's create action is a `CollapsingActionButton` (`layout/collapsing-action-button.tsx`): a primary button with a verb-and-noun label ("New stream", "New checklist", "New broadcast", "New venue", "Add quote") that collapses to an icon button with a tooltip when the header container is narrower than 36rem or on phones. Never an unlabelled `+` icon button. A create menu (Checklists) wraps it in `Dropdown.Trigger`.
+- A page with a create dialog also opens it from `?create=<intent>` (`useCreateIntent`, `hooks/use-create-intent.ts`), which runs once and removes the parameter. The command menu's create actions link to these. Leave a handler undefined when the member may not create.
 - `Page.Toolbar`: `flex items-center gap-2 pb-4` holding the `SegmentedControl` and secondary scope controls.
 - Content starts immediately below; no extra top margin.
 
 ### Work (calendar page)
 - Header (title, search), then **one** toolbar row: item-type `SegmentedControl` (the `leading` slot of `Calendar.Toolbar`), date navigation (`Previous`, `Today`, `Next`) with the period title, then the view `Select` and the filter on the right. Nothing else sits above the calendar. On narrower widths the row wraps (type control full width on phones, then navigation and title, then view and filter); it is never three stacked bars.
 - The toolbar has no date stamp tile: the period title (`Label.md`) and range (`Paragraph.sm text-tertiary`, hidden on small phones) share a baseline.
+- **Month grid keyboard model** (`display/calendar-month.tsx`, `useCalendarGridFocus`). The month is `role="grid"`: a header row of `columnheader`s, then one `role="row"` per week of `gridcell`s. It has **one tab stop**: today when it is in the month, otherwise the 1st (roving tabindex; the day you last focused keeps it). Arrow keys move a day (left/right) or a week (up/down), Home/End go to the Monday/Sunday of the week, PageUp/PageDown move a month and clamp the day (31 Jan becomes 28 Feb). Moving past the visible weeks asks the parent for that month through `onDateSelect` and focuses the day once it renders. Enter/Space press the focused day, which opens the day preview listing every item. Event chips inside a day (any element a custom `renderEvent` returns that accepts `tabIndex`) are tab stops only in the active day; on other days they take `tabIndex={-1}` but stay clickable. Keys pressed while focus is on a chip are never intercepted. The key map is the pure `getCalendarGridTarget` in `@moc/utils/calendar-grid-navigation`.
 - Week and day views draw an hour at `calendarHourHeight` = 56px (a day is 1344px); timed events shorter than an hour show title only. Collection month cells are `min-h-28`.
 - On phones (`landscape:` and below) the page opens on the agenda view unless the URL names a view (`?view=`); the saved default applies to desktop.
 - Work has its own secondary sidebar (Calendar, Requests, Equipment bookings, Venue bookings) like the other groups; there is no Collections menu. Page titles equal their nav labels in sentence case.
@@ -379,8 +404,36 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 ### Navigation
 - Rail: items `size-control rounded-lg` icon `size-5`, active `bg-brand text-brand`, `gap-1` between items, `p-2` rail padding.
 - Secondary sidebar: width `16rem`; header `h-14 px-3 border-b`; group title `px-3 pt-4 pb-1 Label.xs text-quaternary`; items `h-control px-3 gap-2.5 rounded-lg Label.sm text-secondary hover:bg-tertiary` active `bg-brand text-brand`; icon `size-5 text-quaternary` (inherits on active).
-- Top bar: `h-header (48px) px-3 gap-2 border-b`; actions are default `h-control` (36) centred in the 48px bar.
+- Attention counts: `NavigationBadge` (`navigation/navigation-badge.tsx`, exposed as `Sidebar.Badge` and `BottomNavigation.Badge`) is a 16px error-tone count on Work, Requests, Equipment bookings and Venue bookings. Rail and bottom items take it through their `badge` slot (overlaid on the icon corner), secondary items through `trailing`. It is `aria-hidden`; the item's `aria-label` states the count (`Requests, 3 need attention`), and nothing renders at zero.
+- Top bar: `h-header (48px) px-3 gap-2 border-b`. Desktop shows it only when a page portals actions into it; phone always shows it with the workspace switcher at the start and the icon-only `Search.IconTrigger` at the end. Desktop search opens from `Search.RailTrigger` at the top of the rail (tooltip names ⌘K / Ctrl K). Detail pages portal their actions in before the trailing trigger (`TopBarActions`); actions are default `h-control` (36) centred in the 48px bar.
 - Side panel (`SplitPanel`): collections open their record in a right-hand detail pane rather than a new page. Header `h-14` with close/expand on the left and record actions on the right (all `size="sm"`); content `px-5 py-4 gap-4` with a title block, `MetaRow`s, then `Section.Header size="sm"` sections split by `Divider my-0`. The pane is resizable via the hairline handle and remembers its width; on phones it becomes a bottom drawer.
+
+### Caching and offline
+
+Each app's `vercel.json` sets the policy; the browser preview server applies the same
+rules, so the gates see what production serves.
+
+| Path | Cache-Control |
+| --- | --- |
+| HTML and every unhashed top-level file (`/`, `/sw.js`, `/manifest.webmanifest`, icons, `theme-init.js`) | `no-store, max-age=0, must-revalidate` |
+| `/assets/<hashed-name>` (a single segment) | `public, max-age=31536000, immutable` |
+| Console `/resources/*` (provider logos, unhashed) and Request `/assets/light/*` and `/assets/dark/*` illustrations | `public, max-age=86400, stale-while-revalidate=604800` |
+
+The security headers (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`,
+`Permissions-Policy`, `X-Frame-Options`) ride on the HTML rule; asset rules repeat only
+`nosniff` and HSTS. A new unhashed folder under `public/` needs its own rule, or it stays
+`no-store`. The Broadcast player's CSP is the strictest: media, captions and cover art are
+all same-origin (`/api/storage/...` through the rewrite), so `media-src` and `img-src` allow
+only `'self'` (plus `blob:` for the decoded cover, `data:` for images) and `connect-src` is
+`'self'`.
+
+MOC Request is an installable PWA with a service worker (`apps/request/service-worker.js`,
+emitted as `/sw.js` by `scripts/vite-service-worker.ts`, registered in production builds
+only). Navigations are network first with a 4 second timeout and fall back to the cached
+shell, so a saved draft reopens offline; hashed assets are cache first; `/api/*` and
+cross-origin requests are never touched. The cache name carries a build id derived from the
+asset list, activation deletes older builds' caches, and a new worker waits for open tabs to
+close instead of replacing chunks under a page that is still using them.
 
 ## 11. Anti-patterns to remove on sight
 
@@ -399,3 +452,6 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Hard-coded colours (`text-neutral-500`, `bg-white`, hex) → tokens.
 - Overlay footers with left-aligned or full-width desktop buttons.
 - Section gaps other than 24/32px; card paddings other than 12/16px.
+- Arbitrary text sizes below 12px (`text-[9px]`, `text-[10px]`, `text-[11px]`).
+- A disabled primary action that only means "the form is not valid yet": keep it pressable and explain on press.
+- Per-cell tab stops in a grid: one roving tab stop, arrow keys inside.

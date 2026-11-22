@@ -39,7 +39,7 @@ export function BookingItemsSection({ booking, allocation, scannedItemIds }: Boo
         <RecordPicker label="Allocate equipment" placeholder={allocation.state.isLoading ? "Loading equipment…" : allocation.state.options.length ? "Choose available equipment…" : "No available equipment"} options={allocation.state.options} value={null} onSelect={allocation.actions.add} disabled={allocation.meta.isDisabled || allocation.state.isLoading || !allocation.state.options.length} />
       )}
       {allocation.state.error && <Alert title="Allocation needs attention" description={allocation.state.error} variant="error" action={<Button variant="secondary" size="sm" onClick={allocation.actions.refresh} disabled={allocation.meta.isDisabled}>Refresh</Button>} />}
-      {allocation.meta.canAllocate && allocation.state.equipmentError && <Alert title="Equipment couldn't be loaded" description="Retry to load available inventory." variant="error" action={<Button variant="secondary" size="sm" onClick={allocation.actions.retry}>Retry</Button>} />}
+      {allocation.meta.canAllocate && allocation.state.equipmentError && <Alert title="Couldn't load equipment" description="Retry to load available inventory." variant="error" action={<Button variant="secondary" size="sm" onClick={allocation.actions.retry}>Retry</Button>} />}
     </section>
   )
 }

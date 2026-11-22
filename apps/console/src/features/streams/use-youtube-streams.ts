@@ -40,7 +40,6 @@ export function useYouTubeStreams(searchQuery: string) {
   const { setSearch } = filters
   const [modalOpen, setModalOpen] = useState(false)
   const [editingStream, setEditingStream] = useState<Stream | null>(null)
-  const [filterOpen, setFilterOpen] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const providerFailure = useProviderFailure(youtubeConnection, setYouTubeConnection)
   const connectionNeedsReauth = youtubeConnection?.status === "reauth_required"
@@ -161,7 +160,7 @@ export function useYouTubeStreams(searchQuery: string) {
       providerFailure.actions.clear()
       toast({ title: "Stream deleted", variant: "success" })
     } catch (error) {
-      toast({ title: "Failed to delete stream", description: actionableErrorMessage(error, "The stream could not be deleted."), variant: "error" })
+      toast({ title: "Couldn't delete stream", description: actionableErrorMessage(error, "The stream could not be deleted."), variant: "error" })
     }
   }, [actionableErrorMessage, guardReauthentication, providerFailure.actions, removeStream, toast])
 
@@ -169,10 +168,6 @@ export function useYouTubeStreams(searchQuery: string) {
     if (guardReauthentication()) return
     await syncResource()
   }, [guardReauthentication, syncResource])
-
-  function openFilters() {
-    setFilterOpen(true)
-  }
 
   function edit(stream: Stream) {
     setEditingStream(stream)
@@ -184,8 +179,8 @@ export function useYouTubeStreams(searchQuery: string) {
   }
 
   return {
-    state: { modalOpen, editingStream, isSyncing, filterOpen, loadError: loadError ?? streamsError?.message ?? youtubeConnectionError?.message ?? null, syncError },
-    actions: { setModalOpen, setFilterOpen, openFilters, edit, create, update, remove, sync, retryLoad: load, openSettings },
+    state: { modalOpen, editingStream, isSyncing, loadError: loadError ?? streamsError?.message ?? youtubeConnectionError?.message ?? null, syncError },
+    actions: { setModalOpen, edit, create, update, remove, sync, retryLoad: load, openSettings },
     meta: {
       connection: youtubeConnection,
       filters,

@@ -20,7 +20,7 @@ export function DateTimeSection() {
         <Section>
             <Section.Header title="Date and time" actions={<SaveStatus status={state.saveStatus} onRetry={actions.retrySave} />} />
             <Section.Body>
-                {state.loadError ? <ResourceLoadError title="Date and time settings couldn't be loaded" error={state.loadError} onRetry={actions.retryLoad} /> : state.isLoading ? <LoadingSpinner className="py-8" /> : (
+                {state.loadError ? <ResourceLoadError title="Couldn't load date and time settings" error={state.loadError} onRetry={actions.retryLoad} /> : state.isLoading ? <LoadingSpinner className="py-8" /> : (
                     <DividedList>
                         <SettingsRow label="Time zone">
                             <Select.Root name="notification-timezone" items={state.timezoneItems} value={state.timezone} onValueChange={actions.changeTimezone}>

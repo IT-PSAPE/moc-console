@@ -33,7 +33,7 @@ const workDestinations: NavigationDestination[] = [
 ]
 const productionDestinations: NavigationDestination[] = [
     { title: 'Streams', route: routes.streams, icon: AntennaSignal },
-    { title: 'Broadcast', route: routes.broadcasts, icon: Megaphone },
+    { title: 'Broadcasts', route: routes.broadcasts, icon: Megaphone },
     checklists,
 ]
 const communicationDestinations: NavigationDestination[] = [

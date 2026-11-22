@@ -89,7 +89,7 @@ test("reports when an invitation is saved but email delivery fails", async () =>
   result = runtime.rerender()
   await result.actions.submitInvitation({ preventDefault: vi.fn() } as unknown as React.FormEvent<HTMLFormElement>)
 
-  expect(runtime.rerender().state.invitationError).toEqual({ title: "Could not send invitation", description: "The invitation is active. Use Resend below to try email delivery again." })
+  expect(runtime.rerender().state.invitationError).toEqual({ title: "Couldn't send invitation", description: "The invitation is active. Use Resend below to try email delivery again." })
   expect(toast).not.toHaveBeenCalled()
   runtime.unmount()
 })

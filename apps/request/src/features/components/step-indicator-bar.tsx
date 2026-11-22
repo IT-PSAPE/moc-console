@@ -6,5 +6,5 @@ type StepIndicatorBarProps = {
 }
 
 export function StepIndicatorBar({ currentStep, totalSteps }: StepIndicatorBarProps) {
-  return <SegmentedProgress aria-label="Submission progress" max={totalSteps} value={currentStep} />
+  return <SegmentedProgress aria-label="Submission progress" aria-valuetext={`Step ${currentStep} of ${totalSteps}`} max={totalSteps} value={currentStep} />
 }

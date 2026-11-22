@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type
 export const AVATAR_CROP_VIEWPORT = 288;
 const AVATAR_CROP_OUTPUT = 512;
 const MAX_ZOOM_MULTIPLIER = 4;
-const DECODE_ERROR = { title: "Could not open this photo", description: "Choose another image file to continue." };
+const DECODE_ERROR = { title: "Couldn't open this photo", description: "Choose another image file to continue." };
 
 type NaturalSize = { w: number; h: number };
 type PhotoPreview = { file: File; url: string; result: NaturalSize | "failed" | null };
@@ -145,7 +145,7 @@ export function useAvatarCropper(file: File | null, onConfirm: (blob: Blob) => P
       if (exportRef.current !== operation) return;
       await onConfirm(blob);
     } catch (cause) {
-      if (exportRef.current === operation) setError({ title: "Could not prepare photo", description: cause instanceof Error ? cause.message : "Please try again." });
+      if (exportRef.current === operation) setError({ title: "Couldn't prepare photo", description: cause instanceof Error ? cause.message : "Please try again." });
     } finally {
       if (exportRef.current === operation) {
         exportRef.current = null;

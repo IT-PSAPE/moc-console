@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Button } from '@moc/ui/components/controls/button'
 import { FormField } from '@moc/ui/components/form/form-field'
 import { Input } from '@moc/ui/components/form/input'
@@ -7,9 +8,11 @@ import { Modal } from '@moc/ui/components/overlays/modal'
 import { ConfirmationDialog } from '@moc/ui/components/overlays/confirmation-dialog'
 import { Label, Paragraph } from '@moc/ui/components/display/text'
 import { Alert } from '@moc/ui/components/feedback/alert'
+import { LoadingSpinner } from '@moc/ui/components/feedback/spinner'
 import { useScheduledMessagesContext } from '../scheduled-messages-context'
 import { ScheduledAttendanceGroupFields } from './scheduled-attendance-group-fields'
-import { ScheduledMessageBody } from './scheduled-message-body'
+
+const ScheduledOccurrenceBodyField = lazy(() => import('./scheduled-occurrence-body-field').then((module) => ({ default: module.ScheduledOccurrenceBodyField })))
 
 export function ScheduledOccurrenceEditor() {
     const { state, actions, meta } = useScheduledMessagesContext()
@@ -18,9 +21,7 @@ export function ScheduledOccurrenceEditor() {
 
     function renderEditField() {
         if (!occurrence) return null
-        if (state.edit.field === 'body' && meta.editPreview) return <ScheduledMessageBody.Root body={state.edit.value} onChange={actions.changeEditBody} primaryPreview={meta.editPreview} followUpPreview={null} timezone={meta.workspaceTimezone}>
-            <ScheduledMessageBody.Editor />
-        </ScheduledMessageBody.Root>
+        if (state.edit.field === 'body' && meta.editPreview) return <Suspense fallback={<LoadingSpinner size="md" />}><ScheduledOccurrenceBodyField /></Suspense>
         if (state.edit.field === 'attendanceGroups') return <FormField label="Group choices"><ScheduledAttendanceGroupFields groups={meta.editGroups} disabled={state.busy} onChange={actions.setEditGroup} onAdd={actions.addEditGroup} onEnable={actions.enableEditGroups} onClear={actions.clearEditGroups} onRemove={actions.removeEditGroup} /></FormField>
         if (state.edit.field === 'sendOn') return <DateTimeFields label={meta.editSendTimeLabel} ariaLabel="Send date and time" value={state.edit.value} onChange={actions.setEditTimestamp} required />
         if (state.edit.field === 'followUpMinutes') return <FormField label="Delay in minutes">

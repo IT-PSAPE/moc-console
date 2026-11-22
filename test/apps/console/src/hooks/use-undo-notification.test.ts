@@ -31,3 +31,10 @@ test('the notification closes itself when the undo window passes', () => {
   expect(dismissNotification).toHaveBeenCalledWith('toast-1')
   runtime.unmount()
 })
+
+test('an optional description names what the undo applies to', () => {
+  const runtime = new HookRuntime(useUndoNotification)
+  runtime.render()('Checked out', vi.fn(), 'Sunday camera kit')
+  expect(notify.mock.calls[0][0]).toMatchObject({ title: 'Checked out', description: 'Sunday camera kit' })
+  runtime.unmount()
+})

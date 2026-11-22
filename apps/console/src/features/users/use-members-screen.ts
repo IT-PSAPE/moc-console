@@ -42,8 +42,8 @@ export function useMembersScreen() {
   const [invitationTarget, setInvitationTarget] = useState<string | null>(null)
   const [revokeTarget, setRevokeTarget] = useState<RevokeTarget | null>(null)
   const roleChange = useRoleChange({ users, roles, changeRole })
-  const inviteFeedback = useSaveFeedback({ save: persistInvitation, discard: clearInvitation, scope: `${currentWorkspaceId}`, errorTitle: "Could not send invitation", errorMessage: "Please try again." })
-  const rowFeedback = useSaveFeedback({ save: persistInvitationAction, discard: clearInvitationAction, scope: `${currentWorkspaceId}`, errorTitle: "Could not update invitation", errorMessage: "Please try again." })
+  const inviteFeedback = useSaveFeedback({ save: persistInvitation, discard: clearInvitation, scope: `${currentWorkspaceId}`, errorTitle: "Couldn't send invitation", errorMessage: "Please try again." })
+  const rowFeedback = useSaveFeedback({ save: persistInvitationAction, discard: clearInvitationAction, scope: `${currentWorkspaceId}`, errorTitle: "Couldn't update invitation", errorMessage: "Please try again." })
   useEffect(() => { pending.current = null; setIsInviting(false); setWorkingInvitation(null); setEmail(""); setChosenRoleId(null) }, [currentWorkspaceId])
   const inviteRoleId = chosenRoleId ?? leastPrivilegedRole(roles)?.id ?? ""
   const normalizedSearch = search.trim().toLowerCase()

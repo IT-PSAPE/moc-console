@@ -60,7 +60,7 @@ export function useMeetingDetail(id: string | undefined) {
       toast({ title: "Meeting deleted", variant: "success" });
       navigate("/streams");
     } catch (error) {
-      toast({ title: "Failed to delete meeting", description: getErrorMessage(error, "The meeting could not be deleted."), variant: "error" });
+      toast({ title: "Couldn't delete meeting", description: getErrorMessage(error, "The meeting could not be deleted."), variant: "error" });
     } finally {
       setIsDeleting(false);
       setDeleteOpen(false);
@@ -76,7 +76,7 @@ export function useMeetingDetail(id: string | undefined) {
       toast({ title: "Local meeting record removed", variant: "success" });
       navigate("/streams");
     } catch (error) {
-      toast({ title: "Failed to remove local meeting record", description: getErrorMessage(error, "The local record could not be removed."), variant: "error" });
+      toast({ title: "Couldn't remove local meeting record", description: getErrorMessage(error, "The local record could not be removed."), variant: "error" });
     } finally {
       setIsRemovingLocal(false);
       setLocalDeleteOpen(false);

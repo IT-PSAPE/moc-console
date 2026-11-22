@@ -1,4 +1,5 @@
 import { AudioBroadcastPlayer } from "@/features/audio-broadcast-player"
+import { useDocumentTitle } from "@/features/use-document-title"
 import { usePublicBroadcast } from "@/features/use-public-broadcast"
 import { VideoBroadcastPlayer } from "@/features/video-broadcast-player"
 import type { Broadcast } from "@moc/types/broadcast/broadcast"
@@ -34,6 +35,7 @@ function renderPlayer(broadcast: Broadcast) {
 export function PublicBroadcastScreen() {
   const { slug } = useParams()
   const { broadcast, error, isLoading, isRetrying, retry, releaseRetryFocus } = usePublicBroadcast(slug)
+  useDocumentTitle(broadcast?.title ?? null)
 
   return (
     <Decision value={broadcast} loading={isLoading}>

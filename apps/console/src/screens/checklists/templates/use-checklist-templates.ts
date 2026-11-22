@@ -3,6 +3,7 @@ import { useChecklists } from "@/features/checklists/checklists-provider"
 import { randomId } from "@moc/utils/random-id"
 import type { Checklist } from "@moc/types/checklists"
 import { useChecklistPermissions } from "@/features/checklists/use-checklist-permissions"
+import { useCreateIntent } from "@/hooks/use-create-intent"
 import { CreatedRecordReviewError } from "@/utils/created-record-review-error"
 
 export function useChecklistTemplates() {
@@ -47,6 +48,8 @@ export function useChecklistTemplates() {
   function openCreate() {
     setModalOpen(true)
   }
+
+  useCreateIntent({ template: permissions.canCreate ? openCreate : undefined })
 
   return {
     state: { search, modalOpen },

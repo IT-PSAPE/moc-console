@@ -109,17 +109,15 @@ export function useStreamFilters(streams: Stream[]) {
     setFilters(defaultFilters)
   }, [])
 
-  const hasActiveFilters =
-    filters.statuses.size > 0 ||
-    filters.privacies.size > 0 ||
-    filters.scheduledDateRange.start !== "" ||
-    filters.scheduledDateRange.end !== "" ||
-    filters.showCompleted !== false
+  const hasDateRange = filters.scheduledDateRange.start !== "" || filters.scheduledDateRange.end !== ""
+  const activeFilterCount = filters.statuses.size + filters.privacies.size + (hasDateRange ? 1 : 0) + (filters.showCompleted ? 1 : 0)
+  const hasActiveFilters = activeFilterCount > 0
 
   return {
     filters,
     filtered: results,
     hasActiveFilters,
+    activeFilterCount,
     setSearch,
     toggleStatus,
     togglePrivacy,

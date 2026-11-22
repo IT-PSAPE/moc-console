@@ -6,16 +6,18 @@ import { Page } from "@moc/ui/components/layout/page"
 import { Cube as Box } from '@moc/ui/icons'
 import { EquipmentDetailContent } from "./equipment-detail-content"
 import { ResourceLoadError } from "@/components/feedback/resource-load-error"
+import { routes } from "@/screens/console-routes"
+import { DetailLoading } from "@/components/feedback/detail-loading"
 
 export function EquipmentDetailScreen() {
   const { id } = useParams<{ id: string }>()
   const { state, actions } = useEquipmentDetail(id)
   useBreadcrumbOverride(id ?? "", state.equipment?.name)
 
-  if (state.isLoading) return <Page.Loading />;
+  if (state.isLoading) return <DetailLoading fallbackHref={`/${routes.equipment}`} fallbackLabel="Back to equipment" />;
 
   if (state.error) {
-    return <Page><Page.Content width="standard" className="py-16"><ResourceLoadError title="Could not load equipment" error={state.error} onRetry={actions.retry} /></Page.Content></Page>
+    return <Page><Page.Content width="standard" className="py-16"><ResourceLoadError title="Couldn't load equipment" error={state.error} onRetry={actions.retry} /></Page.Content></Page>
   }
 
   if (!state.equipment) {

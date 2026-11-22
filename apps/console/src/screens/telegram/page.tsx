@@ -43,7 +43,7 @@ function TelegramPageContent() {
             <Section.Header title="Individual members" />
             <Section.Body>
               {state.membersError ? (
-                <ResourceLoadError title="Members couldn't be loaded" error={state.membersError} onRetry={actions.loadMembers} />
+                <ResourceLoadError title="Couldn't load members" error={state.membersError} onRetry={actions.loadMembers} />
               ) : state.linkedUsers.length > 0 ? (
                 <DividedList>{state.linkedUsers.map(renderUser)}</DividedList>
               ) : (

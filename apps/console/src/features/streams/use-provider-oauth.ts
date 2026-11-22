@@ -35,7 +35,7 @@ export function useProviderOAuth({ provider, label, authorizeUrl, parameters }: 
       saveOAuthAttempt(provider, { state, generation, workspaceId: currentWorkspaceId, userId, sessionId, redirectUri: parameters.redirect_uri })
       window.location.assign(`${authorizeUrl}?${new URLSearchParams({ ...parameters, state })}`)
     } catch (error) {
-      if (!task.signal.aborted) toast({ title: `Failed to connect ${label}`, description: error instanceof Error ? error.message : 'Please try again.', variant: 'error' })
+      if (!task.signal.aborted) toast({ title: `Couldn't connect ${label}`, description: error instanceof Error ? error.message : 'Please try again.', variant: 'error' })
     } finally { startingRef.current = false; finishTask(task) }
   }, [authorizeUrl, currentWorkspaceId, label, parameters, provider, sessionId, startTask, finishTask, toast, userId])
 
@@ -59,7 +59,7 @@ export function useProviderOAuth({ provider, label, authorizeUrl, parameters }: 
             invalidateWorkspaceScope(scope, provider === 'youtube' ? 'youtube-connection' : 'zoom-connection')
             return { connected: true, error: null, workspaceId: attempt.workspaceId, generation: completion.generation }
           })
-          .catch((error: unknown) => ({ connected: false, error: error instanceof Error ? error.message : `Failed to connect ${label}` }))
+          .catch((error: unknown) => ({ connected: false, error: error instanceof Error ? error.message : `Couldn't connect ${label}` }))
       }
       callbackRef.current = { actor, result: request }
     }

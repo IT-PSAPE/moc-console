@@ -29,7 +29,7 @@ test('cancel failure retains its target and exposes a scoped inline retry error'
   runtime.render()
   runtime.rerender().actions.openCancelModal(booking)
   await runtime.rerender().actions.confirmCancel('Retained reason')
-  expect(runtime.rerender().state).toMatchObject({ cancelTarget: booking, isSubmitting: false, error: { title: 'Failed to cancel booking', description: 'Offline' } })
+  expect(runtime.rerender().state).toMatchObject({ cancelTarget: booking, isSubmitting: false, error: { title: "Couldn't cancel booking", description: 'Offline' } })
   expect(toast).not.toHaveBeenCalled()
   await runtime.rerender().actions.confirmCancel('Retained reason')
   expect(cancel).toHaveBeenCalledTimes(2)

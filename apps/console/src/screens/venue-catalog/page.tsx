@@ -7,6 +7,7 @@ import { Label } from "@moc/ui/components/display/text"
 import { Modal } from "@moc/ui/components/overlays/modal"
 import { Alert } from "@moc/ui/components/feedback/alert"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
+import { CollapsingActionButton } from "@moc/ui/components/layout/collapsing-action-button"
 import { Page } from "@moc/ui/components/layout/page"
 import { Card } from "@moc/ui/components/display/card"
 import { Table } from "@moc/ui/components/display/table"
@@ -30,7 +31,7 @@ export function VenueCatalogPage() {
       <Page.Heading><Page.Title>Venues</Page.Title></Page.Heading>
       <Page.Controls>
         <Input aria-label="Search venues" name="venue-catalog-search" autoComplete="off" icon={<Search />} placeholder="Search venues…" value={state.search} onChange={actions.changeSearch} />
-        {meta.canCreate ? <Button.Icon aria-label="Add venue" variant="secondary" icon={<Plus />} onClick={actions.openCreate} /> : null}
+        {meta.canCreate ? <CollapsingActionButton label="New venue" icon={<Plus />} onClick={actions.openCreate} /> : null}
       </Page.Controls>
     </Page.Header>
     <Page.Content>

@@ -25,9 +25,9 @@ export function ItemActivityList() {
                 <ScrollArea.Content>
                     <Section.Body className="gap-6 pr-2 pb-2">
                         {state.activityLoading && <LoadingSpinner className="py-8" />}
-                        {state.activityError && state.activityGroups.length > 0 && <RetryNotification title="Couldn’t load activity" description={state.activityError} onRetry={actions.refreshActivity} isRetrying={state.activityFetching} />}
+                        {state.activityError && state.activityGroups.length > 0 && <RetryNotification title="Couldn't load activity" description={state.activityError} onRetry={actions.refreshActivity} isRetrying={state.activityFetching} />}
                         {state.activityGroups.map(renderGroup)}
-                        {!state.activityLoading && state.activityError && !state.activityGroups.length && <EmptyState title="Activity couldn't be loaded" description={state.activityError} action={<Button variant="secondary" onClick={actions.refreshActivity} disabled={state.activityFetching}>{state.activityFetching ? 'Retrying…' : 'Retry'}</Button>} />}
+                        {!state.activityLoading && state.activityError && !state.activityGroups.length && <EmptyState title="Couldn't load activity" description={state.activityError} action={<Button variant="secondary" onClick={actions.refreshActivity} disabled={state.activityFetching}>{state.activityFetching ? 'Retrying…' : 'Retry'}</Button>} />}
                         {!state.activityLoading && !state.activityError && !state.activityGroups.length && <Paragraph.sm className="py-3 text-tertiary">No recorded changes.</Paragraph.sm>}
                         {state.hasMoreActivity && <Button variant="ghost" size="sm" className="self-start" onClick={actions.loadMoreActivity} disabled={state.activityFetching}>{state.activityFetching ? 'Loading…' : 'Load earlier activity'}</Button>}
                     </Section.Body>

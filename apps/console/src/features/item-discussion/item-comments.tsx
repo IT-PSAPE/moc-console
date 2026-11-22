@@ -21,8 +21,8 @@ export function ItemComments() {
                     <ScrollArea.Content>
                         <Section.Body className="gap-5 pr-2 pb-4" aria-label="Comments">
                             {state.commentsLoading && <LoadingSpinner className="py-6" />}
-                            {state.commentsError && state.comments.length > 0 && <RetryNotification title="Couldn’t load comments" description={state.commentsError} onRetry={actions.refreshComments} isRetrying={state.commentsFetching} />}
-                            {!state.commentsLoading && state.commentsError && !state.comments.length && <EmptyState title="Comments couldn't be loaded" description={state.commentsError} action={<Button variant="secondary" onClick={actions.refreshComments} disabled={state.commentsFetching}>{state.commentsFetching ? 'Retrying…' : 'Retry'}</Button>} />}
+                            {state.commentsError && state.comments.length > 0 && <RetryNotification title="Couldn't load comments" description={state.commentsError} onRetry={actions.refreshComments} isRetrying={state.commentsFetching} />}
+                            {!state.commentsLoading && state.commentsError && !state.comments.length && <EmptyState title="Couldn't load comments" description={state.commentsError} action={<Button variant="secondary" onClick={actions.refreshComments} disabled={state.commentsFetching}>{state.commentsFetching ? 'Retrying…' : 'Retry'}</Button>} />}
                             {state.hasOlderComments && <Button variant="ghost" size="sm" className="self-start" onClick={actions.loadOlderComments} disabled={state.commentsFetching}>{state.commentsFetching ? 'Loading…' : 'Load older comments'}</Button>}
                             {state.comments.map(renderComment)}
                         </Section.Body>

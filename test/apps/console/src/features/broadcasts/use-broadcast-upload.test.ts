@@ -115,7 +115,7 @@ test("failed uploads retain their files and attempt for a normal footer retry, w
   const file = new File(['audio'], 'track.mp3', { type: 'audio/mpeg' })
   await runtime.rerender().actions.addFiles(filePartition(file))
   await runtime.rerender().actions.submit()
-  expect(runtime.rerender().state).toMatchObject({ isSubmitting: false, isLocked: false, saveError: { title: 'Files not uploaded', description: 'Offline' } })
+  expect(runtime.rerender().state).toMatchObject({ isSubmitting: false, isLocked: false, saveError: { title: "Couldn't upload files", description: 'Offline' } })
   expect(runtime.rerender().state.items[0].file).toBe(file)
   expect(toast).not.toHaveBeenCalled()
   const first = onSubmit.mock.calls[0][0] as BroadcastUploadSubmit

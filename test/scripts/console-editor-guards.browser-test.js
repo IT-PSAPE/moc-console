@@ -484,6 +484,8 @@ async (page) => {
   await deleteDialog.getByRole('button',{name:'Delete request',exact:true}).click();
   await page.waitForURL('**/requests');
   check(requests.length===0,'Delete did not persist');
+  // Its Archive Undo notification closes with the deletion; allow the exit animation, not the 8s Undo window.
+  await page.getByText(titleBeforeDelete,{exact:true}).first().waitFor({state:'hidden',timeout:3000}).catch(()=>{});
   check((await page.getByText(titleBeforeDelete,{exact:true}).count())===0,'Deleted request restored');
   check((await page.getByText('Renamed by another editor',{exact:true}).count())===0,'Renamed request stayed in the list after deletion');
   check(deleteWrites===2,'The current version was not sent exactly once');

@@ -8,9 +8,15 @@ type CollectionEmptyStateProps = {
   filteredTitle: string;
   isFiltered: boolean;
   onReset?: () => void;
+  /** Set when the list is empty only because a default filter hides records; offers to lift it. */
+  hidden?: { title: string; onShowAll: () => void };
 };
 
-export function CollectionEmptyState({ icon, title, filteredTitle, isFiltered, onReset }: CollectionEmptyStateProps) {
+export function CollectionEmptyState({ icon, title, filteredTitle, isFiltered, onReset, hidden }: CollectionEmptyStateProps) {
+  if (hidden) {
+    return <EmptyState icon={icon} title={hidden.title} action={<Button variant="secondary" onClick={hidden.onShowAll}>Show all</Button>} />;
+  }
+
   return (
     <EmptyState
       icon={icon}

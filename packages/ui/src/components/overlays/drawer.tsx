@@ -193,8 +193,8 @@ function DrawerBackdrop({ className, ...props }: HTMLAttributes<HTMLDivElement>)
 const panelClassesBySide: Record<Side, string> = {
     left: 'inset-y-0 left-0 w-full max-w-md',
     right: 'inset-y-0 right-0 w-full max-w-md',
-    top: 'inset-x-0 top-0 h-auto max-h-[80vh]',
-    bottom: 'inset-x-0 bottom-0 h-auto max-h-[80vh] landscape:h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))] landscape:max-h-[94dvh]',
+    top: 'inset-x-0 top-0 h-auto max-h-[80dvh]',
+    bottom: 'inset-x-0 bottom-0 h-auto max-h-[80dvh] landscape:h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))] landscape:max-h-[94dvh]',
 }
 
 const slideBySide: Record<Side, string> = {

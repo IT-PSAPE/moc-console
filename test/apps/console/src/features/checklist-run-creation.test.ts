@@ -41,7 +41,7 @@ test.each([false, true])("%s template run retains failure details and reuses its
   const { runtime, fill, onOpenChange } = form(submit, fromTemplate);
   fill("My run");
   await runtime.rerender().actions.submit();
-  expect(runtime.rerender().state).toMatchObject({ name: "My run", description: "Ready notes", canSubmit: true, error: { title: "Failed to create checklist run", description: "Unavailable" } });
+  expect(runtime.rerender().state).toMatchObject({ name: "My run", description: "Ready notes", canSubmit: true, error: { title: "Couldn't create checklist run", description: "Unavailable" } });
   expect(onOpenChange).not.toHaveBeenCalled();
   await runtime.rerender().actions.submit();
   expect(submit.mock.calls[0][0].id).toBeTruthy();

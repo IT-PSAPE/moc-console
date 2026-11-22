@@ -30,7 +30,7 @@ export function useEquipmentEditor(equipment: Equipment, onDeleted?: () => void)
   const store = useEquipmentStore(equipment, { syncEquipment, scope })
   const canDelete = Boolean(currentWorkspaceId && role?.can_delete === true && !store.state.isDirty)
 
-  const saveFeedback = useSaveFeedback({ save: store.actions.save, discard: store.actions.discard, scope, successTitle: 'Equipment saved', errorTitle: 'Failed to save equipment', errorMessage: 'The equipment item could not be saved.' })
+  const saveFeedback = useSaveFeedback({ save: store.actions.save, discard: store.actions.discard, scope, successTitle: 'Equipment saved', errorTitle: "Couldn't save equipment", errorMessage: 'The equipment item could not be saved.' })
 
   const conflictFeedback = useEditConflictFeedback({ store, fields: conflictFields, canResolve: canEdit, clearError: saveFeedback.actions.clear })
 

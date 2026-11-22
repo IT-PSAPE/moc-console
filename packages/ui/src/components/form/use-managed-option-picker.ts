@@ -134,7 +134,7 @@ export function useManagedOptionPickerState<Option>({ options, value, onValueCha
             queryEdited.current = false
             setOpen(false)
         }
-        await runOperation(save, saved, 'Could not create option')
+        await runOperation(save, saved, "Couldn't create option")
     }
     function openRename(option: unknown) {
         if (disabled || operation.current) return
@@ -178,13 +178,13 @@ export function useManagedOptionPickerState<Option>({ options, value, onValueCha
             setRenameOption(null)
             restoreFieldFocus()
         }
-        await runOperation(save, saved, 'Could not rename option')
+        await runOperation(save, saved, "Couldn't rename option")
     }
     async function changeActive(option: unknown, active: boolean) {
         if (!onActiveChange || busy || disabled) return
         function save(): Promise<Option> { return onActiveChange!(option as Option, active) }
         function saved(updated: Option): void { if (value === getOptionKey(option as Option)) onValueChange(updated) }
-        await runOperation(save, saved, 'Could not update option')
+        await runOperation(save, saved, "Couldn't update option")
     }
     function changeContextKey(key: string | null, event?: MouseEvent) { event?.preventDefault(); event?.stopPropagation(); setContextKey(key) }
     function changeOpen(nextOpen: boolean, eventDetails?: ComboboxOpenChangeDetails) {

@@ -17,7 +17,7 @@ export function useCreateEquipmentForm(open: boolean, onCreate: (equipment: Equi
   const { currentWorkspaceId } = useWorkspace()
   const reset = useCallback(() => setForm(initialState), [])
   const canSubmit = form.name.trim().length > 0 && form.serialNumber.trim().length > 0
-  const submission = useCreateSubmission({ open, canSubmit, create, reset, onOpenChange, scope: `create-equipment:${currentWorkspaceId ?? ''}`, successTitle: 'Equipment added', errorTitle: 'Failed to add equipment', errorMessage: 'The equipment item could not be added.' })
+  const submission = useCreateSubmission({ open, canSubmit, create, reset, onOpenChange, scope: `create-equipment:${currentWorkspaceId ?? ''}`, successTitle: 'Equipment added', errorTitle: "Couldn't add equipment", errorMessage: 'The equipment item could not be added.' })
 
   function create(attemptId: string): Promise<void> {
     return onCreate({ name: form.name.trim(), serialNumber: form.serialNumber.trim(), category: form.category, location: form.location.trim() }, attemptId)

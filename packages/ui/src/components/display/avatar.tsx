@@ -12,7 +12,7 @@ const variants = cv({
     base: [ 'overflow-clip shrink-0 bg-brand flex items-center justify-center text-brand' ],
     variants: {
         size: {
-            '2xs': ['size-5 rounded-full text-[9px] leading-none'],
+            '2xs': ['size-6 rounded-full text-xs leading-none'],
             xs: ['size-6 rounded-md'],
             sm: ['size-8 rounded-lg'],
             md: ['size-10 rounded-lg'],

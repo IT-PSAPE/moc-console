@@ -253,9 +253,9 @@ async (previousPage) => {
     await page.clock.install({ time: now });
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await verifyRecovery({ key: 'broadcasts.list', path: '/broadcasts', initial: "Broadcasts couldn't be loaded", row: broadcast.title, search: true }, width);
-      await verifyRecovery({ key: 'users.withRoles', path: '/telegram', initial: "Members couldn't be loaded", row: `${user.name} ${user.surname}` }, width);
-      await verifyRecovery({ key: 'notification-settings.telegramGroups', path: '/telegram', initial: "Telegram groups couldn't be loaded", row: group.title }, width);
+      await verifyRecovery({ key: 'broadcasts.list', path: '/broadcasts', initial: "Couldn't load broadcasts", row: broadcast.title, search: true }, width);
+      await verifyRecovery({ key: 'users.withRoles', path: '/telegram', initial: "Couldn't load members", row: `${user.name} ${user.surname}` }, width);
+      await verifyRecovery({ key: 'notification-settings.telegramGroups', path: '/telegram', initial: "Couldn't load Telegram groups", row: group.title }, width);
     }
 
     await page.setViewportSize({ width: 390, height: 844 });
@@ -300,7 +300,7 @@ async (previousPage) => {
     results.push('1440px Requests Calendar: status and inclusive date filters compose, Archived loads when selected');
 
     await navigate('/venues?view=calendar');
-    const month = page.getByRole('group', { name: 'Month calendar', exact: true });
+    const month = page.getByRole('grid', { name: 'Month calendar', exact: true });
     const events = month.getByText(venue.title, { exact: true });
     await events.first().waitFor();
     if (await events.count() !== 1) throw new Error('Venue Calendar should include only the future occurrence with default statuses.');
@@ -311,6 +311,22 @@ async (previousPage) => {
     await events.waitFor();
     await capture('venue-calendar-occurrence-filtered-1440');
     results.push('1440px Venue Calendar: selected status and date match the same recurring occurrence');
+
+    // Row state and attention scopes: the pending venue booking is two days out, so it names its phase and the approval it needs.
+    await navigate('/venues?view=list');
+    await page.getByRole('button', { name: /^Studio venue series.*Booked.*Needs approval/s }).waitFor();
+    await button('Attention').click();
+    await page.waitForURL(url => url.searchParams.get('workView') === 'attention');
+    await record(venue.title).waitFor();
+    await navigate('/bookings?view=list');
+    await record(booking.title).waitFor();
+    await button('Attention').click();
+    await page.waitForURL(url => url.searchParams.get('workView') === 'attention');
+    await heading('No bookings match your filters').waitFor();
+    await resetFilters();
+    await record(booking.title).waitFor();
+    if (new URL(page.url()).searchParams.has('workView')) throw new Error('Reset left the Attention scope in the URL');
+    results.push('1440px Venue and Equipment bookings: phase and approval badges on rows, URL-backed Attention scope, Reset restores All');
 
     includeDetailFixtures = true;
     const detailCases = [

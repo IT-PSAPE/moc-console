@@ -98,7 +98,7 @@ async (page) => {
     const bar = page.getByRole('navigation', { name: 'Main navigation', exact: true });
     const trigger = bar.getByRole('button', { name: 'More', exact: true });
     const sheet = page.getByRole('dialog', { name: 'More', exact: true });
-    const broadcast = sheet.getByRole('link', { name: 'Broadcast', exact: true });
+    const broadcast = sheet.getByRole('link', { name: 'Broadcasts', exact: true });
     const account = page.getByRole('button', { name: /Account menu for/ });
 
     async function assertGroup(name, expectedLinks) {
@@ -148,7 +148,7 @@ async (page) => {
       else { await trigger.focus(); await trigger.press('Enter'); }
       await waitForDialog();
       await assertGroup('Work', ['Requests', 'Equipment bookings', 'Venue bookings']);
-      await assertGroup('Production', ['Streams', 'Broadcast']);
+      await assertGroup('Production', ['Streams', 'Broadcasts']);
       await assertGroup('Communications', ['Messages', 'Telegram']);
       await assertGroup('People & resources', ['Members', 'Equipment', 'Venues', 'Daily quotes']);
       if (await sheet.getByRole('link').count() !== 11) throw new Error('More duplicated a primary destination');
@@ -156,16 +156,16 @@ async (page) => {
       if (width === 390) await tap(broadcast);
       else {
         for (let index = 0; index < 8 && !await broadcast.evaluate(el => el === document.activeElement); index++) await page.keyboard.press('Tab');
-        if ((await checkFocusedControl('More Broadcast link')).name !== 'Broadcast') throw new Error('Broadcast is missing from the sheet keyboard order');
+        if ((await checkFocusedControl('More Broadcast link')).name !== 'Broadcasts') throw new Error('Broadcasts is missing from the sheet keyboard order');
         await page.keyboard.press('Enter');
       }
       await page.waitForURL('**/broadcasts');
       // Following a link moves focus to the destination's page title instead of back to More.
       await sheet.waitFor({ state: 'hidden' });
-      await page.getByRole('heading', { name: 'Broadcast', exact: true }).and(page.locator(':focus')).waitFor();
+      await page.getByRole('heading', { name: 'Broadcasts', exact: true }).and(page.locator(':focus')).waitFor();
       await assertCurrent(trigger);
       await trigger.click();
-      if (await broadcast.getAttribute('aria-current') !== 'page') throw new Error('More lost the current Broadcast destination');
+      if (await broadcast.getAttribute('aria-current') !== 'page') throw new Error('More lost the current Broadcasts destination');
       await page.keyboard.press('Escape');
       await assertClosedWithFocus();
       await page.goBack();
@@ -214,7 +214,7 @@ async (page) => {
     const sidebar = page.getByRole('navigation', { name: 'Production navigation', exact: true });
     await productionRail.click();
     await page.waitForURL('**/streams');
-    await sidebar.getByRole('link', { name: 'Broadcast', exact: true }).click();
+    await sidebar.getByRole('link', { name: 'Broadcasts', exact: true }).click();
     await page.waitForURL('**/broadcasts');
     await sidebar.getByRole('button', { name: 'Collapse navigation details', exact: true }).click();
     await productionRail.focus();
@@ -222,7 +222,7 @@ async (page) => {
     const preview = page.getByRole('dialog', { name: 'Production navigation preview', exact: true });
     await preview.getByRole('button', { name: 'Pin navigation details', exact: true }).click();
     await preview.waitFor({ state: 'hidden' });
-    if (await sidebar.getByRole('link', { name: 'Broadcast', exact: true }).getAttribute('aria-current') !== 'page' || new URL(page.url()).pathname !== '/broadcasts') throw new Error('Pinning the desktop preview changed the current Broadcast destination');
+    if (await sidebar.getByRole('link', { name: 'Broadcasts', exact: true }).getAttribute('aria-current') !== 'page' || new URL(page.url()).pathname !== '/broadcasts') throw new Error('Pinning the desktop preview changed the current Broadcasts destination');
     await page.screenshot({ path: 'output/playwright/console-navigation-production-1440.png' });
   }
 
@@ -231,8 +231,7 @@ async (page) => {
     { path: '/bookings?view=list', title: 'Equipment bookings', trigger: 'Filter bookings' },
     { path: '/equipment', title: 'Equipment', trigger: 'Filter equipment' },
     { path: '/venues?view=list', title: 'Venue bookings', trigger: 'Filter venue bookings' },
-    { path: '/streams', title: 'Streams', trigger: 'Filter YouTube streams' },
-    { path: '/streams', title: 'Streams', trigger: 'Filter Zoom meetings' },
+    { path: '/streams', title: 'Streams', trigger: 'Filter streams' },
   ];
   const touch = await page.context().newCDPSession(page);
   try {
@@ -319,5 +318,5 @@ async (page) => {
   }
   if (pageErrors.length) throw new Error(`Browser exceptions: ${pageErrors.join('; ')}`);
   if (missing.size) throw new Error(`Missing fixtures: ${[...missing].join(', ')}`);
-  return { passed: ['six form filters at 1440px, 390px, and 320px in light and dark', 'visible checkbox and radio label activation with 44px phone targets', 'Tab focus stays visible and unclipped', 'keyboard Enter, mouse, and touch Done activation', 'filter and sort tab paths', 'bottom navigation order, routes, touch targets, active state, account menu, responsive layout and permission-filtered More sheet at 320px and 390px', 'desktop default destination and compact preview pinning preserve the current route'], evidence };
+  return { passed: ['five form filters at 1440px, 390px, and 320px in light and dark', 'visible checkbox and radio label activation with 44px phone targets', 'Tab focus stays visible and unclipped', 'keyboard Enter, mouse, and touch Done activation', 'filter and sort tab paths', 'bottom navigation order, routes, touch targets, active state, account menu, responsive layout and permission-filtered More sheet at 320px and 390px', 'desktop default destination and compact preview pinning preserve the current route'], evidence };
 }

@@ -77,7 +77,7 @@ export function StreamOptionsSection({ categoryId, tags, tagInput, playlistId, o
                 onKeyDown={onTagKeyDown}
                 onBlur={onTagBlur}
                 placeholder={tags.length === 0 ? "Add tags…" : ""}
-                className="min-w-[80px] flex-1 bg-transparent text-sm text-primary placeholder:text-quaternary outline-none"
+                className="min-w-[80px] flex-1"
               />
             </div>
           </FormField>

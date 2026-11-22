@@ -17,7 +17,7 @@ export function EquipmentBookingsSection({ equipmentId }: { equipmentId: string 
   return (
     <section className="space-y-3">
       <Section.Header size="sm" headingLevel="h2" title="Bookings" className="pb-0" />
-      {state.error && state.bookings.length === 0 ? <RetryNotification title="Bookings couldn't load" description={state.error.message} onRetry={actions.retry} /> : null}
+      {state.error && state.bookings.length === 0 ? <RetryNotification title="Couldn't load bookings" description={state.error.message} onRetry={actions.retry} /> : null}
       {state.isLoading && state.bookings.length === 0 ? <LoadingSpinner size="sm" className="h-control-sm justify-start px-3" /> : null}
       {state.bookings.length > 0 ? <DividedList>{state.bookings.map(renderBooking)}</DividedList> : null}
       {!state.isLoading && !state.error && state.bookings.length === 0 ? <Badge color="green" label="Free" /> : null}

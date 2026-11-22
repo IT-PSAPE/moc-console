@@ -53,7 +53,7 @@ test('Request failures remain inline and successful retry clears them without di
   const runtime = new HookRuntime(() => useRequestDetail({ request, syncRequest: vi.fn() }))
   const detail = runtime.render()
   expect(await detail.actions.handleSave()).toBe(false)
-  expect(runtime.rerender().saveError).toMatchObject({ title: 'Failed to save request', description: 'First failure' })
+  expect(runtime.rerender().saveError).toMatchObject({ title: "Couldn't save request", description: 'First failure' })
   expect(notifications.size).toBe(1)
   expect(await detail.actions.handleSave()).toBe(false)
   expect(runtime.rerender().saveError?.description).toBe('Still offline')
@@ -159,7 +159,7 @@ test('stale archive reads the latest status without retrying or closing the requ
   expect(reset).toHaveBeenCalledExactlyOnceWith(archived)
   expect(syncRequest).toHaveBeenCalledExactlyOnceWith(archived)
   expect(onArchiveChanged).not.toHaveBeenCalled()
-  expect(notifications.values().next().value).toMatchObject({ title: 'Failed to update request', description: 'Changed elsewhere' })
+  expect(notifications.values().next().value).toMatchObject({ title: "Couldn't update request", description: 'Changed elsewhere' })
 
   const reopened: Request = { ...archived, status: 'not_started', updatedAt: '2026-11-18T08:12:34.123458Z' }
   unarchiveRequest.mockResolvedValueOnce(reopened)

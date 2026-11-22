@@ -76,7 +76,7 @@ export function useNotificationDestinationReviews(groups: TelegramGroup[]) {
     } catch (error) {
       if (task.signal.aborted) invalidateWorkspaceScope(scope, resource)
       if (!task.signal.aborted && isCurrentWorkspaceCacheScope(scope)) {
-        setDrafts(current => current.scope !== scopeKey ? current : ({ ...current, rows: { ...current.rows, [id]: { destinations: [destination], pending: false, error: error instanceof Error ? error.message : 'Could not resume notification' } } }))
+        setDrafts(current => current.scope !== scopeKey ? current : ({ ...current, rows: { ...current.rows, [id]: { destinations: [destination], pending: false, error: error instanceof Error ? error.message : "Couldn't resume notification" } } }))
       }
     } finally {
       pending.current.delete(pendingKey)

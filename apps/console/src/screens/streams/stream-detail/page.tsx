@@ -20,6 +20,7 @@ import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dia
 import { Page } from "@moc/ui/components/layout/page"
 import { DetailPage } from "@moc/ui/components/layout/detail-page"
 import { ResourceLoadError } from "@/components/feedback/resource-load-error"
+import { DetailLoading } from "@/components/feedback/detail-loading"
 import { routes } from "@/screens/console-routes"
 import { Calendar, Check, Code, Copy, ArrowSquareOut as OpenNewWindow, Eye, Gauge as DashboardSpeed, Key, Link as LinkIcon, FilmStrip as MediaVideoList, Desktop as Computer, PencilSimple as EditPencil, Play, Broadcast as AntennaSignal, Square, Tag as Label, Trash } from '@moc/ui/icons'
 
@@ -44,10 +45,10 @@ export function StreamDetailScreen() {
     actions.setLocalDeleteOpen(true)
   }
 
-  if (isLoading) return <Page.Loading />;
+  if (isLoading) return <DetailLoading fallbackHref={`/${routes.streams}`} fallbackLabel="Back to streams" />;
 
   if (error) {
-    return <Page><Page.Content width="standard"><ResourceLoadError title="Could not load stream" error={error} onRetry={actions.retry} /></Page.Content></Page>
+    return <Page><Page.Content width="standard"><ResourceLoadError title="Couldn't load stream" error={error} onRetry={actions.retry} /></Page.Content></Page>
   }
 
   if (!stream) {

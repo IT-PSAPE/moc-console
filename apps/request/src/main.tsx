@@ -8,6 +8,9 @@ import App from '@/App.tsx'
 import { OverlayProvider } from '@moc/ui/components/overlays/overlay-provider'
 import { FeedbackProvider } from '@moc/ui/components/feedback/feedback-provider'
 import { Tooltip } from '@moc/ui/components/overlays/tooltip'
+import { registerServiceWorker } from '@/lib/register-service-worker'
+
+registerServiceWorker()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

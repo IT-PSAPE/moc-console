@@ -78,8 +78,8 @@ export function useProfileSettings({ open, onOpenChange }: UseProfileSettingsPro
     && trimmedStatus.length <= PROFILE_STATUS_MAX_LENGTH
     && !isSaving,
   )
-  const saveFeedback = useSaveFeedback({ save: persistProfile, discard: closeProfile, scope: `${open}:${profileId}`, successTitle: "Profile updated", errorTitle: "Could not update profile", errorMessage: "Please try again." })
-  const avatarFeedback = useSaveFeedback({ save: persistAvatar, discard: cancelAvatarCrop, scope: `${open}:${profileId}:${pendingAvatarFile?.name ?? ""}`, successTitle: "Photo updated", errorTitle: "Could not upload photo", errorMessage: "Please try again." })
+  const saveFeedback = useSaveFeedback({ save: persistProfile, discard: closeProfile, scope: `${open}:${profileId}`, successTitle: "Profile updated", errorTitle: "Couldn't update profile", errorMessage: "Please try again." })
+  const avatarFeedback = useSaveFeedback({ save: persistAvatar, discard: cancelAvatarCrop, scope: `${open}:${profileId}:${pendingAvatarFile?.name ?? ""}`, successTitle: "Photo updated", errorTitle: "Couldn't upload photo", errorMessage: "Please try again." })
 
   function changeName(value: string) { if (!profileSaveRef.current) setName(value) }
   function changeSurname(value: string) { if (!profileSaveRef.current) setSurname(value) }
@@ -214,7 +214,7 @@ export function useProfileSettings({ open, onOpenChange }: UseProfileSettingsPro
     } catch (error) {
       if (controller.signal.aborted) return
       toast({
-        title: "Could not remove photo",
+        title: "Couldn't remove photo",
         description: error instanceof Error ? error.message : "Please try again.",
         variant: "error",
       })

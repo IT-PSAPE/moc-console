@@ -1,5 +1,6 @@
 import { useExclusiveTask } from '@/hooks/use-exclusive-task'
 import { useObservedDelete } from '@/hooks/use-observed-delete'
+import { useCreateIntent } from "@/hooks/use-create-intent"
 import { useListDetailSelection } from "@/hooks/use-list-detail-selection"
 import type { Broadcast } from "@moc/types/broadcast/broadcast"
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
@@ -35,6 +36,8 @@ export function useBroadcastsCollection() {
   const openCreate = useCallback(() => {
     setEditorOpen(true)
   }, [])
+
+  useCreateIntent({ broadcast: broadcastsMeta.canCreate ? openCreate : undefined })
 
   const scope = `${broadcastsMeta.workspaceId ?? ''}:${detail.state.selectedItem?.id ?? ''}`
   const operation = useExclusiveTask(scope)

@@ -1,4 +1,5 @@
 import { useExclusiveTask } from "@/hooks/use-exclusive-task";
+import { useUndoNotification } from "@/hooks/use-undo-notification";
 import { useWorkspace } from "@/lib/workspace-context";
 import { MocApiError } from "@moc/sdk/error";
 import type { VenueBooking } from "@moc/types/venues";
@@ -15,6 +16,9 @@ type Transition<Args extends unknown[]> = {
     errorMessage: string;
 };
 
+/** An immediate transition may offer Undo by saving the booking back to where it was. */
+type ImmediateTransition = Transition<[]> & { revert?: (booking: VenueBooking) => Promise<VenueBooking> };
+
 function requiresReview(error: unknown): boolean {
     return error instanceof MocApiError && (error.code === "stale_venue_booking" || error.status === 404);
 }
@@ -24,6 +28,7 @@ function useTransitionContext(surface: string) {
     const { canUpdate } = useVenueBookingPermissions();
     const { actions: { syncVenueBooking, refreshVenueBooking } } = useVenueBookings();
     const { toast } = useFeedback();
+    const notifyUndo = useUndoNotification();
     const scope = `${currentWorkspaceId}:${surface}`;
     const task = useExclusiveTask(scope);
 
@@ -39,11 +44,24 @@ function useTransitionContext(surface: string) {
             : { title: "Booking no longer available", variant: "warning" });
     }
 
-    async function publish(command: Promise<VenueBooking>, signal: AbortSignal, successTitle: string): Promise<void> {
+    async function undo(updated: VenueBooking, revert: (booking: VenueBooking) => Promise<VenueBooking>): Promise<void> {
+        try {
+            syncVenueBooking(await revert(updated));
+        } catch (error) {
+            toast({ title: "Couldn't undo", description: getErrorMessage(error, "The booking could not be restored."), variant: "error" });
+            if (requiresReview(error)) await refreshVenueBooking(updated.id, new AbortController().signal).catch(() => undefined);
+        }
+    }
+
+    async function publish(command: Promise<VenueBooking>, signal: AbortSignal, successTitle: string, revert?: (booking: VenueBooking) => Promise<VenueBooking>): Promise<void> {
         const updated = await command;
         signal.throwIfAborted();
         syncVenueBooking(updated);
-        toast({ title: successTitle, variant: "success" });
+        if (!revert) {
+            toast({ title: successTitle, variant: "success" });
+            return;
+        }
+        notifyUndo(successTitle, function revertTransition() { void undo(updated, revert); }, updated.title);
     }
 
     return { scope, task, canAct, publish, refresh, toast };
@@ -90,7 +108,7 @@ export function useVenueBookingConfirmation<Args extends unknown[]>(surface: str
                     ...current,
                     needsRefresh: needsRefresh || requiresReview(error),
                     error: {
-                        title: needsRefresh ? "Could not refresh booking" : errorTitle,
+                        title: needsRefresh ? "Couldn't refresh booking" : errorTitle,
                         description: getErrorMessage(error, needsRefresh ? "The latest booking details could not be loaded." : errorMessage),
                     },
                 });
@@ -104,14 +122,14 @@ export function useVenueBookingConfirmation<Args extends unknown[]>(surface: str
     };
 }
 
-export function useVenueBookingImmediateAction(surface: string, { save, successTitle, errorTitle, errorMessage }: Transition<[]>) {
+export function useVenueBookingImmediateAction(surface: string, { save, successTitle, errorTitle, errorMessage, revert }: ImmediateTransition) {
     const { task, canAct, publish, refresh, toast } = useTransitionContext(surface);
 
     async function run(booking: VenueBooking): Promise<boolean> {
         if (!canAct(booking)) return false;
         const succeeded = await task.actions.run(async signal => {
             try {
-                await publish(save(booking), signal, successTitle);
+                await publish(save(booking), signal, successTitle, revert);
                 return true;
             } catch (error) {
                 if (signal.aborted) return false;
@@ -119,7 +137,7 @@ export function useVenueBookingImmediateAction(surface: string, { save, successT
                     try {
                         await refresh(booking, signal);
                     } catch (refreshError) {
-                        if (!signal.aborted) toast({ title: "Could not refresh booking", description: getErrorMessage(refreshError, "The latest booking details could not be loaded."), variant: "error" });
+                        if (!signal.aborted) toast({ title: "Couldn't refresh booking", description: getErrorMessage(refreshError, "The latest booking details could not be loaded."), variant: "error" });
                     }
                 } else {
                     toast({ title: errorTitle, description: getErrorMessage(error, errorMessage), variant: "error" });

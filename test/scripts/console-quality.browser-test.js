@@ -128,10 +128,10 @@ async (page) => {
   await location.fill('Annex studio');
   failEquipmentSave = true;
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByText('Failed to save equipment', { exact: true }).first().waitFor();
+  await page.getByText("Couldn't save equipment", { exact: true }).first().waitFor();
   if (await location.inputValue() !== 'Annex studio') throw new Error('Failed save discarded draft');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByRole('alert').filter({hasText:'Failed to save equipment'}).waitFor();
+  await page.getByRole('alert').filter({hasText:"Couldn't save equipment"}).waitFor();
   await page.screenshot({ path: 'output/playwright/desktop-drawer-save-retry.png' });
   failSession = true;
   const focusRequest = page.waitForResponse(response => response.url().endsWith('/api/auth/get-session'));
@@ -319,9 +319,9 @@ async (page) => {
     await alert.waitFor({state:'hidden'});
   }
   const retryEditors = [
-    {name:'equipment',listPath:'/equipment',detailPath:'/equipment/audit-camera',itemPattern:/^Sony FX3 cinema camera/,field:'Equipment location',operation:'equipment.update',errorTitle:'Failed to save equipment',savedTitle:'Equipment saved'},
-    {name:'request',listPath:'/requests',detailPath:'/requests/audit-request',itemPattern:/^Sunday service livestream/,field:'Requested by',operation:'requests.save',errorTitle:'Failed to save request',savedTitle:'Request saved'},
-    {name:'booking',listPath:'/bookings',detailPath:'/bookings/audit-booking',itemPattern:/^Sunday camera kit/,field:'Booked by',operation:'bookings.update',errorTitle:'Failed to save booking',savedTitle:'Booking saved'},
+    {name:'equipment',listPath:'/equipment',detailPath:'/equipment/audit-camera',itemPattern:/^Sony FX3 cinema camera/,field:'Equipment location',operation:'equipment.update',errorTitle:"Couldn't save equipment",savedTitle:'Equipment saved'},
+    {name:'request',listPath:'/requests',detailPath:'/requests/audit-request',itemPattern:/^Sunday service livestream/,field:'Requested by',operation:'requests.save',errorTitle:"Couldn't save request",savedTitle:'Request saved'},
+    {name:'booking',listPath:'/bookings',detailPath:'/bookings/audit-booking',itemPattern:/^Sunday camera kit/,field:'Booked by',operation:'bookings.update',errorTitle:"Couldn't save booking",savedTitle:'Booking saved'},
   ];
   for (const editor of retryEditors) {
     await exerciseEditorRetry(editor,false);

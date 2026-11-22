@@ -99,7 +99,7 @@ export function useKanbanStatusChange<Item extends KanbanStatusItem, Status exte
     }
 
     function reportError(error: unknown): void {
-      if (canNotify()) toast({ title: 'Failed to update status', description: getErrorMessage(error, options.errorMessage), variant: 'error' })
+      if (canNotify()) toast({ title: "Couldn't update status", description: getErrorMessage(error, options.errorMessage), variant: 'error' })
     }
 
     async function persistChange(): Promise<void> {

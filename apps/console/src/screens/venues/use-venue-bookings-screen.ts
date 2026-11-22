@@ -40,6 +40,7 @@ export function useVenueBookingsScreen() {
       activeView,
       isLandscape,
       isFiltered: filters.hasResultFilters || bookings.length > 0,
+      emptyHidden: filters.hidesByDefault ? { title: "No active venue bookings", onShowAll: filters.showAll } : undefined,
       isInitialLoading,
       error,
     },

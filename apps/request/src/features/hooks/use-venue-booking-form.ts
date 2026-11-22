@@ -226,6 +226,13 @@ export function useVenueBookingForm() {
     }
   }, [availability.actions, issue, validate])
 
+  // The primary action stays pressable while availability is unavailable; pressing it names the blocker in the step's error summary.
+  const explainBlocked = useCallback((): void => {
+    const { listsError, slotsError, listsLoading, slotsLoading } = availability.state
+    const unavailableReason = listsLoading || slotsLoading ? 'Venue availability is still loading. Try again in a moment.' : listsError ?? slotsError ?? 'No venues are available right now.'
+    validate({ venue: issue?.description ?? unavailableReason })
+  }, [availability.state, issue, validate])
+
   const validateCurrentStep = useCallback(() => {
     function errorsForStep(step: number) {
       const errors = getVenueBookingStepErrors(step, state.data)
@@ -249,7 +256,7 @@ export function useVenueBookingForm() {
       issue: showIssue, selectedSlotIds, eventName, loadingAvailability: loadingAvailability && !canReplay, canContinue,
     },
     availability,
-    actions: { setField, setVenue, setEvent, setBookingDate, setSlots, setRecurrence, nextStep, prevStep, recoverSelection, submit: attempt.actions.submit, validateCurrentStep },
+    actions: { setField, setVenue, setEvent, setBookingDate, setSlots, setRecurrence, nextStep, prevStep, recoverSelection, explainBlocked, submit: attempt.actions.submit, validateCurrentStep },
     meta: { isLastStep: state.step === LAST_STEP, totalSteps: LAST_STEP },
   }
 }

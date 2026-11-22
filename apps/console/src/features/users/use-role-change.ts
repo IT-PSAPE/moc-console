@@ -26,7 +26,7 @@ export function useRoleChange({ users, roles, changeRole }: RoleChangeOptions) {
         catch { toast({ title: "Telegram command menus will refresh on the daily run", variant: "error" }) }
       }
     } catch (cause) {
-      toast({ title: "Could not update role", description: cause instanceof Error ? cause.message : "Please try again.", variant: "error" })
+      toast({ title: "Couldn't update role", description: cause instanceof Error ? cause.message : "Please try again.", variant: "error" })
     }
   }
 

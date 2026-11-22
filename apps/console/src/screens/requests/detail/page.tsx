@@ -6,16 +6,18 @@ import { Page } from "@moc/ui/components/layout/page"
 import { Archive as Drawer } from '@moc/ui/icons'
 import { RequestDetailContent } from "./request-detail-content"
 import { ResourceLoadError } from "@/components/feedback/resource-load-error"
+import { routes } from "@/screens/console-routes"
+import { DetailLoading } from "@/components/feedback/detail-loading"
 
 export function RequestDetailScreen() {
   const { id } = useParams<{ id: string }>()
   const detail = useRequestDetailLoader(id)
   useBreadcrumbOverride(id ?? "", detail.state.request?.title)
 
-  if (detail.state.isLoading) return <Page.Loading />;
+  if (detail.state.isLoading) return <DetailLoading fallbackHref={`/${routes.requests}`} fallbackLabel="Back to requests" />;
 
   if (detail.state.error) {
-    return <Page><Page.Content width="standard" className="py-16"><ResourceLoadError title="Could not load request" error={detail.state.error} onRetry={detail.actions.retry} /></Page.Content></Page>
+    return <Page><Page.Content width="standard" className="py-16"><ResourceLoadError title="Couldn't load request" error={detail.state.error} onRetry={detail.actions.retry} /></Page.Content></Page>
   }
 
   if (!detail.state.request) {

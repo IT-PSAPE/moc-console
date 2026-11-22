@@ -81,7 +81,7 @@ The primary rail opens Overview directly. Work, Production, Communications, and 
 | Work | Equipment bookings | `/bookings` | Equipment reservations and returns |
 | Work | Venue bookings | `/venues` | Venue booking collection |
 | Production | Streams | `/streams` | YouTube streams and Zoom meetings |
-| Production | Broadcast | `/broadcasts` | Broadcast queue and playback management |
+| Production | Broadcasts | `/broadcasts` | Broadcast queue and playback management |
 | Production | Checklists | `/checklists` | Active and completed checklist runs with reusable templates at `/checklists/templates` |
 | Communications | Messages | `/scheduled-messages` | Scheduled messages |
 | Communications | Telegram | `/telegram` | Telegram review and configuration |

@@ -70,7 +70,7 @@ export function useRequestsScreen() {
       workView: workViewType,
       workViewRequests: workView.state.visibleRequests,
       isFiltered: canResetResultFilters,
-      emptyTitle: allRequests.length > 0 ? "No open requests" : "No requests found",
+      emptyHidden: allRequests.length > 0 && !canResetResultFilters ? { title: "No open requests", onShowAll: filters.showAll } : undefined,
       assigneeIndex: workView.state.assigneeIndex,
       canResetResultFilters,
       activeView,

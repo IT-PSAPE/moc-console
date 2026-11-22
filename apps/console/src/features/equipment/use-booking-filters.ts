@@ -2,6 +2,9 @@ import { useMemo } from "react";
 import { bookingStatusLabel } from "@moc/types/equipment";
 import type { Booking, BookingStatus } from "@moc/types/equipment";
 import { areSetsEqual } from "@/utils/sets";
+import { useCurrentTime } from "@moc/ui/hooks/use-current-time";
+import { attentionScopeKey, readAttentionScope, writeAttentionScope, type AttentionScope } from "@/features/schedule/attention-scope";
+import { getBookingAttention } from "@/features/schedule/work-attention";
 import { getBookingNextTime } from "./booking-next-time";
 import { readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 
@@ -13,6 +16,7 @@ export type SortDirection = "asc" | "desc";
 export type BookingFilters = {
   search: string;
   statuses: Set<BookingStatus>;
+  scope: AttentionScope;
   sortField: BookingSortField;
   sortDirection: SortDirection;
 };
@@ -20,20 +24,23 @@ export type BookingFilters = {
 const defaultFilters: BookingFilters = {
   search: "",
   statuses: new Set<BookingStatus>(["booked", "checked_out"]),
+  scope: "all",
   sortField: "nextTime",
   sortDirection: "asc",
 };
 const statuses = Object.keys(bookingStatusLabel) as BookingStatus[];
 const sortFields: BookingSortField[] = ["nextTime", "checkedOutDate", "expectedReturnAt", "title", "bookedBy"];
-const filterKeys = ["status", "sort"];
+const filterKeys = ["status", attentionScopeKey, "sort"];
 
 // ─── Hook ──────────────────────────────────────────────
 
 export function useBookingFilters(bookings: Booking[]) {
+  const now = useCurrentTime();
   const { filterParams, search, setSearch, update } = useCollectionFilterQuery(filterKeys);
   const filters = useMemo(() => ({
     search,
     statuses: readFilterSet(filterParams.get("status"), statuses, defaultFilters.statuses),
+    scope: readAttentionScope(filterParams.get(attentionScopeKey)),
     ...readFilterSort(filterParams.get("sort"), sortFields, defaultFilters),
   }), [filterParams, search]);
 
@@ -53,6 +60,7 @@ export function useBookingFilters(bookings: Booking[]) {
     }
 
     result = result.filter((booking) => filters.statuses.has(booking.status));
+    if (filters.scope === "attention") result = result.filter((booking) => getBookingAttention(booking, now) !== null);
 
     // Sort
     const dir = filters.sortDirection === "asc" ? 1 : -1;
@@ -72,7 +80,7 @@ export function useBookingFilters(bookings: Booking[]) {
     });
 
     return result;
-  }, [bookings, filters]);
+  }, [bookings, filters, now]);
 
   // ─── Actions ─────────────────────────────────────────
 
@@ -80,17 +88,28 @@ export function useBookingFilters(bookings: Booking[]) {
     update(toggleFilterChange("status", statuses, status, defaultFilters.statuses));
   }
 
+  function setScope(value: string) {
+    update({ [attentionScopeKey]: writeAttentionScope(value) });
+  }
+
+  /** Clears the default status filter so returned and archived bookings show too. */
+  function showAll() {
+    update({ status: statuses.join(",") });
+  }
+
   function setSort(field: BookingSortField, direction: SortDirection) {
     update({ sort: writeFilterSort(field, direction, defaultFilters) });
   }
 
   function reset() {
-    update({ q: null, status: null, sort: null });
+    update({ q: null, status: null, [attentionScopeKey]: null, sort: null });
   }
 
   // Each filter group counts once; search and sort have their own controls.
   const activeFilterCount = areSetsEqual(filters.statuses, defaultFilters.statuses) ? 0 : 1;
-  const hasResultFilters = Boolean(filters.search.trim()) || activeFilterCount > 0;
+  const hasResultFilters = Boolean(filters.search.trim()) || activeFilterCount > 0 || filters.scope !== defaultFilters.scope;
+  // Only the default status filter can be hiding bookings: nothing else is narrowing the list.
+  const hidesByDefault = bookings.length > 0 && !hasResultFilters;
   const hasActiveFilters = hasResultFilters || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection;
 
   return {
@@ -99,8 +118,11 @@ export function useBookingFilters(bookings: Booking[]) {
     hasActiveFilters,
     activeFilterCount,
     hasResultFilters,
+    hidesByDefault,
     setSearch,
     toggleStatus,
+    setScope,
+    showAll,
     setSort,
     reset,
   };

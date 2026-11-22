@@ -12,6 +12,7 @@ import { CollectionEmptyState } from "@/components/feedback/collection-empty-sta
 import { Drawer } from "@moc/ui/components/overlays/drawer";
 import { SplitPanel } from "@moc/ui/components/layout/split-panel";
 import { CollectionToolbar } from "@moc/ui/components/layout/collection-toolbar";
+import { AttentionScopeControl } from "@/features/schedule/attention-scope-control";
 import { useVenueBookingsScreen } from "./use-venue-bookings-screen";
 import { ResourceLoadError } from "@/components/feedback/resource-load-error";
 
@@ -45,14 +46,15 @@ export function VenueBookingsScreen() {
         </Page.Controls>
       </Page.Header>
 
-      <CollectionToolbar>
+      <CollectionToolbar className="flex-wrap">
         <CollectionToolbar.Views>
           <SegmentedControl value={activeView} onValueChange={actions.changeView} fill={isLandscape} >
             <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
-            <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={isLandscape}>Kanban</CollectionToolbar.ViewItem>
+            <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={isLandscape}>Board</CollectionToolbar.ViewItem>
             <CollectionToolbar.ViewItem value="calendar" icon={<Calendar />}>Calendar</CollectionToolbar.ViewItem>
           </SegmentedControl>
         </CollectionToolbar.Views>
+        <AttentionScopeControl value={filters.filters.scope} onValueChange={filters.setScope} fill={isLandscape} />
       </CollectionToolbar>
 
       <CollectionContent>
@@ -63,6 +65,7 @@ export function VenueBookingsScreen() {
           filteredTitle="No venue bookings match your filters"
           isFiltered={meta.isFiltered}
           onReset={filters.hasResultFilters ? filters.reset : undefined}
+          hidden={meta.emptyHidden}
         />}
         {activeView === "list" && visibleBookings.length > 0 && <VenueBookingListView bookings={visibleBookings} onSelect={actions.selectBooking} />}
         {activeView === "kanban" && <VenueBookingKanbanView bookings={visibleBookings} />}

@@ -67,7 +67,7 @@ async (page) => {
     await page.getByRole('button', { name: /Account menu for/ }).click();
     await page.getByRole('menuitem', { name: 'Edit profile', exact: true }).click();
   }
-  const errorTitles = { 'venue-create': 'Could not add venue', 'venue-rename': 'Could not update venue', 'venue-cancel': 'Failed to cancel booking', 'venue-reject': "Couldn't complete action", 'profile-text': 'Could not update profile', 'profile-photo': 'Could not upload photo', 'stream-edit': 'Failed to update stream', 'meeting-edit': 'Failed to update meeting', 'template-save': "Couldn't save template", 'invitation-create': 'Could not send invitation', 'invitation-resend': 'Could not update invitation', 'invitation-revoke': 'Could not update invitation' };
+  const errorTitles = { 'venue-create': "Couldn't add venue", 'venue-rename': "Couldn't update venue", 'venue-cancel': "Couldn't cancel booking", 'venue-reject': "Couldn't complete action", 'profile-text': "Couldn't update profile", 'profile-photo': "Couldn't upload photo", 'stream-edit': "Couldn't update stream", 'meeting-edit': "Couldn't update meeting", 'template-save': "Couldn't save template", 'invitation-create': "Couldn't send invitation", 'invitation-resend': "Couldn't update invitation", 'invitation-revoke': "Couldn't update invitation" };
   async function settle() { await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))); }
   async function confirmAndSettle(confirm) { await confirm.click(); await confirm.waitFor({ state: 'hidden' }); }
   async function probe(name, key, button, field, confirm) {
@@ -128,7 +128,7 @@ async (page) => {
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(origin + '/venue-catalog');
-      await page.getByRole('button', { name: 'Add venue', exact: true }).click();
+      await page.getByRole('button', { name: 'New venue', exact: true }).click();
       const newVenue = page.getByRole('textbox', { name: 'New venue name', exact: true });
       await newVenue.fill('Retained new venue');
       await probe('venue-create', 'venues.create', page.getByRole('dialog').getByRole('button', { name: 'Add venue', exact: true }), newVenue);
@@ -195,7 +195,7 @@ async (page) => {
       failStreamSync = provider === 'youtube';
       await page.goto(origin + '/streams');
       if (failStreamSync) await page.getByRole('alert').filter({hasText:'YouTube sync failed'}).waitFor();
-      await page.getByRole('button', { name: 'Create stream', exact: true }).click();
+      await page.getByRole('button', { name: 'New stream', exact: true }).click();
       const title = page.getByRole('textbox', { name: provider === 'youtube' ? 'Stream title' : 'Meeting topic', exact: true });
       if (provider === 'zoom') await page.getByRole('tab', { name: 'Zoom', exact: true }).click();
       await title.fill('Review this ' + provider + ' creation');

@@ -35,7 +35,7 @@ beforeEach(() => { comments = 0; activityGroups = 0; fetching = false; retryNoti
 describe('discussion load errors', () => {
     test('shows one contextual retry for initial comments failure', () => {
         const markup = renderToStaticMarkup(<ItemComments />)
-        expect(markup).toContain("Comments couldn&#x27;t be loaded")
+        expect(markup).toContain("Couldn&#x27;t load comments")
         expect(markup.match(/>Retry</g)).toHaveLength(1)
         expect(retryNotification).not.toHaveBeenCalled()
     })
@@ -43,7 +43,7 @@ describe('discussion load errors', () => {
     test('shows one contextual retry with busy feedback for initial activity failure', () => {
         fetching = true
         const markup = renderToStaticMarkup(<ItemActivityList />)
-        expect(markup).toContain("Activity couldn&#x27;t be loaded")
+        expect(markup).toContain("Couldn&#x27;t load activity")
         expect(markup).toContain('Retrying…')
         expect(markup).toMatch(/<button[^>]*disabled=""/)
         expect(retryNotification).not.toHaveBeenCalled()
@@ -53,14 +53,14 @@ describe('discussion load errors', () => {
         comments = 1
         const markup = renderToStaticMarkup(<ItemComments />)
         expect(markup).toContain('Retained comment')
-        expect(markup).not.toContain("Comments couldn&#x27;t be loaded")
+        expect(markup).not.toContain("Couldn&#x27;t load comments")
         expect(retryNotification).toHaveBeenCalledOnce()
     })
 
     test('keeps the refresh notice when previously loaded activity remains available', () => {
         activityGroups = 1
         const markup = renderToStaticMarkup(<ItemActivityList />)
-        expect(markup).not.toContain("Activity couldn&#x27;t be loaded")
+        expect(markup).not.toContain("Couldn&#x27;t load activity")
         expect(retryNotification).toHaveBeenCalledOnce()
     })
 })

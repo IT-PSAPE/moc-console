@@ -208,7 +208,7 @@ async (page) => {
         if (width === 820) {
           await button('Calendar').click();
           await collectionPage.waitForURL(url => url.pathname === collection.route && url.searchParams.get('view') === 'calendar');
-          await collectionPage.getByRole('group', { name: 'Month calendar', exact: true }).waitFor();
+          await collectionPage.getByRole('grid', { name: 'Month calendar', exact: true }).waitFor();
           await button('List').click();
           await item.waitFor();
         }

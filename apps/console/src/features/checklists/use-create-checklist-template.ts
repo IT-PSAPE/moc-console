@@ -19,7 +19,7 @@ export function useCreateChecklistTemplate(checklist: Checklist | null) {
         await createChecklistTemplateFromRun(checklist);
         if (!signal.aborted) toast({ title: "Checklist template created", variant: "success" });
       } catch (error) {
-        if (!signal.aborted) toast({ title: "Failed to create checklist template", description: error instanceof Error ? error.message : "The checklist template could not be created.", variant: "error" });
+        if (!signal.aborted) toast({ title: "Couldn't create checklist template", description: error instanceof Error ? error.message : "The checklist template could not be created.", variant: "error" });
       }
     });
   }

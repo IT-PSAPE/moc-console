@@ -226,7 +226,10 @@ async (page) => {
 
     catalog = 'empty'
     await openReview('request')
-    if (await submit.isEnabled()) throw new Error('Never-sent request was submittable with an empty catalog')
+    const beforeEmpty = submissions.length
+    await submit.click()
+    await target.getByRole('alert').filter({ hasText: 'Check this step' }).waitFor()
+    if (submissions.length !== beforeEmpty) throw new Error('Never-sent request was submittable with an empty catalog')
 
     catalog = 'active'
     await openReview('request')
@@ -235,7 +238,9 @@ async (page) => {
     await submit.click()
     const unavailable = target.getByRole('alert').filter({ hasText: 'Request categories unavailable' })
     await unavailable.waitFor()
-    if (await submit.isEnabled()) throw new Error('Definitively rejected replay still allowed submission with no current category catalog')
+    const beforeRejected = submissions.length
+    await submit.click()
+    if (submissions.length !== beforeRejected) throw new Error('Definitively rejected replay still allowed submission with no current category catalog')
     catalog = 'retired'
     await unavailable.getByRole('button', { name: 'Retry', exact: true }).click()
     await target.getByRole('button', { name: 'Choose another category', exact: true }).click()

@@ -11,7 +11,7 @@ type RequestLinkFeedbackProps = {
 
 export function RequestLinkFeedback({ loadError, notice, isFetching, onRetry }: RequestLinkFeedbackProps) {
   if (loadError) return (
-    <Alert title="Could not load request links" description="Refresh to review the current links." variant="error" action={
+    <Alert title="Couldn't load request links" description="Refresh to review the current links." variant="error" action={
       <Button variant="secondary" size="sm" onClick={onRetry} disabled={isFetching} aria-busy={isFetching || undefined}>
         {isFetching ? "Refreshing…" : "Refresh links"}
       </Button>

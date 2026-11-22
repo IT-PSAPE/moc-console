@@ -103,7 +103,7 @@ async (initialPage) => {
 
     const staleDetach = a.page.getByRole('button', { name: `Unlink ${booking.title}`, exact: true });
     await staleDetach.tap();
-    const failedRefresh = a.page.getByRole('alert').filter({ hasText: 'Could not load request links' });
+    const failedRefresh = a.page.getByRole('alert').filter({ hasText: "Couldn't load request links" });
     await failedRefresh.waitFor();
     await checkInViewport(failedRefresh);
     if (!await staleDetach.isDisabled()) throw new Error('A stale link remained editable while refresh was unavailable');

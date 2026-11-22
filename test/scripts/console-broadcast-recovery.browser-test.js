@@ -195,10 +195,10 @@ async (page) => {
     await control.and(page.locator(':focus')).waitFor({timeout:5000});
   }
   async function noErrorToast() {
-    if(await page.getByRole('region',{name:'Notifications',exact:true}).getByText(/Broadcast not created|Files not uploaded|Could not create option|Broadcast not updated/).count()) throw Error('Error escaped into footer-covering toast.');
+    if(await page.getByRole('region',{name:'Notifications',exact:true}).getByText(/Couldn't create broadcast|Couldn't upload files|Couldn't create option|Couldn't update broadcast/).count()) throw Error('Error escaped into footer-covering toast.');
   }
   async function openCreateDraft(title, description) {
-    await page.getByRole('button',{name:'Create broadcast',exact:true}).click();
+    await page.getByRole('button',{name:'New broadcast',exact:true}).click();
     const dialog = page.getByRole('dialog',{name:'New broadcast',exact:true});
     await dialog.getByRole('textbox',{name:'Broadcast title',exact:true}).fill(title);
     await dialog.getByRole('textbox',{name:'Broadcast description',exact:true}).fill(description);
@@ -440,7 +440,7 @@ async (page) => {
         await openBroadcast(theme);
         if(form==='create') {
           await page.getByRole('button',{name:'Close broadcast',exact:true}).click();
-          await page.getByRole('button',{name:'Create broadcast',exact:true}).click();
+          await page.getByRole('button',{name:'New broadcast',exact:true}).click();
         } else await page.getByRole('button',{name:'Upload',exact:true}).click();
         const dialog=page.getByRole('dialog',{name:form==='create'?'New broadcast':'Upload files',exact:true});
         await dialog.waitFor();
@@ -474,7 +474,7 @@ async (page) => {
         for(const useTouch of [false,false,true]){
           const before=storageAttempts;
           await activate(save,useTouch&&width<768);
-          await dialog.getByRole('alert').filter({hasText:form==='create'?'Broadcast not created':'Files not uploaded'}).waitFor();
+          await dialog.getByRole('alert').filter({hasText:form==='create'?"Couldn't create broadcast":"Couldn't upload files"}).waitFor();
           await save.and(page.locator(':enabled')).waitFor();
           if(storageAttempts!==before+1)throw Error('Normal footer retry did not send upload.');
           await noErrorToast();
@@ -504,16 +504,16 @@ async (page) => {
       await search.fill('Volunteer retained');
       failTypes=true;
       await page.getByRole('button',{name:'Create “Volunteer retained”',exact:true}).click();
-      await page.getByRole('alert').filter({hasText:'Could not create option'}).waitFor();
+      await page.getByRole('alert').filter({hasText:"Couldn't create option"}).waitFor();
       const retry=page.getByRole('button',{name:'Retry',exact:true});
       const before=typeAttempts;
       await activate(retry,width<768);
-      await page.getByRole('alert').filter({hasText:'Could not create option'}).waitFor();
+      await page.getByRole('alert').filter({hasText:"Couldn't create option"}).waitFor();
       if(typeAttempts!==before+1||await search.inputValue()!=='Volunteer retained')throw Error('Managed picker retry lost query or did not execute.');
       await noErrorToast();
       await page.screenshot({path:`output/playwright/hrec/accepted-member-type-${theme}-${width}.png`});
       failTypes=false;await activate(retry);
-      await page.getByRole('alert').filter({hasText:'Could not create option'}).waitFor({state:'hidden'});
+      await page.getByRole('alert').filter({hasText:"Couldn't create option"}).waitFor({state:'hidden'});
       await page.waitForFunction(()=>document.querySelector('[aria-label="Member type for Recovery"]')?.getAttribute('aria-expanded')==='false');
       await page.getByRole('combobox',{name:'Member type for Recovery',exact:true}).click();
       await page.getByRole('button',{name:'Manage Volunteer retained',exact:true}).click();
@@ -525,7 +525,7 @@ async (page) => {
       for(const useTouch of [false,true]){
         const beforeRename=typeAttempts;
         await activate(saveRename,useTouch&&width<768);
-        await page.getByRole('alert').filter({hasText:'Could not rename option'}).waitFor();
+        await page.getByRole('alert').filter({hasText:"Couldn't rename option"}).waitFor();
         if(typeAttempts!==beforeRename+1||await renameInput.inputValue()!=='Volunteer renamed')throw Error('Rename retry lost draft or did not save.');
         await noErrorToast();
       }

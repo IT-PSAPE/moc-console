@@ -6,6 +6,7 @@ import type { ChecklistRunSubmit } from './use-create-checklist-run'
 import { useChecklists } from './checklists-provider'
 import { partitionChecklistRuns } from './run-status'
 import { useListDetailSelection } from '@/hooks/use-list-detail-selection'
+import { useCreateIntent } from '@/hooks/use-create-intent'
 import { useQueryText } from '@/hooks/use-query-text'
 import { useChecklistPermissions } from './use-checklist-permissions'
 import { CreatedRecordReviewError } from '@/utils/created-record-review-error'
@@ -61,6 +62,8 @@ export function useChecklistsScreen() {
     }, [createBlankChecklist, createChecklistInstance, isPhone, navigate, permissions.canCreate, selectChecklist])
 
     const openTemplates = useCallback(() => navigate(`/${routes.checklistTemplates}`), [navigate])
+
+    useCreateIntent({ checklist: permissions.canCreate ? pickBlank : undefined })
 
     return {
         state: { modalOpen, modalTemplate, templates, active: groups.active, completed: groups.completed, detailOpen: detail.state.isOpen, selectedChecklist: detail.state.selectedItem, isLoading: checklistState.isLoadingChecklists, isInitialLoading: checklistState.isInitialLoadingChecklists, error: checklistState.checklistsError, search },

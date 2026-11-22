@@ -136,12 +136,12 @@ async (page) => {
     const finalResponse = page.waitForResponse(response => response.url().endsWith(`/api/platform/${scenario.capability}`) && (scenario.conflict ? response.request().postDataJSON().operation === 'getById' : response.request().postDataJSON().input?.status === scenario.secondStatus));
     test.release();
     await finalResponse;
-    await page.getByText(scenario.failSecond || scenario.conflict ? 'Failed to update status' : `Moved to ${scenario.secondLabel}`, { exact: true }).first().waitFor();
+    await page.getByText(scenario.failSecond || scenario.conflict ? "Couldn't update status" : `Moved to ${scenario.secondLabel}`, { exact: true }).first().waitFor();
     const finalLabel = scenario.failSecond ? scenario.firstLabel : scenario.secondLabel;
     await column(finalLabel).getByRole('button', { name: new RegExp(`^${scenario.name}`) }).waitFor();
     const expectedWrites = scenario.conflict ? [scenario.firstStatus] : [scenario.firstStatus, scenario.secondStatus];
     if (test.writes.join(',') !== expectedWrites.join(',')) throw new Error('Rapid drag order or conflict handling changed');
-    if (scenario.failFirst && await page.getByText('Failed to update status', { exact: true }).count()) throw new Error('An obsolete failure produced feedback');
+    if (scenario.failFirst && await page.getByText("Couldn't update status", { exact: true }).count()) throw new Error('An obsolete failure produced feedback');
     await page.screenshot({ path: `output/playwright/${scenario.capability}-${scenario.conflict ? 'conflicted' : 'ordered'}-drags.png` });
     if (scenario.failSecond) {
       const opener = column(finalLabel).getByRole('button', { name: new RegExp(`^${scenario.name}`) });
@@ -189,7 +189,7 @@ async (page) => {
     await completed;
     const finalLabel = failFirst ? 'Available' : 'Booked';
     await column(finalLabel).getByRole('button', { name: /^Race camera/ }).waitFor();
-    if (await page.getByText('Failed to update status', { exact: true }).count() || await page.getByText('Moved to Booked', { exact: true }).count()) throw new Error('Unmounted board emitted status feedback');
+    if (await page.getByText("Couldn't update status", { exact: true }).count() || await page.getByText('Moved to Booked', { exact: true }).count()) throw new Error('Unmounted board emitted status feedback');
     await page.screenshot({ path: `output/playwright/kanban-unmount-${failFirst ? 'failure' : 'success'}-settled.png` });
     await page.reload();
     await column(finalLabel).getByRole('button', { name: /^Race camera/ }).waitFor();

@@ -6,6 +6,7 @@ import { Link, useNavigate } from "react-router-dom"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { BookingItemsSection } from "@/features/equipment/booking-items-section"
 import { BookingScheduleFields } from "@/features/equipment/booking-schedule-fields"
+import { BookingQuickActionButton } from "@/features/equipment/booking-quick-action-button"
 import { BookingScanModal } from "@/features/equipment/booking-scan-modal"
 import { BookingStatusSelect } from "@/features/equipment/booking-status-select"
 import { BookingThumbnail } from "@/features/equipment/booking-thumbnail"
@@ -41,7 +42,7 @@ export function BookingDetailContent({ booking }: { booking: Booking }) {
     <DetailPage>
         <DetailPage.Back render={<Link ref={backRef} to={back.href} />}>{back.label}</DetailPage.Back>
         <TopBarActions>
-          {editor.quickAction.isVisible && editor.meta.canUpdate && <Button onClick={editor.quickAction.run} disabled={editor.quickAction.isDisabled}>{editor.quickAction.label}</Button>}
+          {editor.quickAction.isVisible && editor.meta.canUpdate && <BookingQuickActionButton size="md" label={editor.quickAction.label} pendingLabel={editor.quickAction.pendingLabel} isPending={editor.quickAction.isPending} reason={editor.quickAction.reason} disabled={editor.quickAction.isDisabled} onRun={editor.quickAction.run} />}
           <Button variant="secondary" icon={<ScanQrCode />} onClick={collection.actions.openScanner} disabled={!collection.state.canScan || editor.allocation.state.isSaving}>
             {collection.state.isComplete ? "All scanned" : "Scan"}
           </Button>

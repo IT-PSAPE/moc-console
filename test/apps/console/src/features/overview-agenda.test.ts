@@ -92,9 +92,13 @@ describe('Overview upcoming agenda', () => {
     expect(rest).not.toContain('pending-soon')
   })
 
-  test('hides overdue work of kinds the member filtered out', () => {
-    const work = { requests: [request('late-request', '2026-10-27')], bookings: [booking('unreturned', '2026-10-28T09:00:00Z', '2026-10-29T07:00:00Z', 'checked_out')], venueBookings: [] }
-    expect(agenda({ work, kinds: ['equipment'] })[0].items.map((item) => item.title)).toEqual(['unreturned'])
+  test('keeps overdue work visible when its kind is filtered out of the day groups', () => {
+    const work = { requests: [request('late-request', '2026-10-27'), request('soon-request', '2026-10-30')], bookings: [booking('unreturned', '2026-10-28T09:00:00Z', '2026-10-29T07:00:00Z', 'checked_out')], venueBookings: [venue('pending-soon', '2026-11-02T09:00:00Z', '2026-11-02T10:00:00Z', 'auto')] }
+    const groups = agenda({ work, kinds: ['equipment'] })
+    expect(groups[0]).toMatchObject({ key: 'attention', label: 'Needs attention' })
+    expect(groups[0].items.map((item) => item.title)).toEqual(['late-request', 'unreturned', 'pending-soon'])
+    expect(groups.slice(1).flatMap((group) => group.items.map((item) => item.title))).toEqual([])
+    expect(agenda({ work, kinds: [] })[0].items.map((item) => item.title)).toEqual(['late-request', 'unreturned', 'pending-soon'])
   })
 
   test('applies an explicit empty filter and groups Zoom with the stream filter', () => {

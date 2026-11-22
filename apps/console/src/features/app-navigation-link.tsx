@@ -10,5 +10,6 @@ type AppNavigationLinkProps = NavigationDestination & {
 
 export function AppNavigationLink({ title, route, icon: Icon, onNavigate }: AppNavigationLinkProps) {
     const { actions } = useNavigation()
-    return <Sidebar.MenuItem title={title} icon={<Icon />} active={actions.isRouteActive(route)} onClick={onNavigate} render={<PrefetchLink to={`/${route}`} />} />
+    const attention = actions.routeAttention(route)
+    return <Sidebar.MenuItem title={title} icon={<Icon />} trailing={<Sidebar.Badge count={attention.count} />} aria-description={attention.description} active={actions.isRouteActive(route)} onClick={onNavigate} render={<PrefetchLink to={`/${route}`} />} />
 }

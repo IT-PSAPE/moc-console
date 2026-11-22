@@ -26,7 +26,6 @@ export function useZoomMeetings(searchQuery: string) {
   const { setSearch } = filters
   const [modalOpen, setModalOpen] = useState(false)
   const [editingMeeting, setEditingMeeting] = useState<ZoomMeeting | null>(null)
-  const [filterOpen, setFilterOpen] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const providerFailure = useProviderFailure(zoomConnection, setZoomConnection)
   const connectionNeedsReauth = zoomConnection?.status === "reauth_required"
@@ -131,7 +130,7 @@ export function useZoomMeetings(searchQuery: string) {
       providerFailure.actions.clear()
       toast({ title: "Meeting deleted", variant: "success" })
     } catch (error) {
-      toast({ title: "Failed to delete meeting", description: actionableErrorMessage(error, "The meeting could not be deleted."), variant: "error" })
+      toast({ title: "Couldn't delete meeting", description: actionableErrorMessage(error, "The meeting could not be deleted."), variant: "error" })
     }
   }, [actionableErrorMessage, guardReauthentication, providerFailure.actions, removeMeeting, toast])
 
@@ -148,10 +147,6 @@ export function useZoomMeetings(searchQuery: string) {
     await syncResource()
   }, [canSync, guardReauthentication, syncResource, toast])
 
-  function openFilters() {
-    setFilterOpen(true)
-  }
-
   function edit(meeting: ZoomMeeting) {
     setEditingMeeting(meeting)
     setModalOpen(true)
@@ -162,8 +157,8 @@ export function useZoomMeetings(searchQuery: string) {
   }
 
   return {
-    state: { modalOpen, editingMeeting, isSyncing, filterOpen, loadError: loadError ?? zoomMeetingsError?.message ?? zoomConnectionError?.message ?? null, syncError },
-    actions: { setModalOpen, setFilterOpen, openFilters, edit, create, update, remove, sync, retryLoad: load, openSettings },
+    state: { modalOpen, editingMeeting, isSyncing, loadError: loadError ?? zoomMeetingsError?.message ?? zoomConnectionError?.message ?? null, syncError },
+    actions: { setModalOpen, edit, create, update, remove, sync, retryLoad: load, openSettings },
     meta: {
       filters,
       isConnected: Boolean(zoomConnection),

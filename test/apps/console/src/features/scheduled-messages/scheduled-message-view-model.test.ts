@@ -83,3 +83,13 @@ it('reopens the follow-up editor with the effective selected occurrence delay', 
     expect(editValueForOccurrence('followUpMinutes', primary, snapshot)).toBe('120')
     expect(editValueForOccurrence('followUpMinutes', { ...primary, follow_up_minutes: 180 }, snapshot)).toBe('180')
 })
+
+describe('follow-up delay validation', () => {
+    it('reports an out-of-range follow-up delay for attendance messages only', () => {
+        const attendance = { messageType: 'attendance' as const, followUpAmount: '9000', followUpUnit: 'days' as const }
+        expect(destinationModel(destinationGroups, attendance).view.followUpError).toBe('Follow-up offset must be one year or less')
+        expect(destinationModel(destinationGroups, { ...attendance, followUpAmount: '0' }).view.followUpError).toBe('Enter a positive follow-up offset')
+        expect(destinationModel(destinationGroups, { ...attendance, followUpAmount: '24', followUpUnit: 'hours' }).view.followUpError).toBe('')
+        expect(destinationModel(destinationGroups, { messageType: 'announcement', followUpAmount: '9000' }).view.followUpError).toBe('')
+    })
+})

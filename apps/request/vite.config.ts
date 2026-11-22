@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { tailscaleDevServer } from '../../scripts/vite-tailscale'
 import { createApiProxy } from '../../scripts/vite-api-proxy'
 import { namedBreakpointOrder } from '../../scripts/named-breakpoint-order'
+import { serviceWorker } from '../../scripts/vite-service-worker'
 
 const aliasEntries = [
   {
@@ -40,6 +41,7 @@ export default defineConfig(({ mode }) => {
       babel({ presets: [reactCompilerPreset()] }),
       tailwindcss(),
       tailscaleDevServer(5176),
+      serviceWorker(fileURLToPath(new URL('./service-worker.js', import.meta.url))),
     ],
     css: { postcss: { plugins: [namedBreakpointOrder()] } },
     resolve: {

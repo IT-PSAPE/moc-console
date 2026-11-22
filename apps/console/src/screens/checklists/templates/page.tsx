@@ -1,7 +1,7 @@
 import type { ChangeEvent } from 'react'
 import { ListChecks as TaskList, Plus, MagnifyingGlass as Search } from '@moc/ui/icons'
 import { DividedList } from '@moc/ui/components/display/divided-list'
-import { Button } from '@moc/ui/components/controls/button'
+import { CollapsingActionButton } from '@moc/ui/components/layout/collapsing-action-button'
 import { Input } from '@moc/ui/components/form/input'
 import { Page } from '@moc/ui/components/layout/page'
 import { ChecklistDrawerItem } from '@/features/checklists/checklist-drawer-item'
@@ -30,7 +30,7 @@ export function ChecklistTemplatesScreen() {
                     <Page.Title>Checklist templates</Page.Title>
                 </Page.Heading>
                 <Page.Actions>
-                    {meta.canCreate && <Button.Icon aria-label="Create checklist template" variant="secondary" icon={<Plus />} onClick={actions.openCreate} />}
+                    {meta.canCreate && <CollapsingActionButton label="New template" icon={<Plus />} onClick={actions.openCreate} />}
                 </Page.Actions>
             </Page.Header>
 
@@ -39,7 +39,7 @@ export function ChecklistTemplatesScreen() {
             </Page.Toolbar>
 
             <Page.Content>
-                {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Could not load checklist templates" error={meta.error} onRetry={actions.retry} /> : <Decision value={meta.templates}>
+                {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load checklist templates" error={meta.error} onRetry={actions.retry} /> : <Decision value={meta.templates}>
                     <Decision.Empty>
                         <EmptyState
                             icon={<TaskList />}

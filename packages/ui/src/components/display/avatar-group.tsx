@@ -25,8 +25,8 @@ const overlapClassBySize: Record<AvatarGroupSize, string> = {
 }
 
 const overflowClassBySize: Record<AvatarGroupSize, string> = {
-    '2xs': 'size-5 text-[9px] leading-none',
-    'xs': 'size-6 text-[10px] leading-none',
+    '2xs': 'size-6 text-xs leading-none',
+    'xs': 'size-6 text-xs leading-none',
     'sm': 'size-8 text-xs leading-none',
 }
 

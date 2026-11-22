@@ -49,6 +49,7 @@ export function ScheduledMessageComposer() {
                         <Input type="number" name="followUpAmount" min={1} max={state.draft.followUpUnit === 'days' ? 365 : 8760} step={1} value={state.draft.followUpAmount} onChange={actions.changeDraft} aria-label="Follow-up delay" />
                         <SelectField name="follow-up-unit" label="Delay unit" items={meta.offsetUnitItems} value={state.draft.followUpUnit} onValueChange={actions.setFollowUpUnit} />
                     </div>
+                    {meta.followUpError ? <FormField.Error>{meta.followUpError}</FormField.Error> : null}
                 </FormField>
             </Section.Body>
         </Section>

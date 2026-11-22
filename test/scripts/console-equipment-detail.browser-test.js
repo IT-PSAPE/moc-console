@@ -17,7 +17,7 @@ async (initialPage) => {
   const bookingReads = [];
   let bookingsUnavailable = true;
   const missingId = '461fe955-4760-4708-9b6d-c4cfbbbcf940';
-  const empty = new Set(['requests.listCategories', 'requests.list', 'requests.listArchived', 'requests.listAssignedIds', 'requests.listAssignees']);
+  const empty = new Set(['requests.listCategories', 'requests.list', 'requests.listArchived', 'requests.listAssignedIds', 'requests.listAssignees', 'venueBookings.list']);
   const unexpected = new Set();
   const errors = [];
   const reads = [];
@@ -84,7 +84,7 @@ async (initialPage) => {
 
   try {
     await page.goto(`${origin}/equipment/${camera.id}`);
-    const loadError = page.getByRole('alert').filter({ hasText: 'Could not load equipment' });
+    const loadError = page.getByRole('alert').filter({ hasText: "Couldn't load equipment" });
     await loadError.getByText('Camera unavailable', { exact: true }).waitFor();
     const retry = loadError.getByRole('button', { name: 'Retry', exact: true });
     if (await retry.count() !== 1) throw new Error('Direct detail failure did not expose one Retry action.');
@@ -95,7 +95,7 @@ async (initialPage) => {
     for (const name of ['Download', 'Print', 'Copy']) await page.getByRole('button', { name, exact: true }).waitFor();
     expectReads('Cold detail and Retry', [['equipment.getById', home.id, camera.id], ['equipment.getById', home.id, camera.id]]);
     const bookingsSection = bookings();
-    const bookingsError = page.getByRole('alert').filter({ hasText: "Bookings couldn't load" });
+    const bookingsError = page.getByRole('alert').filter({ hasText: "Couldn't load bookings" });
     await bookingsError.getByText('Bookings unavailable', { exact: true }).waitFor();
     bookingsUnavailable = false;
     await page.getByRole('region', { name: 'Notifications', exact: true }).getByText('Retry', { exact: true }).click();

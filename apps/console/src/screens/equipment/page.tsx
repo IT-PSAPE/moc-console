@@ -62,7 +62,7 @@ export function EquipmentScreen() {
         <CollectionToolbar.Views>
           <SegmentedControl value={state.activeView} onValueChange={actions.changeView} fill={state.isLandscape} >
             <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
-            <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={state.isLandscape}>Kanban</CollectionToolbar.ViewItem>
+            <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={state.isLandscape}>Board</CollectionToolbar.ViewItem>
           </SegmentedControl>
         </CollectionToolbar.Views>
       </CollectionToolbar>

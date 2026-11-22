@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CreateDraftEntry, CreateStreamTab } from './create-stream-drafts-context'
 
-type CreateStreamDraftsOptions = { open: boolean; youtubeAvailable: boolean; onOpenChange: (open: boolean) => void }
+type CreateStreamDraftsOptions = { open: boolean; initialTab?: CreateStreamTab; youtubeAvailable: boolean; zoomAvailable: boolean; onOpenChange: (open: boolean) => void }
 
 function isCreateStreamTab(value: string): value is CreateStreamTab {
   return value === 'youtube' || value === 'zoom'
 }
 
 /** Owns the active create tab and routes every close request to the draft that has unsaved changes. */
-export function useCreateStreamDrafts({ open, youtubeAvailable, onOpenChange }: CreateStreamDraftsOptions) {
-  const initialTab: CreateStreamTab = youtubeAvailable ? 'youtube' : 'zoom'
+export function useCreateStreamDrafts({ open, initialTab: preferredTab, youtubeAvailable, zoomAvailable, onOpenChange }: CreateStreamDraftsOptions) {
+  const canUsePreferred = preferredTab === 'youtube' ? youtubeAvailable : preferredTab === 'zoom' ? zoomAvailable : false
+  const initialTab: CreateStreamTab = preferredTab && canUsePreferred ? preferredTab : youtubeAvailable ? 'youtube' : 'zoom'
   const [tab, setTab] = useState<CreateStreamTab>(initialTab)
   const [wasOpen, setWasOpen] = useState(open)
   const entries = useRef(new Map<CreateStreamTab, CreateDraftEntry>())
@@ -44,5 +45,7 @@ export function useCreateStreamDrafts({ open, youtubeAvailable, onOpenChange }: 
 
   const context = useMemo(() => ({ actions: { report, requestClose } }), [report, requestClose])
 
-  return { state: { tab }, actions: { changeTab }, context }
+  const title = tab === 'zoom' ? 'New meeting' : 'New stream'
+
+  return { state: { tab, title }, actions: { changeTab }, context }
 }

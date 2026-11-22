@@ -266,8 +266,8 @@ async (page) => {
   }
 
   const forms = [
-    { name: 'equipment', title: 'New equipment', path: '/equipment', heading: 'Equipment', opener: 'Add equipment', nameField: 'Equipment name', fields: [['Serial number', 'CAM-NEW-001'], ['Equipment location', 'Store room']], errorTitle: 'Failed to add equipment', records: equipment },
-    { name: 'checklist-template', title: 'New checklist', path: '/checklists/templates', heading: 'Checklist templates', opener: 'Create checklist template', nameField: 'Checklist name', fields: [['Checklist description', 'Prepare the production equipment']], errorTitle: 'Failed to create checklist template', records: checklists },
+    { name: 'equipment', title: 'New equipment', path: '/equipment', heading: 'Equipment', opener: 'Add equipment', nameField: 'Equipment name', fields: [['Serial number', 'CAM-NEW-001'], ['Equipment location', 'Store room']], errorTitle: "Couldn't add equipment", records: equipment },
+    { name: 'checklist-template', title: 'New checklist', path: '/checklists/templates', heading: 'Checklist templates', opener: 'New template', nameField: 'Checklist name', fields: [['Checklist description', 'Prepare the production equipment']], errorTitle: "Couldn't create checklist template", records: checklists },
   ];
   try {
     for (const form of forms) {

@@ -129,7 +129,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   const startTimeError = scheduledStartTime && !chosenStartTime ? "Choose a valid date and time in your browser timezone." : undefined;
   const titleError = submitAttempted && !title.trim() ? "Enter a title." : undefined;
   const validSubmit = !startTimeError && !isSubmitting && thumbReady;
-  const feedback = useSaveFeedback({ save: persistSubmit, discard: discardChanges, scope: taskScope, errorTitle: isEditing ? "Failed to update stream" : "Failed to create stream", errorMessage: "The stream could not be saved." });
+  const feedback = useSaveFeedback({ save: persistSubmit, discard: discardChanges, scope: taskScope, errorTitle: isEditing ? "Couldn't update stream" : "Couldn't create stream", errorMessage: "The stream could not be saved." });
 
   const creation = useProviderCreateDraft(`${currentWorkspaceId}:${user?.id}:youtube:${stream?.id ?? "create"}`, feedback.state.cause, feedback.actions.clear);
   const canSubmit = validSubmit && !creation.meta.blocksSubmit && !creation.state.isReviewing;

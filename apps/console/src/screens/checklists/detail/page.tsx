@@ -19,6 +19,7 @@ import { useChecklistDetail } from "./use-checklist-detail"
 import { ChecklistEditorContent } from "@/features/checklists/checklist-editor-content"
 import { RequestLinkField } from "@/features/request-links/request-link-field"
 import { ResourceLoadError } from "@/components/feedback/resource-load-error"
+import { DetailLoading } from "@/components/feedback/detail-loading"
 import { ChecklistSaveError } from "@/features/checklists/checklist-save-error"
 
 export function ChecklistDetailScreen() {
@@ -26,10 +27,10 @@ export function ChecklistDetailScreen() {
   const { state, actions, meta, deleteDialog } = useChecklistDetail()
   const { checklist, counts } = meta
 
-  if (meta.isLoading && !checklist) return <Page.Loading />;
+  if (meta.isLoading && !checklist) return <DetailLoading fallbackHref={`/${routes.checklists}`} fallbackLabel="Back to checklists" />;
 
   if (meta.error) {
-    return <Page><Page.Content width="readable"><ResourceLoadError title="Could not load checklist" error={meta.error} onRetry={meta.retry} /></Page.Content></Page>
+    return <Page><Page.Content width="readable"><ResourceLoadError title="Couldn't load checklist" error={meta.error} onRetry={meta.retry} /></Page.Content></Page>
   }
 
   if (!checklist) {

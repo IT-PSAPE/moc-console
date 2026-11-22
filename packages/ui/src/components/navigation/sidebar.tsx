@@ -8,6 +8,7 @@ import { SidebarLayout } from './sidebar-layout'
 import { SidebarRail } from './sidebar-rail'
 import { SidebarSecondary } from './sidebar-secondary'
 import { NavigationList } from './navigation-list'
+import { NavigationBadge } from './navigation-badge'
 import { SidebarContext, type SidebarContextValue } from './sidebar-context'
 export { useSidebar } from './sidebar-context'
 
@@ -184,4 +185,5 @@ export const Sidebar = {
     GroupTitle: SidebarGroupTitle,
     GroupContent: SidebarGroupContent,
     MenuItem: SidebarMenuItem,
+    Badge: NavigationBadge,
 }

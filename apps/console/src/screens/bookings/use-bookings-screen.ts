@@ -39,6 +39,7 @@ export function useBookingsScreen() {
     meta: {
       filters,
       isFiltered: filters.hasResultFilters || bookings.length > 0,
+      emptyHidden: filters.hidesByDefault ? { title: "No active bookings", onShowAll: filters.showAll } : undefined,
       isInitialLoading: isInitialLoadingBookings,
       isLandscape,
       activeView,

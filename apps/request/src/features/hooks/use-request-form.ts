@@ -125,6 +125,13 @@ export function useRequestForm() {
     validate({ category: categoryIssue })
   }, [categoryIssue, validate])
 
+  // The primary action stays pressable while categories are unavailable; pressing it names the blocker in the step's error summary.
+  const explainBlocked = useCallback((): void => {
+    const unavailableReason = loading ? 'Categories are still loading. Try again in a moment.' : 'Categories are unavailable. Retry loading them, then continue.'
+    const reason = categoryIssue ?? (categoryAvailability.unavailable ? unavailableReason : undefined)
+    if (reason) validate({ category: reason })
+  }, [categoryAvailability.unavailable, categoryIssue, loading, validate])
+
   const validateCurrentStep = useCallback(() => {
     function errorsForStep(step: number) { return getRequestStepErrors(step, state.data, categories.map((category) => category.value)) }
     function showInvalidStep(step: number) { dispatch({ type: 'GO_TO_STEP', step }) }
@@ -138,7 +145,7 @@ export function useRequestForm() {
       dueDateLabel: isLastStep ? formatBrowserDateTimeInput(state.data.dueDate) : '',
     },
     categoryOptions,
-    actions: { setField, setDueDateParts, nextStep, prevStep, recoverCategory, submit: attempt.actions.submit, validateCurrentStep },
+    actions: { setField, setDueDateParts, nextStep, prevStep, recoverCategory, explainBlocked, submit: attempt.actions.submit, validateCurrentStep },
     meta: { isLastStep, totalSteps: LAST_STEP },
   }
 }

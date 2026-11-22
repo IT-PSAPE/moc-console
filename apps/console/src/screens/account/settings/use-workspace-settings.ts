@@ -86,7 +86,7 @@ export function useWorkspaceSettings() {
   }
 
   return {
-    state: { name, isSaving, saveStatus, validationError, saveError: saveError && { title: "Could not update workspace", description: saveError.message } },
+    state: { name, isSaving, saveStatus, validationError, saveError: saveError && { title: "Couldn't update workspace", description: saveError.message } },
     actions: { setName, save, discard },
     meta: { workspace, canManage, hasChanges },
   }

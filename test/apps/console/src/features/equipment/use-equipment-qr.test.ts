@@ -76,7 +76,7 @@ test('a browser print failure closes its popup and offers the download fallback'
   runtime.rerender().actions.print()
   listeners.load()
   expect(close).toHaveBeenCalledOnce()
-  expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not print the QR code', description: 'Try downloading the image instead.', variant: 'error' }))
+  expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn't print the QR code", description: 'Try downloading the image instead.', variant: 'error' }))
   runtime.unmount()
 })
 

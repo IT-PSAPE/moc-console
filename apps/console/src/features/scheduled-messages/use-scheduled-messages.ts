@@ -141,7 +141,7 @@ export function useScheduledMessages() {
         }
         if (op === 'schedule.create') {
             try { messageDrafts.actions.persist() }
-            catch (reason) { setConfirmation(null); setError(reason instanceof Error ? reason.message : 'Could not preserve this send attempt'); return }
+            catch (reason) { setConfirmation(null); setError(reason instanceof Error ? reason.message : "Couldn't preserve this send attempt"); return }
         }
         if (!await mutate(op, confirmation.data)) return
         setConfirmation(null)
@@ -171,7 +171,7 @@ export function useScheduledMessages() {
             isInitialLoading: !loadError && (isInitialLoading || loadedWorkspaceId !== currentWorkspaceId || !messageDrafts.isInitialized),
             busy,
             historyLoadingMore: history.isLoadingMore,
-            historyPageError: tab === 'history' && history.pageError ? (history.pageError instanceof Error ? history.pageError.message : 'Could not load older messages') : '',
+            historyPageError: tab === 'history' && history.pageError ? (history.pageError instanceof Error ? history.pageError.message : "Couldn't load older messages") : '',
         },
         actions: {
             reload,
@@ -234,6 +234,7 @@ export function useScheduledMessages() {
             sendTimeLabel,
             editSendTimeLabel,
             creationPreviewError: view.creationPreviewError,
+            followUpError: view.followUpError,
             primaryPreview: view.primaryPreview,
             followUpPreview: view.followUpPreview,
             editPreview: view.editPreview,

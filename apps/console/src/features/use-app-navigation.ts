@@ -2,21 +2,21 @@ import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useSidebar } from '@moc/ui/components/navigation/sidebar'
 import type { PopoverChangeEventDetails } from '@moc/ui/components/overlays/popover'
-import { useWorkspace } from '@/lib/workspace-context'
+import { useNavigationAccess } from './use-navigation-access'
+import { getNavigationAttention, getNavigationAttentionBadge, type NavigationAttentionBadge } from './navigation-attention'
+import { useWorkAttentionCounts } from './schedule/use-work-attention-counts'
 import { isNavigationSection, mobilePrimaryDestinations, moreNavigationGroups, navigationDestinations, navigationEntryRoute, navigationSectionForPath, navigationSections, type MobilePrimaryDestination, type NavigationSection } from './navigation-sections'
 
 export function useAppNavigation(canManageScheduledMessages: boolean) {
     const { pathname, key: locationKey } = useLocation()
     const navigate = useNavigate()
-    const { role } = useWorkspace()
     const sidebar = useSidebar()
     const railRef = useRef<HTMLElement | null>(null)
     const activeSection = navigationSectionForPath(pathname)
-    const canManageTelegram = role?.can_manage_roles === true
-    const canManageMembers = role?.can_update === true || role?.can_manage_roles === true
-    const access = { canManageMembers, canManageScheduledMessages, canManageTelegram, canManageQuotes: role?.can_manage_roles === true }
+    const access = useNavigationAccess(canManageScheduledMessages)
     const [preview, setPreview] = useState<{ section: NavigationSection; locationKey: string; isOpen: boolean } | null>(null)
     const moreGroups = moreNavigationGroups(access)
+    const attention = getNavigationAttention(useWorkAttentionCounts())
 
     if (preview && preview.locationKey !== locationKey) setPreview(null)
 
@@ -68,17 +68,25 @@ export function useAppNavigation(canManageScheduledMessages: boolean) {
         return section ? activeSection === section : isRouteActive(route)
     }
 
+    function sectionAttention(section: NavigationSection): NavigationAttentionBadge {
+        return getNavigationAttentionBadge(attention.sections[section])
+    }
+
+    function routeAttention(route: string): NavigationAttentionBadge {
+        return getNavigationAttentionBadge(attention.routes[route])
+    }
+
     const isMoreActive = !mobilePrimaryDestinations.some(isMobilePrimaryActive) && moreGroups.some(group => group.destinations.some(item => isRouteActive(item.route)))
 
     return {
         state: { activeSection, isMoreActive, isCollapsed: sidebar.state.isCollapsed, isPreviewOpen: sidebar.state.isCollapsed && preview?.isOpen === true },
-        actions: { selectDesktopSection, pinPreview, changePreview, closePreview, openPreviewWithKeyboard, toggleCollapsed: sidebar.actions.toggleCollapsed, isRouteActive, isMobilePrimaryActive },
+        actions: { selectDesktopSection, pinPreview, changePreview, closePreview, openPreviewWithKeyboard, toggleCollapsed: sidebar.actions.toggleCollapsed, isRouteActive, isMobilePrimaryActive, sectionAttention, routeAttention },
         meta: {
             railRef,
             previewTriggerId: preview ? `navigation-preview-${preview.section}` : null,
             previewTitle: navigationSections.find(section => section.id === preview?.section)?.title ?? 'Navigation',
             previewDestinations: preview ? navigationDestinations(preview.section, access) : [],
-            sections: navigationSections.filter(section => section.id !== 'communications' || canManageScheduledMessages || canManageTelegram),
+            sections: navigationSections.filter(section => section.id !== 'communications' || access.canManageScheduledMessages || access.canManageTelegram),
             moreGroups,
             title: navigationSections.find(section => section.id === activeSection)?.title ?? 'Navigation',
             destinations: activeSection ? navigationDestinations(activeSection, access) : [],
