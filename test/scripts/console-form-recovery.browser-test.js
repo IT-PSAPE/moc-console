@@ -207,7 +207,7 @@ async (page) => {
       await submit.click();
       await page.getByRole('alert').filter({ hasText: 'Review the provider outcome' }).waitFor();
       if (!(await submit.isDisabled())) throw Error(provider + ' allows blind replay after an unconfirmed create');
-      const review = page.getByRole('link', { name: 'Review Streams', exact: true });
+      const review = page.getByRole('link', { name: 'Review streams', exact: true });
       if (await review.getAttribute('href') !== '/streams') throw Error(provider + ' creation has no actionable review destination');
       await page.screenshot({ path: `output/playwright/form-recovery-${provider}-unconfirmed-320.png` });
       const reset = page.getByRole('button', { name: 'Start new request after review', exact: true });

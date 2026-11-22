@@ -83,7 +83,7 @@ export function StreamOptionsSection({ categoryId, tags, tagInput, playlistId, o
           </FormField>
 
           {/* Playlist */}
-          <FormField label="Add to Playlist" optional>
+          <FormField label="Add to playlist" optional>
             <SelectField name="stream-playlist" label="Playlist" items={options.playlists.items} value={playlistId ?? ""} onValueChange={handlePlaylistChange} disabled={options.playlists.disabled} />
             {options.playlists.error && <RetryNotification title="Playlists unavailable" description={options.playlists.error} onRetry={options.playlists.retry} isRetrying={options.playlists.isFetching} />}
           </FormField>

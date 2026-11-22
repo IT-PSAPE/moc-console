@@ -15,7 +15,7 @@ import { RequestDetailsSummary } from './request-details-summary'
 const trackingTypeLabels: Record<TrackingResultType['type'], string> = {
   request: 'Request',
   booking: 'Equipment request',
-  venue_booking: 'Venue Booking',
+  venue_booking: 'Venue booking',
 }
 
 export function TrackingResult({ data }: { data: TrackingResultType }) {

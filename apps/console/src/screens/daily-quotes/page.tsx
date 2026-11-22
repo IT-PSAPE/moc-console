@@ -50,7 +50,7 @@ export function DailyQuotesScreen() {
       {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load daily quotes" error={meta.error} onRetry={actions.retry} /> : state.visibleQuotes.length ? <Card><Table className="w-full table-fixed">
         <Table.Head><Table.Row><Table.Header className="landscape:px-3">Quote</Table.Header><Table.Header className="w-36 landscape:w-20 landscape:px-2">Status</Table.Header><Table.Header className="w-44 text-right landscape:w-28 landscape:px-2">Actions</Table.Header></Table.Row></Table.Head>
         <Table.Body>{state.visibleQuotes.map(renderQuote)}</Table.Body>
-      </Table></Card> : <EmptyState icon={<Quote />} title={state.search ? 'No quotes match your search' : 'No daily quotes yet'} description={state.search ? 'Try another quote or attribution.' : 'Add a quote to share on Overview.'} />}
+      </Table></Card> : <EmptyState icon={<Quote />} title={state.search ? 'No quotes match your search' : 'No daily quotes yet'} />}
     </Page.Content>
     {meta.canManage ? <>
       <Modal.Portal><Modal.Backdrop /><Modal.Positioner><Modal.Panel>
@@ -79,7 +79,6 @@ export function DailyQuotesScreen() {
               disabled={state.isSaving}
               placeholder={state.hasImage ? 'Replace banner image' : 'Choose a banner image'}
               hint="JPEG, PNG, or WebP · Up to 10 MB"
-              selectedHint="Drop an image or click to replace it."
               className="min-h-0 flex-row items-center px-3 py-2.5 [&_p]:break-all"
             />
             {state.imageError ? <FormField.Error>{state.imageError}</FormField.Error> : null}

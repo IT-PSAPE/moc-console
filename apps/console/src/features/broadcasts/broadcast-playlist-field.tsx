@@ -65,9 +65,7 @@ export function BroadcastPlaylistField({ error, isChecking, isLocked, isSaving, 
           <SortableList.Root items={itemIds} onReorder={handleReorder} disabled={isLocked || isChecking}>
             <DividedList>{items.map(renderItem)}</DividedList>
           </SortableList.Root>
-        ) : (
-          <Paragraph.xs className="text-quaternary">Files play top to bottom. Reorder them before saving.</Paragraph.xs>
-        )}
+        ) : null}
         {uploadProgress.total > 0 && isSaving ? (
           <div className="flex flex-col gap-1.5">
             <Progress aria-label="Upload progress" max={uploadProgress.total} value={uploadProgress.complete} />

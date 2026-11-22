@@ -20,7 +20,7 @@ export const streamPrivacyLabel: Record<StreamPrivacy, string> = {
 export const latencyPreferenceLabel: Record<LatencyPreference, string> = {
   normal: "Normal",
   low: "Low",
-  ultraLow: "Ultra Low",
+  ultraLow: "Ultra low",
 }
 
 export const latencyPreferenceHint: Record<LatencyPreference, string> = {

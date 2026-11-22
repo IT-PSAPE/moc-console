@@ -87,7 +87,7 @@ describe("buildRequestDetail", () => {
   it("formats the request's five-Ws plus category/due fields", () => {
     const detail = buildRequestDetail(requestRecord(), "Graphic Design", format, [])
     assert.equal(detail.kind, "request")
-    assert.equal(detail.status.label, "In Progress")
+    assert.equal(detail.status.label, "In progress")
     assert.equal(detail.status.color, "yellow")
     assert.deepEqual(detail.fields.map((f) => f.label), ["Who", "What", "When", "Where", "Why", "How", "Category", "Due"])
     assert.equal(detail.fields.find((f) => f.label === "Category")?.value, "Graphic Design")

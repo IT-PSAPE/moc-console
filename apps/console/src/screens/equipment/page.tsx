@@ -72,7 +72,6 @@ export function EquipmentScreen() {
         {filters.filtered.length === 0 && <CollectionEmptyState
           icon={<Box />}
           title="No equipment yet"
-          description="Add equipment to start tracking inventory."
           filteredTitle="No equipment matches your filters"
           isFiltered={meta.isFiltered}
           onReset={filters.hasResultFilters ? filters.reset : undefined}

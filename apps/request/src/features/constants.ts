@@ -1,10 +1,10 @@
 export const STATUS_LABELS: Record<string, string> = {
-  not_started: 'Not Started',
-  in_progress: 'In Progress',
+  not_started: 'Not started',
+  in_progress: 'In progress',
   completed: 'Completed',
   archived: 'Archived',
   booked: 'Requested',
-  checked_out: 'Checked Out',
+  checked_out: 'Checked out',
   returned: 'Returned',
 }
 
@@ -21,5 +21,5 @@ export const STATUS_COLORS: Record<string, 'gray' | 'blue' | 'yellow' | 'green' 
 export const SUBMISSION_KIND_LABELS = {
   request: 'Request',
   booking: 'Equipment request',
-  venue: 'Venue Booking',
+  venue: 'Venue booking',
 } as const

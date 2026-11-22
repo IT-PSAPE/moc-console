@@ -79,7 +79,7 @@ export function ZoomMeetingFilterDrawer({ filters }: ZoomMeetingFilterDrawerProp
                     ))}
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Start Date">
+                <FilterDrawer.Group label="Start date">
                   <FilterDrawer.Options>
                     <FormField label="From" htmlFor="meeting-start-from">
                       <Input
@@ -103,7 +103,7 @@ export function ZoomMeetingFilterDrawer({ filters }: ZoomMeetingFilterDrawerProp
                     </FormField>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Past Meetings">
+                <FilterDrawer.Group label="Past meetings">
                   <div>
                     <Checkbox
                       checked={state.showPast}
@@ -131,7 +131,7 @@ export function ZoomMeetingFilterDrawer({ filters }: ZoomMeetingFilterDrawerProp
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Start Time">
+                <FilterDrawer.Group label="Start time">
                   <FilterDrawer.Options>
                     <Radio value="startTime-asc">
                       Earliest first
@@ -151,7 +151,7 @@ export function ZoomMeetingFilterDrawer({ filters }: ZoomMeetingFilterDrawerProp
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Created Date">
+                <FilterDrawer.Group label="Created date">
                   <FilterDrawer.Options>
                     <Radio value="createdAt-asc">
                       Oldest first

@@ -60,7 +60,6 @@ export function VenueBookingsScreen() {
         {isEmpty && <CollectionEmptyState
           icon={<MapPin />}
           title="No venue bookings yet"
-          description="Venue bookings submitted to this workspace appear here."
           filteredTitle="No venue bookings match your filters"
           isFiltered={meta.isFiltered}
           onReset={filters.hasResultFilters ? filters.reset : undefined}

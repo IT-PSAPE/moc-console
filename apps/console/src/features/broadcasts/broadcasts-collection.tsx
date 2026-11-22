@@ -63,7 +63,6 @@ function BroadcastsCollection() {
                 <EmptyState
                   icon={<Antenna />}
                   title={meta.isFiltered ? "No broadcasts match your search" : "No broadcasts yet"}
-                  description={meta.isFiltered ? "Try a different title or file name." : "Create a playlist to give listeners a public player link."}
                 />
               </Decision.Empty>
               <Decision.Data>

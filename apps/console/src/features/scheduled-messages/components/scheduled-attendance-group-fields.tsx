@@ -4,7 +4,6 @@ import type { ScheduledAttendanceGroup } from '@moc/notifications'
 import { Button } from '@moc/ui/components/controls/button'
 import { Checkbox } from '@moc/ui/components/form/checkbox'
 import { Input } from '@moc/ui/components/form/input'
-import { Paragraph } from '@moc/ui/components/display/text'
 
 type ScheduledAttendanceGroupFieldsProps = { groups: ScheduledAttendanceGroup[]; disabled?: boolean; onChange: (event: ChangeEvent<HTMLInputElement>) => void; onAdd: () => void; onRemove: (event: MouseEvent<HTMLButtonElement>) => void; onEnable: () => void; onClear: () => void }
 
@@ -30,7 +29,6 @@ export function ScheduledAttendanceGroupFields({ groups, disabled = false, onCha
     return <div className="flex flex-col gap-3">
         <Checkbox checked={enabled} disabled={disabled} onChange={toggleGroups}>Let attendees choose a group</Checkbox>
         {enabled ? <div role="group" aria-label="Attendance groups" className="flex flex-col gap-2 pl-6">
-            <Paragraph.xs className="text-tertiary">Attendees pick one group when they respond. Names can be changed later.</Paragraph.xs>
             {groups.map(renderGroup)}
             {groups.length < 8 ? <Button size="sm" variant="secondary" className="w-fit" icon={<Plus />} disabled={disabled} onClick={onAdd}>Add group</Button> : null}
         </div> : null}

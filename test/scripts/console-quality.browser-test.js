@@ -225,7 +225,7 @@ async (page) => {
   await requestSave.click();
   await comparison.getByText('Saved requester', { exact: true }).waitFor();
   await comparison.getByText('Local request edit', { exact: true }).waitFor();
-  await comparison.getByText('In Progress', { exact: true }).waitFor();
+  await comparison.getByText('In progress', { exact: true }).waitFor();
   if (await page.getByText('Some fields changed while you were editing', { exact: true }).count() !== 1
     || await page.getByText(/Latest details are loaded and your changes are kept/).count()) {
     throw new Error('An overlapping change displayed duplicate recovery notices');

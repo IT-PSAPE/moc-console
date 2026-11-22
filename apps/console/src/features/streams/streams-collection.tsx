@@ -125,7 +125,6 @@ export function StreamsCollection() {
                 <EmptyState
                   icon={<Antenna />}
                   title="Streams couldn't be loaded"
-                  description="The stream list is unavailable until the connected services finish loading."
                   action={<Button variant="secondary" onClick={handleRetryLoadErrors}>Retry</Button>}
                 />
               ) : (
@@ -138,7 +137,6 @@ export function StreamsCollection() {
               <EmptyState
                 icon={<Antenna />}
                 title="Connect a streaming service"
-                description="Connect YouTube or Zoom in Settings to view and schedule streams."
                 action={<Button variant="secondary" onClick={youtube.actions.openSettings}>Open settings</Button>}
               />
             )}

@@ -76,7 +76,6 @@ export function RequestsScreen() {
         {!meta.isLoadingArchived && visibleRequests.length === 0 && <CollectionEmptyState
           icon={<DrawerIcon />}
           title={meta.emptyTitle}
-          description="Requests submitted to this workspace appear here."
           filteredTitle="No requests match your filters"
           isFiltered={meta.isFiltered}
           onReset={meta.canResetResultFilters ? actions.resetFilters : undefined}

@@ -45,7 +45,7 @@ import type {
 export const venueBookingPhaseLabel: Record<string, string> = {
   booked: "Booked",
   approved: "Approved",
-  in_progress: "In Progress",
+  in_progress: "In progress",
   completed: "Completed",
   rejected: "Rejected",
   cancelled: "Cancelled",

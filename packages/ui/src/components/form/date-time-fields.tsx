@@ -19,7 +19,6 @@ type DateTimeFieldsProps = {
     required?: boolean
     optional?: boolean
     disabled?: boolean
-    helperText?: string
     errorText?: string
     incompleteText?: string
     style?: "outline" | "ghost"
@@ -28,7 +27,7 @@ type DateTimeFieldsProps = {
     fieldsClassName?: string
 }
 
-export function DateTimeFields({ value, onChange, draftValue, onDraftChange, label, ariaLabel, name, dateLabel = "Date", timeLabel = "Time", required, optional, disabled, helperText, errorText, incompleteText, style = "outline", fieldLabels = "visible", className, fieldsClassName }: DateTimeFieldsProps) {
+export function DateTimeFields({ value, onChange, draftValue, onDraftChange, label, ariaLabel, name, dateLabel = "Date", timeLabel = "Time", required, optional, disabled, errorText, incompleteText, style = "outline", fieldLabels = "visible", className, fieldsClassName }: DateTimeFieldsProps) {
     const { state: { date, time, isIncomplete }, actions: { handleDateChange, handleTimeChange } } = useDateTimeFields(value, onChange, draftValue, onDraftChange);
     const resolvedIncompleteText = incompleteText ?? (required ? "Date and time are both required." : "Choose both date and time, or clear both.");
     const accessibleLabel = ariaLabel ?? label;
@@ -38,7 +37,7 @@ export function DateTimeFields({ value, onChange, draftValue, onDraftChange, lab
     const dateId = `${fieldIdBase}-date`;
     const timeId = `${fieldIdBase}-time`;
     const feedbackId = `${fieldIdBase}-feedback`;
-    const feedbackText = errorText ?? (isIncomplete ? resolvedIncompleteText : helperText);
+    const feedbackText = errorText ?? (isIncomplete ? resolvedIncompleteText : undefined);
     const hasError = Boolean(errorText || isIncomplete);
 
     return (

@@ -59,7 +59,6 @@ export function BookingsScreen() {
           {visibleBookings.length === 0 && <CollectionEmptyState
             icon={<TaskList />}
             title="No bookings yet"
-            description="Bookings appear here when requesters submit them."
             filteredTitle="No bookings match your filters"
             isFiltered={meta.isFiltered}
             onReset={filters.hasResultFilters ? filters.reset : undefined}

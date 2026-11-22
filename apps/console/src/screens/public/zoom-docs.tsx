@@ -32,7 +32,7 @@ export function ZoomDocsScreen() {
       </Section>
 
       <Section title="Adding the app (connecting Zoom)">
-        <Step number={1} title="Open Settings">
+        <Step number={1} title="Open settings">
           <Paragraph.md>Sign in to MOC Console and navigate to <em>Settings → Streaming connections</em>.</Paragraph.md>
         </Step>
         <Step number={2} title="Click Connect Zoom">
@@ -96,7 +96,7 @@ export function ZoomDocsScreen() {
         <Paragraph.md className="mb-4">There are two ways to revoke MOC Console's access to your Zoom account. The resulting meeting-metadata retention differs as described below.</Paragraph.md>
 
         <SubSection title="Option 1: Disconnect from MOC Console">
-          <Step number={1} title="Open Settings">
+          <Step number={1} title="Open settings">
             <Paragraph.md>Navigate to <em>Settings → Streaming connections</em>.</Paragraph.md>
           </Step>
           <Step number={2} title="Click Disconnect">

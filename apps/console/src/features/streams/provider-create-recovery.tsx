@@ -15,7 +15,7 @@ export function ProviderCreateRecovery({ error, resetError, reviewHref, canReset
   const current = resetError ?? error
   if (!current) return null
   return <Alert title={current.title} description={current.description} variant="error" action={canReset ? <ButtonGroup className="max-w-full flex-wrap">
-    {reviewHref && <Button.Link variant="secondary" render={<a href={reviewHref} target="_blank" rel="noopener noreferrer" />}>Review Streams</Button.Link>}
+    {reviewHref && <Button.Link variant="secondary" render={<a href={reviewHref} target="_blank" rel="noopener noreferrer" />}>Review streams</Button.Link>}
     <Button className="h-auto min-h-control max-w-full whitespace-normal" variant="secondary" disabled={isReviewing} onClick={onReset}>{isReviewing ? 'Starting…' : 'Start new request after review'}</Button>
   </ButtonGroup> : undefined} />
 }

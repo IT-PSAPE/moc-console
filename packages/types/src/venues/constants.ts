@@ -17,7 +17,7 @@ export const VENUE_SLOTS_PER_DAY =
 export const venueBookingPhaseLabel: Record<VenueBookingPhase, string> = {
   booked: "Booked",
   approved: "Approved",
-  in_progress: "In Progress",
+  in_progress: "In progress",
   completed: "Completed",
   rejected: "Rejected",
   cancelled: "Cancelled",
@@ -47,7 +47,7 @@ export const venueBookingPhaseColor = {
 export const venueBookingPhaseGroups = [
   { key: "booked", label: "Booked", color: "blue" },
   { key: "approved", label: "Approved", color: "purple" },
-  { key: "in_progress", label: "In Progress", color: "yellow" },
+  { key: "in_progress", label: "In progress", color: "yellow" },
   { key: "completed", label: "Completed", color: "green" },
   { key: "rejected", label: "Rejected", color: "red" },
   { key: "cancelled", label: "Cancelled", color: "gray" },

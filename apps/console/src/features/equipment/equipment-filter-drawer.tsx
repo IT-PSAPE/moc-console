@@ -92,7 +92,7 @@ export function EquipmentFilterDrawer({ filters }: EquipmentFilterDrawerProps) {
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Last Active">
+                <FilterDrawer.Group label="Last active">
                   <FilterDrawer.Options>
                     <Radio value="lastActiveDate-asc">
                       Oldest first

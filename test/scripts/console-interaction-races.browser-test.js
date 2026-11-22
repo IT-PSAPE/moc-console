@@ -159,14 +159,14 @@ async (page) => {
     await page.goto(`${origin}/bookings/${records.bookings.id}`);
     const status = page.getByRole('combobox', { name: 'Booking status', exact: true });
     await status.click();
-    await page.getByRole('option', { name: 'Checked Out', exact: true }).click();
+    await page.getByRole('option', { name: 'Checked out', exact: true }).click();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByText('Booking saved', { exact: true }).waitFor();
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
       await page.getByText('Planned checkout', { exact: true }).waitFor();
       await page.getByText('Expected return', { exact: true }).waitFor();
-      await page.getByText('Checked out', { exact: true }).waitFor();
+      await page.getByText('Checked out', { exact: true }).first().waitFor();
       await page.screenshot({ path: `output/playwright/booking-checkout-fields-${viewport.width}.png` });
     }
     await page.setViewportSize({ width: 2048, height: 1100 });
@@ -197,8 +197,8 @@ async (page) => {
   try {
     await page.setViewportSize({ width: 2048, height: 1100 });
     await exerciseMoves({ capability: 'equipment', name: 'Race camera', firstLabel: 'Booked', firstStatus: 'booked', secondLabel: 'Maintenance', secondStatus: 'maintenance', failFirst: true });
-    await exerciseMoves({ capability: 'requests', name: 'Race request', firstLabel: 'In Progress', firstStatus: 'in_progress', secondLabel: 'Completed', secondStatus: 'completed' });
-    const bookings = { capability: 'bookings', name: 'Race booking', firstLabel: 'Checked Out', firstStatus: 'checked_out', secondLabel: 'Returned', secondStatus: 'returned' };
+    await exerciseMoves({ capability: 'requests', name: 'Race request', firstLabel: 'In progress', firstStatus: 'in_progress', secondLabel: 'Completed', secondStatus: 'completed' });
+    const bookings = { capability: 'bookings', name: 'Race booking', firstLabel: 'Checked out', firstStatus: 'checked_out', secondLabel: 'Returned', secondStatus: 'returned' };
     await exerciseMoves(bookings);
     records.bookings = { ...records.bookings, status: 'booked', returnedDate: null, actualCheckedOutAt: null, updatedAt: nextVersion() };
     await exerciseMoves({ ...bookings, conflict: true });

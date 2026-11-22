@@ -82,7 +82,7 @@ export function StreamAdvancedSection({
               <Paragraph.sm>Enable DVR</Paragraph.sm>
               <Paragraph.xs className="text-quaternary">
                 {latencyPreference === "ultraLow"
-                  ? "DVR is not available with Ultra Low latency."
+                  ? "DVR is not available with Ultra low latency."
                   : "Allows viewers to pause and rewind during the live stream."}
               </Paragraph.xs>
             </div>

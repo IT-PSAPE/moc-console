@@ -83,7 +83,7 @@ export function BookingFilterDrawer({ filters }: BookingFilterDrawerProps) {
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Expected Return">
+                <FilterDrawer.Group label="Expected return">
                   <FilterDrawer.Options>
                     <Radio value="expectedReturnAt-asc">
                       Due soon
@@ -103,7 +103,7 @@ export function BookingFilterDrawer({ filters }: BookingFilterDrawerProps) {
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Booked By">
+                <FilterDrawer.Group label="Booked by">
                   <FilterDrawer.Options>
                     <Radio value="bookedBy-asc">
                       A-Z

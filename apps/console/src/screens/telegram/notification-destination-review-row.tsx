@@ -21,7 +21,7 @@ export function NotificationDestinationReviewItem({ item }: NotificationDestinat
         <ListItemCard.Title className="whitespace-normal">{item.title}</ListItemCard.Title>
         <ListItemCard.Subtitle className="whitespace-normal">{item.eventLabel} · Previous destination: {item.destinationLabel}</ListItemCard.Subtitle>
         <Paragraph.xs className="text-tertiary">{item.blockedReason ?? item.reason}</Paragraph.xs>
-        {item.canResume && <NotifyDestinationField value={item.destinations} onChange={changeDestinations} disabled={item.pending} required placeholder="Choose a current destination" hint={item.alreadySent ? 'This message was sent. Confirm its original destination for future updates.' : 'Choose one current group or topic to resume this notification.'} />}
+        {item.canResume && <NotifyDestinationField value={item.destinations} onChange={changeDestinations} disabled={item.pending} required placeholder="Choose a current destination" hint={item.alreadySent ? 'This message was sent. Confirm its original destination for future updates.' : undefined} />}
         {item.error && <Paragraph.sm role="alert" className="text-error">{item.error}</Paragraph.sm>}
       </ListItemCard.Content>
       {item.canResume && <ListItemCard.Trailing>

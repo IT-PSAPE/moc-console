@@ -99,7 +99,7 @@ export function StreamFilterDrawer({ filters }: StreamFilterDrawerProps) {
                     ))}
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Scheduled Date">
+                <FilterDrawer.Group label="Scheduled date">
                   <FilterDrawer.Options>
                     <FormField label="From" htmlFor="stream-scheduled-from">
                       <Input
@@ -123,7 +123,7 @@ export function StreamFilterDrawer({ filters }: StreamFilterDrawerProps) {
                     </FormField>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Completed Streams">
+                <FilterDrawer.Group label="Completed streams">
                   <div>
                     <Checkbox
                       checked={state.showCompleted}
@@ -151,7 +151,7 @@ export function StreamFilterDrawer({ filters }: StreamFilterDrawerProps) {
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Scheduled Date">
+                <FilterDrawer.Group label="Scheduled date">
                   <FilterDrawer.Options>
                     <Radio value="scheduledStartTime-asc">
                       Earliest first
@@ -161,7 +161,7 @@ export function StreamFilterDrawer({ filters }: StreamFilterDrawerProps) {
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Created Date">
+                <FilterDrawer.Group label="Created date">
                   <FilterDrawer.Options>
                     <Radio value="createdAt-asc">
                       Oldest first

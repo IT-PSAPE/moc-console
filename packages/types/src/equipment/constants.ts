@@ -7,14 +7,14 @@ import type { BookingStatus } from "./booking.js";
 export const equipmentStatusGroup = [
     { key: "available", label: "Available", color: "green" },
     { key: "booked", label: "Booked", color: "blue" },
-    { key: "booked_out", label: "Booked Out", color: "yellow" },
+    { key: "booked_out", label: "Booked out", color: "yellow" },
     { key: "maintenance", label: "Maintenance", color: "red" },
 ] as const;
 
 export const equipmentStatusLabel: Record<EquipmentStatus, string> = {
   available: "Available",
   booked: "Booked",
-  booked_out: "Booked Out",
+  booked_out: "Booked out",
   maintenance: "Maintenance",
 };
 
@@ -31,14 +31,14 @@ export const equipmentCategoryLabel: Record<EquipmentCategory, string> = {
 
 export const bookingStatusLabel: Record<BookingStatus, string> = {
   booked: "Booked",
-  checked_out: "Checked Out",
+  checked_out: "Checked out",
   returned: "Returned",
   archived: "Archived",
 };
 
 export const bookingStatusGroup = [
     { key: "booked", label: "Booked", color: "blue" },
-    { key: "checked_out", label: "Checked Out", color: "yellow" },
+    { key: "checked_out", label: "Checked out", color: "yellow" },
     { key: "returned", label: "Returned", color: "green" },
     { key: "archived", label: "Archived", color: "gray" },
 ] as const;

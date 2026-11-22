@@ -94,7 +94,7 @@ export function RequestFilterDrawer({ filters, workView, onReset }: RequestFilte
                                 </FilterDrawer.Group>
                                 <FilterDrawer.Group label="Timeline">
                                     <FilterDrawer.Options>
-                                        <FormField label="Start Date">
+                                        <FormField label="Start date">
                                             <Input
                                                 aria-label="Request timeline start date"
                                                 name="request-timeline-start"
@@ -103,7 +103,7 @@ export function RequestFilterDrawer({ filters, workView, onReset }: RequestFilte
                                                 onChange={handleStartDateChange}
                                             />
                                         </FormField>
-                                        <FormField label="End Date">
+                                        <FormField label="End date">
                                             <Input
                                                 aria-label="Request timeline end date"
                                                 name="request-timeline-end"

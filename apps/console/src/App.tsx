@@ -220,7 +220,6 @@ const router = createBrowserRouter([{ element: <RoutePresentationLayout />, chil
                             icon={<HelpCircle />}
                             headingLevel="h1"
                             title="Page not found"
-                            description="Check the link or return to your workspace overview."
                             action={
                                 <Button.Link variant="secondary" render={<Link to={`/${routes.overview}`} />}>
                                     Go to Overview

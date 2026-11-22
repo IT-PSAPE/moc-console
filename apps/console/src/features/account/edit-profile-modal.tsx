@@ -93,7 +93,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
                         <Button variant="ghost" icon={<Trash />} className="text-error" disabled={state.isUploadingAvatar} onClick={actions.openRemoveAvatar}>
                           Remove photo
                         </Button>
-                      ) : <Paragraph.xs className="text-tertiary">Add a photo so teammates can recognise you.</Paragraph.xs>}
+                      ) : null}
                       <Input aria-label="Profile photo" ref={fileInputRef} name="avatar" type="file" accept="image/*" onChange={actions.selectAvatar} style="ghost" className="hidden" />
                     </div>
 

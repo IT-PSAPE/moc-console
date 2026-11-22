@@ -88,7 +88,6 @@ export function StreamThumbnailField({ hasSelection, selectionName, previewUrl, 
               onFilesChange={onFilesChange}
               hint="JPEG or PNG, up to 2 MB."
               placeholder="Drop a thumbnail image or click to browse."
-              selectedHint="Drop a new image or click to replace."
             />
           )}
 

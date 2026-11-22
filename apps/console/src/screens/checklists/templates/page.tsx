@@ -44,7 +44,6 @@ export function ChecklistTemplatesScreen() {
                         <EmptyState
                             icon={<TaskList />}
                             title={state.search.trim() ? "No checklist templates match your search" : "No checklist templates yet"}
-                            description={state.search.trim() ? "Try a different search term." : "Create a template to standardize recurring preparation steps."}
                         />
                     </Decision.Empty>
                     <Decision.Data>

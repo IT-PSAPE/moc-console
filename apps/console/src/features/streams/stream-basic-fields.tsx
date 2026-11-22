@@ -77,7 +77,6 @@ export function StreamBasicFields({ title, titleError, description, scheduledSta
         value={scheduledStartTime}
         onChange={handleScheduledStartChange}
         errorText={startTimeError}
-        helperText={!scheduledStartTime ? "Leave empty to start immediately when going live." : undefined}
       />
 
       <FormField label="Privacy">
