@@ -26,6 +26,13 @@
       },
       "default": "./src/checklist-copy.ts"
     },
+    "./is-webvtt": {
+      "node": {
+        "types": "./dist/is-webvtt.d.ts",
+        "default": "./dist/is-webvtt.js"
+      },
+      "default": "./src/is-webvtt.ts"
+    },
     "./*": "./src/*.ts"
   },
   "dependencies": {

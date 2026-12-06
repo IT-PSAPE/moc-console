@@ -25,7 +25,8 @@
     "src/youtube-broadcast.ts",
     "src/checklist-copy.ts",
     "src/zoned-date-time.ts",
-    "src/random-id.ts"
+    "src/random-id.ts",
+    "src/is-webvtt.ts"
   ],
   "references": [
     {
