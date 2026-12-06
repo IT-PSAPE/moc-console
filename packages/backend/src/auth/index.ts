@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth"
 import { Pool } from "pg"
 import type { Pool as PoolType } from "pg"
-import { databaseConnectionString } from "../database.js"
+import { databaseConnectionString, databasePoolOptions } from "../database.js"
 import { getAuthConfiguration } from "./configuration.js"
 import { verifiedGoogleUserInfo } from "./google.js"
 import { acceptInvitations, canSignInWithEmail, hasWorkspaceMembership } from "./invitations.js"
@@ -19,7 +19,7 @@ function getAuthPool(): PoolType {
     throw new Error("Auth requires a direct or session-pooled database connection")
   }
   authPool = new Pool({
-    connectionString,
+    ...databasePoolOptions(connectionString),
     onConnect: async (client) => { await client.query("SET search_path TO moc_auth, public") },
     max: 4,
     idleTimeoutMillis: 20_000,

@@ -1,4 +1,6 @@
-import { Pool, type PoolClient, type QueryResultRow } from 'pg';
+import { rootCertificates } from 'node:tls';
+import { Pool, type PoolClient, type PoolConfig, type QueryResultRow } from 'pg';
+import { SUPABASE_DB_CA } from './supabase-db-ca.js';
 
 export type DatabaseActor = {
   userId: string | null;
@@ -45,8 +47,23 @@ export function databaseConnectionString(value = process.env.SUPABASE_DATABASE_U
   return value;
 }
 
+export function databasePoolOptions(connectionString = databaseConnectionString()): Pick<PoolConfig, 'connectionString' | 'ssl'> {
+  const target = new URL(connectionString);
+  const hosted = target.hostname.endsWith('.supabase.co') || target.hostname.endsWith('.supabase.com');
+  if (!hosted || ['sslrootcert', 'sslcert', 'sslkey'].some((key) => target.searchParams.has(key))) return { connectionString };
+  // node-postgres replaces the ssl object when sslmode is left in the URI.
+  // Set TLS explicitly here to add the provider CA and retain hostname verification.
+  target.searchParams.delete('sslmode');
+  target.searchParams.delete('ssl');
+  target.searchParams.delete('uselibpqcompat');
+  return {
+    connectionString: target.toString(),
+    ssl: { ca: [...rootCertificates, SUPABASE_DB_CA], rejectUnauthorized: true },
+  };
+}
+
 export function getDatabase(): Pool {
-  database ??= new Pool({ connectionString: databaseConnectionString(), ...poolConfig });
+  database ??= new Pool({ ...databasePoolOptions(), ...poolConfig });
   return database;
 }
 
@@ -67,7 +84,11 @@ function validateActor(actor: DatabaseActor): void {
 
 export async function withActor<T>(actor: DatabaseActor, work: (client: PoolClient) => Promise<T>): Promise<T> {
   validateActor(actor);
-  const client = await getDatabase().connect();
+  const client = await getDatabase().connect().catch((error: unknown) => {
+    const code = (error as { code?: unknown } | null)?.code;
+    console.error('MoC database connection failed', typeof code === 'string' && /^[A-Z0-9_]{1,50}$/.test(code) ? code : 'unclassified');
+    throw error;
+  });
   let releaseError: Error | undefined;
   try {
     await client.query('BEGIN');
