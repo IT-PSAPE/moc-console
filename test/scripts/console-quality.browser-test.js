@@ -146,6 +146,7 @@ async (page) => {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByText('Equipment saved', { exact: true }).first().waitFor();
   await page.getByRole('button', { name: 'Close equipment', exact: true }).click();
+  await page.getByRole('region', { name: 'Equipment details', exact: true }).waitFor({ state: 'hidden' });
   if (!(await equipmentOpener.evaluate(element => element === document.activeElement))) throw new Error('Closing desktop details lost opener focus');
   failRefresh = true;
   await page.evaluate(() => { const now = Date.now(); Date.now = () => now + 3_600_000; });
