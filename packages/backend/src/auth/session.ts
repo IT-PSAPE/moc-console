@@ -27,7 +27,8 @@ export async function dispatchAuth(
     await admitUser(user.id)
     if (await hasMembership(user.id) && "session" in result && result.session && typeof result.session === "object") {
       // Browser and service consumers identify the session without its bearer token.
-      const { token: _token, ...publicSession } = result.session as Record<string, unknown>
+      const publicSession = { ...result.session } as Record<string, unknown>
+      delete publicSession.token
       const headers = new Headers(response.headers)
       headers.delete("Content-Length")
       headers.set("Cache-Control", "no-store")
