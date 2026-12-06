@@ -1,9 +1,11 @@
 import * as React from 'react'
+import type { ChangeEvent } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createMockReactModule, HookRuntime } from '../../../broadcast/src/features/test-hook-runtime'
 
 vi.doMock('react', () => ({ ...React, ...createMockReactModule() }))
 const { useCivilDateTimeDraft } = await import('../../../../../apps/console/src/hooks/use-civil-date-time-draft')
+const { useDateTimeFields } = await import('@moc/ui/hooks/use-date-time-fields')
 
 beforeEach(() => {
   const options = new Intl.DateTimeFormat().resolvedOptions()
@@ -57,5 +59,25 @@ test('an optional timestamp clears only after both editable parts are cleared', 
   partial.field.onDraftChange({ date: '', time: '' })
   expect(runtime.rerender().isInvalid).toBe(false)
   expect(onChange).toHaveBeenCalledExactlyOnceWith(null)
+  runtime.unmount()
+})
+
+test.each([
+  { part: 'date', action: 'handleDateChange', value: '2026-10-28', expected: '2026-10-27T22:30:00.000Z' },
+  { part: 'time', action: 'handleTimeChange', value: '14:15', expected: '2026-10-27T12:15:00.000Z' },
+] as const)('editing the request due $part preserves the other local part across a UTC day boundary', ({ action, value, expected }) => {
+  const options = new Intl.DateTimeFormat().resolvedOptions()
+  vi.mocked(Intl.DateTimeFormat.prototype.resolvedOptions).mockReturnValue({ ...options, timeZone: 'Africa/Johannesburg' })
+  const onChange = vi.fn()
+  const original = '2026-10-26T22:30:00.000Z'
+  const runtime = new HookRuntime(() => {
+    const { field } = useCivilDateTimeDraft({ scope: 'request-1', value: original, original, dateId: 'due-date', timeId: 'due-time', onChange, required: true })
+    return useDateTimeFields(field.value, undefined, field.draftValue, field.onDraftChange)
+  })
+
+  const fields = runtime.render()
+  expect(fields.state).toMatchObject({ date: '2026-10-27', time: '00:30' })
+  fields.actions[action]({ currentTarget: { value } } as ChangeEvent<HTMLInputElement>)
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(expected)
   runtime.unmount()
 })

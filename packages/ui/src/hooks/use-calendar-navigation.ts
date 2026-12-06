@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { getCalendarPeriodLabel } from '@moc/utils/calendar-presentation'
 
 export function useCalendarNavigation(defaultMonth: Date | undefined, onMonthChange?: (date: Date) => void, month?: Date, todayDate?: Date) {
     const [internalDate, setDate] = useState(() => defaultMonth ?? new Date())
@@ -20,5 +21,5 @@ export function useCalendarNavigation(defaultMonth: Date | undefined, onMonthCha
         setDate(nextDate)
         onMonthChange?.(nextDate)
     }
-    return { state: { date }, actions: { previous, next, today, selectDate } }
+    return { state: { date, periodLabel: getCalendarPeriodLabel(date, 'month') }, actions: { previous, next, today, selectDate } }
 }

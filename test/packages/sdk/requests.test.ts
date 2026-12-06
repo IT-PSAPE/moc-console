@@ -38,6 +38,19 @@ describe("requests SDK", () => {
     expect(calls).toEqual([{ operation: "listAssignees", input: {}, workspaceId: "workspace-1" }])
   })
 
+  test("looks up one request by code in the selected workspace", async () => {
+    const transport = {
+      call: async (_capability: string, operation: string, input?: unknown, workspaceId?: string) => {
+        expect(_capability).toBe("requests")
+        expect(operation).toBe("findByTrackingCode")
+        expect(input).toEqual({ trackingCode: "REQ-ABC123" })
+        expect(workspaceId).toBe("workspace-1")
+        return null
+      },
+    } as MocTransport
+    await expect(createRequestsClient(transport).findByTrackingCode("REQ-ABC123", "workspace-1")).resolves.toBeNull()
+  })
+
   test("sends only the new name when renaming a request type", async () => {
     const transport = {
       call: async (_capability: string, operation: string, input?: unknown, workspaceId?: string) => {

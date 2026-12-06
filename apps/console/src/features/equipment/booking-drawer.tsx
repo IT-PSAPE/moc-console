@@ -99,11 +99,13 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
 
         <EditConflictFeedback {...editor.state.conflictFeedback} focusOnResolved={store.state.isDirty ? saveRef : closeRef} />
 
+        <BookingItemsSection booking={draft} allocation={editor.allocation} scannedItemIds={collection.state.scannedItemIds} />
+        <Divider className="my-0" />
         {/* Properties */}
         <div className="space-y-3">
           {/* Status */}
           <MetaRow icon={<Refresh />} label="Status">
-            <BookingStatusSelect status={draft.status} onSelectStatus={editor.actions.selectStatus} disabled={!editor.meta.canEdit} />
+            <BookingStatusSelect status={draft.status} onSelectStatus={editor.actions.selectStatus} disabled={!editor.meta.canEdit} disableCheckout={editor.state.disableCheckoutStatus} />
           </MetaRow>
 
           {/* Booked By */}
@@ -135,10 +137,6 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
         </div>
 
         <Divider className="my-0" />
-        {/* Items */}
-        <BookingItemsSection booking={draft} allocation={editor.allocation} scannedItemIds={collection.state.scannedItemIds} />
-
-        <Divider className="my-0" />
         <ItemDiscussionPanel kind="booking" itemId={booking.id} enabled={open} />
       </SplitPanel.Content>
 
@@ -162,6 +160,7 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
       />
 
       <ConfirmationDialog {...editor.deleteDialog} />
+      <ConfirmationDialog {...editor.reviewDialog} />
       <BookingScanModal
         open={collection.state.isOpen}
         isStarting={collection.state.isStarting}

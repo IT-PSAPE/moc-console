@@ -1,10 +1,13 @@
 import type { Request } from "@moc/types/requests";
 import { getBrowserTimeZone } from "@moc/utils/browser-date-time";
+import { isDateOnly } from "@moc/utils/date-format";
 import { parseDateTimeInputToUtcIso } from "@moc/utils/zoned-date-time";
 
 export type RequestWorkView = "all" | "assigned" | "unassigned" | "due-soon" | "attention";
 
-export const requestWorkViewOptions: { value: RequestWorkView; label: string }[] = [
+export type RequestWorkViewOption = { value: RequestWorkView; label: string };
+
+const requestWorkViewOptions: RequestWorkViewOption[] = [
   { value: "all", label: "All" },
   { value: "assigned", label: "Mine" },
   { value: "unassigned", label: "Unassigned" },
@@ -12,17 +15,12 @@ export const requestWorkViewOptions: { value: RequestWorkView; label: string }[]
   { value: "attention", label: "Overdue" },
 ];
 
+export function getRequestWorkViewOptions(canAssign: boolean): RequestWorkViewOption[] {
+  return requestWorkViewOptions.filter(({ value }) => value !== (canAssign ? "assigned" : "unassigned"));
+}
+
 /** Request ids by assignment: the signed-in member's, and anyone's. */
 export type RequestAssignment = { mine: ReadonlySet<string>; anyone: ReadonlySet<string> };
-
-export function getRequestWorkViewLoadingState(view: RequestWorkView, isLoading: boolean, isInitialLoading: boolean) {
-  return {
-    isLoading: (view === "assigned" || view === "unassigned") && isLoading,
-    // Assignment data is part of the Requests page's initial readiness, even
-    // when another view is selected. Once loaded, switching views is instant.
-    isInitialLoading,
-  };
-}
 
 function calendarDay(value: string | Date, timezone: string): number | null {
   let instant: Date;
@@ -30,7 +28,7 @@ function calendarDay(value: string | Date, timezone: string): number | null {
     instant = value;
   } else {
     try {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      if (isDateOnly(value)) {
         const [year, month, day] = value.split("-").map(Number);
         const validationDate = new Date(Date.UTC(year, month - 1, day));
         if (validationDate.getUTCFullYear() !== year || validationDate.getUTCMonth() !== month - 1 || validationDate.getUTCDate() !== day) return null;

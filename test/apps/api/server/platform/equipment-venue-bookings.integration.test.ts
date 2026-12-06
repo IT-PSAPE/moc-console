@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { withActor } from "@moc/backend/database"
 import type { Request } from "@moc/types/requests"
+import { getBookingFulfillment, type Booking } from "@moc/types/equipment"
 import type { PlatformOperation } from "../../../../../apps/api/server/platform/context"
 import { platformFailure } from "../../../../../apps/api/server/platform/errors"
 import { operations as equipmentOperations } from "../../../../../apps/api/server/platform/equipment"
@@ -36,6 +37,19 @@ async function runOperation<T>(operation: PlatformOperation, input: unknown, act
 async function runPublicOperation<T>(operation: PlatformOperation, input: unknown): Promise<T> {
   if (!pool) throw new Error("MOC_TEST_DATABASE_URL is required")
   return withActor({ userId: null, workspaceId: null, role: "moc_public" }, async (db) => operation.run({ db, userId: "", workspaceId: "" }, input) as Promise<T>)
+}
+
+async function createFulfillmentBooking(labels: string[], quantities: Record<string, number>, equipmentNames: string[], otherEquipment?: string): Promise<Booking> {
+  const id = randomUUID()
+  await pool!.query(`INSERT INTO public.bookings (id,workspace_id,tracking_code,title,booked_by,checked_out_at,expected_return_at,status,requested_equipment,requested_equipment_quantities,other_equipment)
+    VALUES ($1,$2,$3,'Handover fixture','Requester',now(),now() + interval '1 day','booked',$4,$5,$6)`,
+  [id, workspaceId, `TASK6-${id}`, labels, quantities, otherEquipment ?? null])
+  for (const name of equipmentNames) {
+    const equipment = randomUUID()
+    await pool!.query("INSERT INTO public.equipment (id,workspace_id,name,serial_number,category,location) VALUES ($1,$2,$3,$1::uuid::text,'camera','Studio')", [equipment, workspaceId, name])
+    await pool!.query("INSERT INTO public.booking_items (booking_id,equipment_id) VALUES ($1,$2)", [id, equipment])
+  }
+  return runOperation(bookingOperations.getById, { id })
 }
 
 suite("Task 6 operations against the local Neon PostgreSQL schema", () => {
@@ -76,6 +90,67 @@ suite("Task 6 operations against the local Neon PostgreSQL schema", () => {
     await pool.query("DELETE FROM moc_auth.\"user\" WHERE id=ANY($1::uuid[])", [[userId, requestEditorId]])
     await pool.query("DELETE FROM public.roles WHERE id=$1", [requestEditorRoleId])
     await pool.end()
+  })
+
+  test("checkout requires a versioned approval for shortages and retains one handover across retries and return", async () => {
+    const booking = await createFulfillmentBooking(["Camera", "Projector"], { Camera: 2 }, ["CAMERA", "Mirrorless body"])
+    const id = booking.id
+    const normalCheckout = { id, status: "checked_out", expectedUpdatedAt: booking.updatedAt }
+    const shortages = getBookingFulfillment(booking).shortages
+    expect(shortages).toEqual([{ target: "Camera", requested: 2, allocated: 1 }, { target: "Projector", requested: 1, allocated: 0 }])
+    await expect(runOperation(bookingOperations.updateStatus, normalCheckout)).rejects.toMatchObject({ code: "MB001" })
+    await expect(runOperation(bookingOperations.update, { booking: { ...booking, status: "checked_out", handoverShortages: shortages } })).rejects.toMatchObject({ code: "MB001" })
+
+    const staleApproval = { id, expectedUpdatedAt: booking.updatedAt, shortages }
+    const substitute = booking.items.find(item => item.equipmentName === "Mirrorless body")!
+    const substituted = await runOperation<Booking>(bookingOperations.setSubstitution, { id, itemId: substitute.id, target: "Camera", expectedUpdatedAt: booking.updatedAt })
+    expect(substituted.items.find(item => item.id === substitute.id)).toMatchObject({ substitution: "Camera" })
+    await expect(runOperation(bookingOperations.approvePartialCheckout, staleApproval)).rejects.toMatchObject({ code: "MB003" })
+    await expect(runOperation(bookingOperations.approvePartialCheckout, { ...staleApproval, expectedUpdatedAt: substituted.updatedAt })).rejects.toMatchObject({ code: "MB001" })
+    const remaining = getBookingFulfillment(substituted).shortages
+    expect(remaining).toEqual([{ target: "Projector", requested: 1, allocated: 0 }])
+    const approval = { id, expectedUpdatedAt: substituted.updatedAt, shortages: remaining }
+    await expect(runOperation(bookingOperations.approvePartialCheckout, approval, randomUUID())).rejects.toMatchObject({ code: "42501" })
+    const directlyMatched = booking.items.find(item => item.equipmentName === "CAMERA")!
+    await pool!.query("UPDATE public.equipment SET name='Renamed body' WHERE id=$1", [directlyMatched.equipmentId])
+    await expect(runOperation(bookingOperations.approvePartialCheckout, approval)).rejects.toMatchObject({ code: "MB001" })
+    await pool!.query("UPDATE public.equipment SET name='CAMERA' WHERE id=$1", [directlyMatched.equipmentId])
+    const [first, replay] = await Promise.all([runOperation<Booking>(bookingOperations.approvePartialCheckout, approval), runOperation<Booking>(bookingOperations.approvePartialCheckout, approval)])
+    expect(first).toMatchObject({ status: "checked_out", handoverShortages: remaining, actualCheckedOutAt: expect.any(String) })
+    expect(replay).toEqual(first)
+    expect(first.items).toHaveLength(2)
+
+    const returned = await runOperation<Booking>(bookingOperations.updateStatus, { id, status: "returned", expectedUpdatedAt: first.updatedAt })
+    expect(returned).toMatchObject({ status: "returned", handoverShortages: remaining })
+    const reinstated = await runOperation<Booking>(bookingOperations.update, { booking: { ...returned, status: "checked_out", returnedDate: null } })
+    expect(reinstated).toMatchObject({ status: "checked_out", handoverShortages: remaining, actualCheckedOutAt: first.actualCheckedOutAt })
+    const rebooked = await runOperation<Booking>(bookingOperations.updateStatus, { id, status: "booked", expectedUpdatedAt: reinstated.updatedAt })
+    expect(rebooked.handoverShortages).toBeUndefined()
+    await expect(runOperation(bookingOperations.approvePartialCheckout, approval)).rejects.toMatchObject({ code: "MB003" })
+    await expect(runOperation(bookingOperations.updateStatus, { id, status: "checked_out", expectedUpdatedAt: rebooked.updatedAt })).rejects.toMatchObject({ code: "MB001" })
+  })
+
+  test("matching allocation and an explicit free-text substitution allow full checkout", async () => {
+    const booking = await createFulfillmentBooking(["Camera"], {}, ["camera", "Portable LED"], "Light for backstage")
+    const light = booking.items.find(item => item.equipmentName === "Portable LED")!
+    const set = await runOperation<Booking>(bookingOperations.setSubstitution, { id: booking.id, itemId: light.id, target: "", expectedUpdatedAt: booking.updatedAt })
+    expect(getBookingFulfillment(set).shortages).toEqual([])
+    const cleared = await runOperation<Booking>(bookingOperations.setSubstitution, { id: booking.id, itemId: light.id, target: null, expectedUpdatedAt: set.updatedAt })
+    expect(getBookingFulfillment(cleared).shortageCount).toBe(1)
+    const restored = await runOperation<Booking>(bookingOperations.setSubstitution, { id: booking.id, itemId: light.id, target: "", expectedUpdatedAt: cleared.updatedAt })
+    const checkedOut = await runOperation<Booking>(bookingOperations.updateStatus, { id: booking.id, status: "checked_out", expectedUpdatedAt: restored.updatedAt })
+    expect(checkedOut).toMatchObject({ status: "checked_out", handoverShortages: [] })
+  })
+
+  test("an allocation is still required and maintenance cannot be accepted as part of a handover", async () => {
+    const empty = await createFulfillmentBooking(["Camera"], {}, [])
+    await expect(runOperation(bookingOperations.approvePartialCheckout, { id: empty.id, expectedUpdatedAt: empty.updatedAt, shortages: getBookingFulfillment(empty).shortages })).rejects.toMatchObject({ code: "MB002" })
+    const booking = await createFulfillmentBooking(["Camera"], {}, ["Camera"])
+    await pool!.query("UPDATE public.equipment SET status='maintenance' WHERE id=$1", [booking.items[0].equipmentId])
+    await expect(runOperation(bookingOperations.updateStatus, { id: booking.id, expectedUpdatedAt: booking.updatedAt, status: "checked_out" })).rejects.toMatchObject({ code: "MB002" })
+    const latest = await runOperation<Booking>(bookingOperations.getById, { id: booking.id })
+    expect(latest.items[0].unavailableForCheckout).toBe(true)
+    expect(latest.status).toBe("booked")
   })
 
   test("equipment list and booking status updates preserve trigger-derived inventory status", async () => {

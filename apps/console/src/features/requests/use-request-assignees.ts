@@ -1,87 +1,86 @@
-import { useCallback, useEffect } from "react";
-import { fetchAssigneesByRequestId, type ResolvedAssignee } from "@/data/fetch-assignees";
-import { addRequestAssignee, removeRequestAssignee } from "@/data/mutate-requests";
-import { getWorkspaceResourceState } from "@/data/workspace-resource-cache";
-import { useUndoNotification } from "@/hooks/use-undo-notification";
+import { useCallback } from "react";
+import { getCurrentWorkspaceGeneration } from "@/data/current-workspace";
+import type { ResolvedAssignee } from "@/data/fetch-assignees";
+import { fetchAssigneesByRequestId, requestAssigneesResource } from "@/data/fetch-request-assignees";
+import { changeRequestAssignee } from "@/data/mutate-request-assignees";
+import { formatAssigneeCount } from "@/features/assignees/format-assignee-count";
+import { useExclusiveTask } from "@/hooks/use-exclusive-task";
+import { dismissUndoFor, useUndoNotification } from "@/hooks/use-undo-notification";
 import { useWorkspaceResource } from "@/hooks/use-workspace-resource";
 import { useWorkspace } from "@/lib/workspace-context";
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider";
 import { getErrorMessage } from "@moc/utils/get-error-message";
 
 const emptyAssignees: ResolvedAssignee[] = [];
-
 type UseRequestAssigneesOptions = { enabled: boolean; isBusy: boolean };
+type AssignmentChange = Parameters<typeof changeRequestAssignee>[3];
 
 export function useRequestAssignees(requestId: string, { enabled, isBusy }: UseRequestAssigneesOptions) {
   const { currentWorkspaceId, role } = useWorkspace();
   const { toast } = useFeedback();
   const notifyUndo = useUndoNotification();
-  const canRead = enabled && Boolean(currentWorkspaceId) && role?.can_read === true;
-  // New assignments require create permission. Update permission applies to existing assignments.
-  const canAdd = canRead && !isBusy && role?.can_create === true;
-  const canRemove = canRead && !isBusy && role?.can_delete === true;
-  const fetcher = useCallback((workspaceId: string) => workspaceId ? fetchAssigneesByRequestId(requestId) : Promise.resolve(emptyAssignees), [requestId]);
-  const resourceName = `request-assignees:${requestId}`;
+  const canRead = enabled && role?.can_read === true;
+  const canAdd = canRead && role?.can_create === true;
+  const canRemove = canRead && role?.can_delete === true;
+  const fetcher = useCallback((workspaceId: string) => fetchAssigneesByRequestId(requestId, workspaceId), [requestId]);
+  const resourceName = requestAssigneesResource(requestId);
   const resource = useWorkspaceResource({ emptyValue: emptyAssignees, fetcher, resource: resourceName, workspaceId: currentWorkspaceId, enabled: canRead && Boolean(requestId) });
-  const { load: refresh, data: assignees, error, isLoading } = resource;
-  const refreshNow = useCallback(() => refresh(true), [refresh]);
+  const { cacheScope, load, data: assignees, error, isLoading, isFetching } = resource;
+  const operation = useExclusiveTask(`${currentWorkspaceId ?? ""}:${resourceName}`);
+  const isPending = operation.state.isPending || isBusy;
+  const generation = getCurrentWorkspaceGeneration();
 
-  useEffect(() => {
-    if (error) toast({ title: "Couldn't load members", description: getErrorMessage(error, "The request members could not be loaded."), variant: "error" });
-  }, [error, toast]);
+  function retry(): void {
+    void load(true);
+  }
 
-  /** Re-adds or removes a member without further prompts; a failure is reported and the list reloaded. */
-  const reverse = useCallback(async (action: () => Promise<void>): Promise<void> => {
-    try {
-      await action();
-    } catch (error) {
-      toast({ title: "Couldn't undo", description: getErrorMessage(error, "The request member could not be restored."), variant: "error" });
-    }
-    await refreshNow();
-  }, [refreshNow, toast]);
+  async function change(userId: string, next: AssignmentChange): Promise<void> {
+    if (!cacheScope || isPending) return;
+    const adding = next.kind === "add";
+    const noticeKey = `${cacheScope.workspaceId}:${resourceName}:${userId}`;
+    await operation.actions.run(async (signal) => {
+      try {
+        const { changed, member } = await changeRequestAssignee(cacheScope, requestId, userId, next);
+        if (signal.aborted || generation !== getCurrentWorkspaceGeneration()) return;
+        dismissUndoFor(noticeKey);
+        if (!changed || !member) return;
+        const title = `${adding ? "Assigned" : "Removed"} ${member.name}`;
+        if (adding ? canRemove : canAdd) {
+          const reverse: AssignmentChange = adding ? { kind: "remove" } : { kind: "add", duty: member.duty ?? "" };
+          notifyUndo(title, function undoChange() { void undo(reverse); }, undefined, noticeKey);
+        } else {
+          toast({ title, variant: "success" });
+        }
+      } catch (failure) {
+        if (signal.aborted || generation !== getCurrentWorkspaceGeneration()) return;
+        toast({ title: adding ? "Couldn't assign member" : "Couldn't remove member", description: getErrorMessage(failure, "Try again."), variant: "error" });
+      }
+    });
 
-  const addMember = useCallback(async (userId: string) => {
-    if (!canAdd) return;
-    try {
-      await addRequestAssignee(requestId, userId, "");
-      await refreshNow();
-    } catch (error) {
-      toast({ title: "Failed to add member", description: getErrorMessage(error, "The request member could not be added."), variant: "error" });
-      return;
+    async function undo(reverse: AssignmentChange): Promise<void> {
+      if (!cacheScope || generation !== getCurrentWorkspaceGeneration()) return;
+      try {
+        await changeRequestAssignee(cacheScope, requestId, userId, reverse);
+      } catch (failure) {
+        if (generation === getCurrentWorkspaceGeneration()) {
+          toast({ title: "Couldn't undo assignment change", description: getErrorMessage(failure, "Try again."), variant: "error" });
+        }
+      }
     }
-    const added = getWorkspaceResourceState<ResolvedAssignee[]>(currentWorkspaceId, resourceName).data?.find((assignee) => assignee.id === userId);
-    const title = added ? `Assigned ${added.name}` : "Member assigned";
-    if (role?.can_delete !== true) {
-      toast({ title, variant: "success" });
-      return;
-    }
-    notifyUndo(title, function undoAdd() { void reverse(() => removeRequestAssignee(requestId, userId)); });
-  }, [canAdd, currentWorkspaceId, notifyUndo, refreshNow, requestId, resourceName, reverse, role?.can_delete, toast]);
+  }
 
-  const removeMember = useCallback(async (userId: string) => {
-    if (!canRemove) return;
-    const removed = assignees.find((assignee) => assignee.id === userId);
-    try {
-      await removeRequestAssignee(requestId, userId);
-      await refreshNow();
-    } catch (error) {
-      toast({ title: "Failed to remove member", description: getErrorMessage(error, "The request member could not be removed."), variant: "error" });
-      return;
-    }
-    const title = removed ? `Removed ${removed.name}` : "Member removed";
-    if (role?.can_create !== true) {
-      toast({ title, variant: "success" });
-      return;
-    }
-    notifyUndo(title, function undoRemove() { void reverse(() => addRequestAssignee(requestId, userId, removed?.duty ?? "")); });
-  }, [assignees, canRemove, notifyUndo, refreshNow, requestId, reverse, role?.can_create, toast]);
+  function addMember(userId: string): void {
+    if (canAdd) void change(userId, { kind: "add", duty: "" });
+  }
 
-  const label = assignees.length
-    ? assignees.map((assignee) => `${assignee.name} ${assignee.surname}`).join(", ")
-    : canAdd ? "Assign members…" : "No assignees";
+  function removeMember(userId: string): void {
+    if (canRemove) void change(userId, { kind: "remove" });
+  }
+
+  const label = assignees.length ? formatAssigneeCount(assignees.length) : canAdd ? "Assign members…" : "No assignees";
 
   return {
-    state: { assignees, isLoading, label },
-    actions: { addMember: canAdd ? addMember : undefined, removeMember: canRemove ? removeMember : undefined },
+    state: { assignees, error, isFetching, isLoading, isPending, label },
+    actions: { addMember: canAdd ? addMember : undefined, removeMember: canRemove ? removeMember : undefined, retry },
   };
 }

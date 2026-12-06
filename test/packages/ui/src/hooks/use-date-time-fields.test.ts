@@ -34,3 +34,11 @@ test('controlled parts restore incomplete drafts and emit each complete or clear
     expect(onChange).toHaveBeenLastCalledWith('')
     runtime.unmount()
 })
+
+test('a saved date without a time stays valid until its date changes', () => {
+    const runtime = new HookRuntime((parts?: { date: string; time: string }) => useDateTimeFields('2026-12-15', undefined, parts))
+    expect(runtime.render().state).toEqual({ date: '2026-12-15', time: '', isIncomplete: false })
+    expect(runtime.render({ date: '2026-12-16', time: '' }).state.isIncomplete).toBe(true)
+    expect(runtime.render({ date: '2026-12-15', time: '' }).state.isIncomplete).toBe(false)
+    runtime.unmount()
+})

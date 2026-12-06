@@ -200,6 +200,7 @@ async (page) => {
         startsAt: '2099-11-30T14:00:00Z', endsAt: '2099-11-30T15:00:00Z',
       } })
     }
+    if (path === '/api/platform/publicSubmissions' && body?.operation === 'listEquipmentKits') return route.fulfill({ json: [] })
     if (path === '/api/platform/publicSubmissions' && body?.operation === 'getVenueCatalog') {
       return route.fulfill({ json: { venues: [{ id: receipt.id, name: longCatalogLabels ? 'V'.repeat(120) : 'Main hall', description: null }], timeZone: 'UTC' } })
     }

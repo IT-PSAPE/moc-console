@@ -23,5 +23,5 @@ export function BookingQuickActionButton({ label, pendingLabel, isPending, reaso
     );
   }
 
-  return <Button size={size} aria-label={ariaLabel} onClick={onRun} disabled={disabled || isPending}>{isPending ? pendingLabel : label}</Button>;
+  return <Button size={size} aria-label={ariaLabel} aria-busy={isPending} title={isPending ? pendingLabel : undefined} onClick={onRun} disabled={disabled || isPending}>{label}</Button>;
 }

@@ -3,6 +3,13 @@ import type { RequestedEquipmentQuantities } from "./requested-equipment.js";
 
 export type BookingStatus = "booked" | "checked_out" | "returned" | "archived";
 
+export type BookingFulfillmentLine = {
+  /** Requested label, or an empty string for the requester's free-text equipment. */
+  target: string;
+  requested: number;
+  allocated: number;
+};
+
 export type BookingItem = {
   id: string;
   equipmentId: string;
@@ -10,6 +17,8 @@ export type BookingItem = {
   serialNumber?: string;
   equipmentCategory: EquipmentCategory;
   equipmentThumbnail: string | null;
+  substitution?: string | null;
+  unavailableForCheckout?: boolean;
 };
 
 export type Booking = {
@@ -30,6 +39,8 @@ export type Booking = {
   /** Quantity per requested label; a missing label means one. */
   requestedEquipmentQuantities?: RequestedEquipmentQuantities;
   otherEquipment?: string | null;
+  /** Shortages accepted at checkout. Historical records may have no snapshot. */
+  handoverShortages?: BookingFulfillmentLine[] | null;
   items: BookingItem[];
   createdAt: string;
   /** Server version for conflict-safe staff edits. Older cached records reload before saving. */

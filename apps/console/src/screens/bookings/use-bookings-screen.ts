@@ -6,19 +6,18 @@ import { useIsLandscape } from "@moc/ui/hooks/use-is-landscape"
 import type { Booking } from "@moc/types/equipment"
 import { useListDetailSelection } from "@/hooks/use-list-detail-selection"
 
-const bookingViews = ["list", "kanban", "calendar"] as const
+const bookingViews = ["list", "kanban"] as const
 
 export function useBookingsScreen() {
   const {
     state: { bookings, isInitialLoadingBookings, bookingsError },
     actions: { loadBookings, loadEquipment, retryBookings },
   } = useEquipment()
-  const [view, setView] = useViewQuery(bookingViews, "list")
+  const [activeView, setView] = useViewQuery(bookingViews, "list", "view", true)
   const isLandscape = useIsLandscape()
   const filters = useBookingFilters(bookings)
   const detail = useListDetailSelection<Booking>(bookings, { isLoading: isInitialLoadingBookings })
   const { close: closeDetail, select: selectBooking } = detail.actions
-  const activeView = isLandscape && view === "kanban" ? "list" : view
 
   useEffect(() => {
     void loadBookings()

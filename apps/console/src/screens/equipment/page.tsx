@@ -4,6 +4,7 @@ import { Page } from "@moc/ui/components/layout/page";
 import { Drawer } from "@moc/ui/components/overlays/drawer";
 import { Columns as ViewColumns3, List, Cube as Box, Plus, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@moc/ui/icons';
 import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
+import { EquipmentKitsDialog } from "@/features/equipment/equipment-kits-dialog";
 import { EquipmentFilterDrawer } from "@/features/equipment/equipment-filter-drawer";
 import { CreateEquipmentModal } from "@/features/equipment/create-equipment-modal";
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control";
@@ -49,6 +50,7 @@ export function EquipmentScreen() {
             </Drawer.Trigger>
             <EquipmentFilterDrawer filters={filters} />
           </Drawer>
+          {meta.kitsWorkspaceId && <EquipmentKitsDialog key={meta.kitsWorkspaceId} workspaceId={meta.kitsWorkspaceId} />}
           {meta.canCreate && <Button.Icon
             aria-label="Add equipment"
             variant="secondary"

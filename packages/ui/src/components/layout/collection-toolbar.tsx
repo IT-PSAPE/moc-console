@@ -1,3 +1,4 @@
+import { Columns, List } from '../../icons'
 import { cn } from '@moc/utils/cn'
 import type { ComponentProps, HTMLAttributes } from 'react'
 import { Button } from '../controls/button'
@@ -26,6 +27,19 @@ function CollectionToolbarViewItem({ children, className, ...props }: ComponentP
         <SegmentedControl.Item className={className} {...props}>
             <span className="whitespace-nowrap @max-[36rem]/collection-toolbar:sr-only landscape:not-sr-only landscape:whitespace-nowrap">{children}</span>
         </SegmentedControl.Item>
+    )
+}
+
+type ListBoardProps = Pick<ComponentProps<typeof SegmentedControl>, 'value' | 'onValueChange'>
+
+function CollectionToolbarListBoard({ value, onValueChange }: ListBoardProps) {
+    return (
+        <CollectionToolbarViews>
+            <SegmentedControl aria-label="Collection view" value={value} onValueChange={onValueChange} className="landscape:flex landscape:w-full">
+                <CollectionToolbarViewItem value="list" icon={<List />}>List</CollectionToolbarViewItem>
+                <CollectionToolbarViewItem value="kanban" icon={<Columns />}>Board</CollectionToolbarViewItem>
+            </SegmentedControl>
+        </CollectionToolbarViews>
     )
 }
 
@@ -64,6 +78,7 @@ function CollectionToolbarFilterButton({ children, count = 0, 'aria-label': labe
 
 export const CollectionToolbar = Object.assign(CollectionToolbarRoot, {
     ActionButton: CollectionToolbarActionButton,
+    ListBoard: CollectionToolbarListBoard,
     FilterButton: CollectionToolbarFilterButton,
     ViewItem: CollectionToolbarViewItem,
     Views: CollectionToolbarViews,

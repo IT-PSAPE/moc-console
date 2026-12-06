@@ -45,6 +45,14 @@ BEGIN
       RAISE EXCEPTION 'Provider creation receipts require row security and restricted access';
     END IF;
   END IF;
+  IF to_regclass('public.equipment_kits') IS NOT NULL OR to_regprocedure('public.public_list_equipment_kits(uuid)') IS NOT NULL THEN
+    expected_tables := expected_tables || ARRAY['equipment_kits'];
+    IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.equipment_kits'::regclass)
+       OR has_table_privilege('moc_public', 'public.equipment_kits', 'SELECT,INSERT,UPDATE,DELETE')
+       OR NOT has_function_privilege('moc_public', 'public.public_list_equipment_kits(uuid)', 'EXECUTE') THEN
+      RAISE EXCEPTION 'Equipment kits require row security and a read-only public listing';
+    END IF;
+  END IF;
   SELECT array_agg(tablename ORDER BY tablename)
   INTO actual_tables
   FROM pg_tables

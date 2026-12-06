@@ -1,22 +1,24 @@
 import { Modal } from '@moc/ui/components/overlays/modal'
 import { Button } from '@moc/ui/components/controls/button'
 import { Input } from '@moc/ui/components/form/input'
+import { SelectField } from '@moc/ui/components/form/select-field'
 import { FormField } from '@moc/ui/components/form/form-field'
 import { Label } from '@moc/ui/components/display/text'
 import { Alert } from '@moc/ui/components/feedback/alert'
 import type { Checklist } from '@moc/types/checklists'
-import { useCreateChecklistRun, type ChecklistRunSubmit } from './use-create-checklist-run'
+import { useCreateChecklistRun, type ChecklistRunSubmit, type ChecklistTemplateSelection } from './use-create-checklist-run'
 
 type Props = {
     initialName?: string
     open: boolean
     onOpenChange: (open: boolean) => void
     template: Checklist | null
+    templateSelection?: ChecklistTemplateSelection
     onSubmit: (input: ChecklistRunSubmit, isCurrent: () => boolean) => Promise<void> | void
 }
 
-export function CreateChecklistRunModal({ open, onOpenChange, template, onSubmit, initialName }: Props) {
-    const { state, actions, meta } = useCreateChecklistRun({ open, onOpenChange, onSubmit, template, initialName })
+export function CreateChecklistRunModal({ open, onOpenChange, template, templateSelection, onSubmit, initialName }: Props) {
+    const { state, actions, meta } = useCreateChecklistRun({ open, onOpenChange, onSubmit, template, templateSelection, initialName })
 
     return (
         <Modal open={open} onOpenChange={actions.changeOpen}>
@@ -29,6 +31,10 @@ export function CreateChecklistRunModal({ open, onOpenChange, template, onSubmit
                         </Modal.Header>
                         <Modal.Form onSubmit={actions.submit}>
                         <Modal.Content>
+                            {templateSelection && <FormField label="Start from" htmlFor="checklist-run-template">
+                                <SelectField id="checklist-run-template" name="checklist-template" label="Start from" items={meta.templateItems} value={meta.templateValue} onValueChange={actions.changeTemplate} disabled={templateSelection.isLoading || state.isSubmitting || Boolean(state.error)} />
+                                {templateSelection.error && <Alert title="Couldn't load checklist templates" variant="error" action={<Button size="sm" variant="secondary" onClick={templateSelection.retry}>Retry</Button>} />}
+                            </FormField>}
                             <FormField label="Name" htmlFor="checklist-run-name" required>
                                 <Input id="checklist-run-name" aria-label="Checklist name" name="checklist-name" autoComplete="off" value={state.name} onChange={actions.changeName} disabled={state.isSubmitting} />
                                 {state.nameError ? <FormField.Error>{state.nameError}</FormField.Error> : null}

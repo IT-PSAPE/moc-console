@@ -1,6 +1,5 @@
 import { memo } from 'react'
-import { bookingStatusColor, bookingStatusLabel, type Booking } from '@moc/types/equipment'
-import { Badge } from '@moc/ui/components/display/badge'
+import type { Booking } from '@moc/types/equipment'
 import { ActionRow } from '@moc/ui/components/display/action-row'
 import { ResponsiveDetailAction } from '@/features/responsive-detail-action'
 import { useWorkspace } from '@/lib/workspace-context'
@@ -24,9 +23,7 @@ export const BookingListRow = memo(function BookingListRow({ booking, onSelect }
         <ActionRow.Root>
             <ActionRow.Main>
                 <ResponsiveDetailAction.Card mobileHref={`/${routes.bookings}/${booking.id}`} onActivate={handleSelect}>
-                    <BookingItemContent booking={booking}>
-                        <Badge color={bookingStatusColor[booking.status]} label={bookingStatusLabel[booking.status]} />
-                    </BookingItemContent>
+                    <BookingItemContent booking={booking} />
                 </ResponsiveDetailAction.Card>
             </ActionRow.Main>
             {hasAction && <BookingRowAction booking={booking} />}

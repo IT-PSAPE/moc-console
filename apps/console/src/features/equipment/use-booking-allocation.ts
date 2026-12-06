@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { MocApiError } from "@moc/sdk"
-import type { Booking } from "@moc/types/equipment"
-import { setBookingEquipment } from "@/data/mutate-booking"
+import { getBookingFulfillment, type Booking } from "@moc/types/equipment"
+import { setBookingEquipment, setBookingSubstitution } from "@/data/mutate-booking"
 import { fetchBookingById } from "@/data/fetch-equipment"
 import { useTaskLifetime } from "@/hooks/use-task-lifetime"
 import { useWorkspace } from "@/lib/workspace-context"
@@ -20,6 +20,8 @@ export function useBookingAllocation(booking: Booking, disabled: boolean) {
   const canUpdate = role?.can_update === true
   const canAllocate = canUpdate && booking.status === "booked"
   const isDisabled = disabled || isSaving || !canAllocate
+  const fulfillment = useMemo(() => getBookingFulfillment(booking), [booking])
+  const substitutes = fulfillment.availableSubstitutes.map(item => ({ value: item.id, label: item.serialNumber ? `${item.equipmentName} · ${item.serialNumber}` : item.equipmentName }))
   const options = useMemo(() => {
     const allocated = new Set(booking.items.map(item => item.equipmentId))
     return state.equipment.filter(item => item.status === "available" && !allocated.has(item.id))
@@ -36,15 +38,15 @@ export function useBookingAllocation(booking: Booking, disabled: boolean) {
     setError(null)
   }, [scope])
 
-  const change = useCallback(async (equipmentIds: string[]): Promise<void> => {
-    if (pending.current || isDisabled || !currentWorkspaceId) return
+  const change = useCallback(async (persist: () => Promise<Booking>): Promise<void> => {
+    if (pending.current || isDisabled) return
     const controller = lifetime.start()
     if (controller.signal.aborted) return
     pending.current = controller
     setIsSaving(true)
     setError(null)
     try {
-      const updated = await setBookingEquipment(booking.id, equipmentIds, booking.items.map(item => item.equipmentId), currentWorkspaceId)
+      const updated = await persist()
       if (controller.signal.aborted) return
       syncBooking(updated)
       void refreshEquipment().catch(() => undefined)
@@ -60,15 +62,32 @@ export function useBookingAllocation(booking: Booking, disabled: boolean) {
         if (!controller.signal.aborted) setIsSaving(false)
       }
     }
-  }, [booking.id, booking.items, currentWorkspaceId, isDisabled, lifetime, refreshEquipment, syncBooking])
+  }, [isDisabled, lifetime, refreshEquipment, syncBooking])
+
+  function changeEquipment(equipmentIds: string[]): void {
+    if (!currentWorkspaceId) return
+    const workspaceId = currentWorkspaceId
+    function persist() { return setBookingEquipment(booking.id, equipmentIds, booking.items.map(item => item.equipmentId), workspaceId) }
+    void change(persist)
+  }
 
   function add(equipmentId: string | null): void {
-    if (equipmentId) void change([...booking.items.map(item => item.equipmentId), equipmentId])
+    if (equipmentId) changeEquipment([...booking.items.map(item => item.equipmentId), equipmentId])
   }
 
   function remove(equipmentId: string): void {
-    void change(booking.items.filter(item => item.equipmentId !== equipmentId).map(item => item.equipmentId))
+    changeEquipment(booking.items.filter(item => item.equipmentId !== equipmentId).map(item => item.equipmentId))
   }
+
+  function substitute(itemId: string, target: string | null): void {
+    if (!currentWorkspaceId || !booking.updatedAt) return
+    const { id, updatedAt } = booking
+    const workspaceId = currentWorkspaceId
+    function persist() { return setBookingSubstitution(id, itemId, target, updatedAt, workspaceId) }
+    void change(persist)
+  }
+
+  function clearSubstitution(itemId: string): void { substitute(itemId, null) }
 
   async function refresh(): Promise<void> {
     if (pending.current || disabled || !currentWorkspaceId) return
@@ -95,8 +114,8 @@ export function useBookingAllocation(booking: Booking, disabled: boolean) {
   }
 
   return {
-    state: { options, isSaving, error, equipmentError: state.equipmentError, isLoading: state.isInitialLoadingEquipment },
-    actions: { add, remove, refresh, retry: retryEquipment },
+    state: { options, isSaving, error, equipmentError: state.equipmentError, isLoading: state.isInitialLoadingEquipment, fulfillment, substitutes },
+    actions: { add, remove, substitute, clearSubstitution, refresh, retry: retryEquipment },
     meta: { canAllocate, isDisabled },
   }
 }

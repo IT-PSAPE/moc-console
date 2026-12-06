@@ -15,6 +15,7 @@ import { operations as capability12 } from "./workspaces.js"
 import { operations as discussion } from "./discussion.js"
 import { operations as push } from "./push.js"
 import { operations as dailyQuotes } from "./daily-quotes.js"
+import { operations as equipmentKits } from "./equipment-kits.js"
 import { operations as overview } from "./overview.js"
 
 export const platformRegistry: PlatformRegistry = {
@@ -24,6 +25,7 @@ export const platformRegistry: PlatformRegistry = {
   "discussion": discussion,
   "dailyQuotes": dailyQuotes,
   "equipment": capability3,
+  "equipmentKits": equipmentKits,
   "notification-settings": capability4,
   "publicSubmissions": capability5,
   "push": push,

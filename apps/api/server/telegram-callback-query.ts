@@ -3,7 +3,7 @@
 // answers the callback so Telegram stops the button's loading spinner.
 import { parseActionCallback, renderActionNote, telegramStatusLabel } from "@moc/notifications"
 import { publishEntityFollowUp, refreshEntityOriginals } from "./notifications/follow-ups.js"
-import { applyTelegramAction } from "./telegram-actions.js"
+import { applyTelegramAction, getTelegramCheckoutBlock } from "./telegram-actions.js"
 import { answerTelegramCallbackQuery } from "./telegram.js"
 
 type TelegramChat = { id: number | string }
@@ -30,7 +30,15 @@ export async function handleCallbackQuery(callbackQuery: TelegramCallbackQuery):
     entityType: parsed.entityType,
     entityId: parsed.entityId,
     action: parsed.action,
+  }).catch((error: unknown) => {
+    const block = getTelegramCheckoutBlock(error)
+    if (!block) throw error
+    return { block }
   })
+  if ("block" in result) {
+    await answerTelegramCallbackQuery(callbackId, { text: result.block, showAlert: true })
+    return
+  }
 
   if (result.ok) {
     const note = renderActionNote(parsed.action, result.actorName)

@@ -1,12 +1,10 @@
 import { Input } from "@moc/ui/components/form/input";
 import { Page } from "@moc/ui/components/layout/page";
 import { Drawer } from "@moc/ui/components/overlays/drawer";
-import { SegmentedControl } from "@moc/ui/components/controls/segmented-control";
-import { Calendar, ListChecks as TaskList, Columns as ViewColumns3, List, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@moc/ui/icons';
+import { ListChecks as TaskList, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@moc/ui/icons';
 import type { ChangeEvent } from "react";
 import { BookingFilterDrawer } from "@/features/equipment/booking-filter-drawer";
 import { BookingListView } from "@/features/equipment/booking-list";
-import { BookingCalendarView } from "@/features/equipment/booking-calendar";
 import { BookingKanbanView } from "@/features/equipment/booking-kanban";
 import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
 import { AttentionScopeControl } from "@/features/schedule/attention-scope-control";
@@ -46,14 +44,8 @@ export function BookingsScreen() {
       </Page.Header>
 
       <CollectionToolbar className="flex-wrap">
-          <CollectionToolbar.Views>
-            <SegmentedControl value={activeView} onValueChange={actions.changeView} fill={isLandscape}>
-              <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
-              <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={isLandscape}>Board</CollectionToolbar.ViewItem>
-              <CollectionToolbar.ViewItem value="calendar" icon={<Calendar />}>Calendar</CollectionToolbar.ViewItem>
-            </SegmentedControl>
-          </CollectionToolbar.Views>
-          <AttentionScopeControl value={filters.filters.scope} onValueChange={filters.setScope} fill={isLandscape} />
+        <CollectionToolbar.ListBoard value={activeView} onValueChange={actions.changeView} />
+        <AttentionScopeControl value={filters.filters.scope} onValueChange={filters.setScope} fill={isLandscape} />
       </CollectionToolbar>
 
       <CollectionContent className="flex flex-col gap-4">
@@ -68,7 +60,6 @@ export function BookingsScreen() {
           />}
           {activeView === "list" && visibleBookings.length > 0 && <BookingListView bookings={visibleBookings} onSelect={actions.selectBooking} />}
           {activeView === "kanban" && <BookingKanbanView bookings={visibleBookings} />}
-          {activeView === "calendar" && <BookingCalendarView bookings={visibleBookings} />}
         </>}
       </CollectionContent>
       </Page>

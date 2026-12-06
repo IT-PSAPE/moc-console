@@ -13,5 +13,6 @@ export function useBookingRowAction(booking: Booking) {
   return {
     state: { action, blockedReason, isPending, isDisabled: !quickAction.meta.canRun },
     actions: { run: quickAction.actions.run },
+    reviewDialog: quickAction.reviewDialog,
   };
 }

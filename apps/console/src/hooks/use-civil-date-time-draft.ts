@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { combineDateTime, type DateTimeFieldsDraftValue } from "@moc/ui/hooks/use-date-time-fields"
 import { formatUtcIsoForBrowserDateTimeInput, invalidBrowserDateTimeMessage, resolveBrowserDateTimeInput } from "@moc/utils/browser-date-time"
+import { isDateOnly } from "@moc/utils/date-format"
 
 type CivilDateTimeDraftOptions = {
   scope: string
@@ -23,8 +24,14 @@ export function useCivilDateTimeDraft({ scope, value, original, dateId, timeId, 
   const [invalidDraft, setInvalidDraft] = useState<InvalidDraft | null>(null)
   if (invalidDraft && invalidDraft.scope !== scope) setInvalidDraft(null)
   const draft = invalidDraft?.scope === scope ? invalidDraft : null
+  const originalDateOnly = original && isDateOnly(original) ? original : null
 
   function changeDraft(parts: DateTimeFieldsDraftValue): void {
+    if (parts.date === originalDateOnly && !parts.time) {
+      setInvalidDraft(null)
+      onChange(originalDateOnly)
+      return
+    }
     const civil = combineDateTime(parts.date, parts.time)
     if (!civil) {
       if (required || parts.date || parts.time) {
@@ -37,7 +44,7 @@ export function useCivilDateTimeDraft({ scope, value, original, dateId, timeId, 
       return
     }
 
-    const instant = resolveBrowserDateTimeInput(civil, original)
+    const instant = resolveBrowserDateTimeInput(civil, originalDateOnly ? null : original)
     if (!instant) {
       setInvalidDraft({ scope, parts, errorText: invalidBrowserDateTimeMessage, focusId: timeId })
       return
@@ -57,7 +64,7 @@ export function useCivilDateTimeDraft({ scope, value, original, dateId, timeId, 
   }
 
   return {
-    field: { value: formatUtcIsoForBrowserDateTimeInput(value || null), draftValue: draft?.parts, onDraftChange: changeDraft, errorText: draft?.errorText },
+    field: { value: value && isDateOnly(value) ? value : formatUtcIsoForBrowserDateTimeInput(value || null), draftValue: draft?.parts, onDraftChange: changeDraft, errorText: draft?.errorText },
     isInvalid: draft !== null,
     validate,
     reset,

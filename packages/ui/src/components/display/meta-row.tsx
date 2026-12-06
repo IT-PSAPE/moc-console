@@ -1,13 +1,13 @@
 import { Paragraph } from "./text"
 import { cn } from "@moc/utils/cn"
-import type { ReactNode } from "react"
+import type { HTMLAttributes, ReactNode } from "react"
 
 // Two-column label/value row for detail pages: a fluid, capped label column
 // (icon + caption) on the left, the value — plain text or a `style="ghost"`
 // control — filling the remainder.
-export function MetaRow({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+export function MetaRow({ icon, label, children, 'aria-busy': ariaBusy }: Pick<HTMLAttributes<HTMLDivElement>, 'aria-busy'> & { icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,min(9rem,36%))_minmax(0,1fr)] items-start gap-4 min-h-control">
+    <div aria-busy={ariaBusy} className="grid grid-cols-[minmax(0,min(9rem,36%))_minmax(0,1fr)] items-start gap-4 min-h-control">
       <div className="flex min-h-control min-w-0 items-start gap-2 py-2 landscape:min-h-control-lg landscape:py-3 text-tertiary">
         <span className="*:size-4 shrink-0">{icon}</span>
         <Paragraph.xs className="min-w-0 break-words text-tertiary">{label}</Paragraph.xs>

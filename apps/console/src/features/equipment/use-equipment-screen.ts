@@ -21,7 +21,7 @@ type NewEquipment = {
 }
 
 export function useEquipmentScreen() {
-  const { role } = useWorkspace()
+  const { role, currentWorkspaceId } = useWorkspace()
   const canCreate = role?.can_create === true
   const [view, setView] = useViewQuery(equipmentViews, 'list')
   const isLandscape = useIsLandscape()
@@ -59,6 +59,6 @@ export function useEquipmentScreen() {
   return {
     state: { activeView, isLandscape, createOpen, detailOpen: detail.state.isOpen, selectedEquipment: detail.state.selectedItem, isInitialLoading: equipmentState.isInitialLoadingEquipment },
     actions: { changeView, closeDetail, selectEquipment, setCreateOpen, openCreate, create, retry: equipmentActions.retryEquipment },
-    meta: { canCreate, filters, isFiltered: filters.hasResultFilters || equipmentState.equipment.length > 0, error: equipmentState.equipmentError },
+    meta: { canCreate, kitsWorkspaceId: role?.can_read && (role.can_create || role.can_update || role.can_delete) ? currentWorkspaceId : null, filters, isFiltered: filters.hasResultFilters || equipmentState.equipment.length > 0, error: equipmentState.equipmentError },
   }
 }

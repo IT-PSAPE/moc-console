@@ -1,6 +1,6 @@
 import type { PlatformContext } from './context.js'
 
-type EntityCreation = { kind: 'equipment' | 'checklist-template' | 'checklist-run' | 'broadcast' | 'daily-quote'; id: string }
+type EntityCreation = { kind: 'equipment' | 'equipment-kit' | 'checklist-template' | 'checklist-run' | 'broadcast' | 'daily-quote'; id: string }
 
 export async function withEntityCreationReceipt<T>(context: PlatformContext, { kind, id }: EntityCreation, create: () => Promise<T>, read: () => Promise<T | null | undefined>): Promise<T> {
   const { db, workspaceId, userId } = context

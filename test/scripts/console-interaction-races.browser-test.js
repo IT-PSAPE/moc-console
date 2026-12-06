@@ -6,10 +6,11 @@ async (page) => {
   const user = { id: 'race-user', email: 'races@example.test', name: 'Interaction', surname: 'Reviewer', emailVerified: true, image: null };
   const role = { id: 'race-admin', name: 'Admin', can_create: true, can_read: true, can_update: true, can_delete: true, can_manage_roles: true };
   const now = new Date().toISOString();
+  const allocatedCamera = { id: 'race-booking-item', equipmentId: 'race-reserved-camera', equipmentName: 'Reserved camera', serialNumber: 'RACE-002', equipmentCategory: 'camera', equipmentThumbnail: null };
   const records = {
     equipment: { id: 'race-camera', name: 'Race camera', serialNumber: 'RACE-001', category: 'camera', status: 'available', location: 'Original location', lastActiveDate: now, bookedBy: null, thumbnail: null, updatedAt: now },
     requests: { id: 'race-request', title: 'Race request', status: 'not_started', category: 'video', categoryName: 'Video', createdAt: now, updatedAt: now, dueDate: now, requestedBy: 'Review team', who: '', what: '', when: '', where: '', why: '', how: '', flow: '' },
-    bookings: { id: 'race-booking', trackingCode: 'RACE123', title: 'Race booking', bookedBy: 'Review team', status: 'booked', checkedOutDate: '2001-02-02T10:00:00.000000Z', expectedReturnAt: '2001-02-03T10:00:00.000000Z', returnedDate: null, actualCheckedOutAt: null, duration: '1 day', items: [], createdAt: now, updatedAt: now },
+    bookings: { id: 'race-booking', trackingCode: 'RACE123', title: 'Race booking', bookedBy: 'Review team', status: 'booked', checkedOutDate: '2001-02-02T10:00:00.000000Z', expectedReturnAt: '2001-02-03T10:00:00.000000Z', returnedDate: null, actualCheckedOutAt: null, duration: '1 day', requestedEquipment: [allocatedCamera.equipmentName], items: [allocatedCamera], createdAt: now, updatedAt: now },
   };
   let checklist = { id: 'race-checklist', kind: 'instance', name: 'Race checklist', description: '', items: [], sections: [{ id: 'race-section', name: 'Production', items: [{ id: 'race-item', label: 'Check camera', checked: false }] }], createdAt: now, updatedAt: now };
   const missing = new Set();

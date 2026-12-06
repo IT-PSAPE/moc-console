@@ -3,7 +3,7 @@ import type { VenueBooking } from "@moc/types/venues";
 type DateRange = { start: string; end: string };
 type BookingWindow = Pick<VenueBooking, "startsAt" | "endsAt">;
 
-export function venueBookingWindowOverlapsDateRange(window: BookingWindow, range: DateRange): boolean {
+function venueBookingWindowOverlapsDateRange(window: BookingWindow, range: DateRange): boolean {
   if (!range.start && !range.end) return true;
 
   const rangeStart = range.start ? new Date(`${range.start}T00:00:00.000`) : null;

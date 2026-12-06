@@ -45,11 +45,11 @@ test("a genuine remote conflict keeps the server version intact and rejects the 
 
 test("an unavailable template-run readback retries the same creation identity", async () => {
   const template: Checklist = { ...submitted, kind: "template" };
-  const options = { id: "stable-attempt", name: "One run", description: "" };
+  const options = { id: "stable-attempt", name: "One run", description: "", requestId: "origin-request" };
   createFromTemplate.mockResolvedValue("stable-attempt");
-  getById.mockRejectedValueOnce(new Error("Readback unavailable")).mockRejectedValueOnce(new Error("Readback still unavailable")).mockResolvedValueOnce({ ...submitted, id: "stable-attempt", name: "One run" });
+  getById.mockRejectedValueOnce(new Error("Readback unavailable")).mockRejectedValueOnce(new Error("Readback still unavailable")).mockResolvedValueOnce({ ...submitted, id: "stable-attempt", name: "One run", requestId: options.requestId });
   await expect(createChecklistInstance(template, options)).rejects.toThrow("Readback unavailable");
-  await expect(createChecklistInstance(template, options)).resolves.toMatchObject({ id: "stable-attempt", name: "One run" });
+  await expect(createChecklistInstance(template, options)).resolves.toMatchObject({ id: "stable-attempt", name: "One run", requestId: options.requestId });
   expect(createFromTemplate.mock.calls).toEqual([[template.id, options, "current-workspace"], [template.id, options, "current-workspace"]]);
 });
 

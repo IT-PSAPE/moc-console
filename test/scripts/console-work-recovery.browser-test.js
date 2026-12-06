@@ -24,7 +24,7 @@ async (page) => {
     'equipment.list': [],
     'bookings.list': [booking],
     'venueBookings.list': [venue],
-    'requests.listCategories': [{ id: 'video', key: 'video', name: 'Video', description: null, active: true }],
+    'requests.listCategories': [{ id: 'video', key: 'video', name: 'Video', description: null, active: true }, { id: 'photo', key: 'photo', name: 'Photography', description: null, active: true }],
     'venues.list': [{ id: venue.venueId, name: 'Hall', active: true }],
     'venues.listEvents': [{ id: venue.eventId, name: 'Choir', active: true }],
     'requests.listAssignedIds': [],
@@ -73,6 +73,143 @@ async (page) => {
 
   function isRequestsListCall(request) {
     return new URL(request.url()).pathname.endsWith('/requests') && request.postDataJSON()?.operation === 'list';
+  }
+
+  async function verifyWorkFilters() {
+    const menuButton = page.getByRole('button', { name: /^Filter work/ });
+    const requestEvent = agenda.getByRole('link', { name: /Sunday production request/ });
+    const venueEvent = agenda.getByRole('link', { name: /Choir practice/ });
+    const chooseType = name => page.getByRole('group', { name: 'Work item types' }).getByRole('button', { name, exact: true }).click();
+    const group = name => page.getByRole('menuitem', { name, exact: true });
+
+    async function toggle(groupName, optionName, checked) {
+      await group(groupName).click();
+      const option = page.getByRole('menuitemcheckbox', { name: optionName, exact: true });
+      await option.click();
+      await option.and(page.locator(`[aria-checked="${checked}"]`)).waitFor();
+      await page.keyboard.press('Escape');
+    }
+
+    async function closeFilter() {
+      await page.keyboard.press('Escape');
+      await menuButton.and(page.locator('[aria-expanded="false"]')).waitFor();
+    }
+
+    async function reset() {
+      await menuButton.click();
+      await group('Reset filters').click();
+      await closeFilter();
+    }
+
+    await page.goto(`${origin}/work?view=agenda`);
+    await Promise.all([requestEvent.waitFor(), venueEvent.waitFor(), equipment.waitFor()]);
+    await menuButton.click();
+    await toggle('Request types', 'Video', true);
+    await closeFilter();
+    await Promise.all([requestEvent.waitFor(), venueEvent.waitFor({ state: 'hidden' }), equipment.waitFor({ state: 'hidden' })]);
+    await menuButton.click();
+    await toggle('Venue locations', venue.venueName, true);
+    await closeFilter();
+    await Promise.all([requestEvent.waitFor(), venueEvent.waitFor(), equipment.waitFor({ state: 'hidden' })]);
+
+    await chooseType('Requests');
+    await menuButton.click();
+    await group('Request types').waitFor();
+    if (await group('Venue locations').count()) throw new Error('The Requests menu includes venue filters');
+    await toggle('Request types', 'Video', false);
+    await toggle('Request types', 'Photography', true);
+    await closeFilter();
+    await requestEvent.waitFor({ state: 'hidden' });
+    await reset();
+    await requestEvent.waitFor();
+
+    await chooseType('Equipment');
+    await equipment.waitFor();
+    await menuButton.waitFor({ state: 'hidden' });
+    await chooseType('Venue');
+    await venueEvent.waitFor();
+    await menuButton.click();
+    if (await group('Request types').count()) throw new Error('The Venue menu includes request filters');
+    await group('Venue locations').click();
+    await page.getByRole('menuitemcheckbox', { name: venue.venueName, checked: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await closeFilter();
+    await reset();
+
+    await chooseType('All');
+    await Promise.all([requestEvent.waitFor(), venueEvent.waitFor(), equipment.waitFor()]);
+    await menuButton.click();
+    await toggle('Venue event types', venue.eventName, true);
+    await closeFilter();
+    await Promise.all([venueEvent.waitFor(), requestEvent.waitFor({ state: 'hidden' }), equipment.waitFor({ state: 'hidden' })]);
+    await reset();
+    await Promise.all([requestEvent.waitFor(), venueEvent.waitFor(), equipment.waitFor()]);
+  }
+
+  async function verifyPhoneFilters(width) {
+    const context = await page.context().browser().newContext({ viewport: { width, height: 844 }, hasTouch: true, reducedMotion: 'reduce', timezoneId: 'Africa/Johannesburg' });
+    const phone = await context.newPage();
+    phone.on('pageerror', capturePageError);
+    await context.route('**/api/**', routeApi);
+    const filter = phone.getByRole('button', { name: /^Filter work/ });
+    const drawer = phone.getByRole('dialog', { name: 'Filter work', exact: true });
+    const reset = drawer.getByRole('button', { name: 'Reset', exact: true });
+    const video = drawer.getByRole('checkbox', { name: 'Video', exact: true });
+    const focus = phone.locator(':focus');
+    const requestLink = phone.getByRole('region', { name: 'Agenda' }).getByRole('link', { name: /Sunday production request/ });
+    const bookingLink = phone.getByRole('region', { name: 'Agenda' }).getByRole('link', { name: /Camera kit.*Equipment collection/i });
+
+    try {
+      await phone.clock.setFixedTime(new Date(now));
+      await phone.goto(`${origin}/work?view=week`);
+      const navigation = phone.getByRole('group', { name: 'Calendar navigation' });
+      await navigation.waitFor();
+      const scope = phone.getByRole('group', { name: 'Work item types' });
+      const segments = await scope.getByRole('button').all();
+      const controls = [...await navigation.getByRole('button').all(), ...segments, filter];
+      for (const control of controls) {
+        const box = await control.boundingBox();
+        if (!box || box.width < 44 || box.height < 44 || box.x < 0 || box.x + box.width > width) {
+          throw new Error(`Work toolbar control has an undersized or clipped touch target at ${width}px: ${JSON.stringify(box)}`);
+        }
+      }
+      for (const segment of segments) {
+        if (!await segment.evaluate(button => {
+          const range = document.createRange();
+          range.selectNodeContents(button);
+          const label = range.getBoundingClientRect();
+          const target = button.getBoundingClientRect();
+          return label.left >= target.left + 1 && label.right <= target.right - 1;
+        })) throw new Error(`A Work scope label overflows its segment at ${width}px`);
+      }
+      await phone.goto(`${origin}/work?view=agenda`);
+      await Promise.all([requestLink.waitFor(), bookingLink.waitFor()]);
+      await filter.tap();
+      await video.tap();
+      await video.and(phone.locator('[aria-checked="true"]')).waitFor();
+      if (await phone.getByRole('menu').count()) throw new Error('The phone filter still opens a nested menu');
+      if (!await reset.evaluate(button => {
+        const box = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      })) throw new Error('The active filter obscures Reset');
+      await phone.screenshot({ path: `output/playwright/work-filter-sheet-${width}.png` });
+      await drawer.getByRole('button', { name: 'Done', exact: true }).tap();
+      await drawer.waitFor({ state: 'hidden' });
+      await filter.and(focus).waitFor();
+      await bookingLink.waitFor({ state: 'hidden' });
+      await requestLink.waitFor();
+      await filter.press('Enter');
+      await drawer.waitFor();
+      await video.and(phone.locator('[aria-checked="true"]')).waitFor();
+      await reset.tap();
+      await video.and(phone.locator('[aria-checked="false"]')).waitFor();
+      await phone.keyboard.press('Escape');
+      await drawer.waitFor({ state: 'hidden' });
+      await filter.and(focus).waitFor();
+      await Promise.all([requestLink.waitFor(), bookingLink.waitFor()]);
+    } finally {
+      await context.close();
+    }
   }
 
   async function verifyRevealed(day) {
@@ -205,13 +342,21 @@ async (page) => {
           if (operations.filter(key => key === 'requests.listArchived').length !== archivedReads + 1) throw new Error('The Archived filter did not load archived requests once');
           await collectionPage.screenshot({ path: 'output/playwright/work-collections-request-archive-390.png' });
         }
-        if (width === 820) {
-          await button('Calendar').click();
-          await collectionPage.waitForURL(url => url.pathname === collection.route && url.searchParams.get('view') === 'calendar');
-          await collectionPage.getByRole('grid', { name: 'Month calendar', exact: true }).waitFor();
-          await button('List').click();
-          await item.waitFor();
+        const view = collectionPage.getByRole('group', { name: 'Collection view', exact: true });
+        const board = view.getByRole('button', { name: 'Board', exact: true });
+        const list = view.getByRole('button', { name: 'List', exact: true });
+        if (await view.getByRole('button').count() !== 2) throw new Error('Expected only List and Board');
+        if (hasTouch) await board.tap();
+        else {
+          await board.focus();
+          await board.press('Enter');
         }
+        await collectionPage.waitForURL(url => url.pathname === collection.route && url.searchParams.get('view') === 'kanban');
+        await board.and(collectionPage.locator('[aria-pressed="true"]')).waitFor();
+        await item.waitFor();
+        if (hasTouch) await list.tap(); else await list.click();
+        await list.and(collectionPage.locator('[aria-pressed="true"]')).waitFor();
+        await item.waitFor();
         await collectionPage.goBack();
         await collectionPage.waitForURL(returnUrl);
         await workSearch.waitFor();
@@ -284,8 +429,14 @@ async (page) => {
     await agenda.getByRole('link', { name: /Choir practice/ }).waitFor();
     results.push('Hidden failures and pending data stay out of Equipment. All retains healthy work while requests, request types, and venue bookings recover independently. A pending or failed keyboard retry retains focus. Success focuses Work schedule and announces the restored source.');
 
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await verifyWorkFilters();
+    results.push('Work filters narrow All to matching work types, compose across request and venue groups, keep context across segments, and reset the current segment’s applicable filters.');
+    for (const width of [320, 390]) await verifyPhoneFilters(width);
+    results.push('Phone Work filters keep Reset reachable, apply and reset real selections, restore trigger focus on Done and Escape, and keep toolbar targets at least 44×44px.');
+
     for (const width of [820, 390, 320, 1440]) await verifyCollections(width);
-    results.push('Work reaches all three collections from its sidebar by keyboard at 820px and 1440px and from the More sheet by touch at 320px and 390px. The existing collection calendars, Archived filter, and contextual return all work for a read-only member.');
+    results.push('Work reaches all three collections from its sidebar by keyboard at 820px and 1440px and from the More sheet by touch at 320px and 390px. The List and Board controls, Archived filter, and contextual return work for a read-only member.');
 
     for (const [timezoneId, todayDate, colorScheme, width] of [
       ['America/Los_Angeles', '2026-10-21', 'dark', 390],

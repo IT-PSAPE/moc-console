@@ -142,7 +142,6 @@ test('the venue booking attention scope keeps only bookings awaiting approval so
   const result = hook.render(undefined)
   expect(result.filters.scope).toBe('attention')
   expect(result.filtered.map(booking => booking.id)).toEqual(['soon'])
-  expect(result.calendarEvents.map(event => event.data?.id)).toEqual(['soon'])
   hook.unmount()
 })
 

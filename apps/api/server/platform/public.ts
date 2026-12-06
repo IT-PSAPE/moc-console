@@ -1,3 +1,4 @@
+import type { PublicEquipmentKit } from "@moc/types/equipment";
 import type { VenueRecurrence } from "@moc/types/venues";
 import type { PlatformOperation } from "./context.js";
 import { parseEquipmentQuantities } from "./equipment-quantities.js";
@@ -88,6 +89,14 @@ async function listRequestCategories(context: Parameters<PlatformOperation["run"
     "SELECT key, name, description FROM public.public_list_request_categories($1::uuid)", [workspaceId],
   );
   return result.rows.map((row) => ({ value: row.key, label: row.name, description: row.description }));
+}
+
+async function listEquipmentKits(context: Parameters<PlatformOperation["run"]>[0], raw: unknown): Promise<PublicEquipmentKit[]> {
+  const { workspaceId } = workspaceInput(raw);
+  const result = await context.db.query<PublicEquipmentKit>(
+    "SELECT id, name, quantities FROM public.public_list_equipment_kits($1::uuid)", [workspaceId],
+  );
+  return result.rows;
 }
 
 async function listVenues(context: Parameters<PlatformOperation["run"]>[0], raw: unknown): Promise<unknown> {
@@ -199,6 +208,7 @@ async function submitVenueBooking(context: Parameters<PlatformOperation["run"]>[
 
 export const operations: Record<string, PlatformOperation> = {
   listRequestCategories: { permission: "public", run: listRequestCategories },
+  listEquipmentKits: { permission: "public", run: listEquipmentKits },
   listVenues: { permission: "public", run: listVenues },
   getVenueCatalog: { permission: "public", run: getVenueCatalog },
   listVenueEvents: { permission: "public", run: listVenueEvents },

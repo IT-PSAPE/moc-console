@@ -62,7 +62,8 @@ function addVenue(events: CalendarEvent<ScheduleEvent>[], booking: VenueBooking,
   if (booking.status === "cancelled" || booking.status === "rejected") return;
   const approval = getVenueApprovalAttention(booking, now) ?? undefined;
   const searchText = toSearchText(booking.requestedBy, booking.venueName, booking.eventName, booking.eventOther, booking.trackingCode);
-  for (const occurrence of booking.occurrences) {
+  const occurrences = booking.occurrences.length ? booking.occurrences : [{ index: 0, startsAt: booking.startsAt, endsAt: booking.endsAt }];
+  for (const occurrence of occurrences) {
     const attention: WorkAttention | undefined = approval && new Date(occurrence.startsAt).getTime() === approval.at.getTime() ? approval : undefined;
     const event = createEvent("venue", "venue", `${booking.id}:${occurrence.index}`, booking.title, occurrence.startsAt, `/${routes.venues}/${booking.id}`, timezone, "Venue booking", { venueId: booking.venueId, eventId: booking.eventId ?? (booking.eventOther ? "other" : undefined), attention, searchText }, { endDate: occurrence.endsAt });
     if (event) events.push(event);
@@ -112,7 +113,7 @@ export function matchesScheduleFilters(event: CalendarEvent<ScheduleEvent>, filt
   if (search && !event.label.toLocaleLowerCase().includes(search) && !item.searchText?.includes(search)) return false;
   if (filters.types.length && !filters.types.includes(item.type)) return false;
   if (item.type === "request" && filters.categories.length && !filters.categories.includes(item.category ?? "")) return false;
-  if (item.type === "venue" && filters.venueEvents.length && !filters.venueEvents.includes(item.eventId ?? "other")) return false;
+  if (item.type === "venue" && filters.venueEvents.length && !filters.venueEvents.includes(item.eventId ?? "")) return false;
   if (item.type === "venue" && filters.venues.length && !filters.venues.includes(item.venueId ?? "")) return false;
   return true;
 }

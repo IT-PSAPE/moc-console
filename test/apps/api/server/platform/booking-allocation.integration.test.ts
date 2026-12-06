@@ -17,19 +17,23 @@ const editorId = randomUUID()
 const viewerId = randomUUID()
 const editorRoleId = randomUUID()
 const viewerRoleId = randomUUID()
-const cameraId = randomUUID()
-const mixerId = randomUUID()
+const camera = { id: randomUUID(), name: "Sony camera" }
+const mixer = { id: randomUUID(), name: "Mixing desk" }
+const { id: cameraId } = camera
+const { id: mixerId } = mixer
 const foreignId = randomUUID()
 const maintenanceId = randomUUID()
 const telegramUserId = String(Date.now())
 
-async function createBooking(): Promise<string> {
+type EquipmentIntent = { requestedEquipment: string[]; otherEquipment: string | null }
+
+async function createBooking(intent: EquipmentIntent = { requestedEquipment: [" Camera ", "Mixer"], otherEquipment: "Two microphone stands" }): Promise<string> {
   const result = await withActor({ userId: null, workspaceId: null, role: "moc_public" }, async db => {
     return submissions.submitBooking.run({ db, userId: "", workspaceId: "" }, {
       workspaceId,
       data: {
         title: "Equipment for Sunday", bookedBy: "Media team",
-        requestedEquipment: [" Camera ", "Mixer"], otherEquipment: "Two microphone stands",
+        ...intent,
         checkedOutAt: new Date(Date.now() + 3_600_000).toISOString(),
         expectedReturnAt: new Date(Date.now() + 86_400_000).toISOString(),
       },
@@ -61,10 +65,15 @@ async function status(id: string, next: Booking["status"], expectedUpdatedAt?: s
     bookings.updateStatus.run({ db, userId: editorId, workspaceId }, { id, status: next, expectedUpdatedAt: version }) as Promise<Booking>)
 }
 
-async function seedOverdueBooking(): Promise<Booking> {
-  const id = await createBooking()
-  await pool!.query("UPDATE public.bookings SET checked_out_at=now()-interval '2 days', expected_return_at=now()-interval '1 day' WHERE id=$1", [id])
-  return readBooking(id)
+async function seedAllocatedBooking(gear: typeof camera = camera): Promise<Booking> {
+  const id = await createBooking({ requestedEquipment: [gear.name], otherEquipment: null })
+  return allocate(id, [gear.id], [])
+}
+
+async function seedOverdueBooking(gear: typeof camera = camera): Promise<Booking> {
+  const booking = await seedAllocatedBooking(gear)
+  await pool!.query("UPDATE public.bookings SET checked_out_at=now()-interval '2 days', expected_return_at=now()-interval '1 day' WHERE id=$1", [booking.id])
+  return readBooking(booking.id)
 }
 
 suite("Public booking intent and staff inventory allocation", () => {
@@ -84,8 +93,8 @@ suite("Public booking intent and staff inventory allocation", () => {
     await pool.query("INSERT INTO public.workspace_users (workspace_id,user_id,role_id) VALUES ($1,$2,$3),($4,$2,$3),($1,$5,$6)",
       [workspaceId, editorId, editorRoleId, foreignWorkspaceId, viewerId, viewerRoleId])
     for (const [id, workspace, name, status] of [
-      [cameraId, workspaceId, "Sony camera", "available"],
-      [mixerId, workspaceId, "Mixing desk", "available"],
+      [cameraId, workspaceId, camera.name, "available"],
+      [mixerId, workspaceId, mixer.name, "available"],
       [maintenanceId, workspaceId, "Repair camera", "maintenance"],
       [foreignId, foreignWorkspaceId, "Other workspace camera", "available"],
     ]) {
@@ -112,7 +121,7 @@ suite("Public booking intent and staff inventory allocation", () => {
     const allocated = await allocate(id, [cameraId], [])
     expect(allocated).toMatchObject({ requestedEquipment: ["Camera", "Mixer"], otherEquipment: "Two microphone stands" })
     expect(allocated.items).toHaveLength(1)
-    expect(allocated.items[0]).toMatchObject({ equipmentId: cameraId, serialNumber: `SERIAL-${cameraId}`, equipmentName: "Sony camera" })
+    expect(allocated.items[0]).toMatchObject({ equipmentId: cameraId, serialNumber: `SERIAL-${cameraId}`, equipmentName: camera.name })
     expect((await pool!.query("SELECT status FROM public.equipment WHERE id=$1", [cameraId])).rows[0].status).toBe("booked")
     await expect(allocate(id, [cameraId], [])).resolves.toMatchObject({ items: allocated.items })
     const activity = await pool!.query("SELECT event_type FROM public.item_activity WHERE item_id=$1 AND item_kind='booking' AND event_type='equipment_added'", [id])
@@ -180,13 +189,13 @@ suite("Public booking intent and staff inventory allocation", () => {
   })
 
   test("a changed allocation advances the observed booking version before checkout", async () => {
-    const id = await createBooking()
+    const id = await createBooking({ requestedEquipment: [camera.name], otherEquipment: null })
     const before = await readBooking(id)
     const allocated = await allocate(id, [cameraId], [])
     expect(allocated.updatedAt).not.toBe(before.updatedAt)
     await expect(status(id, "checked_out", before.updatedAt)).rejects.toMatchObject({ status: 409, code: "stale_booking" })
     expect(await allocate(id, [cameraId], [])).toEqual(allocated)
-    await expect(status(id, "checked_out", allocated.updatedAt)).resolves.toMatchObject({ status: "checked_out", items: allocated.items })
+    await expect(status(id, "checked_out", allocated.updatedAt)).resolves.toMatchObject({ status: "checked_out", items: allocated.items, handoverShortages: [] })
   })
 
   test("competing bookings cannot allocate the same inventory item", async () => {
@@ -200,8 +209,8 @@ suite("Public booking intent and staff inventory allocation", () => {
   })
 
   test("a full stale edit cannot undo a later checkout and keeps the complete server version", async () => {
-    const id = await createBooking()
-    const stale = await readBooking(id)
+    const stale = await seedAllocatedBooking()
+    const { id } = stale
     expect(stale.updatedAt).toMatch(/\.\d{6}Z$/)
     const checkedOut = await status(id, "checked_out")
     expect(checkedOut.status).toBe("checked_out")
@@ -215,7 +224,7 @@ suite("Public booking intent and staff inventory allocation", () => {
 
   test("the staff editing and board paths check out overdue bookings without changing their plan", async () => {
     const detail = await seedOverdueBooking()
-    const board = await seedOverdueBooking()
+    const board = await seedOverdueBooking(mixer)
     const edited = await update({ ...detail, status: "checked_out" })
     const moved = await status(board.id, "checked_out", board.updatedAt)
     for (const [original, checkedOut] of [[detail, edited], [board, moved]]) {
@@ -247,8 +256,8 @@ suite("Public booking intent and staff inventory allocation", () => {
   })
 
   test("a stale board checkout cannot erase the latest return and a current no-op preserves its version", async () => {
-    const id = await createBooking()
-    const first = await readBooking(id)
+    const first = await seedAllocatedBooking()
+    const { id } = first
     const checkout = await status(id, "checked_out", first.updatedAt)
     const returned = await status(id, "returned", checkout.updatedAt)
     expect(returned.returnedDate).not.toBeNull()
@@ -282,10 +291,11 @@ suite("Public booking intent and staff inventory allocation", () => {
   })
 
   test("opposing reactivations of historical allocations serialize on inventory locks", async () => {
-    const first = await createBooking()
+    const intent = { requestedEquipment: [camera.name, mixer.name], otherEquipment: null }
+    const first = await createBooking(intent)
     await allocate(first, [cameraId, mixerId], [])
     await status(first, "returned")
-    const second = await createBooking()
+    const second = await createBooking(intent)
     await allocate(second, [mixerId, cameraId], [])
     await status(second, "archived")
     const results = await Promise.allSettled([status(first, "booked"), status(second, "checked_out")])
@@ -326,6 +336,10 @@ suite("Public booking intent and staff inventory allocation", () => {
     await allocate(id, [], [cameraId])
     const unallocated = await store.lookup(allocated.trackingCode)
     await expect(store.update(allocated.trackingCode, "booking", unallocated!.updatedAt, { ...data, title: "Another title" })).rejects.toBeInstanceOf(SubmissionInvalidError)
+    const restored = await allocate(id, [cameraId], [])
+    await expect(status(id, "checked_out", restored.updatedAt)).resolves.toMatchObject({
+      requestedEquipment: [], status: "checked_out", handoverShortages: [], items: restored.items,
+    })
   })
 
   test("a historical receipt replays without changing the booking or staff allocation", async () => {

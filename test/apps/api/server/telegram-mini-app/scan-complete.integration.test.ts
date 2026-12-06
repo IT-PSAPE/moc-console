@@ -148,6 +148,17 @@ suite("Telegram Mini App equipment scan retries with PostgreSQL", () => {
     expect(await scanOutbox(scan.bookingId)).toMatchObject([{ status: "dispatched", attempt_count: 1 }])
   })
 
+  test("a checkout scan cannot waive requested equipment that was never allocated", async () => {
+    const scan = await createScan()
+    const replies = stubTelegram()
+    await pool!.query("UPDATE public.bookings SET requested_equipment=ARRAY['Camera'], requested_equipment_quantities='{\"Camera\":2}' WHERE id=$1", [scan.bookingId])
+    expect(await submit(scan)).toMatchObject({ status: 409, body: { error: "invalid_transition", message: expect.stringContaining("confirm the partial checkout in MOC Console") } })
+    const { rows } = await pool!.query("SELECT status, actual_checked_out_at FROM public.bookings WHERE id=$1", [scan.bookingId])
+    expect(rows).toEqual([{ status: "booked", actual_checked_out_at: null }])
+    expect(await scanOutbox(scan.bookingId)).toEqual([])
+    expect(replies).toHaveLength(0)
+  })
+
   test("a failed scan outbox insert rolls back checkout and permits a retry", async () => {
     const scan = await createScan()
     const replies = stubTelegram()

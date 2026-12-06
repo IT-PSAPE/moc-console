@@ -74,8 +74,9 @@ suite("shared record workspace authorization", () => {
       const requestId = randomUUID()
       await db.query(`INSERT INTO public.workspace_users (workspace_id, user_id, role_id)
         SELECT $1, $2, id FROM public.roles WHERE name = 'editor'`, [source.workspaceId, userId])
-      await db.query(`INSERT INTO public.requests (id,workspace_id,title,category,due_date,requested_by,who,what,when_text,where_text,why,how)
-        VALUES ($1,$2,'Workspace request','event',now(),'Member','','','','','','')`, [requestId, source.workspaceId])
+      const inserted = await db.query<{ tracking_code: string }>(`INSERT INTO public.requests (id,workspace_id,title,status,category,due_date,requested_by,who,what,when_text,where_text,why,how)
+        VALUES ($1,$2,'Workspace request','archived','event',now(),'Member','','','','','','') RETURNING tracking_code`, [requestId, source.workspaceId])
+      const trackingCode = inserted.rows[0].tracking_code
 
       const handler = createPlatformHandler({ workspaces: operations, requests, discussion }, {
         isAllowedOrigin: () => true,
@@ -125,6 +126,15 @@ suite("shared record workspace authorization", () => {
       })
       await expect(client.requests.getById(requestId, source.workspaceId)).resolves.toMatchObject({ title: record.title })
       expect(sourceRole(await client.workspaces.directory())).toMatchObject({ name: "viewer", can_update: false, can_read: true })
+      await expect(client.requests.findByTrackingCode(trackingCode.toLowerCase(), source.workspaceId)).resolves.toMatchObject({ id: requestId, status: "archived" })
+      await expect(client.requests.findByTrackingCode(trackingCode, other.workspaceId)).resolves.toBeNull()
+
+      const noReadRole = randomUUID()
+      await db.query("INSERT INTO public.roles (id, name, can_read) VALUES ($1, $2, false)", [noReadRole, `tracking-no-read-${noReadRole}`])
+      await db.query("UPDATE public.workspace_users SET role_id = $3 WHERE workspace_id = $1 AND user_id = $2", [source.workspaceId, userId, noReadRole])
+      await expect(client.requests.findByTrackingCode(trackingCode, source.workspaceId)).rejects.toMatchObject({
+        status: 403, code: "forbidden", details: { deniedWorkspacePermission: "can_read" },
+      })
 
       await db.query("DELETE FROM public.workspace_users WHERE workspace_id = $1 AND user_id = $2", [source.workspaceId, userId])
       await expect(client.requests.getById(requestId, source.workspaceId)).rejects.toMatchObject({

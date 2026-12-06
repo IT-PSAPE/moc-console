@@ -1,5 +1,6 @@
 import { UserPlus } from '@moc/ui/icons';
 import { AssigneeAvatars } from "@/features/assignees/assignee-avatars";
+import { AssigneePreview } from "@/features/assignees/assignee-preview";
 import { MemberPicker } from "@/features/assignees/member-picker";
 import { Button } from "@moc/ui/components/controls/button";
 import type { ChecklistItem } from "@moc/types/checklists";
@@ -13,7 +14,7 @@ export function ChecklistItemAssignees({ item }: { item: ChecklistItem }) {
 
   function add(userId: string) { if (canCreate) void actions.add(item.id, userId); }
   function remove(userId: string) { if (canDelete) void actions.remove(item.id, userId); }
-  if (!canCreate && !canDelete) return assignees.length ? <AssigneeAvatars assignees={assignees} max={2} /> : null;
+  if (!canCreate && !canDelete) return <AssigneePreview assignees={assignees} />;
 
   return (
     <MemberPicker assignees={assignees} onAdd={canCreate ? add : undefined} onRemove={canDelete ? remove : undefined}>

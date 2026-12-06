@@ -1,5 +1,6 @@
 import { FilePlus as PagePlus, ListChecks as TaskList, Plus, MagnifyingGlass as Search } from '@moc/ui/icons'
 import { CollapsingActionButton } from '@moc/ui/components/layout/collapsing-action-button'
+import { SegmentedControl } from '@moc/ui/components/controls/segmented-control'
 import { GroupedList } from '@moc/ui/components/display/grouped-list'
 import { Indicator } from '@moc/ui/components/display/indicator'
 import { Page } from '@moc/ui/components/layout/page'
@@ -8,6 +9,7 @@ import { Decision } from '@moc/ui/components/display/decision'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { Dropdown } from '@moc/ui/components/overlays/dropdown'
 import { ChecklistItemCard } from '@/features/checklists/checklist-item'
+import { MyChecklistItems } from '@/features/checklists/my-checklist-items'
 import { CreateChecklistRunModal } from '@/features/checklists/create-checklist-run-modal'
 import { useChecklistsScreen } from '@/features/checklists/use-checklists-screen'
 import type { ChangeEvent } from 'react'
@@ -65,8 +67,15 @@ export function ChecklistsScreen() {
               </Page.Controls>
             </Page.Header>
 
+            <Page.Toolbar>
+                <SegmentedControl aria-label="Checklist view" value={state.view} onValueChange={actions.changeView} className="landscape:w-full">
+                    <SegmentedControl.Item value="runs">All runs</SegmentedControl.Item>
+                    <SegmentedControl.Item value="mine">My checklist items</SegmentedControl.Item>
+                </SegmentedControl>
+            </Page.Toolbar>
+
             <Page.Content>
-                {state.isInitialLoading ? <Page.ContentLoading /> : state.error ? <ResourceLoadError title="Couldn't load checklists" error={state.error} onRetry={actions.retry} /> : <Decision value={meta.filtered}>
+                {state.error ? <ResourceLoadError title="Couldn't load checklists" error={state.error} onRetry={actions.retry} /> : state.isInitialLoading ? <Page.ContentLoading /> : state.view === "mine" ? <MyChecklistItems search={state.search} /> : <Decision value={meta.filtered}>
                     <Decision.Empty>
                         <EmptyState
                             icon={<TaskList />}

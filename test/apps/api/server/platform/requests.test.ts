@@ -24,9 +24,38 @@ describe("request platform operations", () => {
 
     expect(sql).toContain("requests.status <> 'archived'")
     expect(sql).toContain("ORDER BY requests.due_date ASC")
+    expect(sql).not.toContain("tracking_code")
     expect(values).toEqual(["verified-workspace"])
     expect(requests).toMatchObject([{ id: "request-1", categoryName: "Event", requestedBy: "Alex" }])
     expect(operations.list.permission).toBe("can_read")
+  })
+
+  test.each(["REQ-ABC123", "REQ-ABC123000000"])("looks up archived records by the complete tracking code %s", async code => {
+    const context = makeContext(async (text, params) => {
+      expect(text).toContain("WHERE requests.workspace_id = $1 AND requests.tracking_code = $2 LIMIT 1")
+      expect(text).not.toContain("WHERE requests.status")
+      expect(params).toEqual(["verified-workspace", code])
+      return { rows: [{ id: "request-1", title: "Replace cable", tracking_code: code, status: "archived", category: "event", category_name: "Event", created_at: "created", updated_at: "updated", due_date: "due", requested_by: "Alex", who: "crew", what: "cable", when_text: "soon", where_text: "hall", why: "broken", how: "replace", flow: null }] }
+    })
+
+    const operation = operations.findByTrackingCode
+    const result = await operation.run(context, { trackingCode: ` ${code.toLowerCase()}  ` })
+
+    expect(operation.permission).toBe("can_read")
+    expect(result).toMatchObject({ id: "request-1", status: "archived" })
+    expect(result).not.toHaveProperty("trackingCode")
+    expect(result).not.toHaveProperty("tracking_code")
+  })
+
+  test("returns no match for absent codes and rejects partial, foreign-prefix, and conflicting-scope input", async () => {
+    const operation = operations.findByTrackingCode
+    const empty = makeContext(async () => ({ rows: [] }))
+    const unexpectedQuery = makeContext(async () => { throw new Error("Unexpected SQL query") })
+
+    await expect(operation.run(empty, { trackingCode: "REQ-ABC123" })).resolves.toBeNull()
+    await expect(operation.run(unexpectedQuery, { trackingCode: "REQ-ABC" })).rejects.toThrow("Invalid request tracking code")
+    await expect(operation.run(unexpectedQuery, { trackingCode: "VEN-ABC123" })).rejects.toThrow("Invalid request tracking code")
+    await expect(operation.run(unexpectedQuery, { trackingCode: "REQ-ABC123", workspaceId: "foreign" })).rejects.toThrow("Unexpected input field")
   })
 
   test("renames a request type without writing its stable key or stored description", async () => {

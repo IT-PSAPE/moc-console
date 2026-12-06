@@ -1,12 +1,13 @@
 import type { Checklist } from "@moc/types/checklists"
 import type { MocTransport } from "./transport"
 
-export type CreateChecklistInstanceOverrides = { id?: string; name?: string; description?: string; scheduledAt?: string }
+export type CreateChecklistInstanceOverrides = { id?: string; name?: string; description?: string; scheduledAt?: string; requestId?: string }
 export type RequestRelatedChecklist = { id: string; name: string; completedItems: number; totalItems: number }
 
 type ChecklistsClient = {
   setRequest(id: string, requestId: string | null, expectedRequestId: string | null, workspaceId: string): Promise<void>
   list(workspaceId?: string): Promise<Checklist[]>
+  listAssignedItemIds(workspaceId: string): Promise<string[]>
   getById(id: string, workspaceId?: string): Promise<Checklist | undefined>
   getRelatedToRequest(workspaceId: string, requestId: string): Promise<RequestRelatedChecklist[]>
   save(checklist: Checklist, workspaceId: string, expectedUpdatedAt?: string): Promise<Checklist>
@@ -29,6 +30,7 @@ export function createChecklistsClient(transport: MocTransport): ChecklistsClien
   return {
     setRequest: (id, requestId, expectedRequestId, workspaceId) => callVoid("setRequest", { id, requestId, expectedRequestId }, workspaceId),
     list: (workspaceId) => call<Checklist[]>("list", { workspaceId }, workspaceId),
+    listAssignedItemIds: (workspaceId) => call<string[]>("listAssignedItemIds", undefined, workspaceId),
     getById: (id, workspaceId) => call<Checklist | undefined>("getById", { id, workspaceId }, workspaceId),
     getRelatedToRequest: (workspaceId, requestId) => call<RequestRelatedChecklist[]>("getRelatedToRequest", { workspaceId, requestId }, workspaceId),
     save: (checklist, workspaceId, expectedUpdatedAt) => call<Checklist>("save", { checklist, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}) }, workspaceId),

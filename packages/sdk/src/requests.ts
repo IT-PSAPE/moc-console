@@ -14,6 +14,7 @@ type RequestsClient = {
   list(workspaceId?: string): Promise<Request[]>
   listByStatus(status: Status, workspaceId: string): Promise<Request[]>
   getById(id: string, workspaceId?: string): Promise<Request | undefined>
+  findByTrackingCode(trackingCode: string, workspaceId: string): Promise<Request | null>
   listArchived(workspaceId?: string): Promise<Request[]>
   listAssignedIds(workspaceId: string): Promise<string[]>
   /** Assignees of every request in the workspace, keyed by request id. */
@@ -43,6 +44,7 @@ export function createRequestsClient(transport: MocTransport): RequestsClient {
     list: (workspaceId) => call<Request[]>("list", { workspaceId }, workspaceId),
     listByStatus: (status, workspaceId) => call<Request[]>("listByStatus", { status }, workspaceId),
     getById: (id, workspaceId) => call<Request | undefined>("getById", { id, workspaceId }, workspaceId),
+    findByTrackingCode: (trackingCode, workspaceId) => call<Request | null>("findByTrackingCode", { trackingCode }, workspaceId),
     listArchived: (workspaceId) => call<Request[]>("listArchived", { workspaceId }, workspaceId),
     listAssignedIds: (workspaceId) => call<string[]>("listAssignedIds", {}, workspaceId),
     listAssignees: (workspaceId) => call<Record<string, RequestAssigneeSummary[]>>("listAssignees", {}, workspaceId),

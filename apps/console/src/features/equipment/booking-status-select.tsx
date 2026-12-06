@@ -9,15 +9,16 @@ type BookingStatusSelectProps = {
   status: BookingStatus
   onSelectStatus: (status: BookingStatus) => void
   disabled?: boolean
+  disableCheckout?: boolean
 }
 
-export function BookingStatusSelect({ status, onSelectStatus, disabled }: BookingStatusSelectProps) {
+export function BookingStatusSelect({ status, onSelectStatus, disabled, disableCheckout }: BookingStatusSelectProps) {
   function handleChange(value: BookingStatus | null) {
     if (value) onSelectStatus(value)
   }
 
   function renderStatus(option: BookingStatus) {
-    return <Select.Item key={option} value={option}>{bookingStatusLabel[option]}</Select.Item>
+    return <Select.Item key={option} value={option} disabled={option === "checked_out" && disableCheckout}>{bookingStatusLabel[option]}</Select.Item>
   }
 
   return (

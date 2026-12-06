@@ -8,21 +8,25 @@ import { Alert } from "@moc/ui/components/feedback/alert";
 import { LoadingSpinner } from "@moc/ui/components/feedback/spinner";
 import { Button } from "@moc/ui/components/controls/button";
 import { InteractiveSurface } from "@moc/ui/components/controls/interactive-surface";
-import { Paragraph } from "@moc/ui/components/display/text";
+import { Label as TextLabel, Paragraph } from "@moc/ui/components/display/text";
 import { Link } from "react-router-dom";
 import { Calendar as CalendarIcon, MapPin, MagnifyingGlass as Search, Tag as Label } from '@moc/ui/icons';
 import type { ChangeEvent } from "react";
 import { getEventTime, getVisibleEventTitle } from "@/features/schedule/schedule-events";
 import { useSchedule } from "@/features/schedule/use-schedule";
-import type { ScheduleEvent } from "@/features/schedule/schedule-types";
+import type { ScheduleEvent, ScheduleFilterGroup } from "@/features/schedule/schedule-types";
 import { useDetailLinkState } from "@/hooks/use-detail-return";
 import { calendarViewOptions } from "@/features/preferences/calendar-view-options";
 import { scheduleItemIcons } from "@/features/schedule/schedule-item-icons";
 import { ScheduleEventRow } from "@/features/schedule/schedule-event-row";
+import { ScheduleFilterDrawer } from "@/features/schedule/schedule-filter-drawer";
+
+const filterIcons = { categories: Label, venueEvents: CalendarIcon, venues: MapPin };
 
 export function SchedulePage() {
   const { state, actions, meta } = useSchedule();
   const { returnTo } = useDetailLinkState();
+  const period = meta.periodLabel && <TextLabel.sm role="status" aria-atomic="true" className="text-secondary">{meta.periodLabel}</TextLabel.sm>;
 
   function renderEvent(event: CalendarEvent<ScheduleEvent>) {
     const scheduleEvent = event.data;
@@ -45,8 +49,31 @@ export function SchedulePage() {
       action={<Button variant="secondary" size="sm" aria-label={`Retry ${failure.label}`} onClick={failure.retry} disabled={failure.isRetrying} focusableWhenDisabled aria-busy={failure.isRetrying || undefined}>{failure.isRetrying ? 'Retrying…' : 'Retry'}</Button>}
     />;
   }
+  function renderFilterGroup(group: ScheduleFilterGroup) {
+    const Icon = filterIcons[group.name];
+    return <FilterMenu.Group key={group.name} active={group.selected.length > 0}>
+      <FilterMenu.GroupTrigger icon={<Icon />}>{group.label}</FilterMenu.GroupTrigger>
+      <FilterMenu.GroupContent><FilterMenu.Options label={group.label} name={group.name} options={group.options} selected={group.selected} onValueChange={actions.toggleFilter} /></FilterMenu.GroupContent>
+    </FilterMenu.Group>;
+  }
+
+  function renderFilters() {
+    if (!meta.filterGroups.length) return null;
+    if (meta.isLandscape) {
+      return <ScheduleFilterDrawer groups={meta.filterGroups} hasActiveFilters={state.hasActiveFilters} onReset={actions.resetFilters} onValueChange={actions.toggleFilter} />;
+    }
+
+    return <FilterMenu.Root hasActiveFilters={state.hasActiveFilters} onReset={actions.resetFilters}>
+      <FilterMenu.Trigger aria-label="Filter work" />
+      <FilterMenu.Content>
+        {meta.filterGroups.map(renderFilterGroup)}
+        <FilterMenu.Reset />
+      </FilterMenu.Content>
+    </FilterMenu.Root>;
+  }
+
   const itemTypeControl = (
-    <SegmentedControl aria-label="Work item types" fill={meta.isLandscape} className="portrait:[&>button]:px-2" value={state.itemType} onValueChange={actions.changeItemType}>
+    <SegmentedControl aria-label="Work item types" className="landscape:flex landscape:min-w-0 landscape:flex-1 landscape:h-[calc(var(--spacing-control-lg)+4px)] landscape:[&>button]:min-w-11 landscape:[&>button]:flex-auto portrait:[&>button]:px-0.5" value={state.itemType} onValueChange={actions.changeItemType}>
       <SegmentedControl.Item value="all">All</SegmentedControl.Item>
       <SegmentedControl.Item value="request">Requests</SegmentedControl.Item>
       <SegmentedControl.Item value="equipment">Equipment</SegmentedControl.Item>
@@ -77,25 +104,8 @@ export function SchedulePage() {
         <Paragraph.xs role="status" aria-atomic="true" className="sr-only">{state.recoveryMessage}</Paragraph.xs>
         {state.failures.length ? <Page.Container className="flex max-h-[min(30dvh,14rem)] !max-w-none shrink-0 flex-col gap-2 overflow-y-auto py-2">{state.failures.map(renderFailure)}</Page.Container> : null}
         {state.isLoadingDefaultView ? <Page.ContentLoading /> : <Calendar.Container id={meta.calendarId} role="group" aria-label="Work schedule" tabIndex={-1} className="flex min-h-0 flex-1 flex-col rounded-none border-0 shadow-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-brand [&>header]:shrink-0 [&_[data-calendar-month-days]]:min-h-0 [&_[data-calendar-month-days]]:flex-1 [&_[data-calendar-range-root]]:max-h-none [&_[data-calendar-range-root]]:min-h-0 [&_[data-calendar-range-root]]:flex-1">
-          <Calendar.Toolbar className="pr-[max(var(--spacing-page-gutter),env(safe-area-inset-right))] pl-[max(var(--spacing-page-gutter),env(safe-area-inset-left))]" leading={itemTypeControl} date={state.date} view={state.view} views={calendarViewOptions} onViewChange={actions.changeView} onPrevious={handlePrevious} onNext={handleNext} onToday={actions.goToToday}>
-            <FilterMenu.Root hasActiveFilters={state.hasActiveFilters} onReset={actions.resetFilters}>
-              <FilterMenu.Trigger aria-label="Filter work" />
-              <FilterMenu.Content>
-                <FilterMenu.Group active={state.selectedCategories.length > 0}>
-                  <FilterMenu.GroupTrigger icon={<Label />}>Request types</FilterMenu.GroupTrigger>
-                  <FilterMenu.GroupContent><FilterMenu.Options label="Request types" name="categories" options={meta.categoryOptions} selected={state.selectedCategories} onValueChange={actions.toggleFilter} /></FilterMenu.GroupContent>
-                </FilterMenu.Group>
-                <FilterMenu.Group active={state.selectedVenueEvents.length > 0}>
-                  <FilterMenu.GroupTrigger icon={<CalendarIcon />}>Venue event types</FilterMenu.GroupTrigger>
-                  <FilterMenu.GroupContent><FilterMenu.Options label="Venue event types" name="venueEvents" options={meta.venueEventOptions} selected={state.selectedVenueEvents} onValueChange={actions.toggleFilter} /></FilterMenu.GroupContent>
-                </FilterMenu.Group>
-                <FilterMenu.Group active={state.selectedVenues.length > 0}>
-                  <FilterMenu.GroupTrigger icon={<MapPin />}>Venue locations</FilterMenu.GroupTrigger>
-                  <FilterMenu.GroupContent><FilterMenu.Options label="Venue locations" name="venues" options={meta.venueOptions} selected={state.selectedVenues} onValueChange={actions.toggleFilter} /></FilterMenu.GroupContent>
-                </FilterMenu.Group>
-                <FilterMenu.Reset />
-              </FilterMenu.Content>
-            </FilterMenu.Root>
+          <Calendar.Toolbar className="pr-[max(var(--spacing-page-gutter),env(safe-area-inset-right))] pl-[max(var(--spacing-page-gutter),env(safe-area-inset-left))]" leading={itemTypeControl} period={period} view={state.view} views={state.isSearching ? undefined : calendarViewOptions} onViewChange={actions.changeView} onPrevious={handlePrevious} onNext={handleNext} onToday={actions.goToToday}>
+            {renderFilters()}
           </Calendar.Toolbar>
           {state.isInitialLoading ? <LoadingSpinner className="shrink-0 py-3" size="sm" /> : null}
           {renderCalendar()}

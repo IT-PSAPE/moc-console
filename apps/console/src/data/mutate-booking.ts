@@ -1,4 +1,4 @@
-import type { Booking, BookingStatus } from "@moc/types/equipment/booking";
+import type { Booking, BookingFulfillmentLine, BookingStatus } from "@moc/types/equipment/booking";
 import { moc } from "@/lib/moc-client";
 import { getCurrentWorkspaceId } from "./current-workspace";
 import { notifyEntityChanged } from "./notify-event";
@@ -55,6 +55,18 @@ export function deleteBooking(id: string, expectedUpdatedAt: string, workspaceId
 
 export async function setBookingEquipment(id: string, equipmentIds: string[], expectedEquipmentIds: string[], workspaceId: string): Promise<Booking> {
   const booking = await moc.bookings.setEquipment(id, equipmentIds, expectedEquipmentIds, workspaceId);
+  notifyEntityChanged("booking", id);
+  return booking;
+}
+
+export async function setBookingSubstitution(id: string, itemId: string, target: string | null, expectedUpdatedAt: string, workspaceId: string): Promise<Booking> {
+  const booking = await moc.bookings.setSubstitution(id, itemId, target, expectedUpdatedAt, workspaceId);
+  notifyEntityChanged("booking", id);
+  return booking;
+}
+
+export async function approvePartialCheckout(id: string, expectedUpdatedAt: string, shortages: BookingFulfillmentLine[], workspaceId: string): Promise<Booking> {
+  const booking = await moc.bookings.approvePartialCheckout(id, expectedUpdatedAt, shortages, workspaceId);
   notifyEntityChanged("booking", id);
   return booking;
 }

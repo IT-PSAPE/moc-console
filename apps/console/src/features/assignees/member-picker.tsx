@@ -8,13 +8,14 @@ import { MemberPickerPanel } from "./member-picker-panel";
 
 type MemberPickerProps = {
     assignees: ResolvedAssignee[];
+    isPending?: boolean;
     onAdd?: (userId: string) => void;
     onRemove?: (userId: string) => void;
     children: ReactElement;
     placement?: 'bottom' | 'bottom-start' | 'bottom-end' | 'top' | 'top-start' | 'top-end';
 };
 
-export function MemberPicker({ assignees, onAdd, onRemove, children, placement = 'bottom-end' }: MemberPickerProps) {
+export function MemberPicker({ assignees, isPending, onAdd, onRemove, children, placement = 'bottom-end' }: MemberPickerProps) {
     const isLandscape = useIsLandscape();
 
     if (isLandscape) {
@@ -29,7 +30,7 @@ export function MemberPicker({ assignees, onAdd, onRemove, children, placement =
                                 <Label.md>{onAdd ? "Assign member" : "Assigned members"}</Label.md>
                             </Modal.Header>
                             <Modal.Content className="p-0">
-                                <MemberPickerPanel assignees={assignees} onAdd={onAdd} onRemove={onRemove} />
+                                <MemberPickerPanel assignees={assignees} isPending={isPending} onAdd={onAdd} onRemove={onRemove} />
                             </Modal.Content>
                         </Modal.Panel>
                     </Modal.Positioner>
@@ -42,7 +43,7 @@ export function MemberPicker({ assignees, onAdd, onRemove, children, placement =
         <Popover placement={placement}>
             <Popover.Trigger>{children}</Popover.Trigger>
             <Popover.Panel className="w-72">
-                <MemberPickerPanel assignees={assignees} onAdd={onAdd} onRemove={onRemove} />
+                <MemberPickerPanel assignees={assignees} isPending={isPending} onAdd={onAdd} onRemove={onRemove} />
             </Popover.Panel>
         </Popover>
     );

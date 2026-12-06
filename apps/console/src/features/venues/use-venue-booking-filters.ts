@@ -1,13 +1,12 @@
 import { useMemo } from "react";
 import type { VenueBooking, VenueBookingPhase } from "@moc/types/venues";
-import { deriveVenueBookingPhase, deriveVenueBookingSeriesPhase, venueBookingPhaseColor, venueBookingPhaseGroups } from "@moc/types/venues";
-import type { CalendarEvent } from "@moc/ui/components/display/calendar";
+import { deriveVenueBookingSeriesPhase, venueBookingPhaseGroups } from "@moc/types/venues";
 import { areSetsEqual } from "@/utils/sets";
 import { attentionScopeKey, readAttentionScope, writeAttentionScope, type AttentionScope } from "@/features/schedule/attention-scope";
 import { getVenueApprovalAttention } from "@/features/schedule/work-attention";
 import { readFilterDateRange, readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 import { useVenueBookings } from "./venue-bookings-provider";
-import { venueBookingOverlapsDateRange, venueBookingWindowOverlapsDateRange } from "./venue-booking-date-range";
+import { venueBookingOverlapsDateRange } from "./venue-booking-date-range";
 import { useWorkspace } from "@/lib/workspace-context";
 import { useManagedVenueEventOptions, useManagedVenueOptions } from "./use-managed-venue-option-resource";
 import { matchesVenueBookingOptions } from "./venue-booking-option-filter";
@@ -42,23 +41,6 @@ const phases = venueBookingPhaseGroups.map(({ key }) => key);
 const sortFields: SortField[] = ["startsAt", "createdAt", "title", "venueName"];
 const filterKeys = ["venue", "event", "phase", attentionScopeKey, "start", "end", "sort"];
 
-function toFilteredCalendarEvents(bookings: VenueBooking[], filters: VenueBookingFilters, at: Date): CalendarEvent<VenueBooking>[] {
-    return bookings.flatMap((booking) => {
-        const occurrences = booking.occurrences.length > 0 ? booking.occurrences : [booking];
-        return occurrences.flatMap((occurrence, index) => {
-            const phase = deriveVenueBookingPhase(booking.status, occurrence.startsAt, occurrence.endsAt, at);
-            if (!filters.phases.has(phase) || !venueBookingWindowOverlapsDateRange(occurrence, filters.dateRange)) return [];
-            return [{
-                id: `${booking.id}:${index}`,
-                date: new Date(occurrence.startsAt),
-                label: booking.title,
-                color: venueBookingPhaseColor[phase],
-                data: booking,
-            }];
-        });
-    });
-}
-
 // ─── Hook ──────────────────────────────────────────────
 
 export function useVenueBookingFilters(bookings: VenueBooking[]) {
@@ -78,7 +60,7 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         ...readFilterSort(filterParams.get("sort"), sortFields, defaultFilters),
     }), [filterParams, search]);
 
-    const results = useMemo(() => {
+    const filtered = useMemo(() => {
         let result = bookings;
 
         // Search
@@ -117,10 +99,7 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
             }
         });
 
-        return {
-            calendarEvents: toFilteredCalendarEvents(result, filters, at),
-            filtered: result.filter((booking) => filters.phases.has(deriveVenueBookingSeriesPhase(booking.status, booking.occurrences, at, booking))),
-        };
+        return result.filter((booking) => filters.phases.has(deriveVenueBookingSeriesPhase(booking.status, booking.occurrences, at, booking)));
     }, [at, bookings, filters]);
 
     // ─── Actions ───────────────────────────────────────
@@ -176,8 +155,7 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
 
     return {
         filters,
-        filtered: results.filtered,
-        calendarEvents: results.calendarEvents,
+        filtered,
         hasActiveFilters,
         activeFilterCount,
         hasResultFilters,

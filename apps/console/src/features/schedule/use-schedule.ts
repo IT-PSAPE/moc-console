@@ -5,9 +5,10 @@ import { useCallback, useEffect, useId, useMemo, useState, type MouseEvent } fro
 import { getAgendaEvents, getScheduleEvents, matchesScheduleFilters } from "@/features/schedule/schedule-events";
 import { useWorkspace } from "@/lib/workspace-context";
 import { useSearchParams } from "react-router-dom";
-import type { ScheduleData, ScheduleEventType } from "./schedule-types";
+import type { ScheduleData, ScheduleEventType, ScheduleFilterGroup } from "./schedule-types";
 import { getBrowserTimeZone } from "@moc/utils/browser-date-time";
 import { getCalendarDateRange, getCalendarDayEvents, getCalendarMonthDays } from "@moc/utils/calendar-date-range";
+import { getCalendarPeriodLabel } from "@moc/utils/calendar-presentation";
 import { getScheduleCalendarDates, parseScheduleItemType, updateScheduleDateQuery } from "@/features/schedule/schedule-query";
 import { calendarViewOptions, getCalendarView } from "@/features/preferences/calendar-view-options";
 import { useUserPreferences } from "@/features/preferences/user-preferences-provider";
@@ -18,7 +19,10 @@ import { useManagedVenueEventOptions, useManagedVenueOptions } from "@/features/
 import { getWorkspaceResourceState } from "@/data/workspace-resource-cache";
 
 function parseList(value: string | null): string[] { return [...new Set(value?.split(",").filter(Boolean) ?? [])]; }
-function hasCustomVenueEvent(bookings: ScheduleData["venueBookings"]): boolean { return bookings.some(booking => booking.eventOther !== null); }
+function hasCustomVenueEvent(bookings: ScheduleData["venueBookings"]): boolean { return bookings.some(booking => Boolean(booking.eventOther)); }
+
+const venueFilterKeys = ["venueEvents", "venues"] as const;
+const filterKeys = ["categories", ...venueFilterKeys] as const;
 
 type ScheduleSource = { resource: string; domain: ScheduleEventType; label: string; error: Error | null; reload: () => Promise<void> };
 type ScheduleEventSource = ScheduleSource & { isLoading: boolean };
@@ -49,7 +53,7 @@ export function useSchedule() {
     const nextScope = currentWorkspaceId ?? "none";
     if (scope === nextScope) return;
     const next = new URLSearchParams(searchParams);
-    if (scope !== null) ["types", "q", "categories", "venueEvents", "venues"].forEach(key => next.delete(key));
+    if (scope !== null) ["types", "q", ...filterKeys].forEach(key => next.delete(key));
     next.set("workScope", nextScope);
     setSearchParams(next, { replace: true });
   }, [currentWorkspaceId, searchParams, setSearchParams]);
@@ -62,6 +66,19 @@ export function useSchedule() {
   const selectedCategories = useMemo(() => parseList(searchParams.get("categories")), [searchParams]);
   const selectedVenueEvents = useMemo(() => parseList(searchParams.get("venueEvents")), [searchParams]);
   const selectedVenues = useMemo(() => parseList(searchParams.get("venues")), [searchParams]);
+  const showRequestFilters = itemType === "all" || itemType === "request";
+  const showVenueFilters = itemType === "all" || itemType === "venue";
+  const hasRequestFilters = showRequestFilters && selectedCategories.length > 0;
+  const hasVenueFilters = showVenueFilters && (selectedVenueEvents.length > 0 || selectedVenues.length > 0);
+  const hasActiveFilters = hasRequestFilters || hasVenueFilters;
+  const eventTypes = useMemo<ScheduleEventType[]>(() => {
+    if (itemType !== "all") return [itemType];
+    // In All, the active filter groups tell us which kinds of work to show.
+    const types: ScheduleEventType[] = [];
+    if (hasRequestFilters) types.push("request");
+    if (hasVenueFilters) types.push("venue");
+    return types;
+  }, [hasRequestFilters, hasVenueFilters, itemType]);
   const displayTimezone = getBrowserTimeZone();
   const data = useMemo<ScheduleData>(() => ({
     requests: requestState.activeRequests,
@@ -75,6 +92,7 @@ export function useSchedule() {
   }, [loadActiveRequests, loadBookings, loadVenueBookings]);
   const allEvents = useMemo(() => getScheduleEvents(data, displayTimezone, now), [data, displayTimezone, now]);
   const isSearching = search.trim() !== "";
+  const periodLabel = !isSearching && view !== "agenda" ? getCalendarPeriodLabel(selectedDate, view) : null;
   const viewEvents = useMemo(() => {
     // Search looks across every loaded event so hits outside the visible period stay reachable.
     if (isSearching) return allEvents;
@@ -86,8 +104,7 @@ export function useSchedule() {
     const days = getCalendarDateRange(selectedDate, view === "week" ? 7 : 1);
     return allEvents.filter(event => days.some(day => getCalendarDayEvents([event], day).length > 0));
   }, [allEvents, isSearching, month, selectedDate, today, view]);
-  const events = useMemo(() => viewEvents.filter(event => matchesScheduleFilters(event, { types: itemType === "all" ? [] : [itemType], search, categories: selectedCategories, venueEvents: selectedVenueEvents, venues: selectedVenues })), [viewEvents, itemType, search, selectedCategories, selectedVenueEvents, selectedVenues]);
-  const filterSelections = useMemo(() => ({ categories: selectedCategories, venueEvents: selectedVenueEvents, venues: selectedVenues }), [selectedCategories, selectedVenueEvents, selectedVenues]);
+  const events = useMemo(() => viewEvents.filter(event => matchesScheduleFilters(event, { types: eventTypes, search, categories: selectedCategories, venueEvents: selectedVenueEvents, venues: selectedVenues })), [viewEvents, eventTypes, search, selectedCategories, selectedVenueEvents, selectedVenues]);
   const filterOptions = useMemo(() => ({
     categories: requestState.requestCategories.map(({ key, name, active }) => ({ value: key, label: name, active })),
     venueEvents: [
@@ -101,8 +118,6 @@ export function useSchedule() {
     const item = getScheduleEventItem(event, filterOptions, { now, timezone: displayTimezone });
     return item && event.id ? [[event.id, item] as const] : [];
   })), [displayTimezone, events, filterOptions, now]);
-  const hasActiveFilters = Object.values(filterSelections).some(values => values.length > 0);
-
   const setParamList = useCallback((key: string, values: string[]) => {
     const next = new URLSearchParams(searchParams);
     if (values.length) next.set(key, values.join(",")); else next.delete(key);
@@ -151,9 +166,10 @@ export function useSchedule() {
   }, [selectedCategories, selectedVenueEvents, selectedVenues, toggleValue]);
   const resetFilters = useCallback(() => {
     const next = new URLSearchParams(searchParams);
-    ["categories", "venueEvents", "venues"].forEach(key => next.delete(key));
+    if (showRequestFilters) next.delete("categories");
+    if (showVenueFilters) venueFilterKeys.forEach(key => next.delete(key));
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, showRequestFilters, showVenueFilters]);
   const eventSources: ScheduleEventSource[] = [
     { resource: 'requests:active', domain: 'request', label: 'requests', isLoading: requestState.isInitialLoadingActive, error: requestState.activeError, reload: retryActiveRequests },
     { resource: 'bookings', domain: 'equipment', label: 'equipment bookings', isLoading: equipmentState.isInitialLoadingBookings, error: equipmentState.bookingsError, reload: retryBookings },
@@ -166,12 +182,16 @@ export function useSchedule() {
   ];
   const visibleEventSources = eventSources.filter(isVisibleSource);
   const eventFailures = visibleEventSources.flatMap(getSourceFailure);
-  const failures = [...eventFailures, ...filterSources.filter(isVisibleSource).flatMap(getSourceFailure)];
+  const failures = [...eventFailures, ...filterSources.filter(isVisibleFilterSource).flatMap(getSourceFailure)];
   const isInitialLoading = visibleEventSources.some(source => source.isLoading && !retryErrors[getSourceKey(source)]);
   const isLoadingDefaultView = !isLandscape && preferences.isLoading && !calendarViewOptions.some(option => option.value === searchParams.get('view'));
 
   function isVisibleSource(source: ScheduleSource): boolean {
-    return itemType === 'all' || source.domain === itemType;
+    return eventTypes.length === 0 || eventTypes.includes(source.domain);
+  }
+
+  function isVisibleFilterSource(source: ScheduleSource): boolean {
+    return source.domain === 'request' ? showRequestFilters : showVenueFilters;
   }
 
   function getSourceKey(source: ScheduleSource): string {
@@ -208,18 +228,28 @@ export function useSchedule() {
     return [{ key, label: source.label, description: error.message, isRetrying: Boolean(previousError), retry }];
   }
 
+  const filterGroups: ScheduleFilterGroup[] = [];
+  if (showRequestFilters) {
+    filterGroups.push({ name: "categories", label: "Request types", options: filterOptions.categories, selected: selectedCategories });
+  }
+  if (showVenueFilters) {
+    filterGroups.push(
+      { name: "venueEvents", label: "Venue event types", options: filterOptions.venueEvents, selected: selectedVenueEvents },
+      { name: "venues", label: "Venue locations", options: filterOptions.venues, selected: selectedVenues },
+    );
+  }
+
   return {
-    state: { events, agendaGroups, isSearching, eventDetails, failures, recoveryMessage: recovery?.workspaceId === currentWorkspaceId ? recovery.message : '', hasIncompleteEvents: eventFailures.length > 0, isInitialLoading, isLoadingDefaultView, month, date: selectedDate, view, itemType, search, selectedCategories, selectedVenueEvents, selectedVenues, hasActiveFilters, currentTimeScrollRequest },
+    state: { events, agendaGroups, isSearching, eventDetails, failures, recoveryMessage: recovery?.workspaceId === currentWorkspaceId ? recovery.message : '', hasIncompleteEvents: eventFailures.length > 0, isInitialLoading, isLoadingDefaultView, month, date: selectedDate, view, itemType, search, hasActiveFilters, currentTimeScrollRequest },
     actions: {
       changeView, changeItemType, changeSearch, changePeriod, selectDate, goToToday, resetFilters,
       toggleFilter,
     },
     meta: {
       calendarId,
+      periodLabel,
       isLandscape,
-      categoryOptions: filterOptions.categories,
-      venueEventOptions: filterOptions.venueEvents,
-      venueOptions: filterOptions.venues,
+      filterGroups,
     },
   };
 }

@@ -1,7 +1,7 @@
 import type { RequestAssigneeSummary } from "@moc/types/requests/assignee";
 import { AvatarGroup, type AvatarGroupItem } from "@moc/ui/components/display/avatar-group";
 
-type AssigneeAvatarsProps = {
+export type AssigneeAvatarsProps = {
     assignees: RequestAssigneeSummary[];
     max?: number;
     size?: '2xs' | 'xs' | 'sm';
@@ -11,7 +11,7 @@ type AssigneeAvatarsProps = {
 function toAvatarGroupItems(assignees: RequestAssigneeSummary[]): AvatarGroupItem[] {
     return assignees.map((a) => ({
         key: a.id,
-        initials: `${a.name[0]}${a.surname[0]}`,
+        initials: `${a.name[0] ?? ''}${a.surname[0] ?? ''}`,
         avatarUrl: a.avatarUrl,
         title: `${a.name} ${a.surname}`,
     }));

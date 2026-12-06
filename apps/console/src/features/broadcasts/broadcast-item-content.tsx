@@ -12,15 +12,13 @@ export function BroadcastItemContent({ broadcast }: { broadcast: Broadcast }) {
   return (
     <ListItemCard.Root>
       <ListItemCard.Content>
-        <ListItemCard.Title>{broadcast.title}</ListItemCard.Title>
+        <ListItemCard.Title wrap>{broadcast.title}</ListItemCard.Title>
         {broadcast.description ? <ListItemCard.Subtitle>{broadcast.description}</ListItemCard.Subtitle> : null}
-      </ListItemCard.Content>
-      <ListItemCard.Trailing>
         <ListItemCard.Meta>
           <ListItemCard.MetaItem icon={<Playlist />}>{`${BROADCAST_KIND_LABELS[broadcast.kind]} · ${formatItemCount(broadcast.items.length)}`}</ListItemCard.MetaItem>
-          <ListItemCard.MetaItem icon={<Clock />}>{formatDateTime(broadcast.updatedAt)}</ListItemCard.MetaItem>
+          <ListItemCard.MetaItem wrap icon={<Clock />}>{formatDateTime(broadcast.updatedAt)}</ListItemCard.MetaItem>
         </ListItemCard.Meta>
-      </ListItemCard.Trailing>
+      </ListItemCard.Content>
     </ListItemCard.Root>
   )
 }

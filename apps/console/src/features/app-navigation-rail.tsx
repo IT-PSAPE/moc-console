@@ -15,7 +15,7 @@ export function AppNavigationRail() {
         const Icon = section.icon
         if (section.route) {
             const attention = actions.sectionAttention(section.id)
-            return <Sidebar.RailItem key={section.id} title={section.title} icon={<Icon />} badge={<Sidebar.Badge count={attention.count} />} aria-description={attention.description} active={state.activeSection === section.id} tone="brand" onClick={actions.closePreview} nativeButton={false} render={<PrefetchLink to={`/${section.route}`} />} role="link" aria-current={state.activeSection === section.id ? 'page' : undefined} />
+            return <Sidebar.RailItem key={section.id} title={section.title} icon={<Icon />} hasAttention={attention.count > 0} aria-description={attention.description} active={state.activeSection === section.id} tone="brand" onClick={actions.closePreview} nativeButton={false} render={<PrefetchLink to={`/${section.route}`} />} role="link" aria-current={state.activeSection === section.id ? 'page' : undefined} />
         }
         return <AppNavigationSection key={section.id} section={section} />
     }

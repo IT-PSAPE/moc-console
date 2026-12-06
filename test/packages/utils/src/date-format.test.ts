@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { formatDate, formatDateTime, formatLongDate, formatShortDate, formatTime, getRelativeDayLabel } from '../../../../packages/utils/src/date-format'
+import { formatDate, formatDateOrDateTime, formatDateTime, formatLongDate, formatShortDate, formatTime, getRelativeDayLabel } from '../../../../packages/utils/src/date-format'
 import { formatDateTimeRange, formatTimeRange } from '../../../../packages/utils/src/date-format-range'
 
 const now = new Date('2026-11-21T12:00:00Z')
@@ -23,6 +23,14 @@ describe('date and time format', () => {
     test('uses the requested time zone for the day and the year', () => {
         expect(formatDateTime('2026-11-22T23:30:00Z', { ...options, timeZone: 'Africa/Johannesburg' })).toBe('Mon 23 Nov, 01:30')
         expect(formatDate('2026-12-31T23:30:00Z', { timeZone: 'Pacific/Auckland', now })).toBe('Fri 1 Jan 2027')
+    })
+
+    test('keeps civil dates in place while localizing timestamps', () => {
+        const westernZone = { ...options, timeZone: 'America/Los_Angeles' }
+        expect(formatDateOrDateTime('2026-11-22', westernZone)).toBe('Sun 22 Nov')
+        expect(formatDateOrDateTime('2026-11-22T00:00:00Z', westernZone)).toBe('Sat 21 Nov, 16:00')
+        expect(formatDateOrDateTime(null, { ...westernZone, fallback: 'No date' })).toBe('No date')
+        expect(formatDateOrDateTime('2027-01-01', { timeZone: 'Africa/Johannesburg', now: new Date('2026-12-31T22:00:00Z') })).toBe('Fri 1 Jan')
     })
 
     test('collapses same-day ranges and spells out multi-day ranges', () => {

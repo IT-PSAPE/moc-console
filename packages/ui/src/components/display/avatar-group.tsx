@@ -20,7 +20,7 @@ type AvatarGroupProps = {
 
 const overlapClassBySize: Record<AvatarGroupSize, string> = {
     '2xs': '-space-x-1.5',
-    'xs': '-space-x-2',
+    'xs': '-space-x-1.5',
     'sm': '-space-x-2',
 }
 
@@ -32,7 +32,7 @@ const overflowClassBySize: Record<AvatarGroupSize, string> = {
 
 // Match the surface color so the ring around each avatar appears as a clean
 // "cutout" against the page background.
-const ringClass = 'ring-2 ring-background-primary'
+const ringClass = 'ring-2 ring-background-primary text-xs leading-none'
 
 export function AvatarGroup({ items, max = 3, size = '2xs', className }: AvatarGroupProps) {
     if (items.length === 0) return null
@@ -40,19 +40,23 @@ export function AvatarGroup({ items, max = 3, size = '2xs', className }: AvatarG
     const visible = items.slice(0, max)
     const overflow = items.length - visible.length
 
+    function renderAvatar(item: AvatarGroupItem) {
+        return (
+            <span key={item.key} className="relative">
+                {item.avatarUrl ? (
+                    <Avatar src={item.avatarUrl} name={item.initials} size={size} className={ringClass} />
+                ) : (
+                    <Avatar.initials size={size} name={item.initials} className={ringClass} />
+                )}
+            </span>
+        )
+    }
+
     return (
-        <div className={cn('flex items-center', overlapClassBySize[size], className)} aria-label={items.map((item) => item.title).filter(Boolean).join(', ') || undefined}>
-            {visible.map((item) => (
-                <div key={item.key} className="relative">
-                    {item.avatarUrl ? (
-                        <Avatar src={item.avatarUrl} name={item.initials} size={size} className={ringClass} />
-                    ) : (
-                        <Avatar.initials size={size} name={item.initials} className={ringClass} />
-                    )}
-                </div>
-            ))}
+        <span className={cn('flex items-center', overlapClassBySize[size], className)} aria-label={items.map((item) => item.title).filter(Boolean).join(', ') || undefined}>
+            {visible.map(renderAvatar)}
             {overflow > 0 && (
-                <div
+                <span
                     className={cn(
                         'relative rounded-full bg-secondary text-tertiary font-medium flex items-center justify-center',
                         overflowClassBySize[size],
@@ -61,8 +65,8 @@ export function AvatarGroup({ items, max = 3, size = '2xs', className }: AvatarG
                     aria-label={`${overflow} more`}
                 >
                     +{overflow}
-                </div>
+                </span>
             )}
-        </div>
+        </span>
     )
 }

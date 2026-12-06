@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { statusLabel, type Request } from "@moc/types/requests";
 import type { Status } from "@moc/types/requests/status";
 import { isWithinCalendarDateRange } from "@moc/utils/calendar-date-range";
@@ -6,6 +6,7 @@ import { areSetsEqual } from "@/utils/sets";
 import { compareDueDates } from "./request-due-sort";
 import { readFilterDateRange, readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 import { useWorkspace } from "@/lib/workspace-context";
+import { useWorkspaceCacheLifecycle } from "@/hooks/use-workspace-cache-lifecycle";
 
 // ─── Filter / Sort state ───────────────────────────────
 
@@ -46,14 +47,17 @@ export function hasRequestResettableState(filters: RequestFilters, hasActiveFilt
 
 export function useRequestFilters(requests: Request[]) {
     const { currentWorkspaceId } = useWorkspace();
-    const { filterParams, search, setSearch, update } = useCollectionFilterQuery(filterKeys, currentWorkspaceId ?? "none");
+    const { generation } = useWorkspaceCacheLifecycle();
+    const { filterParams, search, setSearch: setUrlSearch, update } = useCollectionFilterQuery(filterKeys, currentWorkspaceId ?? "none");
+    const [privateSearch, setPrivateSearch] = useState<{ generation: number; value: string } | null>(null);
+    const query = privateSearch?.generation === generation ? privateSearch.value : search;
     const filters = useMemo(() => ({
-        search,
+        search: query,
         category: filterParams.get("category") || null,
         statuses: readFilterSet(filterParams.get("status"), statuses, defaultFilters.statuses),
         dateRange: readFilterDateRange(filterParams),
         ...readFilterSort(filterParams.get("sort"), sortFields, defaultFilters),
-    }), [filterParams, search]);
+    }), [filterParams, query]);
 
     const filtered = useMemo(() => {
         let result = filterRequestsByType(requests, filters.category);
@@ -93,6 +97,13 @@ export function useRequestFilters(requests: Request[]) {
 
     // ─── Actions ───────────────────────────────────────
 
+    function setSearch(value: string): void {
+        // A tracking code grants access on the public portal. Keep the typed value out of the URL.
+        const mayContainCode = value.toUpperCase().includes("REQ-");
+        setPrivateSearch(mayContainCode ? { generation, value } : null);
+        setUrlSearch(mayContainCode ? "" : value);
+    }
+
     function setCategory(category: string | null) {
         update({ category });
     }
@@ -119,7 +130,12 @@ export function useRequestFilters(requests: Request[]) {
     }
 
     function reset() {
+        clearPrivateSearch();
         update({ q: null, workView: null, category: null, status: null, start: null, end: null, sort: null });
+    }
+
+    function clearPrivateSearch(): void {
+        setPrivateSearch(null);
     }
 
     // Each filter group counts once; search and sort have their own controls.
@@ -141,6 +157,7 @@ export function useRequestFilters(requests: Request[]) {
         activeFilterCount,
         includesArchived,
         setSearch,
+        clearPrivateSearch,
         setCategory,
         toggleStatus,
         showAll,

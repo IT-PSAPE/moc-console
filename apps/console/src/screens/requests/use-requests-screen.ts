@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect } from "react"
 import { useRequestFilters } from "@/features/requests/use-request-filters"
 import { useRequests } from "@/features/requests/request-provider"
 import { useViewQuery } from "@/hooks/use-view-query"
@@ -6,28 +6,46 @@ import { useIsLandscape } from "@moc/ui/hooks/use-is-landscape"
 import type { Request } from "@moc/types/requests"
 import { useListDetailSelection } from "@/hooks/use-list-detail-selection"
 import { useRequestWorkView } from "@/features/requests/use-request-work-view"
+import { useSearchParams } from "react-router-dom"
+import { fetchRequestById } from "@/data/fetch-requests"
+import { useWorkspaceDetail } from "@/hooks/use-workspace-detail"
+import { useWorkspace } from "@/lib/workspace-context"
+import { useRequestTrackingLookup } from "@/features/requests/use-request-tracking-lookup"
 
-const requestViews = ["list", "kanban", "calendar"] as const
+const requestViews = ["list", "kanban"] as const
 
 export function useRequestsScreen() {
-  const [view, setView] = useViewQuery(requestViews, "list")
+  const [view, setView] = useViewQuery(requestViews, "list", "view", true)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { currentWorkspaceId, role } = useWorkspace()
   const isLandscape = useIsLandscape()
-  const activeView = isLandscape && view === "kanban" ? "list" : view
   const {
-    state: { allRequests, isLoadingActive, isLoadingArchived, isLoadingCategories, isInitialLoadingActive, isInitialLoadingArchived, isInitialLoadingCategories, activeError, archivedError, categoriesError },
+    state: { allRequests, isInitialLoadingActive, isInitialLoadingArchived, isInitialLoadingCategories, activeError, archivedError, categoriesError },
     actions: { loadActiveRequests, loadArchivedRequests, retryActiveRequests, retryArchivedRequests, retryCategories },
   } = useRequests()
   const filters = useRequestFilters(allRequests)
+  const lookup = useRequestTrackingLookup(filters.filters.search)
+  const activeView = lookup.isTrackingQuery ? "list" : view
   const { includesArchived } = filters
   const loadsArchived = includesArchived
   const workView = useRequestWorkView(filters.filtered)
   const isInitialLoading = isInitialLoadingActive || isInitialLoadingCategories || workView.meta.isInitialLoading
-  const detail = useListDetailSelection<Request>(allRequests, { isLoading: isInitialLoading })
-  const { close: closeDetail, select: selectRequest } = detail.actions
-  const refreshAssigned = workView.actions.retry
+  const selectedId = searchParams.get("selected")
+  const selectedLookup = lookup.request?.id === selectedId ? lookup.request : null
+  const needsDetail = activeView === "list" && selectedId && !selectedLookup && !isInitialLoadingActive
+    && !allRequests.some((request) => request.id === selectedId)
+  const fallback = useWorkspaceDetail({
+    fetcher: fetchRequestById,
+    id: needsDetail ? selectedId : undefined,
+    workspaceId: role?.can_read === true ? currentWorkspaceId : null,
+    resource: "requests",
+    collectionResource: "requests:active",
+  })
+  const fallbackRequest = selectedLookup ?? fallback.data
+  const detail = useListDetailSelection<Request>(fallbackRequest ? [fallbackRequest, ...allRequests] : allRequests, { isLoading: isInitialLoading || fallback.isLoading })
+  const { close: closeDetail, select: selectListRequest } = detail.actions
   const workViewType = workView.meta.view
   const canResetResultFilters = filters.hasActiveFilters || Boolean(filters.filters.search.trim()) || workViewType !== "all"
-  const previousSelectedId = useRef(detail.state.selectedId)
 
   useEffect(() => {
     void loadActiveRequests()
@@ -41,20 +59,32 @@ export function useRequestsScreen() {
     if (activeView !== "list") closeDetail()
   }, [activeView, closeDetail])
 
-  useEffect(() => {
-    if (previousSelectedId.current && !detail.state.selectedId && (workViewType === "assigned" || workViewType === "unassigned")) {
-      void refreshAssigned()
-    }
-    previousSelectedId.current = detail.state.selectedId
-  }, [detail.state.selectedId, refreshAssigned, workViewType])
-
   function changeView(value: string) {
+    if (lookup.isTrackingQuery && value === "kanban") {
+      filters.clearPrivateSearch()
+      const params = new URLSearchParams(searchParams)
+      params.delete("q")
+      params.set("view", value)
+      setSearchParams(params, { replace: true })
+      return
+    }
     setView(value)
   }
 
+  function selectTrackingResult(request: Request): void {
+    const params = new URLSearchParams(searchParams)
+    params.delete("view")
+    params.set("selected", request.id)
+    setSearchParams(params)
+  }
+
   async function retryCollection() {
-    if ((workViewType === "assigned" || workViewType === "unassigned") && workView.meta.error) {
-      await refreshAssigned()
+    if (lookup.isTrackingQuery) {
+      lookup.retry()
+      return
+    }
+    if (workView.meta.error) {
+      await workView.actions.retry()
       return
     }
     const retries = [retryActiveRequests()]
@@ -63,24 +93,29 @@ export function useRequestsScreen() {
   }
 
   return {
-    state: { detailOpen: detail.state.isOpen, selectedRequest: detail.state.selectedItem },
-    actions: { changeView, closeDetail, selectRequest, retryCollection, retryCategories, resetFilters: filters.reset, changeWorkView: workView.actions.changeView },
+    state: { detailOpen: detail.state.isOpen || Boolean(fallback.error), selectedRequest: detail.state.selectedItem, detailError: fallback.error },
+    actions: { changeView, closeDetail, selectRequest: activeView === view ? selectListRequest : selectTrackingResult, retryCollection, retryCategories, resetFilters: filters.reset, changeWorkView: workView.actions.changeView },
     meta: {
       filters,
       workView: workViewType,
-      workViewRequests: workView.state.visibleRequests,
-      isFiltered: canResetResultFilters,
-      emptyHidden: allRequests.length > 0 && !canResetResultFilters ? { title: "No open requests", onShowAll: filters.showAll } : undefined,
+      workViewOptions: workView.meta.options,
+      workViewRequests: lookup.isTrackingQuery ? (lookup.request ? [lookup.request] : []) : workView.state.visibleRequests,
+      retryDetail: fallback.retry,
+      isFiltered: !lookup.isTrackingQuery && canResetResultFilters,
+      emptyTitle: lookup.isTrackingQuery ? lookup.message : "No requests found",
+      emptyHidden: !lookup.isTrackingQuery && allRequests.length > 0 && !canResetResultFilters ? { title: "No open requests", onShowAll: filters.showAll } : undefined,
       assigneeIndex: workView.state.assigneeIndex,
+      assigneeIndexError: workView.meta.indexError,
+      isFetchingAssignees: workView.meta.isFetching,
+      retryAssignees: workView.actions.retry,
       canResetResultFilters,
       activeView,
       isLandscape,
-      collectionError: workView.meta.error ?? activeError ?? (loadsArchived ? archivedError : null),
-      collectionErrorTitle: workView.meta.error ? (workViewType === "assigned" ? "Couldn't load your assigned requests" : "Couldn't load request assignments") : "Couldn't load requests",
+      collectionError: lookup.isTrackingQuery ? lookup.error : workView.meta.error ?? activeError ?? (loadsArchived ? archivedError : null),
+      collectionErrorTitle: lookup.isTrackingQuery ? "Couldn't look up the tracking code" : workView.meta.error ? (workViewType === "assigned" ? "Couldn't load your assigned requests" : "Couldn't load request assignments") : "Couldn't load requests",
       categoriesError,
-      isLoading: isLoadingActive || isLoadingCategories || (loadsArchived && isLoadingArchived) || workView.meta.isLoading,
-      isLoadingArchived: loadsArchived && isInitialLoadingArchived,
-      isInitialLoading,
+      isLoadingArchived: !lookup.isTrackingQuery && loadsArchived && isInitialLoadingArchived,
+      isInitialLoading: !lookup.isTrackingQuery && isInitialLoading,
     },
   }
 }

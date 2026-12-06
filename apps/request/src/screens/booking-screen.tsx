@@ -69,6 +69,10 @@ export function BookingScreen() {
           <BookingEquipmentPicker
             selected={state.data.requestedEquipment}
             quantities={state.data.requestedEquipmentQuantities}
+            kits={state.kits}
+            kitsError={state.kitsError}
+            retryKits={actions.retryKits}
+            onApplyKit={actions.applyKit}
             onQuantityChange={actions.changeEquipmentQuantity}
             otherEquipment={state.data.otherEquipment}
             onOtherChange={handleOtherEquipmentChange}

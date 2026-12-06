@@ -38,7 +38,7 @@ async (page) => {
   const workspaceWrites = [];
   let rejectWorkspaceUpdate = false;
   let workspaceUpdatePause;
-  const empty = new Set(['requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
+  const empty = new Set(['requests.listArchived','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
   await page.unrouteAll({behavior:'wait'});
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
@@ -76,10 +76,11 @@ async (page) => {
     }
     else if (key === 'requests.list') json = commandWorkspace === 'second-workspace' ? [] : requests;
     else if (key === 'requests.getById') json = commandWorkspace === 'second-workspace' ? null : requests.find(item => item.id === input.id) ?? null;
-    else if (key === 'users.requestAssignees') json = requestAssignees;
+    else if (key === 'requests.listAssignees') json = commandWorkspace === sourceWorkspace.id && requests[0] && requestAssignees.length ? { [requests[0].id]: requestAssignees } : {};
+    else if (key === 'users.requestAssignees') json = commandWorkspace === sourceWorkspace.id && input.requestId === requests[0]?.id ? requestAssignees : [];
     else if (key === 'users.all') json = [assignee, user];
     else if (key === 'requests.addAssignee' || key === 'requests.removeAssignee') {
-      assigneeWrites.push({ operation, input });
+      assigneeWrites.push({ operation, input, workspace: commandWorkspace });
       if (operation === 'addAssignee' && role.can_create) { requestAssignees = [assignee]; json = true; }
       else if (operation === 'removeAssignee' && role.can_delete) { requestAssignees = []; json = null; }
       else return route.fulfill({ status: 403, json: { error: { code: 'forbidden' } } });
@@ -290,7 +291,10 @@ async (page) => {
     requestAssignees = [assignee];
     role.can_update = true;
     await openRequest();
-    await page.getByText('Reese Camera', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'View 1 assignee', exact: true }).click();
+    const preview = page.getByRole('dialog', { name: 'Assigned members', exact: true });
+    await preview.getByText('Reese Camera', { exact: true }).waitFor();
+    check(await preview.getByRole('button', { name: /^Remove/ }).count() === 0, 'Update-only role can remove an assignee in the preview');
     check(await assign.count() === 0 && await manage.count() === 0, 'Update-only role can act on assignees');
     await page.getByRole('button', { name: 'Edit Request title', exact: true }).waitFor();
     check(await page.getByRole('button', { name: 'Edit Request title', exact: true }).isEnabled(), 'Update-only role cannot edit request fields');
@@ -299,14 +303,17 @@ async (page) => {
     role.can_update = false;
     role.can_create = true;
     await openRequest();
+    const detailUrl = page.url();
     await assign.press('Enter');
     await search.fill('Reese');
     await page.getByRole('button', { name: /Reese Camera$/ }).press('Enter');
     await page.getByText('Assigned', { exact: true }).waitFor();
+    await page.getByRole('listitem').getByText('Reese Camera', { exact: true }).waitFor();
     check(await remove.count() === 0, 'Create-only role can remove members');
     await page.keyboard.press('Escape');
     await search.waitFor({ state: 'hidden' });
-    await assign.getByText('Reese Camera', { exact: true }).waitFor();
+    check(page.url() === detailUrl, 'Closing the assignee picker closed the request detail');
+    await assign.getByText('1 assignee', { exact: true }).waitFor();
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Assign request members');
 
     role.can_create = false;
@@ -320,12 +327,13 @@ async (page) => {
     await emptyPicker.waitFor();
     await page.keyboard.press('Escape');
     await emptyPicker.waitFor({ state: 'hidden' });
+    check(page.url() === detailUrl, 'Closing the remove-only picker closed the request detail');
     await manage.getByText('No assignees', { exact: true }).waitFor();
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Manage request assignees');
     role.can_delete = false;
   }
   check(assigneeWrites.map(write => write.operation).join(',') === 'addAssignee,removeAssignee,addAssignee,removeAssignee', 'Unexpected request assignee writes');
-  check(assigneeWrites.every(write => write.input.requestId === requests[0].id && write.input.userId === assignee.id), 'Request assignee write targeted the wrong member');
+  check(assigneeWrites.every(write => write.workspace === sourceWorkspace.id && write.input.requestId === requests[0].id && write.input.userId === assignee.id), 'Request assignee write targeted the wrong workspace, request or member');
   results.push({ id: 'Q254-request-assignee-permissions', pass: true });
 
   check(pageErrors.length===0,JSON.stringify(pageErrors));

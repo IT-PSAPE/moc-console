@@ -2,6 +2,7 @@ import { deleteObservedRecord } from "./observed-delete.js"
 import type { Request, RequestCategoryDefinition, Status } from "@moc/types/requests"
 import type { RequestAssigneeSummary } from "@moc/types/requests/assignee"
 import { getCategoryLabel } from "@moc/types/requests"
+import { normalizeRequestTrackingCode } from "@moc/types/tracking-code"
 import type { PlatformOperation } from "./context.js"
 import { objectInput, optionalStringField, PlatformInputError, stringField, timestampField, uuidField } from "./input.js"
 
@@ -89,6 +90,15 @@ export const operations: Record<string, PlatformOperation> = {
       LEFT JOIN request_categories ON request_categories.workspace_id = requests.workspace_id AND request_categories.key = requests.category
       WHERE requests.workspace_id = $1 AND requests.id = $2 LIMIT 1`, [workspaceId, id])
     return result.rows[0] ? mapRequest(result.rows[0]) : undefined
+  } },
+  findByTrackingCode: { permission: "can_read", run: async ({ db, workspaceId }, value) => {
+    const input = objectInput(value, ["trackingCode"])
+    const trackingCode = normalizeRequestTrackingCode(stringField(input, "trackingCode"))
+    if (!trackingCode) throw new PlatformInputError("Invalid request tracking code")
+    const result = await db.query<RequestRow>(`SELECT ${REQUEST_FIELDS} FROM requests
+      LEFT JOIN request_categories ON request_categories.workspace_id = requests.workspace_id AND request_categories.key = requests.category
+      WHERE requests.workspace_id = $1 AND requests.tracking_code = $2 LIMIT 1`, [workspaceId, trackingCode])
+    return result.rows[0] ? mapRequest(result.rows[0]) : null
   } },
   listArchived: { permission: "can_read", run: async ({ db, workspaceId }) => {
     const result = await db.query<RequestRow>(`SELECT ${REQUEST_FIELDS} FROM requests

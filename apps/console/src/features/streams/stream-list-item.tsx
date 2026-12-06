@@ -28,15 +28,12 @@ export function StreamListItem({ stream, onSelect }: StreamListItemProps) {
           <StreamProviderIcon provider="youtube" className="size-full object-cover" />
         </ListItemCard.Leading>
         <ListItemCard.Content>
-          <ListItemCard.Title>{stream.title}</ListItemCard.Title>
-          {stream.description && <ListItemCard.Subtitle>{stream.description}</ListItemCard.Subtitle>}
-        </ListItemCard.Content>
-        <ListItemCard.Trailing>
-          <Badge dot color={streamStatusColor[stream.streamStatus]} label={streamStatusLabel[stream.streamStatus]} />
+          <ListItemCard.Title wrap>{stream.title}</ListItemCard.Title>
           <ListItemCard.Meta>
-            <ListItemCard.MetaItem icon={<Calendar />}>{formatDateTime(stream.scheduledStartTime, { fallback: "No schedule" })}</ListItemCard.MetaItem>
+            <ListItemCard.MetaItem wrap icon={<Calendar />}>{formatDateTime(stream.scheduledStartTime, { fallback: "No schedule" })}</ListItemCard.MetaItem>
+            <Badge dot color={streamStatusColor[stream.streamStatus]} label={streamStatusLabel[stream.streamStatus]} />
           </ListItemCard.Meta>
-        </ListItemCard.Trailing>
+        </ListItemCard.Content>
       </ListItemCard.Root>
     </ResponsiveDetailAction.Card>
   )

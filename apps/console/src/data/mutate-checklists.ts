@@ -1,18 +1,11 @@
 import { moc } from "@/lib/moc-client";
-import { MocApiError } from "@moc/sdk";
+import { MocApiError, type CreateChecklistInstanceOverrides } from "@moc/sdk";
 import type { Checklist } from "@moc/types/checklists";
 import { randomId } from "@moc/utils/random-id";
 import { copyChecklist } from "@moc/utils/checklist-copy";
 import { getCurrentWorkspaceId } from "./current-workspace";
 import { fetchChecklistById } from "./fetch-checklists";
 import { reconcileEntityCreation } from "./reconcile-entity-creation";
-
-export type CreateChecklistInstanceOverrides = {
-  id?: string;
-  name?: string;
-  description?: string;
-  scheduledAt?: string;
-};
 
 export type CreateBlankChecklistInput = {
   id?: string;
@@ -53,6 +46,7 @@ export async function createChecklistInstance(template: Checklist, overrides: Cr
   const create = async (): Promise<Checklist> => {
     const checklistId = await moc.checklists.createFromTemplate(template.id, {
       ...(overrides.id ? { id: overrides.id } : {}),
+      ...(overrides.requestId ? { requestId: overrides.requestId } : {}),
       ...(overrides.scheduledAt ? { scheduledAt: overrides.scheduledAt } : {}),
       name: overrides.name ?? `${template.name} Run`,
       description: overrides.description ?? template.description,

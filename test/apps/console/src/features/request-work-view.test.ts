@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Request } from "@moc/types/requests";
-import { filterRequestsForWorkView, getRequestWorkViewLoadingState } from "../../../../../apps/console/src/features/requests/request-work-view";
+import { filterRequestsForWorkView, getRequestWorkViewOptions } from "../../../../../apps/console/src/features/requests/request-work-view";
 
 function makeRequest(id: string, overrides: Partial<Request> = {}): Request {
   return {
@@ -32,11 +32,9 @@ function localDate(daysFromToday: number, now: Date): string {
 describe("request work views", () => {
   const now = new Date(2026, 9, 12, 15);
 
-  test("preloads assignment data before the page is ready but only blocks assigned view on background refresh", () => {
-    expect(getRequestWorkViewLoadingState("all", true, true)).toEqual({ isLoading: false, isInitialLoading: true });
-    expect(getRequestWorkViewLoadingState("assigned", true, false)).toEqual({ isLoading: true, isInitialLoading: false });
-    expect(getRequestWorkViewLoadingState("all", false, false)).toEqual({ isLoading: false, isInitialLoading: false });
-    expect(getRequestWorkViewLoadingState("unassigned", true, false)).toEqual({ isLoading: true, isInitialLoading: false });
+  test("offers the scope that matches the member's assignment permission", () => {
+    expect(getRequestWorkViewOptions(true).map((option) => option.label)).toEqual(["All", "Unassigned", "Due soon", "Overdue"]);
+    expect(getRequestWorkViewOptions(false).map((option) => option.label)).toEqual(["All", "Mine", "Due soon", "Overdue"]);
   });
 
   test("unassigned view keeps open requests with no assignee and skips closed ones", () => {

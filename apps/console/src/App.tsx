@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { createBrowserRouter, Link, matchPath, Navigate, RouterProvider, useLocation } from 'react-router-dom'
 import { routes } from './screens/console-routes'
 import { routeModules } from './lib/route-modules'
+import { prefetchRoute } from './lib/route-prefetch'
 import { Page } from '@moc/ui/components/layout/page'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { Button } from '@moc/ui/components/controls/button'
@@ -54,6 +55,10 @@ const publicPaths = [routes.login, routes.privacy, routes.terms, routes.support,
 // Signed-in screens need the app shell, so fetch it beside the session check instead of after it. Sign-in and public pages skip it.
 if (!publicPaths.some((path) => matchPath(path, window.location.pathname))) {
     routeModules.authenticatedApp().catch(() => undefined)
+    const { pathname } = window.location
+    if (pathname === '/') prefetchRoute(`/${routes.overview}`)
+    else if (matchPath(routes.schedule, pathname)) prefetchRoute(`/${routes.work}`)
+    else prefetchRoute(pathname)
 }
 
 function SuspenseRoute({ children }: { children: ReactNode }) {

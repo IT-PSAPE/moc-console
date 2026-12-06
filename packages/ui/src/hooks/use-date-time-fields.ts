@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
+import { isDateOnly } from '@moc/utils/date-format';
 
 export type DateTimeFieldsDraftValue = { date: string; time: string };
 type DateTimeParts = DateTimeFieldsDraftValue;
@@ -46,8 +47,9 @@ export function useDateTimeFields(value: string, onChange?: (value: string) => v
         changeParts({ date: parts.date, time });
     }
 
+    const unchangedDateOnly = parts.date === value && !parts.time && isDateOnly(value);
     return {
-        state: { date: parts.date, time: parts.time, isIncomplete: Boolean(parts.date || parts.time) && !(parts.date && parts.time) },
+        state: { date: parts.date, time: parts.time, isIncomplete: !unchangedDateOnly && Boolean(parts.date) !== Boolean(parts.time) },
         actions: { handleDateChange, handleTimeChange },
     };
 }

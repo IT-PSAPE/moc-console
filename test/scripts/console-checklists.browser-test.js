@@ -12,12 +12,16 @@ async (page) => {
   const run = { id: 'checklist-run', kind: 'instance', name: 'Production readiness', description: 'Optional preparation notes', items: [{ id: 'batteries', label: 'Charge batteries', checked: false }, { id: 'audio', label: 'Check audio', checked: false }], sections: [{ id: 'section', name: 'Before service', items: [{ id: 'section-item', label: 'Prepare stage', checked: false }] }], createdAt: now, updatedAt: now };
   const template = { ...structuredClone(run), id: 'checklist-template', kind: 'template', name: 'Service template' };
   const checklists = [run, template];
+  const request = { id: 'checklist-request', title: 'Sunday production', status: 'not_started', category: 'event', categoryName: 'Event', createdAt: now, updatedAt: now, dueDate: null, requestedBy: 'Production team', who: '', what: '', when: '', where: '', why: '', how: '', flow: '' };
+  const assignments = new Map();
   const writes = [];
   const missing = new Set();
   const errors = [];
   let listFailures = 0;
   let readFailures = 0;
   let nextWrite = null;
+  let assignmentListFailure = false;
+  let pendingChecklistList = null;
   const empty = new Set(['equipment.list','bookings.list','requests.list','requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','requests.listCategories','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
   page.removeAllListeners('pageerror');
   page.on('pageerror', error => errors.push(error.message));
@@ -25,6 +29,7 @@ async (page) => {
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/auth/get-session') return route.fulfill({ json: { session: { id: 'checklist-session', userId: user.id, expiresAt: '2099-01-01T00:00:00Z' }, user } });
+    if (path === '/api/notifications/assignment') return route.fulfill({ json: null });
     if (!path.startsWith('/api/platform/')) { missing.add(path); return route.fulfill({ status: 404, json: { error: { code: 'fixture_missing', message: path } } }); }
     const { operation, input } = route.request().postDataJSON();
     const key = `${path.split('/').pop()}.${operation}`;
@@ -34,6 +39,7 @@ async (page) => {
     else if (key === 'workspaces.directory') json = { workspaces: [{ id: 'checklist-workspace', name: 'Media team', slug: 'media-team', description: null }, { id: 'checklist-other', name: 'Other team', slug: 'other-team', description: null }], memberships: [{ workspaceId: 'checklist-workspace', userId: user.id, role }, { workspaceId: 'checklist-other', userId: user.id, role }] };
     else if (key === 'dailyQuotes.getDaily') json = { quote: null, date: '2026-11-18', timezone: 'Africa/Johannesburg', overridden: false };
     else if (key === 'checklists.list') {
+      if (pendingChecklistList) await pendingChecklistList.promise;
       if (listFailures-- > 0) return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Collection unavailable. Try again.' } } });
       json = route.request().headers()['x-moc-workspace'] === 'checklist-other' ? [] : checklists;
     }
@@ -41,6 +47,16 @@ async (page) => {
       if (readFailures-- > 0) return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Created run readback unavailable.' } } });
       json = checklists.find(item => item.id === input.id) ?? null;
     }
+    else if (key === 'requests.list') json = [request];
+    else if (key === 'requests.getById') json = input.id === request.id ? request : null;
+    else if (key === 'requests.listCategories') json = [{ id: 'event', key: 'event', name: 'Event', active: true }];
+    else if (key === 'checklists.listAssignedItemIds') {
+      if (assignmentListFailure) return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Assignment list unavailable.' } } });
+      json = [...assignments].filter(([, id]) => id === user.id).map(([itemId]) => itemId);
+    }
+    else if (key === 'checklists.addAssignee') { assignments.set(input.itemId, input.userId); json = true; }
+    else if (key === 'checklists.removeAssignee') { assignments.delete(input.itemId); json = null; }
+    else if (key === 'users.all') json = [user];
     else if (key === 'checklists.save' || key === 'checklists.create' || key === 'checklists.createFromTemplate') {
       writes.push({ key, input: structuredClone(input) });
       const plan = nextWrite;
@@ -54,7 +70,7 @@ async (page) => {
       }
       if (plan) { plan.started.resolve(); await plan.release.promise; }
       if (plan?.outcome === 'failure') return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Create unavailable. Your details are retained.' } } });
-      const source = key === 'checklists.createFromTemplate' ? { ...structuredClone(template), ...input.overrides, kind: 'instance', createdAt: now, updatedAt: nextVersion() } : { ...input.checklist, updatedAt: nextVersion() };
+      const source = key === 'checklists.createFromTemplate' ? instantiateTemplate(input.overrides) : { ...input.checklist, updatedAt: nextVersion() };
       const index = checklists.findIndex(item => item.id === source.id);
       if (key === 'checklists.save' && index >= 0) checklists[index] = source;
       else if (index < 0) checklists.push(source);
@@ -62,7 +78,7 @@ async (page) => {
       if (plan?.outcome === 'commit-failure') return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Committed response unavailable.' } } });
     }
     else if (key === 'users.availableRoles') json = [role];
-    else if (key === 'users.checklistAssignees') json = {};
+    else if (key === 'users.checklistAssignees') json = Object.fromEntries([...assignments].filter(([, id]) => id === user.id).map(([itemId]) => [itemId, [user]]));
     else if (key === 'discussion.listComments' || key === 'discussion.listActivity') json = { items: [], nextCursor: null };
     else if (key === 'notification-settings.get') json = { workspaceId: 'checklist-workspace', timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
     else if (key === 'notification-settings.destinationReviews') json = { items: [], nextCursor: null };
@@ -71,6 +87,13 @@ async (page) => {
     else { missing.add(key); return route.fulfill({ status: 500, json: { error: { code: 'fixture_missing', message: key } } }); }
     return route.fulfill({ json });
   });
+
+  function instantiateTemplate(overrides) {
+    const source = { ...structuredClone(template), ...overrides, kind: 'instance', createdAt: now, updatedAt: nextVersion() };
+    for (const item of [...source.items, ...source.sections.flatMap(section => section.items)]) item.id = `${source.id}-${item.id}`;
+    for (const section of source.sections) section.id = `${source.id}-${section.id}`;
+    return source;
+  }
 
   function hold(outcome = 'success') {
     const plan = { outcome, started: Promise.withResolvers(), release: Promise.withResolvers() };
@@ -287,6 +310,122 @@ async (page) => {
   await page.getByRole('button', { name: 'Close checklist', exact: true }).waitFor();
   if (await page.getByRole('checkbox').count() || await page.getByRole('button', { name: 'Delete checklist', exact: true }).count()) throw new Error('Viewer drawer exposes checklist mutation controls');
   await page.screenshot({ path: 'output/playwright/checklist-viewer-desktop.png' });
+
+  const shots = 'output/quality/workflow/linked';
+  const otherRun = { ...structuredClone(run), id: 'another-run', name: 'Media equipment', items: [{ id: 'reserve-tripod', label: 'Reserve tripod', checked: false }], sections: [] };
+  checklists.push(otherRun);
+  assignments.set('reserve-tripod', user.id);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(origin + '/checklists');
+  await page.getByRole('button', { name: 'My checklist items', exact: true }).click();
+  await page.getByText('Reserve tripod', { exact: true }).waitFor();
+  if (await page.getByRole('checkbox').count()) throw new Error('Viewer can complete items from the personal view');
+  await page.screenshot({ path: `${shots}/my-checklist-items-viewer-phone.png` });
+
+  role.can_create = true; role.can_update = true; role.can_delete = true; role.can_manage_roles = true; role.name = 'Admin';
+  pendingChecklistList = Promise.withResolvers();
+  await page.goto(origin + '/requests/' + request.id);
+  const pendingPicker = page.getByLabel('Link existing work', { exact: true });
+  await pendingPicker.waitFor();
+  if (!await pendingPicker.isDisabled()) throw new Error('Linked work picker is interactive before its data arrives');
+  await page.setViewportSize({ width: 320, height: 800 });
+  const visiblePickerLabel = pendingPicker.getByText('Link work', { exact: true });
+  const labelClipped = await visiblePickerLabel.evaluate(element => element.scrollWidth > element.clientWidth);
+  if (labelClipped) throw new Error('Linked work picker label clips on a 320px phone');
+  await page.setViewportSize({ width: 360, height: 800 });
+  pendingChecklistList.resolve();
+  pendingChecklistList = null;
+  async function openLinkedChecklist() {
+    await page.getByRole('button', { name: 'Create linked work', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Create checklist', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'New linked checklist', exact: true });
+    await dialog.getByRole('textbox', { name: 'Checklist name' }).waitFor();
+    return dialog;
+  }
+  let linkedForm = await openLinkedChecklist();
+  const templateField = linkedForm.getByRole('combobox', { name: 'Start from' });
+  await templateField.click();
+  await page.getByRole('option', { name: template.name, exact: true }).click();
+  if (await linkedForm.getByRole('textbox', { name: 'Checklist name' }).inputValue() !== request.title) throw new Error('Linked form lost request title prefill');
+  await fill(linkedForm, 'Sunday opening checklist');
+  await page.screenshot({ path: `${shots}/linked-template-phone.png` });
+  const linkedPlan = hold('commit-failure');
+  const linkedStart = writes.length;
+  await linkedForm.getByRole('button', { name: 'Create', exact: true }).click();
+  await linkedPlan.started.promise;
+  readFailures = 1;
+  linkedPlan.release.resolve();
+  await linkedForm.getByRole('alert').filter({ hasText: "Couldn't create checklist run" }).waitFor();
+  await assertDraft(linkedForm, 'Sunday opening checklist');
+  if (!await templateField.isDisabled()) throw new Error('An ambiguous retry allows the selected template to change');
+  await linkedForm.getByRole('button', { name: 'Create', exact: true }).click();
+  await linkedForm.waitFor({ state: 'hidden' });
+  const linkedWrites = writes.slice(linkedStart);
+  const templateRunId = linkedWrites[0].input.overrides.id;
+  if (linkedWrites.length !== 2 || linkedWrites.some(write => write.key !== 'checklists.createFromTemplate' || write.input.overrides.id !== templateRunId || write.input.overrides.requestId !== request.id) || checklists.filter(item => item.name === 'Sunday opening checklist').length !== 1) throw new Error('Linked template retry changed identity, link, or source');
+  await page.getByText('Checklist · 0 of 3 complete', { exact: true }).waitFor();
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  linkedForm = await openLinkedChecklist();
+  await fill(linkedForm, 'Blank Sunday follow-up');
+  await linkedForm.getByRole('button', { name: 'Create', exact: true }).click();
+  await linkedForm.waitFor({ state: 'hidden' });
+  const blank = checklists.find(item => item.name === 'Blank Sunday follow-up');
+  if (blank?.requestId !== request.id || blank.items.length) throw new Error('Blank checklist was not created with the request link');
+  await page.getByText('Checklist · No items', { exact: true }).waitFor();
+  await page.screenshot({ path: `${shots}/linked-work-before-desktop.png` });
+
+  const linkedRun = checklists.find(item => item.id === templateRunId);
+  const longItem = linkedRun.sections[0].items[0];
+  longItem.label = 'Prepare the production stage and verify that every microphone and rehearsal cue is ready before opening the doors';
+  assignments.set(longItem.id, user.id);
+  assignments.set(linkedRun.items[1].id, 'other-member');
+  assignments.set(linkedRun.items[0].id, user.id);
+  linkedRun.items[0].checked = true;
+  assignmentListFailure = true;
+  await page.goto(origin + '/checklists?view=mine');
+  const assignmentError = page.getByRole('alert').filter({ hasText: "Couldn't load your checklist items" });
+  await assignmentError.waitFor();
+  assignmentListFailure = false;
+  await assignmentError.getByRole('button', { name: 'Retry', exact: true }).click();
+  const complete = page.getByRole('checkbox', { name: longItem.label, exact: true });
+  await complete.waitFor();
+  if (await page.getByRole('checkbox').count() !== 2) throw new Error('Personal view included completed or another member’s items');
+  await page.getByRole('link', { name: linkedRun.name, exact: true }).waitFor();
+  await page.getByRole('link', { name: otherRun.name, exact: true }).waitFor();
+  await page.screenshot({ path: `${shots}/my-checklist-items-desktop.png` });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.screenshot({ path: `${shots}/my-checklist-items-phone.png` });
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Personal view overflows on a 360px phone');
+  await complete.press('Space');
+  await complete.waitFor({ state: 'hidden' });
+  const previousItem = page.getByRole('checkbox', { name: 'Reserve tripod', exact: true });
+  await previousItem.waitFor();
+  if (!(await previousItem.evaluate(element => document.activeElement === element))) throw new Error('Completing the last item did not focus the previous unfinished item');
+
+  // Navigate through a run link and change a current-user assignment through the editable detail UI.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('link', { name: otherRun.name, exact: true }).click();
+  await page.getByRole('button', { name: 'Assign members', exact: true }).click();
+  await page.getByRole('button', { name: /Remove Craig Reviewer/ }).click();
+  await page.getByRole('button', { name: /Remove Craig Reviewer/ }).waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: /Craig Reviewer$/ }).click();
+  await page.getByRole('button', { name: /Remove Craig Reviewer/ }).waitFor();
+  await page.getByRole('button', { name: /Remove Craig Reviewer/ }).click();
+  await page.getByRole('button', { name: /Remove Craig Reviewer/ }).waitFor({ state: 'hidden' });
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  await page.getByText('No unfinished items assigned to you', { exact: true }).waitFor();
+  await page.goto(origin + '/requests/' + request.id);
+  await page.getByText('Checklist · 2 of 3 complete', { exact: true }).waitFor();
+  await page.screenshot({ path: `${shots}/linked-work-after-desktop.png` });
+  if (!checklists.find(item => item.id === templateRunId).sections[0].items[0].checked) throw new Error('Personal completion was not persisted');
+  await page.getByRole('link', { name: /^Sunday opening checklist/ }).click();
+  const linkedCompletion = page.getByRole('checkbox', { name: 'Mark Check audio complete', exact: true });
+  await Promise.all([page.waitForResponse(responseFor('save')), linkedCompletion.click()]);
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  await page.getByText('Checklist · 3 of 3 complete', { exact: true }).waitFor();
+
   if (missing.size || errors.length) throw new Error(JSON.stringify({ missing: [...missing], errors }));
-  return { passed: true, scenarios: ['runs/templates load retry','blank create503 draft retry','pending duplicate guard','cancel/reopen late completion','template committed ID/read503 retry','optional description clear','Save as template ambiguous retry','queued edits unload warning','collapsed Add item focus','viewer phone/detail/drawer controls and wrapping','newer canonical read beats held acknowledgement','workspace round trip retains draft with retry/discard'], writes: writes.length };
+  return { passed: true, scenarios: ['runs/templates load retry','blank create503 draft retry','pending duplicate guard','cancel/reopen late completion','template committed ID/read503 retry','optional description clear','Save as template ambiguous retry','queued edits unload warning','collapsed Add item focus','viewer phone/detail/drawer controls and wrapping','newer canonical read beats held acknowledgement','workspace round trip retains draft with retry/discard','linked blank and template creation with stable retry and completion progress','personal checklist view with assignment changes and read-only access'], writes: writes.length };
 }

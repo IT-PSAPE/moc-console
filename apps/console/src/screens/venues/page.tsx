@@ -1,11 +1,9 @@
 import type { ChangeEvent } from "react";
-import { Calendar, Columns as ViewColumns3, List, MapPin, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@moc/ui/icons';
-import { VenueBookingCalendarView } from "@/features/venues/venue-booking-calendar";
+import { MapPin, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@moc/ui/icons';
 import { VenueBookingKanbanView } from "@/features/venues/venue-booking-kanban";
 import { VenueBookingListView } from "@/features/venues/venue-booking-list";
 import { VenueBookingFilterDrawer } from "@/features/venues/venue-booking-filter-drawer";
 import { VenueBookingPanelContent } from "@/features/venues/venue-booking-drawer";
-import { SegmentedControl } from "@moc/ui/components/controls/segmented-control";
 import { Page } from "@moc/ui/components/layout/page";
 import { Input } from "@moc/ui/components/form/input";
 import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
@@ -21,7 +19,7 @@ export function VenueBookingsScreen() {
   const { filters, activeView, isLandscape } = meta;
   const CollectionContent = activeView === "kanban" ? Page.CollectionContent : Page.Content;
   const visibleBookings = filters.filtered;
-  const isEmpty = activeView === "calendar" ? filters.calendarEvents.length === 0 : visibleBookings.length === 0;
+  const isEmpty = visibleBookings.length === 0;
 
   function handleSearch(event: ChangeEvent<HTMLInputElement>) {
     filters.setSearch(event.target.value)
@@ -47,13 +45,7 @@ export function VenueBookingsScreen() {
       </Page.Header>
 
       <CollectionToolbar className="flex-wrap">
-        <CollectionToolbar.Views>
-          <SegmentedControl value={activeView} onValueChange={actions.changeView} fill={isLandscape} >
-            <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
-            <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={isLandscape}>Board</CollectionToolbar.ViewItem>
-            <CollectionToolbar.ViewItem value="calendar" icon={<Calendar />}>Calendar</CollectionToolbar.ViewItem>
-          </SegmentedControl>
-        </CollectionToolbar.Views>
+        <CollectionToolbar.ListBoard value={activeView} onValueChange={actions.changeView} />
         <AttentionScopeControl value={filters.filters.scope} onValueChange={filters.setScope} fill={isLandscape} />
       </CollectionToolbar>
 
@@ -69,7 +61,6 @@ export function VenueBookingsScreen() {
         />}
         {activeView === "list" && visibleBookings.length > 0 && <VenueBookingListView bookings={visibleBookings} onSelect={actions.selectBooking} />}
         {activeView === "kanban" && <VenueBookingKanbanView bookings={visibleBookings} />}
-        {activeView === "calendar" && <VenueBookingCalendarView events={filters.calendarEvents} />}
       </>}
       </CollectionContent>
       </Page>

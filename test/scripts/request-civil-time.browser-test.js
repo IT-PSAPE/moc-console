@@ -27,6 +27,7 @@ async (initialPage) => {
         creates.push(body.input.data);
         return route.fulfill({ json: { id: request.id, trackingCode: request.trackingCode, title: 'DST request' } });
       }
+      if (body.operation === 'listEquipmentKits') return route.fulfill({ json: [] });
       if (body.operation === 'submitBooking') {
         creates.push(body.input.data);
         return route.fulfill({ json: { bookingId: booking.id, trackingCode: booking.trackingCode, title: 'DST equipment' } });

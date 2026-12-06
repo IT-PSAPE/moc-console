@@ -1,4 +1,4 @@
-import type { ResolvedAssignee } from "@/data/fetch-assignees";
+import type { RequestAssigneeSummary } from "@moc/types/requests/assignee";
 import { Button } from "@moc/ui/components/controls/button";
 import { ListItemCard } from "@moc/ui/components/display/list-item-card";
 import { UserAvatar } from "@moc/ui/components/display/user-avatar";
@@ -7,12 +7,13 @@ import { X as Xmark } from '@moc/ui/icons';
 import type { MouseEvent } from "react";
 
 type AssignedMemberListProps = {
-  assignees: ResolvedAssignee[];
+  assignees: (RequestAssigneeSummary & { duty?: string })[];
+  isPending?: boolean;
   onRemove?: (userId: string) => void;
   emptyLabel?: string;
 };
 
-export function AssignedMemberList({ assignees, onRemove, emptyLabel }: AssignedMemberListProps) {
+export function AssignedMemberList({ assignees, onRemove, emptyLabel, isPending }: AssignedMemberListProps) {
   function handleRemove(event: MouseEvent<HTMLButtonElement>) {
     const userId = event.currentTarget.dataset.userId;
     if (userId) onRemove?.(userId);
@@ -22,14 +23,13 @@ export function AssignedMemberList({ assignees, onRemove, emptyLabel }: Assigned
     return emptyLabel ? <Paragraph.sm className="text-quaternary">{emptyLabel}</Paragraph.sm> : null;
   }
 
-  return (
-    <div className="flex flex-col">
-      {assignees.map((assignee) => (
-        <ListItemCard.Root key={assignee.id} className="px-0">
+  function renderAssignee(assignee: AssignedMemberListProps["assignees"][number]) {
+    return (
+        <ListItemCard.Root key={assignee.id} className="flex-nowrap px-0" role="listitem">
           <ListItemCard.Leading><UserAvatar size="sm" user={assignee} /></ListItemCard.Leading>
-          <ListItemCard.Content>
-            <ListItemCard.Title>{assignee.name} {assignee.surname}</ListItemCard.Title>
-            {assignee.duty ? <ListItemCard.Subtitle>{assignee.duty}</ListItemCard.Subtitle> : null}
+          <ListItemCard.Content className="basis-0">
+            <ListItemCard.Title className="whitespace-normal wrap-anywhere">{assignee.name} {assignee.surname}</ListItemCard.Title>
+            {assignee.duty ? <ListItemCard.Subtitle className="whitespace-normal wrap-anywhere">{assignee.duty}</ListItemCard.Subtitle> : null}
           </ListItemCard.Content>
           {onRemove && <ListItemCard.Trailing className="@max-[36rem]/row:basis-auto @max-[36rem]/row:justify-end">
             <Button.Icon
@@ -37,12 +37,18 @@ export function AssignedMemberList({ assignees, onRemove, emptyLabel }: Assigned
               icon={<Xmark />}
               variant="ghost"
               size="sm"
+              disabled={isPending}
               data-user-id={assignee.id}
               onClick={handleRemove}
             />
           </ListItemCard.Trailing>}
         </ListItemCard.Root>
-      ))}
+    );
+  }
+
+  return (
+    <div className="flex flex-col" role="list">
+      {assignees.map(renderAssignee)}
     </div>
   );
 }

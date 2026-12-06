@@ -39,6 +39,7 @@ async (page) => {
       switch (body?.operation) {
         case 'listRequestCategories': return route.fulfill({ json: [{ value: 'video', label: 'Video production' }] })
         case 'getVenueCatalog': return route.fulfill(catalogUnavailable ? { status: 503, json: { error: 'Catalog offline' } } : { json: { venues: [{ id, name: 'Main hall', description: null }], timeZone: 'America/New_York' } })
+        case 'listEquipmentKits': return route.fulfill({ json: [] })
         case 'listVenueEvents': return route.fulfill({ json: [{ id, name: 'Choir rehearsal', description: null }] })
         case 'getVenueAvailability': return route.fulfill(slotsUnavailable ? { status: 503, json: { error: 'Availability offline' } } : { json: [{ venueId: id, venueName: 'Main hall', slotStart: body.input.date + 'T14:00:00Z', slotEnd: body.input.date + 'T15:00:00Z', available: true, timeZone: 'America/New_York' }] })
         case 'submitRequest': {

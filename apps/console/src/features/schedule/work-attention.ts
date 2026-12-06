@@ -2,7 +2,7 @@ import type { Booking } from '@moc/types/equipment'
 import type { Request } from '@moc/types/requests'
 import type { VenueBooking } from '@moc/types/venues'
 import { getBrowserTimeZone } from '@moc/utils/browser-date-time'
-import { formatDate, formatDateTime, formatTime, getDayKey } from '@moc/utils/date-format'
+import { formatDate, formatDateTime, formatTime, getDayKey, isDateOnly } from '@moc/utils/date-format'
 import { parseDateTimeInputToUtcIso } from '@moc/utils/zoned-date-time'
 
 export type WorkAttentionKind = 'request-overdue' | 'equipment-not-returned' | 'equipment-not-collected' | 'venue-awaiting-approval'
@@ -20,10 +20,6 @@ export type WorkAttention = {
 
 const awaitingApprovalDays = 7
 const dayMs = 86_400_000
-
-function isDateOnly(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value)
-}
 
 function parseDue(value: string | null | undefined, timezone: string): { at: Date; allDay: boolean } | null {
   if (!value) return null
