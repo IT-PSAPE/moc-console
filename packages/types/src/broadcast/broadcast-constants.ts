@@ -38,7 +38,10 @@ export const BROADCAST_MIN_FILE_BYTES = 4 * 1024
 
 // Keep these within the application's upload limits so validation agrees
 // with the API and storage service before an upload starts.
+// The production Supabase Free project caps each stored object at 50 MB.
+export const MOC_STORAGE_MAX_FILE_BYTES = 50_000_000
+
 export const BROADCAST_MAX_FILE_BYTES: Record<BroadcastKind, number> = {
-  audio: 50 * 1024 * 1024,
-  video: 500 * 1024 * 1024,
+  audio: MOC_STORAGE_MAX_FILE_BYTES,
+  video: MOC_STORAGE_MAX_FILE_BYTES,
 }
