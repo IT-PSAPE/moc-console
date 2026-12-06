@@ -155,6 +155,52 @@ async (page) => {
     await page.screenshot({ path: 'output/playwright/notifications/mobile-stack.png', scale: 'css' });
     await page.getByRole('button', { name: 'Show long error', exact: true }).click();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Long notifications overflow the mobile viewport');
+    const longError = cards.filter({ hasText: 'Long error' });
+    await longError.waitFor();
+    const longRetry = longError.getByRole('button', { name: 'Retry', exact: true });
+    assert(await longRetry.count() === 1, 'Long notification action is hidden from assistive technology');
+    await page.keyboard.press('F6');
+    let longCardFocused = false;
+    for (let index = 0; index < 40 && !longCardFocused; index += 1) {
+        await page.keyboard.press('Tab');
+        longCardFocused = await page.evaluate(() => document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')?.textContent?.includes('Long error') ?? false);
+    }
+    assert(longCardFocused, 'Keyboard traversal cannot reach the long notification');
+    const longCardVisibility = await page.evaluate(() => {
+        const card = document.activeElement?.closest('[role="dialog"], [role="alertdialog"]');
+        const bounds = card?.getBoundingClientRect();
+        const viewport = document.querySelector('[aria-label="Notifications"]')?.getBoundingClientRect();
+        return Boolean(bounds && viewport && bounds.bottom > viewport.top && bounds.top < viewport.bottom);
+    });
+    assert(longCardVisibility, 'Focusing a long notification did not scroll it into the notification viewport');
+    await page.keyboard.press('Tab');
+    assert(await longRetry.evaluate(element => element === document.activeElement), 'Tab did not reach the long notification Retry action');
+    const longRetryBounds = await longRetry.boundingBox();
+    const notificationBounds = await region.boundingBox();
+    assert(longRetryBounds && notificationBounds && longRetryBounds.y >= notificationBounds.y && longRetryBounds.y + longRetryBounds.height <= notificationBounds.y + notificationBounds.height, 'The long notification Retry action is clipped outside the notification viewport');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('[data-testid="long-retry-count"]')?.textContent?.includes('1'));
+
+    await reset(320, 480);
+    await page.getByRole('button', { name: 'Show six errors', exact: true }).click();
+    const blankViewportTarget = await page.evaluate(() => {
+        const viewport = document.querySelector('[aria-label="Notifications"]');
+        const target = [...document.querySelectorAll('main button')].find(button => button.textContent?.trim() === 'Show deduped error');
+        if (!viewport || !target) return null;
+        const viewportBounds = viewport.getBoundingClientRect();
+        const targetBounds = target.getBoundingClientRect();
+        const x = targetBounds.x + targetBounds.width / 2;
+        const y = targetBounds.y + targetBounds.height / 2;
+        const cards = [...viewport.querySelectorAll('[role="dialog"], [role="alertdialog"]')].map(card => card.getBoundingClientRect());
+        const inGap = cards.some((card, index) => index > 0 && cards[index - 1].bottom <= y && card.top >= y);
+        const inViewport = x >= viewportBounds.left && x <= viewportBounds.right && y >= viewportBounds.top && y <= viewportBounds.bottom;
+        const insideCard = cards.some(card => x >= card.left && x <= card.right && y >= card.top && y <= card.bottom);
+        const hit = document.elementFromPoint(x, y);
+        return { x, y, inGap, inViewport, insideCard, targetHit: hit === target || target.contains(hit) };
+    });
+    assert(blankViewportTarget?.inViewport && blankViewportTarget.inGap && !blankViewportTarget.insideCard && blankViewportTarget.targetHit, 'The empty gap in the notification viewport blocks a page control');
+    await page.mouse.click(blankViewportTarget.x, blankViewportTarget.y);
+    await page.getByTestId('dedupe-ids').filter({ hasText: 'toast:resource:workspace-a' }).waitFor();
 
     await reset();
     const showDeduped = page.getByRole('button', { name: 'Show deduped error', exact: true });
@@ -184,7 +230,9 @@ async (page) => {
     await updatedPendingRetry.waitFor();
     assert(await updatedPendingRetry.getAttribute('aria-disabled') === 'true', 'Updating a pending error re-enabled its retry');
     await page.keyboard.press('F6');
-    await updatedPendingRetry.click();
+    await updatedPendingRetry.focus();
+    assert(await updatedPendingRetry.evaluate(element => element === document.activeElement), 'The aria-disabled retry cannot keep keyboard focus while pending');
+    await page.keyboard.press('Enter');
     assert((await dedupeRetryCount.innerText()).includes('1'), 'Retrying the same deduplicated action invoked it twice');
     await page.keyboard.press('F6');
     await updatedWorkspaceA.getByRole('button', { name: 'Dismiss', exact: true }).click();
@@ -221,8 +269,10 @@ async (page) => {
     await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
     const fieldError = dialog.getByRole('alert').filter({ hasText: "Couldn't complete action" });
     await fieldError.waitFor();
+    const fieldErrorBeforeTimeout = await fieldError.isVisible();
     await page.waitForTimeout(4200);
-    assert(await fieldError.isVisible(), 'A field-level dialog error disappeared with transient feedback');
+    const fieldErrorAfterTimeout = await fieldError.isVisible();
+    assert(fieldErrorAfterTimeout, `A field-level dialog error disappeared with transient feedback (before=${fieldErrorBeforeTimeout}, dialogCount=${await dialog.count()}, body=${(await page.locator('body').innerText()).slice(-300)})`);
     assert(await region.getByText("Couldn't complete action", { exact: true }).count() === 0, 'A field-level dialog error was copied into the notification stack');
 
     await page.locator('main button').filter({ hasText: 'Show action error' }).evaluate(element => element.click());

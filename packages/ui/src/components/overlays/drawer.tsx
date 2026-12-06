@@ -222,6 +222,7 @@ function DrawerPanel({ children, className, ...props }: HTMLAttributes<HTMLDivEl
     return (
         <BaseDrawer.Viewport className="pointer-events-none fixed top-0 right-0 left-0 bottom-[var(--drawer-keyboard-inset,0px)] z-10">
             <BaseDrawer.Popup
+                data-toast-safe-area=""
                 className={cn(
                     'pointer-events-auto fixed w-full outline-none',
                     state.isSheet && '!max-w-none',

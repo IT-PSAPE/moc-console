@@ -81,7 +81,6 @@ async (page) => {
       await removal.getByRole('button', { name: 'Remove photo', exact: true }).click();
       await removal.waitFor({ state: 'hidden' });
       await expectFields({ 'given-name': 'Unsaved first name', 'family-name': 'Remote surname', duty: 'Remote duty', status: 'Unsaved status' });
-
       // The unlinked Telegram row also refreshes the profile when the tab regains visibility.
       profile = { ...profile, currentDuty: 'Visible-tab duty', statusMessage: 'Remote status' };
       phase = `${phone ? 'phone' : 'desktop'} visibility refresh`;
@@ -103,13 +102,17 @@ async (page) => {
       const failureNotice = notices.getByRole('dialog').filter({ hasText: "Couldn't update profile" });
       await failureNotice.waitFor();
       if (await notices.getAttribute('aria-live') !== 'polite' || await editor.getByRole('alert').filter({ hasText: "Couldn't update profile" }).count()) throw new Error('Profile save failure is not a floating announcement.');
-      await page.keyboard.press('F6');
-      await page.keyboard.press('Tab');
-      await page.keyboard.press('Tab');
       const dismiss = failureNotice.getByRole('button', { name: 'Dismiss', exact: true });
-      if (!await dismiss.evaluate(element => element === document.activeElement)) throw new Error('Profile error dismissal is not reachable by keyboard.');
+      await page.keyboard.press('F6');
+      let dismissalFocused = false;
+      for (let tabCount = 0; tabCount < 12 && !dismissalFocused; tabCount += 1) {
+        await page.keyboard.press('Tab');
+        dismissalFocused = await dismiss.evaluate(element => element === document.activeElement);
+      }
+      if (!dismissalFocused) throw new Error('Profile error dismissal is not reachable by keyboard.');
       await page.keyboard.press('Enter');
       await failureNotice.waitFor({ state: 'detached' });
+      if (await notices.getByRole('dialog').filter({ hasText: "Couldn't update profile" }).count()) throw new Error('Profile error notice remained after dismissal.');
       await expectFields({ 'given-name': 'Unsaved first name', 'family-name': 'Remote surname', duty: 'Visible-tab duty', status: 'Unsaved status' });
       await page.screenshot({ path: `output/playwright/profile-inline-failure-${phone ? 'phone' : 'desktop'}.png` });
       phase = `${phone ? 'phone' : 'desktop'} successful retry`;
@@ -138,11 +141,11 @@ async (page) => {
       await page.screenshot({ path: `output/playwright/profile-drafts-${phone ? 'phone' : 'desktop'}.png` });
       await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
       await editor.waitFor({ state: 'hidden' });
-      const staleNoticeDismissals = page.getByRole('button', { name: 'Dismiss', exact: true });
-      while (await staleNoticeDismissals.count()) {
-        const dismiss = staleNoticeDismissals.first();
-        const notice = dismiss.locator('xpath=ancestor::*[@role="dialog"]');
-        await dismiss.click();
+      const noticeLabels = await page.getByRole('region', { name: 'Notifications', exact: true }).getByRole('dialog').evaluateAll(cards => cards.map(card => card.getAttribute('aria-labelledby')).filter(Boolean));
+      for (const label of noticeLabels) {
+        const notice = page.getByRole('region', { name: 'Notifications', exact: true }).locator(`[role="dialog"][aria-labelledby="${label}"]`);
+        if (!(await notice.count())) continue;
+        await notice.getByRole('button', { name: 'Dismiss', exact: true }).click();
         await notice.waitFor({ state: 'detached' });
       }
     }

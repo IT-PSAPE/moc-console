@@ -157,6 +157,7 @@ function ModalPanelSurface({ children, className, mode, ...props }: ModalPanelPr
     const isLandscape = useIsLandscape()
     return (
         <BaseDrawer.Popup
+            data-toast-safe-area={mode === 'edge-to-edge' ? undefined : ''}
             data-base-ui-swipe-ignore={isLandscape ? undefined : ''}
             className={cn(
                 'pointer-events-auto flex w-full flex-col border border-secondary bg-primary shadow-xl outline-none',

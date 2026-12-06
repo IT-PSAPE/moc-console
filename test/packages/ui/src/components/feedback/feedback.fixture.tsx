@@ -15,6 +15,7 @@ function FeedbackFixture() {
     const [source, setSource] = useState(true)
     const [retrying, setRetrying] = useState(false)
     const [retryCount, setRetryCount] = useState(0)
+    const [longRetryCount, setLongRetryCount] = useState(0)
     const [renderCount, setRenderCount] = useState(0)
     const [dialog, setDialog] = useState(false)
     const [dialogError, setDialogError] = useState('')
@@ -31,7 +32,7 @@ function FeedbackFixture() {
     function toggleSource(): void { setSource(current => !current) }
     function retry(): void { setRetryCount(current => current + 1); setRetrying(true) }
     function finishRetry(): void { setRetrying(false) }
-    function showSuccess(): void { toast({ title: 'Saved successfully', variant: 'success', duration: 1500 }) }
+    function showSuccess(): void { toast({ title: 'Saved successfully', variant: 'success', duration: 3000 }) }
     function showError(): void { toast({ title: 'Action failed', variant: 'error' }) }
     function showMany(): void {
         const batch = errorBatch.current
@@ -40,7 +41,8 @@ function FeedbackFixture() {
             toast({ title: `Independent error ${batch * 6 + index}`, description: 'Each error can be dismissed separately.', variant: 'error' })
         }
     }
-    function showLong(): void { notify({ title: 'Long error', description: 'https://example.com/'.repeat(30), variant: 'error' }) }
+    function retryLong(): void { setLongRetryCount(current => current + 1) }
+    function showLong(): void { notify({ title: 'Long error', description: 'https://example.com/'.repeat(30), variant: 'error', retry: retryLong }) }
     function runDedupedRetry(): Promise<void> {
         dedupeRetryAttempts.current += 1
         setDedupeRetryCount(dedupeRetryAttempts.current)
@@ -71,6 +73,7 @@ function FeedbackFixture() {
         <main id="feedback-surface" className="flex min-h-svh flex-col items-start gap-3 bg-primary p-6 text-primary">
             <Label.lg>Notification verification</Label.lg>
             <Paragraph.sm>Render {renderCount} · Retries {retryCount}</Paragraph.sm>
+            <Paragraph.sm data-testid="long-retry-count">Long retries: {longRetryCount}</Paragraph.sm>
             <Paragraph.sm data-testid="dedupe-ids">Feedback IDs: {dedupeIds.join(',')}</Paragraph.sm>
             <Paragraph.sm data-testid="dedupe-retry-count">Deduped retries: {dedupeRetryCount}</Paragraph.sm>
             <div className="grid w-full max-w-sm grid-cols-2 gap-2">

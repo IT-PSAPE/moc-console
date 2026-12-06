@@ -18,7 +18,7 @@ function readRecordTitle(heading: HTMLElement | null): string {
  * Names each route in the document title ("Requests · MOC Console") and moves focus
  * to the page heading when the pathname changes. Search-parameter changes such as
  * `?selected=` or filters keep the title and focus where they are. Navigation that the
- * app shell already restores focus for, and redirects, are left alone.
+ * app shell restores to a specific return trigger, and redirects, are left alone.
  */
 export function useRoutePresentation(): void {
   const location = useLocation()
@@ -32,7 +32,7 @@ export function useRoutePresentation(): void {
     const pathnameChanged = previousPathname.current !== pathname
     previousPathname.current = pathname
     const route = getRouteTitle(pathname)
-    const shellRestoresFocus = Boolean(state?.focusMain || state?.returnFocus)
+    const shellRestoresFocus = Boolean(state?.returnFocus)
     let needsFocus = pathnameChanged && !isFirstRoute && navigationType !== 'REPLACE' && !shellRestoresFocus
 
     function sync(): void {

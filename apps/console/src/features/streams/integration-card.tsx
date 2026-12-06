@@ -2,7 +2,7 @@ import { Button } from "@moc/ui/components/controls/button"
 import { Paragraph } from "@moc/ui/components/display/text"
 import { Badge } from "@moc/ui/components/display/badge"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
-import { LoadingSpinner } from "@moc/ui/components/feedback/spinner"
+import { Skeleton } from "@moc/ui/components/feedback/skeleton"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { Link, ArrowsClockwise as RefreshDouble, LinkBreak as LinkSlash } from '@moc/ui/icons'
 import { useState, type ReactNode } from "react"
@@ -37,7 +37,17 @@ export function IntegrationCard({ icon, name, isLoading, isConnected, accountLab
   }
 
   if (isLoading) {
-    return <ListItemCard.Root><LoadingSpinner className="py-6" /></ListItemCard.Root>
+    return (
+      <ListItemCard.Root aria-busy="true" className="portrait:flex-col portrait:items-stretch">
+        <ListItemCard.Leading className="size-10 rounded-lg border border-secondary bg-primary">{icon}</ListItemCard.Leading>
+        <ListItemCard.Content>
+          <ListItemCard.Title>{name}</ListItemCard.Title>
+          <span role="status" className="sr-only">Loading {name} connection</span>
+          <Skeleton className="h-4 w-24" />
+        </ListItemCard.Content>
+        {canManage ? <ListItemCard.Trailing><Skeleton className="h-control w-28" /></ListItemCard.Trailing> : null}
+      </ListItemCard.Root>
+    )
   }
 
   return (

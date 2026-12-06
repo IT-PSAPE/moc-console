@@ -28,6 +28,11 @@ export function useAppShell() {
         trigger?.focus()
         if (trigger === document.activeElement) return
       }
+      const heading = main.querySelector<HTMLElement>('h1')
+      if (location.state?.focusMain && heading) {
+        heading.focus({ preventScroll: true })
+        if (heading === document.activeElement) return
+      }
       main.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)

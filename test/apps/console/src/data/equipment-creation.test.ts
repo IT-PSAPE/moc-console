@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { MocApiError } from '@moc/sdk/error'
 import type { EquipmentDraft } from '@moc/sdk/equipment'
+import { EntityCreationRecoveryError } from '../../../../../apps/console/src/data/reconcile-entity-creation'
 
 const create = vi.fn()
 const getById = vi.fn()
@@ -38,11 +39,31 @@ test('an unavailable readback retains the original failure for a stable-ID retry
   const error = new TypeError('Connection lost')
   create.mockRejectedValueOnce(error)
   getById.mockRejectedValueOnce(new Error('Read unavailable'))
-  await expect(createEquipment(draft)).rejects.toBe(error)
+  let failure: unknown
+  try { await createEquipment(draft) } catch (caught) { failure = caught }
+  expect(failure).toBeInstanceOf(EntityCreationRecoveryError)
+  if (!(failure instanceof EntityCreationRecoveryError)) throw new Error('Expected a blocking create-recovery failure.')
+  expect(failure.message).toContain('Retry this same form to check whether it was saved')
+  expect(failure.feedback).toEqual({ blocking: true })
+  expect(failure.cause).toBe(error)
 })
 
-test.each([new MocApiError('Forbidden', { status: 403, code: 'forbidden' }), new MocApiError('Removed', { status: 409, code: 'creation_removed' })])('permission and removed-creation failures cannot be reconciled from a stale read', async error => {
+test('permission failures cannot be reconciled from a stale read', async () => {
+  const error = new MocApiError('Forbidden', { status: 403, code: 'forbidden' })
   create.mockRejectedValueOnce(error)
   await expect(createEquipment(draft)).rejects.toBe(error)
+  expect(getById).not.toHaveBeenCalled()
+})
+
+test('removed creations require recovery guidance and cannot reconcile from a stale read', async () => {
+  const error = new MocApiError('Removed', { status: 409, code: 'creation_removed' })
+  create.mockRejectedValueOnce(error)
+  const result = createEquipment(draft)
+  await expect(result).rejects.toBeInstanceOf(EntityCreationRecoveryError)
+  const failure = await result.catch(caught => caught)
+  if (!(failure instanceof EntityCreationRecoveryError)) throw new Error('Expected a blocking create-recovery failure.')
+  expect(failure.message).toBe('Removed')
+  expect(failure.feedback).toEqual({ blocking: true })
+  expect(failure.cause).toBe(error)
   expect(getById).not.toHaveBeenCalled()
 })

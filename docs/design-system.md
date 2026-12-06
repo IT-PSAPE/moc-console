@@ -304,11 +304,13 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Column body `flex flex-col gap-2 rounded-xl bg-secondary p-2`.
 - Card `rounded-lg border border-secondary bg-primary shadow-xs p-3 flex flex-col gap-1.5`; title `Label.sm`, meta `Paragraph.xs text-tertiary`.
 
-### LoadingSpinner
+### Loading indicators
+
 - Use `Spinner` inline and `LoadingSpinner` for a centered loader. Both accept `size` (`sm`/`md`/`lg`, 16/20/32px) and `duration` (1600ms by default).
 - Customize the color with `--gather-color` and the interior opacity with `--gather-fill-opacity` (20% by default). Both CSS properties can be set on the loader or a parent.
 - Four outlined blocks expand, rotate together, then gather. The cluster stays inside the loader footprint during its turn. Reduced motion freezes the blocks in their gathered pose.
-- **Delayed visibility.** A wait under ~250ms shows nothing, so fast loads never flash a spinner. `DelayedVisibility` (`feedback/delayed-visibility.tsx`, over `useDelayedVisibility`) wraps the loader in `Page.Loading`, `Page.ContentLoading` and `SplitPanel.Pending`; the Console `BootScreen` (session and workspace check, full screen) wraps the brand mark and loader the same way. Inline spinners inside a control (a button that is busy) are not delayed. The loader is a deliberate personal touch for slow loads; do not replace it with a skeleton or a bar.
+- Use the custom animation when a whole screen or large section is pending. `Page.Loading`, `Page.ContentLoading`, `SplitPanel.Pending` and the Console boot screen delay it by about 250ms to avoid a flash. A busy button shows its spinner immediately.
+- For an individual list, field or card that loads independently, compose `Skeleton` in the shape of its content. Expose one loading announcement for the region. Keep existing content visible while it refreshes, and wait for the initial read to finish before showing an empty state.
 
 ### SettingsRow
 - Inside a Card. `grid grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] items-center gap-6 px-4 py-3 portrait:grid-cols-1 portrait:gap-2`.
@@ -324,8 +326,10 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Title `Label.sm text-primary`; description `Paragraph.sm text-tertiary`; actions `mt-4 flex gap-2`, buttons `secondary` unless it is the page's single primary action.
 
 ### Alert / RetryAlert / Toast
+
 - `flex items-start gap-3 rounded-lg border p-3`; icon `size-4 mt-0.5`; title `Label.sm`, description `Paragraph.sm` (`opacity-80`); action button `size="sm"`; dismiss icon button `size="sm" variant="ghost"`.
-- Toast: `w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl shadow-xl border-secondary bg-primary p-3`.
+- Operational notices appear in a dismissible, scrollable stack at the bottom right on desktop and above navigation on phones. Phone forms and confirmation dialogs move the stack to the top so their footer actions stay reachable. The full-screen account and navigation menus keep notices at the bottom. Offer Retry or Undo when the operation can be recovered.
+- Keep field validation beside the input. Keep instructions for a blocking conflict or an unconfirmed save with the editor so the user can resolve it without losing their draft.
 - Error titles and error toasts read "Couldn't <verb> <thing>" ("Couldn't load requests", "Couldn't save booking") with a straight apostrophe. Not "Could not…", "Failed to…", "<Thing> couldn't be loaded" or "<Thing> not saved".
 
 ## 9. Overlays

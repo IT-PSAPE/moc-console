@@ -112,6 +112,7 @@ async (page) => {
     try {
       const retained = field ? await field.inputValue() : null;
       const failed = page.waitForResponse(response => routeKey({ request: () => response.request() }) === key && response.status() === 503);
+      failed.catch(() => undefined);
       await button.click();
       if (confirm) await confirmAndSettle(confirm);
       await Promise.race([started, new Promise((_, reject) => setTimeout(() => reject(Error(name + ' mutation was not reached')), 8000))]);
@@ -245,7 +246,7 @@ async (page) => {
       for (const [action, label] of [['resendInvitation', 'Resend'], ['revokeInvitation', 'Revoke']]) {
         await page.goto(origin + '/members');
         const confirmRevoke = label === 'Revoke' ? page.getByRole('alertdialog', { name: 'Revoke invitation?', exact: true }).getByRole('button', { name: 'Revoke', exact: true }) : undefined;
-        await probe('invitation-' + label.toLowerCase(), 'users.' + action, page.getByRole('button', { name: label, exact: true }), undefined, confirmRevoke, true);
+        await probe('invitation-' + label.toLowerCase(), 'users.' + action, page.getByRole('button', { name: label, exact: true }).first(), undefined, confirmRevoke, true);
       }
       partialInviteNext=true;
       await email.fill('partial@example.test');

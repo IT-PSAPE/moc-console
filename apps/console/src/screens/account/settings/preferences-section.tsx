@@ -3,7 +3,7 @@ import { DividedList } from '@moc/ui/components/display/divided-list'
 import { SettingsRow } from '@moc/ui/components/display/settings-row'
 import { Select } from '@moc/ui/components/form/select'
 import { CheckboxGroup } from '@moc/ui/components/form/checkbox-group'
-import { LoadingSpinner } from '@moc/ui/components/feedback/spinner'
+import { Skeleton } from '@moc/ui/components/feedback/skeleton'
 import { SaveStatus } from '@moc/ui/components/feedback/save-status'
 import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 import { useUserPreferences } from '@/features/preferences/user-preferences-provider'
@@ -19,7 +19,20 @@ export function PreferencesSection() {
   return <Section>
     <Section.Header title="Preferences" actions={<SaveStatus status={state.saveStatus} onRetry={actions.retrySave} />} />
     <Section.Body>
-      {state.error ? <ResourceLoadError title="Couldn't load preferences" error={state.error} onRetry={actions.retry} /> : state.isLoading ? <LoadingSpinner className="py-8" /> : <DividedList>
+      {state.isLoading && !state.error && <span role="status" className="sr-only">Loading preferences</span>}
+      {state.error ? <ResourceLoadError title="Couldn't load preferences" error={state.error} onRetry={actions.retry} /> : state.isLoading ? <DividedList>
+        <SettingsRow label={<Skeleton className="h-3.5 w-32" />}>
+          <Skeleton className="h-control w-full max-w-md rounded-lg" />
+        </SettingsRow>
+        <SettingsRow label={<Skeleton className="h-3.5 w-24" />}>
+          <div className="grid w-full grid-cols-2 gap-x-4 gap-y-2 portrait:grid-cols-1">
+            <div className="flex items-center gap-2"><Skeleton className="size-4 rounded-sm" /><Skeleton className="h-3 w-24" /></div>
+            <div className="flex items-center gap-2"><Skeleton className="size-4 rounded-sm" /><Skeleton className="h-3 w-20" /></div>
+            <div className="flex items-center gap-2"><Skeleton className="size-4 rounded-sm" /><Skeleton className="h-3 w-28" /></div>
+            <div className="flex items-center gap-2"><Skeleton className="size-4 rounded-sm" /><Skeleton className="h-3 w-24" /></div>
+          </div>
+        </SettingsRow>
+      </DividedList> : <DividedList>
         <SettingsRow label="Default work view">
           <Select.Root name="default-calendar-view" items={meta.viewOptions} value={state.defaultCalendarView} onValueChange={actions.changeDefaultCalendarView}>
             <Select.Trigger aria-label="Default work view" className="max-w-md" />

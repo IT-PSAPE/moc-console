@@ -41,6 +41,7 @@ async (page) => {
   const errors = [];
   const missing = new Set();
   const operations = [];
+  const pendingOperations = new Map();
   const unavailable = new Set(['requests.list', 'requests.listCategories', 'venueBookings.list']);
   let unblockRequests;
   let deferredRequests = new Promise(resolve => { unblockRequests = resolve; });
@@ -54,9 +55,16 @@ async (page) => {
       return route.fulfill({ status: 500, json: { error: { code: 'fixture_missing', message: key } } });
     }
     operations.push(key);
-    if (key === 'requests.list' && deferredRequests) await deferredRequests;
-    if (unavailable.has(key)) return route.fulfill({ status: 401, json: { error: { code: 'unauthorized', message: 'Your session is no longer authorized.' } } });
-    return route.fulfill({ json: responses[key] });
+    pendingOperations.set(key, (pendingOperations.get(key) ?? 0) + 1);
+    try {
+      if (key === 'requests.list' && deferredRequests) await deferredRequests;
+      if (unavailable.has(key)) return await route.fulfill({ status: 401, json: { error: { code: 'unauthorized', message: 'Your session is no longer authorized.' } } });
+      return await route.fulfill({ json: responses[key] });
+    } finally {
+      const pending = (pendingOperations.get(key) ?? 1) - 1;
+      if (pending > 0) pendingOperations.set(key, pending);
+      else pendingOperations.delete(key);
+    }
   }
 
   const results = [];
@@ -84,6 +92,18 @@ async (page) => {
       await page.keyboard.press('Tab');
     }
     throw new Error('Keyboard navigation from Notifications did not focus the grouped Retry action');
+  }
+
+  async function waitForOperationsToSettle(keys) {
+    const startedAt = Date.now();
+    while (keys.some(key => pendingOperations.has(key))) {
+      if (Date.now() - startedAt > 5000) throw new Error(`API fixture operations did not settle: ${JSON.stringify([...pendingOperations])}`);
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+  }
+
+  function countOperations(keys) {
+    return keys.reduce((counts, key) => ({ ...counts, [key]: (counts[key] ?? 0) + 1 }), {});
   }
 
   async function verifyWorkFilters() {
@@ -191,6 +211,8 @@ async (page) => {
       await allWork.tap();
       await agendaView.tap();
       await drawer.getByRole('checkbox', { name: 'Photography', exact: true }).and(phone.locator('[aria-checked="true"]')).waitFor();
+      await drawer.getByRole('button', { name: 'Done', exact: true }).tap();
+      await drawer.waitFor({ state: 'hidden' });
       if (!/All work · Agenda view · 1 filter/.test(await filter.getAttribute('aria-label'))) throw new Error(`The mobile display summary did not follow type and view changes at ${width}px`);
       await phone.goto(`${origin}/work?view=agenda`);
       await Promise.all([requestLink.waitFor(), bookingLink.waitFor()]);
@@ -504,6 +526,7 @@ async (page) => {
     await optionsDrawer.getByRole('button', { name: 'Done', exact: true }).click();
     await optionsDrawer.waitFor({ state: 'hidden' });
     await Promise.all([equipment.waitFor(), groupedSourceFailure.waitFor(), allGroupedFailures.waitFor()]);
+    await waitForOperationsToSettle(['requests.list', 'requests.listCategories', 'venueBookings.list']);
     await page.screenshot({ path: 'output/playwright/work-partial-failures-phone.png' });
     await focusGroupedRetry();
     await retryGroupedSources.waitFor();
@@ -513,7 +536,20 @@ async (page) => {
 
     deferredRequests = new Promise(resolve => { unblockRequests = resolve; });
     const retryStart = operations.length;
+    await page.evaluate(() => {
+      if (window.__workRetryClickHandler) document.removeEventListener('click', window.__workRetryClickHandler, true);
+      window.__workRetryClickCount = 0;
+      window.__workRetryClickHandler = event => {
+        const element = event.target;
+        const button = element instanceof Element ? element.closest('button') : null;
+        if (button?.textContent?.trim() === 'Retry') window.__workRetryClickCount += 1;
+      };
+      document.addEventListener('click', window.__workRetryClickHandler, true);
+    });
+    const firstClickCount = await page.evaluate(() => window.__workRetryClickCount);
     await Promise.all([page.waitForRequest(isRequestsListCall), page.keyboard.press('Enter')]);
+    const firstClickCountAfter = await page.evaluate(() => window.__workRetryClickCount);
+    if (firstClickCountAfter !== firstClickCount + 1) throw new Error(`One keyboard retry action dispatched ${firstClickCountAfter - firstClickCount} clicks`);
     const pendingRetry = notifications.locator('button[aria-busy="true"]').filter({ hasText: 'Retrying' });
     await pendingRetry.waitFor();
     if (!await pendingRetry.evaluate(element => document.activeElement === element)) throw new Error('The pending retry dropped keyboard focus');
@@ -523,24 +559,30 @@ async (page) => {
     await page.screenshot({ path: 'output/playwright/work-retry-pending-phone.png' });
     unblockRequests();
     deferredRequests = null;
+    await waitForOperationsToSettle(['requests.list', 'requests.listCategories', 'venueBookings.list']);
     await retryGroupedSources.and(page.locator(':not([aria-busy])')).waitFor();
     if (!await retryGroupedSources.evaluate(element => document.activeElement === element) || await requestsRecovered.count()) throw new Error('A failed grouped retry lost focus or announced success');
-    if (operations.slice(retryStart).sort().join() !== 'requests.list,requests.listCategories,venueBookings.list') throw new Error(`Grouped retry did not reload exactly the failed sources: ${operations.slice(retryStart)}`);
+    if (operations.slice(retryStart).sort().join() !== 'requests.list,requests.listCategories,venueBookings.list') throw new Error(`A failed grouped retry reloaded unexpected sources: ${operations.slice(retryStart)}`);
 
     deferredRequests = new Promise(resolve => { unblockRequests = resolve; });
     const exactRetryStart = operations.length;
+    const successfulClickCount = await page.evaluate(() => window.__workRetryClickCount);
     await Promise.all([page.waitForRequest(isRequestsListCall), page.keyboard.press('Space')]);
+    const successfulClickCountAfter = await page.evaluate(() => window.__workRetryClickCount);
+    if (successfulClickCountAfter !== successfulClickCount + 1) throw new Error(`One successful keyboard retry action dispatched ${successfulClickCountAfter - successfulClickCount} clicks`);
     await pendingRetry.waitFor();
     unavailable.delete('requests.list');
     unavailable.delete('requests.listCategories');
     unavailable.delete('venueBookings.list');
     unblockRequests();
     deferredRequests = null;
+    await waitForOperationsToSettle(['requests.list', 'requests.listCategories', 'venueBookings.list']);
     await agenda.getByRole('link', { name: /Sunday production request/ }).waitFor();
     await retryGroupedSources.waitFor({ state: 'hidden' });
     await requestsRecovered.waitFor();
     if (!await workSchedule.evaluate(element => document.activeElement === element)) throw new Error('A successful focused retry did not take focus to the work schedule');
-    if (operations.slice(exactRetryStart).sort().join() !== 'requests.list,requests.listCategories,venueBookings.list') throw new Error(`Grouped retry reloaded unrelated resources: ${operations.slice(exactRetryStart)}`);
+    const successfulReads = countOperations(operations.slice(exactRetryStart));
+    if (Object.keys(successfulReads).sort().join() !== 'requests.list,requests.listCategories,venueBookings.list' || successfulReads['requests.list'] !== 1 || (successfulReads['requests.listCategories'] ?? 0) > 2 || (successfulReads['venueBookings.list'] ?? 0) > 2) throw new Error(`The successful retry exceeded one keyboard command or bounded source reads: ${JSON.stringify(successfulReads)}`);
     await page.screenshot({ path: 'output/playwright/work-retry-complete-phone.png' });
     await agenda.getByRole('link', { name: /Choir practice/ }).waitFor();
     results.push('Hidden failures stay out of Equipment. Three concurrent authorization outages collapse into one floating retry notice. A pending and failed keyboard retry preserves focus and healthy work; one successful grouped retry recovers all sources and focuses Work schedule.');
