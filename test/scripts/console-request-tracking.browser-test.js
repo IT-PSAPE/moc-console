@@ -185,7 +185,11 @@ async (initialPage) => {
     await phone.page.screenshot({ path: 'output/quality/workflow/lookup/requests-phone.png' });
     await activeLink.tap();
     await assertURL(phone.page, `/requests/${active.id}`, null);
-    await phone.page.getByRole('heading', { name: active.title, exact: true }).waitFor();
+    await phone.page.getByRole('heading', { name: active.title, exact: true }).and(phone.page.locator(':focus')).waitFor();
+    await phone.page.getByRole('link', { name: 'Back to requests', exact: true }).click();
+    await assertURL(phone.page, '/requests', null);
+    await phone.page.getByRole('link', { name: new RegExp(active.title) }).waitFor();
+    await phone.page.waitForFunction(id => document.activeElement?.getAttribute('data-detail-trigger') === `/requests/${id}`, active.id);
     await recoverWorkspaceLookup(phone.page, archivedCode, true);
     await phone.page.screenshot({ path: 'output/quality/workflow/lookup/workspace-search-phone.png' });
     await phone.page.getByRole('option', { name: new RegExp(archived.title) }).tap();
@@ -195,7 +199,7 @@ async (initialPage) => {
       throw new Error('Lookup should use a normalized exact code in a workspace-scoped POST body');
     }
     if (pageErrors.length) throw new Error(pageErrors.join(', '));
-    return 'Requests and workspace search locate active and archived records without writing tracking codes to the URL. The desktop same-path selection focuses main content, the phone destination heading receives focus, and both search flows recover from 503 while retaining the query and ignoring a superseded failure.';
+    return 'Requests and workspace search locate active and archived records without writing tracking codes to the URL. Desktop same-path selection focuses main content, phone detail navigation focuses its heading, Back restores the originating row, and mobile Search everything focuses the selected request title.';
   } catch (error) {
     throw new Error(`${error.message}\n${JSON.stringify({ calls, lookups, pageErrors })}`);
   } finally {
