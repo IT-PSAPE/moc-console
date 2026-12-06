@@ -124,11 +124,14 @@ async (initialPage) => {
     await page.screenshot({ path: 'output/playwright/equipment-bookings-loading-390.png', animations: 'disabled' });
     releaseBookingsRead();
     expectReads('Cold detail and Retry', [['equipment.getById', home.id, camera.id], ['equipment.getById', home.id, camera.id]]);
-    const bookingsError = page.getByRole('alert').filter({ hasText: "Couldn't load bookings" });
+    const notifications = page.getByRole('region', { name: 'Notifications', exact: true });
+    const bookingsError = notifications.getByRole('dialog').filter({ hasText: "Couldn't load bookings" });
     await bookingsError.getByText('Bookings unavailable', { exact: true }).waitFor();
+    const retryBookings = bookingsError.getByRole('button', { name: 'Retry', exact: true });
+    if (await retryBookings.count() !== 1) throw new Error('Bookings failure notification did not expose one Retry action.');
     bookingsUnavailable = false;
     holdBookingsRead();
-    await page.getByRole('region', { name: 'Notifications', exact: true }).getByText('Retry', { exact: true }).click();
+    await retryBookings.click();
     await bookingsSection.locator('[data-slot="skeleton"]').first().waitFor();
     if (await bookingsSection.getAttribute('aria-busy') !== 'true') throw new Error('Retried bookings section is not exposed as busy.');
     if (await bookingsSection.locator('[data-slot="skeleton"]').count() !== 4) throw new Error('Retried bookings section does not retain its skeleton while the read is held.');

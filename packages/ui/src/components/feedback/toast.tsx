@@ -6,7 +6,7 @@ import { Button } from '../controls/button'
 import { Spinner } from './spinner'
 import type { FeedbackVariant } from './alert'
 import type { ToastData } from './feedback-types'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 
 // ─── Variant Icons ──────────────────────────────────────────────────
 
@@ -33,13 +33,30 @@ type ToastProps = {
 }
 
 export function Toast({ toast }: ToastProps) {
+    const { close } = BaseToast.useToastManager<ToastData>()
     const variant = toast.data?.variant ?? 'info'
     const dismissible = toast.data?.dismissible ?? true
     const actionPending = toast.data?.actionPending ?? false
 
+    function dismissToastOnEscape(event: ReactKeyboardEvent<HTMLDivElement>): void {
+        if (event.key !== 'Escape') return
+        if (event.nativeEvent.isComposing) {
+            event.stopPropagation()
+            return
+        }
+        const target = event.target
+        const nestedDialog = target instanceof Element ? target.closest('[role="dialog"], [role="alertdialog"], dialog') : null
+        if (nestedDialog && nestedDialog !== event.currentTarget) return
+        event.preventDefault()
+        event.stopPropagation()
+        if (dismissible) close(toast.id)
+        else event.currentTarget.parentElement?.focus({ preventScroll: true })
+    }
+
     return (
         <BaseToast.Root
             toast={toast}
+            onKeyDownCapture={dismissToastOnEscape}
             swipeDirection={dismissible ? ['right', 'left'] : []}
             className={cn(
                 'pointer-events-auto relative w-full shrink-0 rounded-xl border border-secondary bg-primary shadow-lg outline-none',

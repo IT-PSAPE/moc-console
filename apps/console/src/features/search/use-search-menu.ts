@@ -28,7 +28,7 @@ export function useSearchMenu(focusInput: () => void) {
 
     function select(result: SearchResult) {
         const { href, phoneHref } = result.target
-        navigate(isPhone && phoneHref ? phoneHref : href, { state: { returnTo: createPath(location), focusMain: true } })
+        navigate(isPhone && phoneHref ? phoneHref : href, { state: { returnTo: createPath(location), focusHeading: true } })
     }
 
     const canRetry = isTrackingQuery && Boolean(lookup.error)

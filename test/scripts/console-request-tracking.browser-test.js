@@ -173,7 +173,7 @@ async (initialPage) => {
     if (await desktop.page.getByRole('button', { name: 'Retry', exact: true }).count()) throw new Error('A stale lookup showed its failure for the current query');
     await menuInput.press('Enter');
     await assertURL(desktop.page, '/requests', archived.id);
-    await desktop.page.waitForFunction(() => document.activeElement?.id === 'main-content');
+    await desktop.page.getByRole('heading', { name: 'Requests', exact: true }).and(desktop.page.locator(':focus')).waitFor();
     await desktop.page.getByRole('button', { name: 'Edit Request title', exact: true }).waitFor();
     await desktop.page.reload();
     await desktop.page.getByRole('button', { name: 'Edit Request title', exact: true }).waitFor();
@@ -185,7 +185,7 @@ async (initialPage) => {
     await phone.page.screenshot({ path: 'output/quality/workflow/lookup/requests-phone.png' });
     await activeLink.tap();
     await assertURL(phone.page, `/requests/${active.id}`, null);
-    await phone.page.getByRole('heading', { name: active.title, exact: true }).and(phone.page.locator(':focus')).waitFor();
+    await phone.page.waitForFunction(() => document.activeElement?.id === 'main-content');
     await phone.page.getByRole('link', { name: 'Back to requests', exact: true }).click();
     await assertURL(phone.page, '/requests', null);
     await phone.page.getByRole('link', { name: new RegExp(active.title) }).waitFor();
@@ -199,7 +199,7 @@ async (initialPage) => {
       throw new Error('Lookup should use a normalized exact code in a workspace-scoped POST body');
     }
     if (pageErrors.length) throw new Error(pageErrors.join(', '));
-    return 'Requests and workspace search locate active and archived records without writing tracking codes to the URL. Desktop same-path selection focuses main content, phone detail navigation focuses its heading, Back restores the originating row, and mobile Search everything focuses the selected request title.';
+    return 'Requests and workspace search locate active and archived records without writing tracking codes to the URL. Collection detail navigation focuses main content, Back restores the originating row, and Search everything focuses the destination heading on desktop and phone.';
   } catch (error) {
     throw new Error(`${error.message}\n${JSON.stringify({ calls, lookups, pageErrors })}`);
   } finally {

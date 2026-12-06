@@ -34,6 +34,7 @@ function FeedbackFixture() {
     function finishRetry(): void { setRetrying(false) }
     function showSuccess(): void { toast({ title: 'Saved successfully', variant: 'success', duration: 3000 }) }
     function showError(): void { toast({ title: 'Action failed', variant: 'error' }) }
+    function showNonDismissibleError(): void { notify({ title: 'Pinned error', description: 'This notice stays available while its source is active.', variant: 'error', dismissible: false }) }
     function showMany(): void {
         const batch = errorBatch.current
         errorBatch.current += 1
@@ -92,6 +93,7 @@ function FeedbackFixture() {
             <Button onClick={finishDedupedRetry}>Finish deduped retry</Button>
             <Button onClick={openDialog}>Open dialog</Button>
             <Button onClick={enterFullscreen}>Enter fullscreen</Button>
+            <Button onClick={showNonDismissibleError}>Show non-dismissible error</Button>
             </div>
             {source ? <RetryNotification title="Initial load failed" description={description} onRetry={retry} isRetrying={retrying} /> : null}
             <ConfirmationDialog open={dialog} onOpenChange={setDialog} title="Confirm operation" description="Verify toast interaction while this dialog is open." confirmLabel="Confirm" onConfirm={confirm} errorText={dialogError} />

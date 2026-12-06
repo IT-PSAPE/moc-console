@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { formatDocumentTitle, getRouteTitle } from '@/lib/route-titles'
 
-type NavigationFocusState = { focusMain?: boolean } | null
+type NavigationFocusState = { focusMain?: boolean; focusHeading?: boolean } | null
 
 const headingWaitMs = 5000
 
@@ -17,8 +17,8 @@ function readRecordTitle(heading: HTMLElement | null): string {
 /**
  * Names each route in the document title ("Requests · MOC Console") and moves focus
  * to the page heading when the pathname changes. Search-parameter changes such as
- * `?selected=` or filters keep the title and focus where they are, unless the caller
- * requests focus for a same-path destination. Redirects are left alone.
+ * `?selected=` or filters keep the title and focus where they are unless navigation
+ * state explicitly requests a destination focus. Redirects are left alone.
  */
 export function useRoutePresentation(): void {
   const location = useLocation()
@@ -32,8 +32,9 @@ export function useRoutePresentation(): void {
     const pathnameChanged = previousPathname.current !== pathname
     previousPathname.current = pathname
     const route = getRouteTitle(pathname)
-    let needsHeadingFocus = pathnameChanged && !isFirstRoute && navigationType !== 'REPLACE'
-    let needsMainFallback = !pathnameChanged && !isFirstRoute && navigationType !== 'REPLACE' && Boolean(state?.focusMain)
+    const canFocus = !isFirstRoute && navigationType !== 'REPLACE'
+    let needsHeadingFocus = canFocus && (pathnameChanged || Boolean(state?.focusHeading)) && (Boolean(state?.focusHeading) || !state?.focusMain)
+    let needsMainFocus = canFocus && Boolean(state?.focusMain) && !state?.focusHeading && pathnameChanged
 
     function sync(): void {
       const heading = readHeading()
@@ -44,10 +45,10 @@ export function useRoutePresentation(): void {
         if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1
         heading.focus({ preventScroll: true })
       }
-      if (needsMainFallback) {
+      if (needsMainFocus) {
         const main = document.getElementById('main-content')
         if (main) {
-          needsMainFallback = false
+          needsMainFocus = false
           main.focus({ preventScroll: true })
         }
       }

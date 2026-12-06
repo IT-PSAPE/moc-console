@@ -345,13 +345,40 @@ async (page) => {
     const oldestDismissButton = initial.getByRole('button', { name: 'Dismiss', exact: true });
     await page.keyboard.press('Tab');
     assert(await oldestDismissButton.evaluate(element => element === document.activeElement), 'Tab did not reach the oldest notification dismiss control');
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
     await initial.waitFor({ state: 'detached' });
-    assert(await keyboardDialog.isVisible() && await keyboardFailure.isVisible(), 'Keyboard dismissal removed the modal or an unrelated notification');
+    assert(await keyboardDialog.isVisible() && await keyboardFailure.isVisible(), 'The first Escape dismissed the modal or an unrelated notification');
     await keyboardDialog.getByRole('button', { name: 'Cancel', exact: true }).focus();
     await page.keyboard.press('Escape');
     await keyboardDialog.waitFor({ state: 'detached' });
     await page.waitForFunction(element => document.activeElement === element, await opener.elementHandle());
+
+    await reset(390, 844);
+    await opener.click();
+    const pinnedDialog = page.getByRole('alertdialog', { name: 'Confirm operation', exact: true });
+    await pinnedDialog.waitFor();
+    await page.locator('main button').filter({ hasText: 'Show non-dismissible error' }).evaluate(element => element.click());
+    const pinnedError = cards.filter({ hasText: 'Pinned error' });
+    await pinnedError.waitFor();
+    assert(await pinnedError.getByRole('button', { name: 'Dismiss', exact: true }).count() === 0, 'A non-dismissible toast exposed a dismiss control');
+    await page.keyboard.press('F6');
+    await page.keyboard.press('Tab');
+    let pinnedToastFocused = false;
+    for (let index = 0; index < 40 && !pinnedToastFocused; index += 1) {
+        pinnedToastFocused = await page.evaluate(() => document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')?.textContent?.includes('Pinned error') ?? false);
+        if (pinnedToastFocused) break;
+        await page.keyboard.press('Tab');
+    }
+    assert(pinnedToastFocused, 'Keyboard traversal cannot reach a non-dismissible notification');
+    await page.keyboard.press('Escape');
+    assert(await pinnedError.isVisible() && await pinnedDialog.isVisible(), 'Escape dismissed a non-dismissible notice or its modal');
+    assert(await region.evaluate(element => element === document.activeElement), 'Escape did not return focus to Notifications after a non-dismissible notice');
+    await page.keyboard.press('Shift+Tab');
+    assert(await pinnedDialog.evaluate(dialogElement => dialogElement.contains(document.activeElement)), 'Shift+Tab did not restore focus from Notifications to the modal');
+    await page.keyboard.press('Escape');
+    await pinnedDialog.waitFor({ state: 'detached' });
+    await page.waitForFunction(element => document.activeElement === element, await opener.elementHandle());
+    assert(await pinnedError.isVisible(), 'Closing the modal dismissed a non-dismissible notification');
 
     await reset();
     await page.getByRole('button', { name: 'Enter fullscreen', exact: true }).click();
