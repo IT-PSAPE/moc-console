@@ -156,8 +156,7 @@ async (page) => {
   }
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(()=>localStorage.setItem('currentWorkspaceId','audit-workspace'));
-  await page.goto(`${origin}/equipment`);
-  await page.getByRole('link', {name:/^Sony FX3 cinema camera/}).click();
+  await page.goto(`${origin}/equipment?selected=audit-camera`);
   const mobileEquipmentDialog = page.getByRole('dialog',{name:'Equipment details',exact:true});
   await mobileEquipmentDialog.waitFor();
   check(await mobileEquipmentDialog.evaluate(dialog=>dialog.contains(document.activeElement)),'Opening the detail drawer on a phone did not move focus into it');
@@ -167,19 +166,19 @@ async (page) => {
   await page.setViewportSize({width:1440,height:1000});
   await page.evaluate(()=>localStorage.setItem('currentWorkspaceId','audit-workspace'));
   await page.goto(`${origin}/equipment`);
-  await page.getByRole('link', {name:/^Sony FX3 cinema camera/}).click();
+  await page.getByRole('button', {name:/^Sony FX3 cinema camera/}).click();
   const location = page.locator('input[name="equipment-location"]');
   await location.fill('Unsaved selection edit');
-  await page.getByRole('link', {name:/^Second camera/}).click();
+  await page.getByRole('button', {name:/^Second camera/}).click();
   await prompt.waitFor();
   check((await location.inputValue())==='Unsaved selection edit','Selection erased draft');
   await prompt.getByRole('button',{name:'Cancel',exact:true}).click();
   await prompt.waitFor({state:'hidden'});
   check(page.url().includes('selected=audit-camera'),'Cancel changed selection');
-  await page.getByRole('link', {name:/^Second camera/}).click();
+  await page.getByRole('button', {name:/^Second camera/}).click();
   await prompt.getByRole('button',{name:'Discard',exact:true}).click();
   await page.waitForURL('**selected=audit-camera2');
-  await page.getByRole('link', {name:/^Sony FX3 cinema camera/}).click();
+  await page.getByRole('button', {name:/^Sony FX3 cinema camera/}).click();
   await page.waitForURL('**selected=audit-camera');
   await page.getByRole('region',{name:'Equipment details',exact:true}).getByText('Sony FX3 cinema camera',{exact:true}).waitFor();
   await location.fill('Responsive persistent draft');

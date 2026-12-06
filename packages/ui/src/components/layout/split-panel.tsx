@@ -193,7 +193,8 @@ function SplitPanelDetail({ children, className, style, ...props }: HTMLAttribut
         detail.focus()
 
         return () => {
-            const isMovingToMobileDrawer = state.isOpen && ownerDocument.defaultView?.innerWidth < LANDSCAPE_BREAKPOINT
+            const ownerWindow = ownerDocument.defaultView
+            const isMovingToMobileDrawer = state.isOpen && ownerWindow !== null && ownerWindow.innerWidth < LANDSCAPE_BREAKPOINT
             if (isMovingToMobileDrawer) return
 
             const activeElement = ownerDocument.activeElement
