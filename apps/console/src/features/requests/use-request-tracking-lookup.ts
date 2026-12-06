@@ -51,5 +51,5 @@ export function useRequestTrackingLookup(query: string) {
     : error ? "Couldn't look up the tracking code"
     : isTrackingQuery && !code ? "Enter the full request tracking code"
     : "No request matches this tracking code"
-  return { isTrackingQuery, request: detail.data, error, message, retry }
+  return { isTrackingQuery, request: detail.data, error, isLoading, message, retry }
 }

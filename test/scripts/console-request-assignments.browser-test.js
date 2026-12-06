@@ -165,15 +165,24 @@ async (initialPage) => {
     let finishRead;
     pendingPropertiesRead = new Promise(resolve => { finishRead = resolve; });
     await requestRow(page, 0).click();
-    const loading = exactButton(page, 'Loading assignees…');
+    const loading = page.getByRole('status').filter({ hasText: 'Loading assignees' });
     await loading.waitFor();
-    if (await loading.isEnabled()) throw new Error('Assignee property remained interactive while loading.');
-    const loadingHeight = (await loading.boundingBox()).height;
+    if (await loading.getByRole('button').count()) throw new Error('Assignee property remained interactive while loading.');
+    const busyRow = loading.locator('xpath=../..');
+    if (await busyRow.getAttribute('aria-busy') !== 'true') throw new Error('Assignee loading row is not exposed as busy.');
+    if (await busyRow.getByText('No assignees', { exact: true }).count()) throw new Error('An empty assignee label flashed while the list was loading.');
+    const skeletons = loading.locator('[data-slot="skeleton"]');
+    if (await skeletons.count() !== 2) throw new Error('Assignee property does not render its avatar and label skeletons.');
+    for (const skeleton of await skeletons.all()) {
+      if (await skeleton.getAttribute('aria-hidden') !== 'true') throw new Error('Decorative assignee skeleton is exposed to assistive technology.');
+    }
+    const loadingRowHeight = (await busyRow.boundingBox()).height;
     finishRead();
     pendingPropertiesRead = undefined;
     const manage = exactButton(page, 'Assign request members');
     await manage.waitFor();
-    if ((await manage.boundingBox()).height !== loadingHeight) throw new Error('Assignee property jumped after loading.');
+    const readyRowHeight = (await manage.locator('xpath=../..').boundingBox()).height;
+    if (Math.abs(readyRowHeight - loadingRowHeight) > 1) throw new Error('Assignee property row jumped after loading.');
     await manage.click();
     const chooseMember = page.getByRole('button', { name: /^(CR\s+)?Casey Reviewer$/ });
     const removeMember = exactButton(page, 'Remove Casey Reviewer');
@@ -200,6 +209,18 @@ async (initialPage) => {
     await requestRow(page, 0).waitFor({ state: 'hidden' });
     await manage.getByText('1 assignee', { exact: true }).waitFor();
     await capture(page, 'desktop-confirmed-assignment');
+    const undoAssignment = exactButton(page, 'Undo');
+    await undoAssignment.waitFor();
+    const writesBeforePermissionLoss = writes.length;
+    admin.can_delete = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await removeMember.waitFor({ state: 'hidden' });
+    await undoAssignment.waitFor({ state: 'hidden' });
+    if (!database.get('fixture-0').some(member => member.id === user.id)) throw new Error('Revoking remove permission changed the confirmed assignment.');
+    if (writes.length !== writesBeforePermissionLoss) throw new Error('A stale assignment Undo wrote after remove permission was revoked.');
+    admin.can_delete = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await removeMember.waitFor();
     await page.keyboard.press('Escape');
     await exactButton(page, 'All').click();
     await requestRow(page, 0).waitFor();
@@ -254,5 +275,5 @@ async (initialPage) => {
 
   if (writes.map(write => write.mode).join(',') !== 'stale,failed,ok,ok') throw new Error(`Unexpected assignment writes: ${JSON.stringify(writes)}`);
   if (pageErrors.length) throw new Error(pageErrors.join('\n'));
-  return { output: 'output/quality/workflow/assign', tested: 'desktop hover and keyboard, touch preview, 0/1/3/9/20, stale and failed writes, confirmed visible assignment and removal, admin/editor/custom/viewer scopes' };
+  return { output: 'output/quality/workflow/assign', tested: 'desktop hover and keyboard, touch preview, 0/1/3/9/20, stale and failed writes, confirmed assignment/removal, undo dismissed without writing after permission loss, admin/editor/custom/viewer scopes' };
 }

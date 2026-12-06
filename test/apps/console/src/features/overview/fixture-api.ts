@@ -67,6 +67,8 @@ export function fixtureApi(capability: string, operation: string, rawInput: unkn
     if (operation === 'list') return options.empty ? [] : fixtureRequests
     if (operation === 'listArchived') return []
   }
+  if (capability === 'checklists' && operation === 'list') return []
+  if (capability === 'equipment' && operation === 'list') return []
   if (capability === 'bookings' && operation === 'list') return options.empty ? [] : fixtureBookings
   if (capability === 'venueBookings' && operation === 'list') return options.empty ? [] : fixtureVenues
   if (capability === 'venues' && operation === 'list') return [{ id: 'venue-main', name: 'Main Hall', description: null, active: true }]

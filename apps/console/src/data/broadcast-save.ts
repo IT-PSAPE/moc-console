@@ -15,6 +15,13 @@ export class BroadcastSaveUnconfirmedError extends Error {
   }
 }
 
+export class BroadcastWriteSizeError extends Error {
+  constructor() {
+    super("This playlist is too large to save. Remove some tracks or shorten the description and try again.")
+    this.name = "BroadcastWriteSizeError"
+  }
+}
+
 export class BroadcastPlaylistReviewError extends EditableConflictError<Broadcast> {
   constructor(latest: Broadcast) {
     super("Files from the previous save are in the playlist. Review the current play order before making more changes.", latest)
@@ -26,7 +33,7 @@ export class BroadcastPlaylistReviewError extends EditableConflictError<Broadcas
 
 export function assertBroadcastWriteFits(...args: Parameters<typeof broadcastWriteSize>): void {
   if (broadcastWriteSize(...args) > MAX_BROADCAST_COMMAND_BYTES) {
-    throw new Error("This playlist is too large to save. Remove some tracks or shorten the description and try again.")
+    throw new BroadcastWriteSizeError()
   }
 }
 

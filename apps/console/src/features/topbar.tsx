@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type HTMLAttributes, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 // ─── TopBar action slot (portal-based) ─────────────────
@@ -23,12 +23,7 @@ export function TopBarActions({ children }: { children: ReactNode }) {
 
 // ─── TopBar ────────────────────────────────────────────
 
-type TopBarProps = HTMLAttributes<HTMLDivElement> & {
-    /** Shown after the page's action slot, at the end of the bar. */
-    trailing?: ReactNode
-}
-
-export function TopBar({ children, trailing }: TopBarProps) {
+export function TopBar({ children }: { children?: ReactNode }) {
     const { setNode } = useContext(TopBarSlotContext)
     const slotRef = useCallback((el: HTMLDivElement | null) => setNode(el), [setNode])
 
@@ -38,7 +33,6 @@ export function TopBar({ children, trailing }: TopBarProps) {
         >
             {children}
             <div data-topbar-actions ref={slotRef} className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 landscape:has-[>button]:min-w-control-lg landscape:[&_button:has(svg)]:min-w-control-lg landscape:[&_button:has(svg)>.label-sm]:sr-only" />
-            {trailing}
         </header>
     )
 }

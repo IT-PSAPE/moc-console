@@ -1,7 +1,7 @@
 import type { Broadcast } from "@moc/types/broadcast/broadcast"
 import type { FilePartition } from "@moc/utils/file-constraints"
 import { useEffect, useRef, useState } from "react"
-import { BroadcastPlaylistReviewError, BroadcastSaveUnconfirmedError } from "@/data/broadcast-save"
+import { BroadcastPlaylistReviewError, BroadcastSaveUnconfirmedError, BroadcastWriteSizeError } from "@/data/broadcast-save"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { useBroadcastAttempt } from "./use-broadcast-attempt"
 import { useTaskLifetime } from "@/hooks/use-task-lifetime"
@@ -22,6 +22,7 @@ export function useBroadcastUpload({ broadcast, disabled = false, onOpenChange, 
   const feedback = useSaveFeedback({ save: saveUpload, discard: files.actions.reset, scope, errorTitle: "Couldn't upload files", errorMessage: "The files could not be uploaded." })
   const isReconciling = feedback.state.cause instanceof BroadcastSaveUnconfirmedError
   const isReviewing = feedback.state.cause instanceof BroadcastPlaylistReviewError
+  const isValidationError = feedback.state.cause instanceof BroadcastWriteSizeError
   const isLocked = disabled || isSubmitting || isReconciling || isReviewing
   const retryInstruction = disabled ? "You need edit access to retry the previous save." : "Retry the previous save to confirm the result."
   const saveError = isReconciling
@@ -103,7 +104,7 @@ export function useBroadcastUpload({ broadcast, disabled = false, onOpenChange, 
   }
 
   return {
-    state: { ...files.state, discardChangesOpen, error, saveError, isSubmitting, isLocked, isReviewing },
+    state: { ...files.state, discardChangesOpen, error, saveError, isSubmitting, isLocked, isReconciling, isReviewing, isValidationError },
     actions: { addFiles, changeCaptions, dismissRejections: files.actions.dismissRejections, removeItem, reorderItems, cancel, cancelDiscardChanges, discardChanges, submit },
     meta: { submitLabel: isSubmitting ? "Uploading…" : isReconciling ? "Retry previous save" : "Save", canSubmit: !disabled && !isSubmitting && !files.state.isChecking },
   }

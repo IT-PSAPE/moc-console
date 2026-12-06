@@ -5,6 +5,7 @@ import { FormField } from "@moc/ui/components/form/form-field"
 import { Select } from "@moc/ui/components/form/select"
 import { Label } from "@moc/ui/components/display/text"
 import { Alert } from "@moc/ui/components/feedback/alert"
+import { Notification } from "@moc/ui/components/feedback/notification"
 import type { EquipmentCategory } from "@moc/types/equipment"
 import { equipmentCategoryLabel } from "@moc/types/equipment"
 import { useCreateEquipmentForm } from "./use-create-equipment-form"
@@ -32,6 +33,7 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
               <Label.md>New equipment</Label.md>
             </Modal.Header>
             <Modal.Form onSubmit={actions.submit}>
+            {open && state.error && !state.error.reviewHref && !state.error.blocking ? <Notification title={state.error.title} description={state.error.description} variant="error" /> : null}
             <Modal.Content>
               <FormField label="Name" required>
                 <Input
@@ -72,7 +74,7 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
                 />
               </FormField>
             </Modal.Content>
-            <Modal.Footer feedback={state.error && <Alert title={state.error.title} description={state.error.description} variant="error" action={state.error.reviewHref && <Button.Link variant="secondary" size="sm" render={<a href={state.error.reviewHref} target="_blank" rel="noopener noreferrer" />}>Review saved item</Button.Link>} />}>
+            <Modal.Footer feedback={state.error && (state.error.reviewHref || state.error.blocking) ? <Alert title={state.error.title} description={state.error.description} variant="error" action={state.error.reviewHref ? <Button.Link variant="secondary" size="sm" render={<a href={state.error.reviewHref} target="_blank" rel="noopener noreferrer" />}>Review saved item</Button.Link> : undefined} /> : undefined}>
               <Modal.Close>
                 <Button variant="secondary">Cancel</Button>
               </Modal.Close>

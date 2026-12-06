@@ -8,7 +8,7 @@ export function useNotification({ title, description, variant = 'info', action, 
     const { meta: { add, close, update } } = useFeedbackContext()
     const id = useId()
     const timeout = feedbackDuration(variant, duration, Boolean(action))
-    const priority = variant === 'error' ? 'high' : 'low'
+    const priority = 'low'
     const optionsRef = useRef<Parameters<typeof add>[0]>({ title, description, priority, timeout, onClose, data: { action, dismissible, variant } })
 
     useEffect(function updateOptions() {

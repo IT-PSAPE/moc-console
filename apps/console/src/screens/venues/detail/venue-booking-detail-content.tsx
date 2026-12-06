@@ -82,7 +82,7 @@ export function VenueBookingDetailContent({ booking }: VenueBookingDetailContent
         </Dropdown>}
       </TopBarActions>
 
-      <DetailPage.Header><Header.Lead className="gap-2"><Page.Title>{booking.title}</Page.Title></Header.Lead></DetailPage.Header>
+      <DetailPage.Header><Header.Lead className="min-w-0 gap-2"><Page.Title className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{booking.title}</Page.Title></Header.Lead></DetailPage.Header>
       <DetailPage.Section>
         <div className="flex flex-col gap-4">
           <VenueBookingMetaFields booking={booking} at={at} />

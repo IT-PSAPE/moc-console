@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { MocApiError } from "@moc/sdk";
 import type { Checklist } from "@moc/types/checklists";
+import { EntityCreationRecoveryError } from "../../../../../apps/console/src/data/reconcile-entity-creation";
 
 const save = vi.fn();
 const getById = vi.fn();
@@ -46,9 +47,16 @@ test("a genuine remote conflict keeps the server version intact and rejects the 
 test("an unavailable template-run readback retries the same creation identity", async () => {
   const template: Checklist = { ...submitted, kind: "template" };
   const options = { id: "stable-attempt", name: "One run", description: "", requestId: "origin-request" };
+  const initialReadError = new Error("Readback unavailable");
   createFromTemplate.mockResolvedValue("stable-attempt");
-  getById.mockRejectedValueOnce(new Error("Readback unavailable")).mockRejectedValueOnce(new Error("Readback still unavailable")).mockResolvedValueOnce({ ...submitted, id: "stable-attempt", name: "One run", requestId: options.requestId });
-  await expect(createChecklistInstance(template, options)).rejects.toThrow("Readback unavailable");
+  getById.mockRejectedValueOnce(initialReadError).mockRejectedValueOnce(new Error("Readback still unavailable")).mockResolvedValueOnce({ ...submitted, id: "stable-attempt", name: "One run", requestId: options.requestId });
+  const firstAttempt = createChecklistInstance(template, options);
+  await expect(firstAttempt).rejects.toBeInstanceOf(EntityCreationRecoveryError);
+  const failure = await firstAttempt.catch(caught => caught);
+  if (!(failure instanceof EntityCreationRecoveryError)) throw new Error("Expected a blocking checklist recovery failure.");
+  expect(failure.message).toContain("Retry this same form to check whether it was saved");
+  expect(failure.feedback).toEqual({ blocking: true });
+  expect(failure.cause).toBe(initialReadError);
   await expect(createChecklistInstance(template, options)).resolves.toMatchObject({ id: "stable-attempt", name: "One run", requestId: options.requestId });
   expect(createFromTemplate.mock.calls).toEqual([[template.id, options, "current-workspace"], [template.id, options, "current-workspace"]]);
 });
@@ -61,9 +69,22 @@ test("a committed create with an unavailable response returns canonical state fr
   expect(create).toHaveBeenCalledOnce();
 });
 
-test.each([{ status: 403, code: "forbidden" }, { status: 409, code: "creation_removed" }])("a rejected creation cannot reconcile around $code", async details => {
-  const error = new MocApiError("Cannot create", details);
+test("a permission-denied create cannot reconcile from a stale read", async () => {
+  const error = new MocApiError("Cannot create", { status: 403, code: "forbidden" });
   create.mockRejectedValueOnce(error);
   await expect(createChecklist(submitted)).rejects.toBe(error);
+  expect(getById).not.toHaveBeenCalled();
+});
+
+test("a removed checklist creation stays blocked and cannot reconcile from a stale read", async () => {
+  const error = new MocApiError("Cannot create", { status: 409, code: "creation_removed" });
+  create.mockRejectedValueOnce(error);
+  const result = createChecklist(submitted);
+  await expect(result).rejects.toBeInstanceOf(EntityCreationRecoveryError);
+  const failure = await result.catch(caught => caught);
+  if (!(failure instanceof EntityCreationRecoveryError)) throw new Error("Expected a blocking create-recovery failure.");
+  expect(failure.message).toBe("Cannot create");
+  expect(failure.feedback).toEqual({ blocking: true });
+  expect(failure.cause).toBe(error);
   expect(getById).not.toHaveBeenCalled();
 });

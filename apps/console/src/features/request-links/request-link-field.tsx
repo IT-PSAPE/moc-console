@@ -6,6 +6,7 @@ import { File as Page } from '@moc/ui/icons'
 import { LinkedRecordRow } from "@moc/ui/components/display/linked-record-row"
 import { MetaRow } from "@moc/ui/components/display/meta-row"
 import { Paragraph } from "@moc/ui/components/display/text"
+import { Skeleton } from "@moc/ui/components/feedback/skeleton"
 import { RecordPicker } from "@moc/ui/components/form/record-picker"
 import { Link } from "react-router-dom"
 import { useRequestLink } from "./use-request-link"
@@ -25,7 +26,12 @@ export function RequestLinkField({ kind, id, className }: RequestLinkFieldProps)
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <MetaRow icon={<Page />} label="Request" aria-busy={state.isLoading || undefined}>{renderValue()}</MetaRow>
+      <MetaRow icon={<Page />} label="Request" aria-busy={state.isLoading || undefined}>
+        {state.isLoading && !state.hasData ? <>
+          <span className="sr-only" role="status">Loading linked request</span>
+          <Skeleton className="h-4 w-36" />
+        </> : renderValue()}
+      </MetaRow>
       <RequestLinkFeedback loadError={state.loadError} notice={state.notice} isFetching={state.isFetching} onRetry={actions.retry} />
     </div>
   )

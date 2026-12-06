@@ -13,7 +13,6 @@ export function ConnectivityMonitor() {
         title: 'You’re offline',
         description: 'Live data and changes are unavailable until the connection returns.',
         variant: 'warning',
-        dismissible: false,
       })
     }
 

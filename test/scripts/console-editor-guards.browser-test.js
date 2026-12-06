@@ -154,6 +154,15 @@ async (page) => {
     await page.getByRole('menuitem',{name:'Settings',exact:true}).click();
     await page.waitForURL('**/account/settings');
   }
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>localStorage.setItem('currentWorkspaceId','audit-workspace'));
+  await page.goto(`${origin}/equipment?selected=audit-camera`);
+  const mobileEquipmentDialog = page.getByRole('dialog',{name:'Equipment details',exact:true});
+  await mobileEquipmentDialog.waitFor();
+  check(await mobileEquipmentDialog.evaluate(dialog=>dialog.contains(document.activeElement)),'Opening the detail drawer on a phone did not move focus into it');
+  await page.keyboard.press('Escape');
+  await mobileEquipmentDialog.waitFor({state:'hidden'});
+
   await page.setViewportSize({width:1440,height:1000});
   await page.evaluate(()=>localStorage.setItem('currentWorkspaceId','audit-workspace'));
   await page.goto(`${origin}/equipment`);
@@ -176,12 +185,20 @@ async (page) => {
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('dialog',{name:'Equipment details',exact:true}).waitFor();
   check((await location.inputValue())==='Responsive persistent draft','Responsive transition lost draft');
+  check(await location.evaluate(element=>element===document.activeElement),'Responsive transition did not preserve focus on the active editor field');
   await page.keyboard.press('Escape');
   await prompt.waitFor();
   check((await location.inputValue())==='Responsive persistent draft','Escape erased draft');
   await page.screenshot({path:'output/playwright/console-editor-guards-phone.png',animations:'disabled'});
+  await page.keyboard.press('Escape');
+  await prompt.waitFor({state:'hidden'});
+  check((await location.inputValue())==='Responsive persistent draft','Escape on the guard erased the editor draft');
+  check(await location.evaluate(element=>element===document.activeElement),'Closing the discard guard did not restore focus to the initiating field');
+  await page.keyboard.press('Escape');
+  await prompt.waitFor();
   await prompt.getByRole('button',{name:'Cancel',exact:true}).click();
   await prompt.waitFor({state:'hidden'});
+  check(await location.evaluate(element=>element===document.activeElement),'Cancel did not restore focus to the initiating field');
   await page.getByRole('button',{name:'Open full page',exact:true}).click();
   await prompt.getByRole('button',{name:'Discard',exact:true}).click();
   await page.waitForURL('**/equipment/audit-camera');
@@ -469,11 +486,24 @@ async (page) => {
   releaseSave();
   await page.getByRole('button',{name:'More request actions',exact:true}).waitFor();
   holdRequestSave=false;
+  const requestStatus=page.getByRole('combobox',{name:'Request status',exact:true});
+  const statusBeforeArchive=requests[0].status;
+  const statusLabelBeforeArchive=(await requestStatus.innerText()).trim();
   await page.getByRole('button',{name:'More request actions',exact:true}).click();
   await page.getByRole('menuitem',{name:'Archive',exact:true}).click();
   await page.getByText('Request archived',{exact:true}).waitFor();
   check(requests[0].status==='archived','Archive not committed');
-  check((await page.getByRole('combobox',{name:'Request status',exact:true}).innerText()).includes('Archived'),'Save restored stale status');
+  check((await requestStatus.innerText()).includes('Archived'),'Save restored stale status');
+  const undoToast=page.getByRole('region',{name:'Notifications',exact:true}).locator('[role="dialog"], [role="alertdialog"]').filter({hasText:'Request archived'});
+  await undoToast.getByRole('button',{name:'Undo',exact:true}).click();
+  await undoToast.waitFor({state:'detached'});
+  await page.waitForFunction(expected => [...document.querySelectorAll('[role="combobox"]')].some(element => element.innerText.trim() === expected),statusLabelBeforeArchive);
+  check(requests[0].status===statusBeforeArchive && statusWrites===2,'Undo did not restore the request to its pre-archive status exactly once');
+
+  await page.getByRole('button',{name:'More request actions',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Archive',exact:true}).click();
+  await page.getByText('Request archived',{exact:true}).waitFor();
+  check(requests[0].status==='archived' && statusWrites===3,'The request could not be archived again after Undo');
   await page.getByRole('button',{name:'More request actions',exact:true}).click();
   await page.getByRole('menuitem',{name:'Delete',exact:true}).click();
   const deleteDialog=page.getByRole('alertdialog',{name:'Delete request?',exact:true});

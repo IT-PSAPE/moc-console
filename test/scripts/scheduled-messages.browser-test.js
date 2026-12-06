@@ -52,6 +52,30 @@ async (entryPage) => {
     await page.evaluate(workspace => {
       localStorage.setItem('currentWorkspaceId', workspace);
     }, workspace);
+    await page.goto(`${origin}/scheduled-messages`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('heading', { name: 'Messages', exact: true }).waitFor();
+    const primaryAction = page.getByRole('link', { name: 'New message', exact: true });
+    const messagesHeading = page.getByRole('heading', { name: 'Messages', exact: true });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      if (await primaryAction.count() !== 1) throw new Error('Upcoming empty state duplicates the New message action');
+      if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error(`Messages list overflows the ${width}px portrait viewport`);
+      const headingBounds = await messagesHeading.boundingBox();
+      const actionBounds = await primaryAction.boundingBox();
+      if (!headingBounds || !actionBounds || Math.abs((headingBounds.y + headingBounds.height / 2) - (actionBounds.y + actionBounds.height / 2)) > 4 || headingBounds.x + headingBounds.width > actionBounds.x) throw new Error(`Messages header wraps before its actions at ${width}px`);
+      await page.screenshot({ path: `output/playwright/scheduled-messages-empty-${width}.png` });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: 'More message actions', exact: true }).click();
+    const mobileActionsPanel = page.getByRole('dialog', { name: 'Actions', exact: true });
+    await mobileActionsPanel.waitFor();
+    await page.getByRole('menuitem', { name: 'Refresh messages', exact: true }).waitFor();
+    await page.getByRole('menuitem', { name: 'Sync Telegram commands', exact: true }).waitFor();
+    await page.waitForTimeout(250);
+    const mobileActionsBounds = await mobileActionsPanel.boundingBox();
+    if (!mobileActionsBounds || mobileActionsBounds.width < 300 || mobileActionsBounds.y >= 844) throw new Error('Mobile secondary actions sheet is not visible in the viewport');
+    await page.screenshot({ path: 'output/playwright/scheduled-messages-actions-390.png' });
+    await page.keyboard.press('Escape');
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(({ storageKey, draft }) => {
@@ -143,7 +167,7 @@ async (entryPage) => {
     if (await templateBody.innerText() !== templateText) throw new Error('Switching template views changed content or lost its accessible label');
     await page.screenshot({ path: 'output/playwright/shared-editor-accessible-label.png' });
     if (missing.size || errors.length) throw new Error(JSON.stringify({ missing: [...missing], errors }));
-    return { result: 'PASS', checks: ['desktop/portrait retired destination focus, field error, and keyboard replacement', 'desktop/portrait overflow validation', 'named multiline textbox and keyboard editing', 'keyboard review', 'ambiguous create reload retains content and identity', 'successful retry clears attempt', 'template textbox label/focus survives Source/Editor switches'], createAttempts: writes.length, sameIdentity: writes[0].idempotencyKey === writes[1].idempotencyKey, missingFixtures: [...missing], pageErrors: errors };
+    return { result: 'PASS', checks: ['mobile Messages has one New message CTA and no horizontal overflow', 'mobile overflow menu exposes refresh and Telegram sync actions', 'desktop/portrait retired destination focus, field error, and keyboard replacement', 'desktop/portrait overflow validation', 'named multiline textbox and keyboard editing', 'keyboard review', 'ambiguous create reload retains content and identity', 'successful retry clears attempt', 'template textbox label/focus survives Source/Editor switches'], createAttempts: writes.length, sameIdentity: writes[0].idempotencyKey === writes[1].idempotencyKey, missingFixtures: [...missing], pageErrors: errors };
   } finally {
     await context.close();
   }

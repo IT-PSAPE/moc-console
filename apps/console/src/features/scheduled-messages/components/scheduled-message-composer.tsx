@@ -17,11 +17,13 @@ import { Page } from '@moc/ui/components/layout/page'
 import { Alert } from '@moc/ui/components/feedback/alert'
 import { routes } from '@/screens/console-routes'
 import { useScheduledMessagesContext } from '../scheduled-messages-context'
+import { useScheduledDestinationFocus } from '../use-scheduled-destination-focus'
 import { ScheduledAttendanceGroupFields } from './scheduled-attendance-group-fields'
 import { ScheduledMessageBody } from './scheduled-message-body'
 
 export function ScheduledMessageComposer() {
     const { state, actions, meta } = useScheduledMessagesContext()
+    useScheduledDestinationFocus(meta.destinationId, Boolean(meta.destinationError))
 
     function renderMember(member: (typeof meta.members)[number]) {
         if (!member.matchesSearch) return null
@@ -45,7 +47,7 @@ export function ScheduledMessageComposer() {
                 </div>
                 <ScheduledAttendanceGroupFields groups={state.draft.attendanceGroups} disabled={state.busy} onChange={actions.changeScheduleGroup} onAdd={actions.addScheduleGroup} onEnable={actions.enableScheduleGroups} onClear={actions.clearScheduleGroups} onRemove={actions.removeScheduleGroup} />
                 <FormField label="Attendance follow-up">
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 gap-3 portrait:grid-cols-1">
                         <Input type="number" name="followUpAmount" min={1} max={state.draft.followUpUnit === 'days' ? 365 : 8760} step={1} value={state.draft.followUpAmount} onChange={actions.changeDraft} aria-label="Follow-up delay" />
                         <SelectField name="follow-up-unit" label="Delay unit" items={meta.offsetUnitItems} value={state.draft.followUpUnit} onValueChange={actions.setFollowUpUnit} />
                     </div>
@@ -96,6 +98,7 @@ export function ScheduledMessageComposer() {
     if (meta.composerLoadError) return <EmptyState title="Message setup is unavailable" action={<Button variant="secondary" onClick={actions.refreshDestinations}>Retry</Button>} />
     if (state.isInitialLoading) return <Page.Loading />
     return <div className="flex flex-col gap-6">
+        {state.error || meta.creationPreviewError ? <Alert variant="error" title="Check the message" description={state.error || meta.creationPreviewError} /> : null}
         <FormField label="Message type"><SelectField name="message-type" label="Message type" items={meta.typeItems} value={state.draft.messageType} onValueChange={actions.changeDraftType} /></FormField>
         <Section>
             <Section.Header size="sm" title="Message" />
@@ -108,6 +111,5 @@ export function ScheduledMessageComposer() {
         {renderAttendanceSettings()}
         {renderDestination()}
         {renderDeliveryOptions()}
-        {state.error || meta.creationPreviewError ? <Alert variant="error" title="Check the message" description={state.error || meta.creationPreviewError} /> : null}
     </div>
 }

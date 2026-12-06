@@ -3,7 +3,7 @@ import { AvatarCropperModal } from "@/features/account/avatar-cropper-modal"
 import { RemoveAvatarModal } from "@/features/account/remove-avatar-modal"
 import { Button } from "@moc/ui/components/controls/button"
 import { Avatar } from "@moc/ui/components/display/avatar"
-import { Alert } from "@moc/ui/components/feedback/alert"
+import { Notification } from "@moc/ui/components/feedback/notification"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
 import { FormField } from "@moc/ui/components/form/form-field"
 import { Fieldset } from "@moc/ui/components/form/fieldset"
@@ -64,6 +64,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
   return (
     <>
       <Modal open={open} onOpenChange={handleOpenChange} closeOnBackdropClick={false}>
+        {open && state.saveError && !state.discardChangesOpen ? <Notification title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
         <Modal.Portal>
           <Modal.Backdrop />
           <Modal.Positioner>
@@ -150,7 +151,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
                 ) : <Paragraph.sm className="text-tertiary">Sign in to edit your profile.</Paragraph.sm>}
                 </Fieldset>
               </Modal.Content>
-              <Modal.Footer feedback={state.saveError && <Alert {...state.saveError} variant="error" />}>
+              <Modal.Footer>
                 <Button variant="secondary" onClick={actions.requestClose}>Cancel</Button>
                 <Button type="submit" disabled={!meta.canSave}>{state.isSaving ? "Saving…" : "Save"}</Button>
               </Modal.Footer>

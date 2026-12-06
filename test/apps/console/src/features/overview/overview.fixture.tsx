@@ -11,6 +11,7 @@ import { queryClient } from '@/lib/query-client'
 import { AppShell } from '@/features/app-shell'
 import { TopBarProvider } from '@/features/topbar'
 import { UserPreferencesProvider } from '@/features/preferences/user-preferences-provider'
+import { ChecklistsProvider } from '@/features/checklists/checklists-provider'
 import { RequestsProvider } from '@/features/requests/request-provider'
 import { EquipmentProvider } from '@/features/equipment/equipment-provider'
 import { VenueBookingsProvider } from '@/features/venues/venue-bookings-provider'
@@ -22,9 +23,9 @@ import { useWorkspace } from './fixture-workspace'
 import '@moc/ui/styles.css'
 
 function FixtureLayout() {
-  return <UserPreferencesProvider><RequestsProvider><EquipmentProvider><VenueBookingsProvider><StreamsProvider>
+  return <UserPreferencesProvider><ChecklistsProvider><RequestsProvider><EquipmentProvider><VenueBookingsProvider><StreamsProvider>
     <BreadcrumbProvider><SidebarProvider><TopBarProvider><AppShell><Outlet /></AppShell></TopBarProvider></SidebarProvider></BreadcrumbProvider>
-  </StreamsProvider></VenueBookingsProvider></EquipmentProvider></RequestsProvider></UserPreferencesProvider>
+  </StreamsProvider></VenueBookingsProvider></EquipmentProvider></RequestsProvider></ChecklistsProvider></UserPreferencesProvider>
 }
 function FixturePreferences() {
   return <Page><Page.Header width="standard"><Page.Heading><Page.Title>Settings</Page.Title></Page.Heading></Page.Header><Page.Content width="standard"><PreferencesSection /></Page.Content></Page>

@@ -2,7 +2,6 @@ import { MagnifyingGlass as Search } from '@moc/ui/icons'
 import { DividedList } from '@moc/ui/components/display/divided-list'
 import { Section } from '@moc/ui/components/display/section'
 import { Alert } from '@moc/ui/components/feedback/alert'
-import { LoadingSpinner } from '@moc/ui/components/feedback/spinner'
 import { Input } from '@moc/ui/components/form/input'
 import { Button } from '@moc/ui/components/controls/button'
 import { SelectField } from '@moc/ui/components/form/select-field'
@@ -35,9 +34,7 @@ export function MembersContent() {
                 <Section.Header title="Directory" />
                 <Section.Body>
                   {state.loadError && (meta.totalUsers > 0 ? <RetryNotification title="Couldn't load members" description={state.loadError.message} onRetry={actions.retryLoad} isRetrying={meta.isLoading} /> : <ResourceLoadError title="Couldn't load members" error={state.loadError} onRetry={actions.retryLoad} />)}
-                  {meta.totalUsers > 0 || !state.loadError ? meta.isLoading && meta.totalUsers === 0
-                    ? <LoadingSpinner className="py-16" />
-                    : <UsersList users={meta.users} isFiltered={meta.isFiltered} roles={meta.roles} canManage={meta.canManage} onRoleChange={actions.updateRole} /> : null}
+                  {meta.totalUsers > 0 || !state.loadError ? <UsersList users={meta.users} isFiltered={meta.isFiltered} roles={meta.roles} canManage={meta.canManage} onRoleChange={actions.updateRole} /> : null}
                 </Section.Body>
               </Section>
               {meta.canManage && <Section>

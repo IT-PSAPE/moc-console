@@ -92,14 +92,22 @@ async (page) => {
     } else { await option.click(); await page.keyboard.press('Escape'); }
     await row().getByRole('button', { name: 'Resume', exact: true }).waitFor();
   }
-  async function switchWorkspace(name) {
+  async function switchWorkspace(name, phone) {
     const account = page.getByRole('button', { name: /^Account menu for/ });
     await account.click();
-    await page.getByRole('menuitem', { name, exact: true }).click();
+    const workspace = workspaces.find(item => item.name === name);
+    if (!workspace) throw new Error(`Unknown test workspace ${name}`);
+    const target = phone
+      ? page.getByRole('dialog', { name: 'Workspace and account', exact: true }).locator(`[data-workspace-id="${workspace.id}"]`)
+      : page.getByRole('menuitem', { name, exact: true });
+    await target.click();
   }
-  async function openSettings() {
+  async function openSettings(phone) {
     await page.getByRole('button', { name: /^Account menu for/ }).click();
-    await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+    const target = phone
+      ? page.getByRole('dialog', { name: 'Workspace and account', exact: true }).getByRole('link', { name: 'Settings', exact: true })
+      : page.getByRole('menuitem', { name: 'Settings', exact: true });
+    await target.click();
     await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
   }
   async function openTelegram() {
@@ -146,19 +154,20 @@ async (page) => {
     }
     // Hold an accepted A request while navigating normally to B; it must not dismiss B's job.
     await page.setViewportSize({ width: 1440, height: 1000 });
+    const workspaceSwitchPhone = await page.evaluate(() => innerWidth < 768);
     resumed.clear(); holdResume = true;
     await visitOrigin(); await row().waitFor(); await selectDestination(false);
     const started = new Promise(resolve => { resumeStarted = resolve; });
     await row().getByRole('button', { name: 'Resume', exact: true }).click(); await started;
-    await switchWorkspace('Review other');
-    await openSettings();
+    await switchWorkspace('Review other', workspaceSwitchPhone);
+    await openSettings(workspaceSwitchPhone);
     if (connectionReads.filter(read => read.workspaceId === 'review-b').length !== 2) throw new Error('The cold selected workspace did not load both deferred connections.');
     await openTelegram(); await row(other.title).waitFor();
     releaseResume(); holdResume = false; resumeStarted = null;
     await row(other.title).getByRole('button', { name: 'Resume', exact: true }).waitFor();
     if (await row(other.title).getByRole('alert').count() || !await row(other.title).getByRole('button', { name: 'Resume', exact: true }).isDisabled()) throw new Error('Origin completion changed the other workspace draft.');
-    await switchWorkspace('Review origin');
-    await openSettings();
+    await switchWorkspace('Review origin', workspaceSwitchPhone);
+    await openSettings(workspaceSwitchPhone);
     if (connectionReads.filter(read => read.workspaceId === 'review-a').length !== 2) throw new Error('Returning to the origin workspace did not load its cold deferred connections.');
     await openTelegram();
     await row(blocked.title).waitFor();

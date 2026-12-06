@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-const LANDSCAPE_BREAKPOINT = 768
+export const LANDSCAPE_BREAKPOINT = 768
 
 function subscribe(callback: () => void): () => void {
     const mql = window.matchMedia(`(width < ${LANDSCAPE_BREAKPOINT}px)`)

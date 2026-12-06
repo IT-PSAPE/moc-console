@@ -33,8 +33,10 @@ export function useOverview() {
   const quote = useOverviewQuote(currentWorkspaceId, now)
   const [searchParams, setSearchParams] = useSearchParams()
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [agendaRetryState, setAgendaRetryState] = useState<{ scope: string; pending: boolean } | null>(null)
   const filterTriggerRef = useRef<HTMLButtonElement | null>(null)
   const scope = `${user?.id ?? 'none'}:${currentWorkspaceId ?? 'none'}`
+  const agendaRetrying = agendaRetryState?.scope === scope && agendaRetryState.pending
   const canReadMessages = role?.can_update === true
   const allowedKinds = useMemo(() => defaultOverviewItemKinds.filter((kind) => kind !== 'message' || canReadMessages), [canReadMessages])
   const { kinds, overridden } = useMemo(() => getOverviewFilterKinds(searchParams, scope, preferences.overviewItemKinds, allowedKinds), [searchParams, scope, preferences.overviewItemKinds, allowedKinds])
@@ -48,7 +50,7 @@ export function useOverview() {
   const equipment = useEquipment()
   const venues = useVenueBookings()
   const streams = useStreams()
-  const { loadActiveRequests, retryActiveRequests } = requests.actions
+  const { loadActiveRequests, retryActiveRequests, retryCategories } = requests.actions
   const { loadBookings, retryBookings } = equipment.actions
   const { loadBookings: loadVenueBookings, retryBookings: retryVenueBookings } = venues.actions
   const { loadStreams, loadZoomMeetings, retryStreams, retryZoomMeetings } = streams.actions
@@ -71,17 +73,33 @@ export function useOverview() {
       venueEvents: eventOptions.data.map((event) => ({ value: event.id, label: event.name })),
     },
   }), [requests.state.activeRequests, requests.state.requestCategories, equipment.state.bookings, venues.state.bookings, showStreams, streams.state.streams, streams.state.zoomMeetings, messages.data, kinds, now, venueOptions.data, eventOptions.data])
-  const loading = preferences.isLoading || (showRequests && requests.state.isInitialLoadingActive) || (showEquipment && equipment.state.isInitialLoadingBookings) || (showVenues && venues.state.isInitialLoading) || (showStreams && (streams.state.isInitialLoadingStreams || streams.state.isInitialLoadingZoomMeetings)) || messages.isInitialLoading
-  const error = preferences.error ?? (showRequests ? requests.state.activeError : null) ?? (showEquipment ? equipment.state.bookingsError : null) ?? (showVenues ? venues.state.error : null) ?? (showStreams ? streams.state.streamsError ?? streams.state.zoomMeetingsError : null) ?? (showMessages ? messages.error : null)
+  const loading = preferences.isLoading || (showRequests && (requests.state.isInitialLoadingActive || requests.state.isInitialLoadingCategories)) || (showEquipment && equipment.state.isInitialLoadingBookings) || (showVenues && (venues.state.isInitialLoading || venueOptions.isInitialLoading || eventOptions.isInitialLoading)) || (showStreams && (streams.state.isInitialLoadingStreams || streams.state.isInitialLoadingZoomMeetings)) || messages.isInitialLoading
+  const error = preferences.error ?? (showRequests ? requests.state.activeError ?? requests.state.categoriesError : null) ?? (showEquipment ? equipment.state.bookingsError : null) ?? (showVenues ? venues.state.error ?? venueOptions.error ?? eventOptions.error : null) ?? (showStreams ? streams.state.streamsError ?? streams.state.zoomMeetingsError : null) ?? (showMessages ? messages.error : null)
   const loadMessages = messages.load
-  const retryAgenda = useCallback(() => {
-    if (preferences.error) void retryPreferences()
-    if (showRequests) void retryActiveRequests()
-    if (showEquipment) void retryBookings()
-    if (showVenues) void retryVenueBookings()
-    if (showStreams) { void retryStreams(); void retryZoomMeetings() }
-    if (showMessages) void loadMessages(true)
-  }, [preferences.error, retryPreferences, showRequests, retryActiveRequests, showEquipment, retryBookings, showVenues, retryVenueBookings, showStreams, retryStreams, retryZoomMeetings, showMessages, loadMessages])
+  const venueOptionsError = venueOptions.error
+  const loadVenueOptions = venueOptions.load
+  const eventOptionsError = eventOptions.error
+  const loadEventOptions = eventOptions.load
+  const retryAgenda = useCallback(async () => {
+    const retryScope = scope
+    setAgendaRetryState({ scope: retryScope, pending: true })
+    try {
+      await Promise.all([
+        ...(preferences.error ? [retryPreferences()] : []),
+        ...(showRequests && requests.state.activeError ? [retryActiveRequests()] : []),
+        ...(showRequests && requests.state.categoriesError ? [retryCategories()] : []),
+        ...(showEquipment && equipment.state.bookingsError ? [retryBookings()] : []),
+        ...(showVenues && venues.state.error ? [retryVenueBookings()] : []),
+        ...(showVenues && venueOptionsError ? [loadVenueOptions(true)] : []),
+        ...(showVenues && eventOptionsError ? [loadEventOptions(true)] : []),
+        ...(showStreams && streams.state.streamsError ? [retryStreams()] : []),
+        ...(showStreams && streams.state.zoomMeetingsError ? [retryZoomMeetings()] : []),
+        ...(showMessages && messages.error ? [loadMessages(true)] : []),
+      ])
+    } finally {
+      setAgendaRetryState(current => current?.scope === retryScope ? { scope: retryScope, pending: false } : current)
+    }
+  }, [scope, preferences.error, retryPreferences, showRequests, requests.state.activeError, retryActiveRequests, requests.state.categoriesError, retryCategories, showEquipment, equipment.state.bookingsError, retryBookings, showVenues, venues.state.error, retryVenueBookings, venueOptionsError, loadVenueOptions, eventOptionsError, loadEventOptions, showStreams, streams.state.streamsError, retryStreams, streams.state.zoomMeetingsError, retryZoomMeetings, showMessages, messages.error, loadMessages])
   function changeKinds(values: string[]): void {
     const next = normalizeOverviewItemKinds(values).filter((kind) => allowedKinds.includes(kind))
     setSearchParams(updateOverviewFilterQuery(searchParams, scope, next), { replace: true })
@@ -90,7 +108,7 @@ export function useOverview() {
   function openFilters(): void { setFiltersOpen(true) }
   const filterOptions = overviewItemOptions.filter((option) => allowedKinds.includes(option.value))
   return {
-    state: { groups, kinds, filtersOpen, overridden, loading, error, emptyTitle: kinds.length === 0 ? 'Choose what you want to see' : 'Nothing coming up', quoteError: quote.error, quoteLoading: quote.isLoading, quoteText: quote.quote?.text ?? null, quoteImageUrl: quote.imageUrl, attribution: quote.quote?.attribution, greeting: getOverviewGreeting(profile?.name, now), dateLabel: getOverviewDateLabel(now), filtersDisabled: preferences.isLoading },
+    state: { groups, kinds, filtersOpen, overridden, loading: loading || agendaRetrying, agendaRetrying, error, emptyTitle: kinds.length === 0 ? 'Choose what you want to see' : 'Nothing coming up', quoteError: quote.error, quoteLoading: quote.isLoading, quoteRetrying: quote.isRetrying, quoteText: quote.quote?.text ?? null, quoteImageUrl: quote.imageUrl, attribution: quote.quote?.attribution, greeting: getOverviewGreeting(profile?.name, now), dateLabel: getOverviewDateLabel(now), filtersDisabled: preferences.isLoading },
     actions: { changeKinds, resetKinds, setFiltersOpen, openFilters, retryAgenda, retryQuote: quote.retry, hideQuoteImage: quote.hideImage },
     meta: { filterOptions, filterTriggerRef },
   }

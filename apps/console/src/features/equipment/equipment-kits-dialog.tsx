@@ -1,13 +1,13 @@
 import { BOOKABLE_EQUIPMENT } from '@moc/types/equipment'
 import { Button } from '@moc/ui/components/controls/button'
 import { Label, Paragraph } from '@moc/ui/components/display/text'
-import { Alert } from '@moc/ui/components/feedback/alert'
 import { FormField } from '@moc/ui/components/form/form-field'
 import { FormLabel } from '@moc/ui/components/form/form-label'
 import { Input } from '@moc/ui/components/form/input'
 import { Select } from '@moc/ui/components/form/select'
 import { ConfirmationDialog } from '@moc/ui/components/overlays/confirmation-dialog'
 import { Modal } from '@moc/ui/components/overlays/modal'
+import { Notification } from '@moc/ui/components/feedback/notification'
 import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 import { useEquipmentKits } from './use-equipment-kits'
 
@@ -38,6 +38,7 @@ export function EquipmentKitsDialog({ workspaceId }: { workspaceId: string }) {
             <Modal.Header><Label.md>{state.editor ? state.editor.updatedAt ? 'Edit equipment kit' : 'New equipment kit' : 'Equipment kits'}</Label.md></Modal.Header>
             {state.editor ? (
               <Modal.Form onSubmit={actions.save}>
+                {state.error ? <Notification title="Couldn't save kit" description={state.error} variant="error" /> : null}
                 <Modal.Content>
                   <FormField label="Kit name" required>
                     <Input id={meta.kitNameId} aria-label="Kit name" name="kit-name" maxLength={120} value={state.editor.name}
@@ -50,7 +51,7 @@ export function EquipmentKitsDialog({ workspaceId }: { workspaceId: string }) {
                     {state.quantityError && <Paragraph.xs className="text-error" role="alert">{state.quantityError}</Paragraph.xs>}
                   </fieldset>
                 </Modal.Content>
-                <Modal.Footer feedback={state.error && <Alert variant="error" title="Couldn't save kit" description={state.error} />}>
+                <Modal.Footer>
                   {state.canDelete && state.editor.updatedAt && <Button id={meta.deleteTriggerId} variant="ghost" className="mr-auto" onClick={actions.confirmDelete} disabled={state.submitting}>Delete kit</Button>}
                   <Button id={meta.cancelEditorId} variant="secondary" onClick={actions.cancelEditor} disabled={state.submitting}>{state.canSave ? 'Cancel' : 'Back'}</Button>
                   {state.canSave && <Button type="submit" disabled={state.saveDisabled}>{state.submitting ? 'Saving…' : 'Save kit'}</Button>}

@@ -10,6 +10,7 @@ import { Section } from "@moc/ui/components/display/section"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 import { useBreadcrumbOverride } from "@moc/ui/components/navigation/breadcrumb"
 import { TopBarActions } from "@/features/topbar"
+import { ProviderRecordActions } from "@/features/streams/provider-record-actions"
 import { MeetingModal } from "@/features/streams/meeting-modal"
 import { useMeetingDetail } from "@/features/streams/use-meeting-detail"
 import { StreamProviderIcon } from "@/features/streams/stream-provider-icon"
@@ -21,7 +22,7 @@ import { DetailPage } from "@moc/ui/components/layout/detail-page"
 import { ResourceLoadError } from "@/components/feedback/resource-load-error"
 import { DetailLoading } from "@/components/feedback/detail-loading"
 import { routes } from "@/screens/console-routes"
-import { Calendar, Check, Clock, Copy, ArrowSquareOut as OpenNewWindow, Globe as Internet, Key, Link as LinkIcon, ChatCircle as ChatBubble, Microphone, PencilSimple as EditPencil, Repeat, ShieldCheck, Trash, VideoCamera } from '@moc/ui/icons'
+import { Calendar, Check, Clock, Copy, ArrowSquareOut as OpenNewWindow, Globe as Internet, Key, Link as LinkIcon, ChatCircle as ChatBubble, Microphone, Repeat, ShieldCheck, VideoCamera } from '@moc/ui/icons'
 
 function formatDuration(minutes: number): string {
   if (minutes < 60) return `${minutes} minutes`
@@ -72,15 +73,12 @@ export function MeetingDetailScreen() {
     <DetailPage>
       <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
       <TopBarActions>
-        {meta.canEdit && (
-          <Button variant="ghost" icon={<EditPencil />} onClick={handleOpenEdit}>Edit</Button>
-        )}
-        {meta.canDelete && (
-          <Button.Icon aria-label="Delete meeting" variant="danger-secondary" icon={<Trash />} onClick={handleOpenDelete} />
-        )}
-        {meta.canCleanupLocal && (
-          <Button variant="secondary" onClick={handleOpenLocalDelete}>Remove local record</Button>
-        )}
+        <ProviderRecordActions
+          recordLabel="meeting"
+          editAction={meta.canEdit ? { label: "Edit", onSelect: handleOpenEdit } : undefined}
+          remoteDeleteAction={meta.canDelete ? { label: "Delete Zoom meeting", onSelect: handleOpenDelete } : undefined}
+          localRemoveAction={meta.canCleanupLocal ? { label: "Remove local Console record", onSelect: handleOpenLocalDelete } : undefined}
+        />
       </TopBarActions>
 
       <DetailPage.Header className="pt-8">
@@ -89,7 +87,7 @@ export function MeetingDetailScreen() {
             <StreamProviderIcon provider="zoom" decorative className="size-5" />
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
-            <Page.Title className="truncate">{meeting.topic}</Page.Title>
+            <Page.Title className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere]">{meeting.topic}</Page.Title>
             <Badge dot label={isPast ? "Past" : "Upcoming"} color={isPast ? "gray" : "green"} />
             <Paragraph.sm className="text-tertiary">{meeting.timezone}</Paragraph.sm>
             <Paragraph.sm className="text-tertiary">{formatDateTime(meeting.startTime, { timeZone: meeting.timezone })}</Paragraph.sm>
@@ -189,8 +187,8 @@ export function MeetingDetailScreen() {
       <ConfirmationDialog
         open={deleteOpen}
         onOpenChange={actions.setDeleteOpen}
-        title="Delete meeting?"
-        description="This also removes the meeting from Zoom. This action cannot be undone."
+        title="Delete Zoom meeting?"
+        description={`This deletes “${meeting.topic}” from Zoom and removes its local MOC Console record. This action cannot be undone.`}
         confirmLabel="Delete meeting"
         isConfirming={isDeleting}
         onConfirm={actions.remove}
@@ -199,7 +197,7 @@ export function MeetingDetailScreen() {
         open={localDeleteOpen}
         onOpenChange={actions.setLocalDeleteOpen}
         title="Remove local meeting record?"
-        description="This removes only the MOC Console record. The Zoom meeting will remain in Zoom."
+        description={`This removes only “${meeting.topic}” from MOC Console. The Zoom meeting will remain in Zoom.`}
         confirmLabel="Remove local record"
         isConfirming={isRemovingLocal}
         onConfirm={actions.removeLocal}

@@ -61,8 +61,10 @@ Named control heights (tokens, so `h-control`, `min-h-control`, `size-control` w
 | `--spacing-control`     | 36 | **Default** button, input, select, tab, nav item, menu item |
 | `--spacing-control-lg`  | 44 | Phone touch target: `landscape:h-control-lg`               |
 
-Every interactive control is **exactly** one of these heights. Use `h-control`
-(fixed), not `min-h` + padding, so borders never change the height.
+Fixed-height controls are **exactly** one of these heights. Use `h-control`
+(fixed) for single-line controls. Text buttons, multi-select toggle choices,
+and check/radio rows use `min-h` with vertical padding so long labels can wrap
+and the control can grow; one-line labels still match the named height.
 
 ## 3. Radius
 
@@ -141,8 +143,9 @@ disabled, table headers, icons in inputs and menus.
 ### Contrast contracts
 
 Normal text and status labels must meet 4.5:1 against their paired surfaces.
-Control edges and focus indicators must meet 3:1 against adjacent neutral
-surfaces; structural dividers keep the quieter `border-secondary` token.
+Control edges, selected-control boundaries and focus indicators must meet 3:1
+against adjacent neutral surfaces; structural dividers keep the quieter
+`border-secondary` token.
 Disabled controls are exempt. The contract is checked against the actual CSS
 tokens in `test/packages/ui/src/semantic-color-contrast.test.ts`.
 
@@ -197,10 +200,11 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 ## 7. Components (atoms)
 
 ### Button (`controls/button.tsx`)
-- Base: `inline-flex items-center justify-center gap-1.5 rounded-lg h-control px-3 landscape:h-control-lg Label.sm whitespace-nowrap shrink-0 transition-colors`.
+- Text buttons wrap long labels and grow from `min-h-control` (`min-h-control-sm` for `size="sm"`); on phones they grow from `min-h-control-lg`. One-line labels stay 36px (32px small) on desktop and 44px on phones. Icon-only buttons stay square at their named control height.
 - Icon-only buttons (`Button.Icon`, `Button.IconLink`) require `aria-label` and show it as a Tooltip on hover and keyboard focus. Do not also set `title`.
 - Controls revealed on row hover (`opacity-0 group-hover:opacity-100`) must also reveal on keyboard focus and touch: add `focus-visible:opacity-100 group-focus-within/<group>:opacity-100 [@media(hover:none)]:opacity-100`.
-- `size="sm"`: `h-control-sm px-2.5`. Icon-only: `size-control` / `size-control-sm` / `landscape:size-control-lg`, `px-0`.
+- `size="sm"`: `min-h-control-sm px-2.5 py-1`. Icon-only: `size-control` / `size-control-sm` / `landscape:size-control-lg`, `px-0`.
+- Toggle-style buttons should expose `aria-pressed`; the shared button adds a 2px inset ring so the pressed state has a shape cue.
 - Variants (Untitled `sm`):
   - `primary`: `bg-brand_solid text-on-brand hover:bg-brand_solid/90`.
   - `secondary`: `bg-primary text-secondary border border-primary shadow-xs hover:bg-secondary`.
@@ -219,7 +223,7 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Textarea: `px-3 py-2 min-h-[4.5rem]` (3 rows), auto-grow stays.
 - Disabled: `bg-tertiary text-quaternary cursor-not-allowed`.
 - Invalid: `border-error focus-within:ring-border-error/20`.
-- Field wrapper (`FormField`): `flex flex-col gap-1.5`; label above; hint/error below as `Paragraph.xs text-tertiary` / `text-error`. The required `*` is `aria-hidden`; the control carries `required`.
+- Field wrapper (`FormField`): `flex flex-col gap-1.5`; label above; hint/error below as `Paragraph.xs text-tertiary` / `text-error`. Long labels wrap. The required `*` is `aria-hidden`; the control carries `required`.
 - `FormField.Hint` and `FormField.Error` are the only way to put hint/error text under a field. They register with the field, so the control gets `aria-describedby` automatically; mounting an Error marks the field invalid (`aria-invalid`, error border). The Error is `role="alert"` and nothing else announces it (no `aria-live`). Do not hand-roll `<Paragraph role="alert">` under a field.
 - `aria-label` on `Input`/`TextArea` is optional when a visible `FormField` label names the control; a control with no visible label must still pass it.
 - Forms validate on submit, not by disabling the primary button: the submit handler sets the error and `FormField.Error` shows it. Disable the primary action only while a request is in flight or when nothing has changed.
@@ -234,14 +238,14 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 ### Checkbox / Radio
 - Box `size-4 rounded border border-primary bg-primary shadow-xs`; checked `bg-brand_solid border-brand_solid text-on-brand`, icon `size-3`.
 - Radio same with `rounded-full`, dot `size-1.5`.
-- Label `Label.sm font-medium text-secondary`, hint `Paragraph.xs text-tertiary`, `gap-2`, row `min-h-control-sm` (phone `min-h-control-lg`).
+- Label `Label.sm font-medium text-secondary`, hint `Paragraph.xs text-tertiary`, `gap-2`, row `min-h-control-sm` (phone `min-h-control-lg`). Long labels wrap and grow the row.
 
 ### Toggle
 - `sm`: track `h-4 w-7` thumb `size-3`; `md` (default): track `h-5 w-9` thumb `size-4`. Off track `bg-quaternary` with an inset `ring-1 ring-border-primary` (3:1 against white and dark surfaces), on `bg-brand_solid` with a transparent ring. Label `Label.sm font-medium text-secondary gap-2`.
 - Focus: `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand`. Pointer target is at least 24x24 on desktop and 44x44 on phones (an `after:` pseudo-element widens it without changing the track).
 
 ### ToggleGroup (multi-select)
-- `controls/toggle-group.tsx`: `ToggleGroup` / `ToggleGroup.Item` over Base UI, for several independent on/off choices (weekdays). Item `h-control min-w-control px-2.5 rounded-lg border border-primary Label.sm`; pressed `border-brand bg-brand text-brand`. Give abbreviated items a full `aria-label`. Use `SegmentedControl` when exactly one option must stay selected.
+- `controls/toggle-group.tsx`: `ToggleGroup` / `ToggleGroup.Item` over Base UI, for several independent on/off choices (weekdays). Item `min-h-control min-w-control max-w-full px-2.5 rounded-lg border border-primary Label.sm`; pressed adds a 2px `border-brand` and `bg-brand text-brand` so selection has a shape cue as well as color. Long labels wrap; phone targets start at 44px. Give abbreviated items a full `aria-label`. Use `SegmentedControl` when exactly one option must stay selected.
 
 ### SaveStatus (autosave)
 - `feedback/save-status.tsx`: compact `Paragraph.xs` status for an autosaving section, `Saving…` then `Saved`, or `Couldn't save` with a `link` Retry. It lives in `Section.Header` `actions`. `useSaveStatus(isSaving, hasError)` (console hooks) derives it and keeps `Saved` visible for two seconds.
@@ -256,12 +260,13 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Default in rows: `sm` (32). `md` (40) only in detail headers / account menu. `xs` (24) in dense meta, `2xs` (24, round) in avatar groups. Initials are `text-xs`; the `+N` tail of an avatar group matches its avatar size.
 
 ### SegmentedControl (view switcher)
-- Container `inline-flex h-control p-0.5 gap-0.5 rounded-lg bg-secondary`; item `h-full px-3 rounded-md Label.sm text-tertiary hover:text-primary` pressed `bg-primary text-primary shadow-xs`. Icon `size-4`.
+- Container `inline-flex h-control max-w-full p-0.5 gap-0.5 rounded-lg bg-secondary`; long labels remain on one line and the group scrolls horizontally. Item `h-full px-3 rounded-md Label.sm text-tertiary hover:text-primary`; pressed uses a visible 2px `border-primary`, `bg-primary text-primary` and `shadow-xs`. The edge separates the selected tile from the track with at least 3:1 contrast in both themes. Icon `size-4`.
 - This is the only control for list/kanban/calendar and scope switching in page toolbars.
 
 ### Tabs
-- `default` (underline): list `flex gap-4 border-b border-secondary`; tab `h-control px-1 -mb-px border-b-2 border-transparent Label.sm text-tertiary hover:text-primary data-[active]:border-brand data-[active]:text-primary`.
-- `pill` (Untitled button-gray): tab `h-control px-3 rounded-lg Label.sm text-tertiary hover:bg-secondary data-[active]:bg-secondary data-[active]:text-primary`.
+- `default` (underline): list `flex gap-4 border-b border-secondary`; tab `h-control px-1 -mb-px border-b-2 border-transparent Label.sm text-tertiary hover:text-primary data-[active]:border-b-4 data-[active]:border-brand data-[active]:text-primary`.
+- `pill` (Untitled button-gray): tab `h-control px-3 rounded-lg border border-transparent Label.sm text-tertiary hover:bg-secondary data-[active]:border-2 data-[active]:border-primary data-[active]:bg-secondary data-[active]:text-primary`.
+- Long labels remain on one line and the tab list scrolls horizontally. The 4px active underline or 2px active edge makes selection visible without relying on text or background color alone.
 - Tabs are for content sections (filter drawer, settings, detail). Not for view switching in page toolbars.
 
 ## 8. Composites
@@ -299,11 +304,13 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Column body `flex flex-col gap-2 rounded-xl bg-secondary p-2`.
 - Card `rounded-lg border border-secondary bg-primary shadow-xs p-3 flex flex-col gap-1.5`; title `Label.sm`, meta `Paragraph.xs text-tertiary`.
 
-### LoadingSpinner
+### Loading indicators
+
 - Use `Spinner` inline and `LoadingSpinner` for a centered loader. Both accept `size` (`sm`/`md`/`lg`, 16/20/32px) and `duration` (1600ms by default).
 - Customize the color with `--gather-color` and the interior opacity with `--gather-fill-opacity` (20% by default). Both CSS properties can be set on the loader or a parent.
 - Four outlined blocks expand, rotate together, then gather. The cluster stays inside the loader footprint during its turn. Reduced motion freezes the blocks in their gathered pose.
-- **Delayed visibility.** A wait under ~250ms shows nothing, so fast loads never flash a spinner. `DelayedVisibility` (`feedback/delayed-visibility.tsx`, over `useDelayedVisibility`) wraps the loader in `Page.Loading`, `Page.ContentLoading` and `SplitPanel.Pending`; the Console `BootScreen` (session and workspace check, full screen) wraps the brand mark and loader the same way. Inline spinners inside a control (a button that is busy) are not delayed. The loader is a deliberate personal touch for slow loads; do not replace it with a skeleton or a bar.
+- Use the custom animation when a whole screen or large section is pending. `Page.Loading`, `Page.ContentLoading`, `SplitPanel.Pending` and the Console boot screen delay it by about 250ms to avoid a flash. A busy button shows its spinner immediately.
+- For an individual list, field or card that loads independently, compose `Skeleton` in the shape of its content. Expose one loading announcement for the region. Keep existing content visible while it refreshes, and wait for the initial read to finish before showing an empty state.
 
 ### SettingsRow
 - Inside a Card. `grid grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] items-center gap-6 px-4 py-3 portrait:grid-cols-1 portrait:gap-2`.
@@ -319,8 +326,10 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Title `Label.sm text-primary`; description `Paragraph.sm text-tertiary`; actions `mt-4 flex gap-2`, buttons `secondary` unless it is the page's single primary action.
 
 ### Alert / RetryAlert / Toast
+
 - `flex items-start gap-3 rounded-lg border p-3`; icon `size-4 mt-0.5`; title `Label.sm`, description `Paragraph.sm` (`opacity-80`); action button `size="sm"`; dismiss icon button `size="sm" variant="ghost"`.
-- Toast: `w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl shadow-xl border-secondary bg-primary p-3`.
+- Operational notices appear in a dismissible, scrollable stack at the bottom right on desktop and above navigation on phones. Phone forms and confirmation dialogs move the stack to the top so their footer actions stay reachable. The full-screen account and navigation menus keep notices at the bottom. Offer Retry or Undo when the operation can be recovered.
+- Keep field validation beside the input. Keep instructions for a blocking conflict or an unconfirmed save with the editor so the user can resolve it without losing their draft.
 - Error titles and error toasts read "Couldn't <verb> <thing>" ("Couldn't load requests", "Couldn't save booking") with a straight apostrophe. Not "Could not…", "Failed to…", "<Thing> couldn't be loaded" or "<Thing> not saved".
 
 ## 9. Overlays

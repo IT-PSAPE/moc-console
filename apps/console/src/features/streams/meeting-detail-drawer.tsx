@@ -1,6 +1,7 @@
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { RequestLinkField } from "@/features/request-links/request-link-field"
 import { SplitPanel } from "@moc/ui/components/layout/split-panel"
+import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { Button } from "@moc/ui/components/controls/button"
 import { Badge } from "@moc/ui/components/display/badge"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
@@ -17,7 +18,7 @@ type MeetingDetailPanelProps = {
   meeting: ZoomMeeting
   onClose: () => void
   onEdit?: (meeting: ZoomMeeting) => void
-  onDelete?: (meeting: ZoomMeeting) => void
+  onDelete?: (meeting: ZoomMeeting) => Promise<void> | void
 }
 
 function formatDuration(minutes: number): string {
@@ -41,7 +42,7 @@ export function MeetingDetailPanel({ meeting, onClose, onEdit, onDelete }: Meeti
           <Button.Icon aria-label="Edit meeting" variant="ghost" size="sm" icon={<EditPencil />} onClick={drawer.actions.edit} />
         )}
         {drawer.meta.canDelete && (
-          <Button.Icon aria-label="Delete meeting" variant="danger-secondary" size="sm" icon={<Trash />} onClick={drawer.actions.remove} />
+          <Button.Icon aria-label="Delete Zoom meeting" variant="danger-secondary" size="sm" icon={<Trash />} onClick={drawer.actions.requestDelete} />
         )}
       </SplitPanel.Header>
 
@@ -51,7 +52,7 @@ export function MeetingDetailPanel({ meeting, onClose, onEdit, onDelete }: Meeti
             <StreamProviderIcon provider="zoom" decorative className="size-5" />
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
-            <Label.md className="truncate">{meeting.topic}</Label.md>
+            <Label.md className="whitespace-normal break-words [overflow-wrap:anywhere]">{meeting.topic}</Label.md>
             <Badge dot label={isPast ? "Past" : "Upcoming"} color={isPast ? "gray" : "green"} />
             <Paragraph.sm className="text-tertiary">{meeting.timezone}</Paragraph.sm>
             <Paragraph.sm className="text-tertiary">{formatDateTime(meeting.startTime, { timeZone: meeting.timezone })}</Paragraph.sm>
@@ -134,6 +135,15 @@ export function MeetingDetailPanel({ meeting, onClose, onEdit, onDelete }: Meeti
         )}
         <ItemDiscussionPanel kind="meeting" itemId={meeting.id} />
       </SplitPanel.Content>
+      <ConfirmationDialog
+        open={drawer.state.deleteOpen}
+        onOpenChange={drawer.actions.setDeleteOpen}
+        title="Delete Zoom meeting?"
+        description={`This deletes “${meeting.topic}” from Zoom and removes its local MOC Console record. This action cannot be undone.`}
+        confirmLabel="Delete meeting"
+        isConfirming={drawer.state.isDeleting}
+        onConfirm={drawer.actions.confirmDelete}
+      />
     </>
   )
 }

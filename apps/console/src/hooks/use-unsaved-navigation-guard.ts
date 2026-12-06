@@ -14,20 +14,33 @@ export function useUnsavedNavigationGuard({ isDirty, save, discard }: UnsavedNav
   const continuationRef = useRef<(() => void) | null>(null)
   const approvedRef = useRef(false)
   const continuationVersionRef = useRef(0)
+  const focusReturnRef = useRef<HTMLElement | null>(null)
   const [isPromptOpen, setPromptOpen] = useState(false)
   const shouldBlock = useCallback(() => isDirty && !approvedRef.current, [isDirty])
   const blocker = useBlocker(shouldBlock)
   useBeforeUnloadWarning(isDirty)
+
+  const captureFocusReturn = useCallback(() => {
+    if (typeof document === "undefined") return
+    if (focusReturnRef.current?.isConnected) return
+    const activeElement = document.activeElement
+    focusReturnRef.current = activeElement instanceof HTMLElement && activeElement !== document.body ? activeElement : null
+  }, [])
+
+  useEffect(() => {
+    if (blocker.state === "blocked" && continuationRef.current === null) captureFocusReturn()
+  }, [blocker.state, captureFocusReturn])
 
   const requestContinue = useCallback((continuation: () => void) => {
     if (!isDirty) {
       continuation()
       return
     }
+    captureFocusReturn()
     continuationVersionRef.current += 1
     continuationRef.current = continuation
     setPromptOpen(true)
-  }, [isDirty])
+  }, [captureFocusReturn, isDirty])
 
   useEffect(() => registerNavigationGuard(requestContinue), [registerNavigationGuard, requestContinue])
 
@@ -36,6 +49,7 @@ export function useUnsavedNavigationGuard({ isDirty, save, discard }: UnsavedNav
     const continuation = continuationRef.current
     continuationRef.current = null
     setPromptOpen(false)
+    focusReturnRef.current = null
     if (continuation) {
       approvedRef.current = true
       continuation()
@@ -58,6 +72,20 @@ export function useUnsavedNavigationGuard({ isDirty, save, discard }: UnsavedNav
     continuationRef.current = null
     setPromptOpen(false)
     if (blocker.state === "blocked") blocker.reset()
+    restoreFocusAfterCancel()
+  }
+
+  function restoreFocusAfterCancel() {
+    const focusTarget = focusReturnRef.current
+    focusReturnRef.current = null
+    if (!focusTarget?.isConnected) return
+    if (typeof window === "undefined") {
+      focusTarget.focus()
+      return
+    }
+    window.requestAnimationFrame(() => {
+      if (focusTarget.isConnected) focusTarget.focus({ preventScroll: true })
+    })
   }
 
   return {

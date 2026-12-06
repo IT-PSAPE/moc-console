@@ -8,6 +8,8 @@ async (page) => {
   const role={id:'admin',name:'Admin',can_create:true,can_read:true,can_update:true,can_delete:true,can_manage_roles:true};
   const viewerRole={id:'viewer',name:'Viewer',can_create:false,can_read:true,can_update:false,can_delete:false,can_manage_roles:false};
   const workspaceId='rec-workspace';
+  const invitations=[{id:'rec-invite',email:'pending@example.test',createdAt:'2026-11-18T00:00:00Z',expiresAt:'2030-01-01T00:00:00Z',role:{id:'viewer',name:'Viewer'}}];
+  let partialInviteNext=false;
   let reviewedResets = 0;
   let failStreamSync = false;
   let profile={...user,avatarUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',telegramChatId:'987654',currentDuty:'Camera',statusMessage:'Ready'};
@@ -33,7 +35,14 @@ async (page) => {
     else if(key==='users.getPreferences')json={defaultCalendarView:'week',overviewItemKinds:['request']};
     else if(key==='workspaces.directory')json={workspaces:[{id:workspaceId,name:'Recovery team',slug:'recovery-team',description:null}],memberships:[{workspaceId,userId:user.id,role}]};
     else if(key==='users.availableRoles')json=[role,viewerRole];
-    else if(key==='users.invitations')json=[{id:'rec-invite',email:'pending@example.test',createdAt:'2026-11-18T00:00:00Z',expiresAt:'2030-01-01T00:00:00Z',role:viewerRole}];
+    else if(key==='users.invitations')json=invitations;
+    else if(key==='users.invite'){
+      const input=route.request().postDataJSON().input;
+      const invitation={id:'rec-invite-new',email:input.email,createdAt:'2026-11-18T00:00:00Z',expiresAt:'2030-01-01T00:00:00Z',role:viewerRole};
+      invitations.push(invitation);
+      json={invitation,emailSent:!partialInviteNext};
+      partialInviteNext=false;
+    }
     else if(key==='users.withRoles')json=[{...user,role,memberTypeId:null}];
     else if(key==='users.updateProfile'){profile={...profile,...route.request().postDataJSON().input};json=null;}
     else if(path.startsWith('/api/notifications/'))json={delivered:0,skipped:0,failed:0};
@@ -65,12 +74,30 @@ async (page) => {
   await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   async function openProfile() {
     await page.getByRole('button', { name: /Account menu for/ }).click();
-    await page.getByRole('menuitem', { name: 'Edit profile', exact: true }).click();
+    if (await page.evaluate(() => innerWidth < 768)) {
+      await page.getByRole('dialog', { name: 'Workspace and account', exact: true }).getByRole('button', { name: 'Edit profile', exact: true }).click();
+    } else {
+      await page.getByRole('menuitem', { name: 'Edit profile', exact: true }).click();
+    }
   }
   const errorTitles = { 'venue-create': "Couldn't add venue", 'venue-rename': "Couldn't update venue", 'venue-cancel': "Couldn't cancel booking", 'venue-reject': "Couldn't complete action", 'profile-text': "Couldn't update profile", 'profile-photo': "Couldn't upload photo", 'stream-edit': "Couldn't update stream", 'meeting-edit': "Couldn't update meeting", 'template-save': "Couldn't save template", 'invitation-create': "Couldn't send invitation", 'invitation-resend': "Couldn't update invitation", 'invitation-revoke': "Couldn't update invitation" };
   async function settle() { await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))); }
   async function confirmAndSettle(confirm) { await confirm.click(); await confirm.waitFor({ state: 'hidden' }); }
-  async function probe(name, key, button, field, confirm) {
+  async function dismissNotification(title) {
+    const region=page.getByRole('region',{name:'Notifications',exact:true});
+    const card=region.getByRole('dialog').filter({hasText:title}).first();
+    await card.waitFor();
+    if(await region.getAttribute('aria-live')!=='polite' || await card.getAttribute('aria-hidden')==='true')throw Error(title+' notification is not announced or accessible');
+    await page.keyboard.press('F6');
+    const dismiss=card.getByRole('button',{name:'Dismiss',exact:true});
+    await dismiss.waitFor();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    if(!await dismiss.evaluate(element=>element===document.activeElement))throw Error(title+' notification dismiss button is not reachable by keyboard');
+    await page.keyboard.press('Enter');
+    await card.waitFor({state:'detached'});
+  }
+  async function probe(name, key, button, field, confirm, floatingFeedback=false) {
     let release, captured;
     let attempts = 0;
     const started = new Promise(resolve => { captured = resolve; });
@@ -85,19 +112,32 @@ async (page) => {
     try {
       const retained = field ? await field.inputValue() : null;
       const failed = page.waitForResponse(response => routeKey({ request: () => response.request() }) === key && response.status() === 503);
+      failed.catch(() => undefined);
       await button.click();
       if (confirm) await confirmAndSettle(confirm);
       await Promise.race([started, new Promise((_, reject) => setTimeout(() => reject(Error(name + ' mutation was not reached')), 8000))]);
       if (field && !(await field.isDisabled())) throw Error(name + ' accepts new input while its request is pending');
       release();
       await failed;
-      await page.locator('[role=alert][aria-live=assertive]').filter({ hasText: errorTitles[name] }).first().waitFor();
+      const toastRegion=page.getByRole('region',{name:'Notifications',exact:true});
+      const toastTitle=toastRegion.getByText(errorTitles[name],{exact:true});
+      if(floatingFeedback){
+        await toastTitle.first().waitFor();
+        await dismissNotification(errorTitles[name]);
+        await toastTitle.first().waitFor({state:'hidden'});
+      }else await page.locator('[role=alert][aria-live=assertive]').filter({ hasText: errorTitles[name] }).first().waitFor();
       if (field && await field.inputValue() !== retained) throw Error(name + ' discarded its failed draft');
       const retry = page.waitForResponse(response => routeKey({ request: () => response.request() }) === key && response.status() === 503);
       await button.click();
       if (confirm) await confirmAndSettle(confirm);
       await retry;
-      await page.locator('[role=alert][aria-live=assertive]').filter({ hasText: errorTitles[name] }).first().waitFor();
+      if(floatingFeedback) {
+        await toastTitle.first().waitFor();
+        await toastRegion.getByRole('dialog').filter({hasText:errorTitles[name]}).first().waitFor();
+        await dismissNotification(errorTitles[name]);
+        await toastTitle.first().waitFor({state:'hidden'});
+      }
+      else await page.locator('[role=alert][aria-live=assertive]').filter({ hasText: errorTitles[name] }).first().waitFor();
       await button.and(page.locator('button:enabled')).waitFor();
       await settle();
       await button.scrollIntoViewIfNeeded();
@@ -118,7 +158,9 @@ async (page) => {
       await settle();
       await button.scrollIntoViewIfNeeded();
       if (attempts !== 3) throw Error(name + ' did not receive exactly one mouse retry and one touch retry');
-      if (await page.getByRole('region', { name: 'Notifications', exact: true }).getByText(errorTitles[name], { exact: true }).count()) throw Error(name + ' still presents an obstructing error toast');
+      if(floatingFeedback){
+        if(await page.locator('[role=alert][aria-live=assertive]').filter({hasText:errorTitles[name]}).count())throw Error(name+' duplicated its toast as an inline alert');
+      }else if (await toastRegion.getByText(errorTitles[name], { exact: true }).count()) throw Error(name + ' still presents an obstructing error toast');
       await page.screenshot({ path: `output/playwright/form-recovery-${name}-${await page.evaluate(() => innerWidth)}.png` });
       results.push({ name, width: await page.evaluate(() => innerWidth), attempts, retained, geometry });
     } catch (error) { throw Error(name + '@' + await page.evaluate(() => innerWidth) + ': ' + error.message); }
@@ -131,12 +173,12 @@ async (page) => {
       await page.getByRole('button', { name: 'New venue', exact: true }).click();
       const newVenue = page.getByRole('textbox', { name: 'New venue name', exact: true });
       await newVenue.fill('Retained new venue');
-      await probe('venue-create', 'venues.create', page.getByRole('dialog').getByRole('button', { name: 'Add venue', exact: true }), newVenue);
+      await probe('venue-create', 'venues.create', page.getByRole('dialog').getByRole('button', { name: 'Add venue', exact: true }), newVenue, undefined, true);
       await page.goto(origin + '/venue-catalog');
       await page.getByRole('button', { name: 'Rename Main Hall', exact: true }).click();
       const venueName = page.getByRole('textbox', { name: 'Venue name for Main Hall', exact: true });
       await venueName.fill('Submitted venue A');
-      await probe('venue-rename', 'venues.update', page.getByRole('button', { name: 'Save venue name', exact: true }), venueName);
+      await probe('venue-rename', 'venues.update', page.getByRole('button', { name: 'Save venue name', exact: true }), venueName, undefined, true);
       for (const kind of ['cancel', 'reject']) {
         await page.goto(origin + '/venues/rec-venue-booking');
         if (kind === 'cancel') {
@@ -147,23 +189,39 @@ async (page) => {
         }
         const reason = kind === 'cancel' ? page.getByRole('textbox', { name: 'Cancellation reason', exact: true }) : null;
         if (reason) await reason.fill('Retained cancellation reason');
-        await probe('venue-' + kind, 'venueBookings.' + kind, page.getByRole('button', { name: kind === 'cancel' ? 'Cancel booking' : 'Reject booking', exact: true }), reason);
+        await probe('venue-' + kind, 'venueBookings.' + kind, page.getByRole('button', { name: kind === 'cancel' ? 'Cancel booking' : 'Reject booking', exact: true }), reason, undefined, kind === 'cancel');
       }
       await page.goto(origin + '/equipment');
       await openProfile();
       const name = page.getByRole('textbox', { name: 'First name', exact: true });
       await name.fill('Submitted profile A');
-      await probe('profile-text', 'users.updateProfile', page.getByRole('button', { name: 'Save', exact: true }), name);
+      await probe('profile-text', 'users.updateProfile', page.getByRole('button', { name: 'Save', exact: true }), name, undefined, true);
       await page.goto(origin + '/equipment');
       await openProfile();
       await page.locator('input[type="file"][name="avatar"]').setInputFiles('apps/console/public/icons/icon-512.png');
       const zoom = page.getByRole('slider', { name: 'Zoom', exact: true });
       await page.getByRole('button', { name: 'Use photo', exact: true }).and(page.locator('button:enabled')).waitFor();
       await zoom.press('ArrowRight');
-      await probe('profile-photo', '/api/storage/uploads POST', page.getByRole('button', { name: 'Use photo', exact: true }), zoom);
+      const usePhoto=page.getByRole('button',{name:'Use photo',exact:true});
+      await page.evaluate(() => {
+        const prototype=HTMLCanvasElement.prototype;
+        Object.defineProperty(window,'__mocTestOriginalToBlob',{configurable:true,value:prototype.toBlob});
+        prototype.toBlob=function(callback){callback(null)};
+      });
+      await usePhoto.click();
+      await dismissNotification("Couldn't prepare photo");
+      await usePhoto.and(page.locator('button:enabled')).waitFor();
+      await usePhoto.click();
+      await page.getByRole('region',{name:'Notifications',exact:true}).getByRole('dialog').filter({hasText:"Couldn't prepare photo"}).waitFor();
+      await dismissNotification("Couldn't prepare photo");
+      await page.evaluate(() => {
+        HTMLCanvasElement.prototype.toBlob=window.__mocTestOriginalToBlob;
+        delete window.__mocTestOriginalToBlob;
+      });
+      await probe('profile-photo', '/api/storage/uploads POST', page.getByRole('button', { name: 'Use photo', exact: true }), zoom, undefined, true);
       for (const kind of ['stream', 'meeting']) {
         await page.goto(origin + '/streams/' + kind + '/rec-' + kind);
-        await page.getByRole('button', { name: 'Edit', exact: true }).click();
+        await page.getByRole('button', { name: 'Edit ' + kind, exact: true }).click();
         const field = page.getByRole('textbox', { name: kind === 'stream' ? 'Stream title' : 'Meeting topic', exact: true });
         await field.fill('Submitted ' + kind + ' A');
         await probe(kind + '-edit', kind === 'stream' ? '/api/youtube/v3/liveBroadcasts PUT' : '/api/zoom/v2/meetings/12345 PATCH', page.getByRole('button', { name: kind === 'stream' ? 'Update stream' : 'Update meeting', exact: true }), field);
@@ -181,15 +239,22 @@ async (page) => {
       if ((await inviteRole.innerText()).trim() !== 'Viewer') throw Error('Invitation role does not default to the least privileged role');
       await page.getByText('Viewer', { exact: true }).first().waitFor();
       const inviteRequest = page.waitForRequest(request => routeKey({ request: () => request }) === 'users.invite');
-      await probe('invitation-create', 'users.invite', page.getByRole('button', { name: 'Invite', exact: true }), email);
+      await probe('invitation-create', 'users.invite', page.getByRole('button', { name: 'Invite', exact: true }), email, undefined, true);
       const invitedInput = (await inviteRequest).postDataJSON().input;
       if (invitedInput.roleId !== 'viewer' || invitedInput.email !== 'retained@example.test') throw Error('Invitation did not send the selected role: ' + JSON.stringify(invitedInput));
       if (await inviteRole.isDisabled()) throw Error('Invitation role stayed locked after the failed request');
       for (const [action, label] of [['resendInvitation', 'Resend'], ['revokeInvitation', 'Revoke']]) {
         await page.goto(origin + '/members');
         const confirmRevoke = label === 'Revoke' ? page.getByRole('alertdialog', { name: 'Revoke invitation?', exact: true }).getByRole('button', { name: 'Revoke', exact: true }) : undefined;
-        await probe('invitation-' + label.toLowerCase(), 'users.' + action, page.getByRole('button', { name: label, exact: true }), undefined, confirmRevoke);
+        await probe('invitation-' + label.toLowerCase(), 'users.' + action, page.getByRole('button', { name: label, exact: true }).first(), undefined, confirmRevoke, true);
       }
+      partialInviteNext=true;
+      await email.fill('partial@example.test');
+      await page.getByRole('button', { name: 'Invite', exact: true }).click();
+      await page.getByText('The invitation is active. Use Resend below to try email delivery again.', { exact: true }).waitFor();
+      if(await email.inputValue()!=='partial@example.test')throw Error('Partial invitation delivery discarded the form draft');
+      if(await page.getByRole('region',{name:'Notifications',exact:true}).getByText("Couldn't send invitation",{exact:true}).count())throw Error('Partial invitation delivery was shown as a transient failure');
+      await page.screenshot({path:'output/playwright/form-recovery-invitation-partial.png'});
     }
     for (const provider of ['youtube', 'zoom']) {
       failStreamSync = provider === 'youtube';

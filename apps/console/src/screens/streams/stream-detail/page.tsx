@@ -10,6 +10,7 @@ import { Section } from "@moc/ui/components/display/section"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 import { useBreadcrumbOverride } from "@moc/ui/components/navigation/breadcrumb"
 import { TopBarActions } from "@/features/topbar"
+import { ProviderRecordActions } from "@/features/streams/provider-record-actions"
 import { InlineEditableText } from "@moc/ui/components/form/inline-editable-text"
 import { StreamModal } from "@/features/streams/stream-modal"
 import { StreamScheduleField } from "@/features/streams/stream-schedule-field"
@@ -22,7 +23,7 @@ import { DetailPage } from "@moc/ui/components/layout/detail-page"
 import { ResourceLoadError } from "@/components/feedback/resource-load-error"
 import { DetailLoading } from "@/components/feedback/detail-loading"
 import { routes } from "@/screens/console-routes"
-import { Calendar, Check, Code, Copy, ArrowSquareOut as OpenNewWindow, Eye, Gauge as DashboardSpeed, Key, Link as LinkIcon, FilmStrip as MediaVideoList, Desktop as Computer, PencilSimple as EditPencil, Play, Broadcast as AntennaSignal, Square, Tag as Label, Trash } from '@moc/ui/icons'
+import { Calendar, Check, Code, Copy, ArrowSquareOut as OpenNewWindow, Eye, Gauge as DashboardSpeed, Key, Link as LinkIcon, FilmStrip as MediaVideoList, Desktop as Computer, Play, Broadcast as AntennaSignal, Square, Tag as Label } from '@moc/ui/icons'
 
 export function StreamDetailScreen() {
   const back = useDetailReturn(`/${routes.streams}`, "Back to streams")
@@ -65,15 +66,12 @@ export function StreamDetailScreen() {
     <DetailPage>
       <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
       <TopBarActions>
-        {meta.canEdit && (
-          <Button variant="ghost" icon={<EditPencil />} onClick={handleOpenEdit}>Edit</Button>
-        )}
-        {meta.canDelete && (
-          <Button.Icon aria-label="Delete stream" variant="danger-secondary" icon={<Trash />} onClick={handleOpenDelete} />
-        )}
-        {meta.canCleanupLocal && (
-          <Button variant="secondary" onClick={handleOpenLocalDelete}>Remove local record</Button>
-        )}
+        <ProviderRecordActions
+          recordLabel="stream"
+          editAction={meta.canEdit ? { label: "Edit", onSelect: handleOpenEdit } : undefined}
+          remoteDeleteAction={meta.canDelete ? { label: "Delete YouTube broadcast", onSelect: handleOpenDelete } : undefined}
+          localRemoveAction={meta.canCleanupLocal ? { label: "Remove local Console record", onSelect: handleOpenLocalDelete } : undefined}
+        />
       </TopBarActions>
 
       <DetailPage.Header className="pt-8">
@@ -230,9 +228,9 @@ export function StreamDetailScreen() {
       <ConfirmationDialog
         open={deleteOpen}
         onOpenChange={actions.setDeleteOpen}
-        title="Delete stream?"
-        description="This also removes the broadcast from YouTube. This action cannot be undone."
-        confirmLabel="Delete stream"
+        title="Delete YouTube broadcast?"
+        description={`This permanently deletes “${stream.title}” from YouTube and removes its local MOC Console record. This action cannot be undone.`}
+        confirmLabel="Delete broadcast"
         isConfirming={isDeleting}
         onConfirm={actions.remove}
       />
@@ -240,7 +238,7 @@ export function StreamDetailScreen() {
         open={localDeleteOpen}
         onOpenChange={actions.setLocalDeleteOpen}
         title="Remove local stream record?"
-        description="This removes only the MOC Console record. The YouTube broadcast will remain in YouTube."
+        description={`This removes only “${stream.title}” from MOC Console. The YouTube broadcast will remain on YouTube.`}
         confirmLabel="Remove local record"
         isConfirming={isRemovingLocal}
         onConfirm={actions.removeLocal}

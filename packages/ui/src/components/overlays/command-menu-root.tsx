@@ -8,6 +8,7 @@ type CommandMenuRootProps = {
     children: ReactNode
     /** Names the dialog for assistive technology. */
     label: string
+    initialFocus?: BaseDialog.Popup.Props['initialFocus']
     onOpenChange: (open: boolean) => void
     open: boolean
 }
@@ -16,7 +17,7 @@ type CommandMenuRootProps = {
 // the focus trap, scroll lock, Escape and outside-press dismissal, and returns
 // focus to whatever had it before the menu opened. Children mount only while
 // the menu is open, so a body that loads data costs nothing while it is closed.
-export function CommandMenuRoot({ children, label, onOpenChange, open }: CommandMenuRootProps) {
+export function CommandMenuRoot({ children, initialFocus, label, onOpenChange, open }: CommandMenuRootProps) {
     const { state: overlayState } = useOverlayStack()
     const value = useMemo<CommandMenuContextValue>(() => ({
         state: { isOpen: open },
@@ -32,6 +33,7 @@ export function CommandMenuRoot({ children, label, onOpenChange, open }: Command
                     <BaseDialog.Viewport className="pointer-events-none fixed inset-0 z-[9000] flex items-start justify-center overflow-hidden px-2 pb-2 pt-[12vh] landscape:pt-[max(0.5rem,env(safe-area-inset-top))]">
                         <BaseDialog.Popup
                             aria-label={label}
+                            initialFocus={initialFocus}
                             className={cn(
                                 'pointer-events-auto flex max-h-[min(36rem,calc(100dvh-1rem))] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-secondary bg-primary shadow-xl outline-none',
                                 'origin-top transition-[opacity,transform] duration-150 motion-reduce:transition-none',

@@ -51,7 +51,7 @@ export function Radio({ value, children, className, disabled, "aria-label": aria
     const showLabel = children !== null && children !== undefined && children !== false
 
     return (
-        <label className="group flex min-h-control-sm landscape:min-h-control-lg w-fit items-center gap-2 has-[:disabled]:cursor-not-allowed">
+        <label className="group flex min-h-control-sm max-w-full landscape:min-h-control-lg w-fit items-center gap-2 has-[:disabled]:cursor-not-allowed">
             <BaseRadio.Root
                 value={value}
                 disabled={disabled}
@@ -73,7 +73,7 @@ export function Radio({ value, children, className, disabled, "aria-label": aria
                     className="size-1.5 rounded-full bg-white opacity-0 transition-opacity data-[checked]:opacity-100"
                 />
             </BaseRadio.Root>
-            {showLabel ? <Label.sm id={labelId} className="font-medium text-secondary">{children}</Label.sm> : null}
+            {showLabel ? <Label.sm id={labelId} className="min-w-0 font-medium text-secondary [overflow-wrap:anywhere]">{children}</Label.sm> : null}
         </label>
     );
 }

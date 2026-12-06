@@ -48,7 +48,7 @@ export function BroadcastPlaylistItem({ isLocked, item, kind, canRemove = true, 
     <ListItemCard.Root className="group/playlist-item flex-nowrap px-2 py-2">
       <ListItemCard.Leading>{kind === "audio" ? <MusicNote /> : <MediaVideo />}</ListItemCard.Leading>
       <ListItemCard.Content>
-        <ListItemCard.Title>{title}</ListItemCard.Title>
+        <ListItemCard.Title wrap>{title}</ListItemCard.Title>
         <ListItemCard.Meta>
           <ListItemCard.MetaItem>{size}</ListItemCard.MetaItem>
           {captions ? <ListItemCard.MetaItem icon={<ClosedCaptioning />}>{captions}</ListItemCard.MetaItem> : null}

@@ -30,7 +30,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <Sidebar.Layout className="flex-1 overflow-hidden rounded-xl bg-primary landscape:rounded-none">
                             {!isLandscape ? <AppNavigation.Content /> : null}
                             <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-                                {isLandscape ? <TopBar trailing={<Search.IconTrigger />}><WorkspaceSwitcher /></TopBar> : <TopBar />}
+                                {isLandscape ? <TopBar><WorkspaceSwitcher /></TopBar> : <TopBar />}
                                 <ScrollArea id="main-content" tabIndex={-1} className="flex-1 min-h-0 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-border-brand">
                                     <ScrollArea.Viewport>
                                         {/* Vertical scrolling only: Base UI sizes content to fit-content, which lets one long line widen the whole page. */}

@@ -14,6 +14,12 @@ export type ScheduleData = {
 export type ScheduleEventType = "request" | "equipment" | "venue";
 export type ScheduleItemType = "all" | ScheduleEventType;
 export type ScheduleView = CalendarView;
+export const scheduleItemTypeOptions: { value: ScheduleItemType; label: string }[] = [
+  { value: "all", label: "All work" },
+  { value: "request", label: "Requests" },
+  { value: "equipment", label: "Equipment" },
+  { value: "venue", label: "Venue" },
+];
 export type ScheduleItemKind = "request" | "equipment-checkout" | "equipment-return" | "venue";
 export type ScheduleFilterGroup = {
   name: "categories" | "venueEvents" | "venues";

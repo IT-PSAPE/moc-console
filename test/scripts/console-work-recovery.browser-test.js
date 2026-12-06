@@ -41,6 +41,7 @@ async (page) => {
   const errors = [];
   const missing = new Set();
   const operations = [];
+  const pendingOperations = new Map();
   const unavailable = new Set(['requests.list', 'requests.listCategories', 'venueBookings.list']);
   let unblockRequests;
   let deferredRequests = new Promise(resolve => { unblockRequests = resolve; });
@@ -54,18 +55,26 @@ async (page) => {
       return route.fulfill({ status: 500, json: { error: { code: 'fixture_missing', message: key } } });
     }
     operations.push(key);
-    if (key === 'requests.list' && deferredRequests) await deferredRequests;
-    if (unavailable.has(key)) return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: `The ${key} source is temporarily unavailable.` } } });
-    return route.fulfill({ json: responses[key] });
+    pendingOperations.set(key, (pendingOperations.get(key) ?? 0) + 1);
+    try {
+      if (key === 'requests.list' && deferredRequests) await deferredRequests;
+      if (unavailable.has(key)) return await route.fulfill({ status: 401, json: { error: { code: 'unauthorized', message: 'Your session is no longer authorized.' } } });
+      return await route.fulfill({ json: responses[key] });
+    } finally {
+      const pending = (pendingOperations.get(key) ?? 1) - 1;
+      if (pending > 0) pendingOperations.set(key, pending);
+      else pendingOperations.delete(key);
+    }
   }
 
   const results = [];
   const work = page.getByRole('heading', { name: 'Work', level: 1, exact: true });
   const agenda = page.getByRole('region', { name: 'Agenda', exact: true });
   const equipment = agenda.getByRole('link', { name: /Camera kit.*Equipment collection/i });
-  const retryRequests = page.getByRole('button', { name: 'Retry requests', exact: true });
-  const retryVenue = page.getByRole('button', { name: 'Retry venue bookings', exact: true });
-  const retryTypes = page.getByRole('button', { name: 'Retry request types', exact: true });
+  const notifications = page.getByRole('region', { name: 'Notifications', exact: true });
+  const retryGroupedSources = notifications.getByRole('button', { name: 'Retry', exact: true });
+  const groupedSourceFailure = notifications.getByText("Some work data couldn't load", { exact: true });
+  const allGroupedFailures = notifications.getByText(/requests, venue bookings, request types:/);
   const workSchedule = page.getByRole('group', { name: 'Work schedule', exact: true });
   const requestsRecovered = page.getByRole('status').filter({ hasText: 'Finished loading requests.' });
   const calendar = page.getByRole('group', { name: 'Week calendar', exact: true });
@@ -73,6 +82,28 @@ async (page) => {
 
   function isRequestsListCall(request) {
     return new URL(request.url()).pathname.endsWith('/requests') && request.postDataJSON()?.operation === 'list';
+  }
+
+  async function focusGroupedRetry() {
+    await page.keyboard.press('F6');
+    if (!await notifications.evaluate(element => element === document.activeElement)) throw new Error('F6 did not focus the Notifications region');
+    for (let index = 0; index < 5; index += 1) {
+      if (await retryGroupedSources.count() && await retryGroupedSources.evaluate(element => element === document.activeElement)) return;
+      await page.keyboard.press('Tab');
+    }
+    throw new Error('Keyboard navigation from Notifications did not focus the grouped Retry action');
+  }
+
+  async function waitForOperationsToSettle(keys) {
+    const startedAt = Date.now();
+    while (keys.some(key => pendingOperations.has(key))) {
+      if (Date.now() - startedAt > 5000) throw new Error(`API fixture operations did not settle: ${JSON.stringify([...pendingOperations])}`);
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+  }
+
+  function countOperations(keys) {
+    return keys.reduce((counts, key) => ({ ...counts, [key]: (counts[key] ?? 0) + 1 }), {});
   }
 
   async function verifyWorkFilters() {
@@ -136,7 +167,7 @@ async (page) => {
     await closeFilter();
     await reset();
 
-    await chooseType('All');
+    await chooseType('All work');
     await Promise.all([requestEvent.waitFor(), venueEvent.waitFor(), equipment.waitFor()]);
     await menuButton.click();
     await toggle('Venue event types', venue.eventName, true);
@@ -151,8 +182,8 @@ async (page) => {
     const phone = await context.newPage();
     phone.on('pageerror', capturePageError);
     await context.route('**/api/**', routeApi);
-    const filter = phone.getByRole('button', { name: /^Filter work/ });
-    const drawer = phone.getByRole('dialog', { name: 'Filter work', exact: true });
+    const filter = phone.getByRole('button', { name: /^View and filters:/ });
+    const drawer = phone.getByRole('dialog', { name: 'View & filters', exact: true });
     const reset = drawer.getByRole('button', { name: 'Reset', exact: true });
     const video = drawer.getByRole('checkbox', { name: 'Video', exact: true });
     const focus = phone.locator(':focus');
@@ -161,27 +192,28 @@ async (page) => {
 
     try {
       await phone.clock.setFixedTime(new Date(now));
-      await phone.goto(`${origin}/work?view=week`);
+      await phone.goto(`${origin}/work?view=week&types=request&categories=photo`);
       const navigation = phone.getByRole('group', { name: 'Calendar navigation' });
       await navigation.waitFor();
-      const scope = phone.getByRole('group', { name: 'Work item types' });
-      const segments = await scope.getByRole('button').all();
-      const controls = [...await navigation.getByRole('button').all(), ...segments, filter];
+      await filter.waitFor();
+      if (!/Requests · Week view · 1 filter/.test(await filter.getAttribute('aria-label'))) throw new Error(`The mobile display summary dropped the active scope or filter at ${width}px`);
+      const controls = [...await navigation.getByRole('button').all(), filter];
       for (const control of controls) {
         const box = await control.boundingBox();
         if (!box || box.width < 44 || box.height < 44 || box.x < 0 || box.x + box.width > width) {
           throw new Error(`Work toolbar control has an undersized or clipped touch target at ${width}px: ${JSON.stringify(box)}`);
         }
       }
-      for (const segment of segments) {
-        if (!await segment.evaluate(button => {
-          const range = document.createRange();
-          range.selectNodeContents(button);
-          const label = range.getBoundingClientRect();
-          const target = button.getBoundingClientRect();
-          return label.left >= target.left + 1 && label.right <= target.right - 1;
-        })) throw new Error(`A Work scope label overflows its segment at ${width}px`);
-      }
+      await filter.tap();
+      await drawer.waitFor();
+      const allWork = drawer.getByRole('radio', { name: 'All work', exact: true });
+      const agendaView = drawer.getByRole('radio', { name: 'Agenda view', exact: true });
+      await allWork.tap();
+      await agendaView.tap();
+      await drawer.getByRole('checkbox', { name: 'Photography', exact: true }).and(phone.locator('[aria-checked="true"]')).waitFor();
+      await drawer.getByRole('button', { name: 'Done', exact: true }).tap();
+      await drawer.waitFor({ state: 'hidden' });
+      if (!/All work · Agenda view · 1 filter/.test(await filter.getAttribute('aria-label'))) throw new Error(`The mobile display summary did not follow type and view changes at ${width}px`);
       await phone.goto(`${origin}/work?view=agenda`);
       await Promise.all([requestLink.waitFor(), bookingLink.waitFor()]);
       await filter.tap();
@@ -208,6 +240,110 @@ async (page) => {
       await filter.and(focus).waitFor();
       await Promise.all([requestLink.waitFor(), bookingLink.waitFor()]);
     } finally {
+      await context.close();
+    }
+  }
+
+  async function verifyShortLandscape() {
+    const context = await page.context().browser().newContext({ viewport: { width: 667, height: 320 }, hasTouch: true, reducedMotion: 'reduce', timezoneId: 'Africa/Johannesburg' });
+    const landscapePage = await context.newPage();
+    landscapePage.on('pageerror', capturePageError);
+    await context.route('**/api/**', routeApi);
+    const options = landscapePage.getByRole('button', { name: /^View and filters:/ });
+    const search = landscapePage.getByRole('textbox', { name: 'Search work', exact: true });
+    const list = landscapePage.getByRole('region', { name: 'Agenda', exact: true });
+
+    try {
+      await landscapePage.clock.setFixedTime(new Date(now));
+      await landscapePage.goto(`${origin}/work?view=agenda&types=equipment`);
+      await Promise.all([options.waitFor(), search.waitFor(), equipment.waitFor()]);
+      const checkout = list.getByRole('link', { name: /Camera kit.*Equipment collection/i });
+      await checkout.waitFor();
+      const returns = list.getByRole('link', { name: /Camera kit.*Equipment return/i });
+      await returns.waitFor();
+      const navigation = landscapePage.locator('[data-bottom-navigation]');
+      const metrics = await landscapePage.evaluate(() => {
+        const toolbar = document.querySelector('[aria-label="Calendar navigation"]');
+        const agenda = document.querySelector('[aria-label="Agenda"]');
+        const bottom = document.querySelector('[data-bottom-navigation]');
+        const search = document.querySelector('[aria-label="Search work"]');
+        const options = [...document.querySelectorAll('button')].find(button => button.getAttribute('aria-label')?.startsWith('View and filters:'));
+        return {
+          toolbar: toolbar?.getBoundingClientRect().toJSON(),
+          agenda: agenda && { box: agenda.getBoundingClientRect().toJSON(), clientHeight: agenda.clientHeight, scrollHeight: agenda.scrollHeight },
+          bottom: bottom?.getBoundingClientRect().toJSON(),
+          search: search?.getBoundingClientRect().toJSON(),
+          options: options?.getBoundingClientRect().toJSON(),
+        };
+      });
+      const optionBox = metrics.options;
+      const searchBox = metrics.search;
+      const agendaMetrics = metrics.agenda;
+      const bottomBox = metrics.bottom;
+      if (!optionBox || optionBox.width < 44 || optionBox.height < 44 || optionBox.top < 0 || optionBox.bottom > 320) throw new Error(`View & filters is not reachable at 667×320: ${JSON.stringify(metrics)}`);
+      if (!searchBox || searchBox.width < 44 || searchBox.height < 40 || searchBox.top < 0 || searchBox.bottom > 320) throw new Error(`The scoped Work search is not reachable at 667×320: ${JSON.stringify(metrics)}`);
+      if (!agendaMetrics || agendaMetrics.scrollHeight <= agendaMetrics.clientHeight || (bottomBox && agendaMetrics.box.bottom > bottomBox.top + 1)) throw new Error(`The Work agenda does not own a reachable scroll viewport above bottom navigation: ${JSON.stringify(metrics)}`);
+      if (await navigation.count() !== 1) throw new Error('Bottom navigation is missing from the short-landscape fixture');
+      for (const target of [checkout, returns]) {
+        await target.evaluate(element => element.scrollIntoView({ block: 'nearest' }));
+        if (!await target.evaluate(element => {
+          const box = element.getBoundingClientRect();
+          const viewport = element.closest('[aria-label="Agenda"]').getBoundingClientRect();
+          const centerX = box.left + box.width / 2;
+          const centerY = box.top + box.height / 2;
+          const isInsideViewport = centerX >= viewport.left && centerX <= viewport.right && centerY >= viewport.top && centerY <= viewport.bottom;
+          const center = isInsideViewport ? document.elementFromPoint(centerX, centerY) : null;
+          return isInsideViewport && element.contains(center);
+        })) throw new Error(`An agenda row is clipped or blocked after scrolling at 667×320: ${await target.getAttribute('aria-label')}`);
+      }
+      await landscapePage.screenshot({ path: 'output/playwright/work-short-landscape-667x320.png' });
+    } finally {
+      await context.close();
+    }
+  }
+
+  async function verifyPartialWorkLoading() {
+    const context = await page.context().browser().newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce', timezoneId: 'Africa/Johannesburg' });
+    const loadingPage = await context.newPage();
+    loadingPage.on('pageerror', capturePageError);
+    await context.route('**/api/**', routeApi);
+    const list = loadingPage.getByRole('region', { name: 'Agenda', exact: true });
+    const initialSkeleton = list.getByRole('status', { name: 'Loading work items', exact: true });
+
+    try {
+      deferredRequests = new Promise(resolve => { unblockRequests = resolve; });
+      await loadingPage.clock.setFixedTime(new Date(now));
+      await loadingPage.goto(`${origin}/work?view=agenda&types=request`);
+      await initialSkeleton.waitFor();
+      if (await list.getByText('No work items', { exact: true }).count()) throw new Error('Work showed an empty state while its first source was loading');
+      await loadingPage.screenshot({ path: 'output/playwright/work-initial-loading-phone.png' });
+
+      const options = loadingPage.getByRole('button', { name: /^View and filters:/ });
+      await options.click();
+      const drawer = loadingPage.getByRole('dialog', { name: 'View & filters', exact: true });
+      await drawer.getByRole('radio', { name: 'All work', exact: true }).click();
+      await drawer.getByRole('button', { name: 'Done', exact: true }).click();
+      await drawer.waitFor({ state: 'hidden' });
+
+      const checkout = list.getByRole('link', { name: /Camera kit.*Equipment collection/i });
+      const venueEvent = list.getByRole('link', { name: /Choir practice/ });
+      const loadingMore = list.getByRole('status').filter({ hasText: 'Loading more work items' });
+      await Promise.all([checkout.waitFor(), venueEvent.waitFor(), loadingMore.waitFor()]);
+      if (await initialSkeleton.count() || await list.getByText('No work items', { exact: true }).count()) throw new Error('Loaded Work rows were replaced by loading or empty content');
+      const lastLoadedRow = await list.getByRole('link').last().boundingBox();
+      const loadingStatus = await loadingMore.boundingBox();
+      if (!lastLoadedRow || !loadingStatus || loadingStatus.top < lastLoadedRow.bottom - 1) throw new Error('Partial-load status displaced or obscured loaded Work rows');
+      await loadingPage.screenshot({ path: 'output/playwright/work-partial-load-phone.png' });
+
+      unblockRequests();
+      deferredRequests = null;
+      await list.getByRole('link', { name: /Sunday production request/ }).waitFor();
+      await loadingMore.waitFor({ state: 'hidden' });
+      await Promise.all([checkout.waitFor(), venueEvent.waitFor()]);
+      results.push('Initial Work loading uses shared row skeletons without an empty flash. When equipment and venue data arrive ahead of requests, a small status stays within the agenda and does not shift loaded rows; the delayed request then joins the list and the status clears.');
+    } finally {
+      unblockRequests();
+      deferredRequests = null;
       await context.close();
     }
   }
@@ -380,60 +516,84 @@ async (page) => {
     await work.waitFor();
     await equipment.waitFor();
     if (await page.getByRole('alert').count() || await page.getByRole('status', { name: 'Loading', exact: true }).count()) throw new Error('A hidden source blocks the equipment agenda');
+    const initialAgendaBox = await agenda.boundingBox();
     unblockRequests();
     deferredRequests = null;
-    await page.getByRole('button', { name: 'All', exact: true }).click();
-    await Promise.all([equipment.waitFor(), retryRequests.waitFor(), retryVenue.waitFor(), retryTypes.waitFor()]);
+    const displayOptions = page.getByRole('button', { name: /^View and filters:/ });
+    await displayOptions.click();
+    const optionsDrawer = page.getByRole('dialog', { name: 'View & filters', exact: true });
+    await optionsDrawer.getByRole('radio', { name: 'All work', exact: true }).click();
+    await optionsDrawer.getByRole('button', { name: 'Done', exact: true }).click();
+    await optionsDrawer.waitFor({ state: 'hidden' });
+    await Promise.all([equipment.waitFor(), groupedSourceFailure.waitFor(), allGroupedFailures.waitFor()]);
+    await waitForOperationsToSettle(['requests.list', 'requests.listCategories', 'venueBookings.list']);
     await page.screenshot({ path: 'output/playwright/work-partial-failures-phone.png' });
+    await focusGroupedRetry();
+    await retryGroupedSources.waitFor();
+    if (await retryGroupedSources.count() !== 1) throw new Error('Concurrent authorization failures were not grouped into one actionable retry notice');
+    const failureAgendaBox = await agenda.boundingBox();
+    if (!initialAgendaBox || !failureAgendaBox || Math.abs(initialAgendaBox.y - failureAgendaBox.y) > 1 || Math.abs(initialAgendaBox.height - failureAgendaBox.height) > 1) throw new Error('Transient source failures pushed Work items out of place');
 
     deferredRequests = new Promise(resolve => { unblockRequests = resolve; });
     const retryStart = operations.length;
-    await retryRequests.focus();
+    await page.evaluate(() => {
+      if (window.__workRetryClickHandler) document.removeEventListener('click', window.__workRetryClickHandler, true);
+      window.__workRetryClickCount = 0;
+      window.__workRetryClickHandler = event => {
+        const element = event.target;
+        const button = element instanceof Element ? element.closest('button') : null;
+        if (button?.textContent?.trim() === 'Retry') window.__workRetryClickCount += 1;
+      };
+      document.addEventListener('click', window.__workRetryClickHandler, true);
+    });
+    const firstClickCount = await page.evaluate(() => window.__workRetryClickCount);
     await Promise.all([page.waitForRequest(isRequestsListCall), page.keyboard.press('Enter')]);
-    const pendingRetry = retryRequests.and(page.locator('[aria-busy="true"][aria-disabled="true"]')).filter({ hasText: 'Retrying' });
+    const firstClickCountAfter = await page.evaluate(() => window.__workRetryClickCount);
+    if (firstClickCountAfter !== firstClickCount + 1) throw new Error(`One keyboard retry action dispatched ${firstClickCountAfter - firstClickCount} clicks`);
+    const pendingRetry = notifications.locator('button[aria-busy="true"]').filter({ hasText: 'Retrying' });
     await pendingRetry.waitFor();
     if (!await pendingRetry.evaluate(element => document.activeElement === element)) throw new Error('The pending retry dropped keyboard focus');
     await page.keyboard.press('Enter');
-    if (!await equipment.isVisible() || await retryVenue.isDisabled() || await retryTypes.isDisabled()) throw new Error('A targeted retry blocked independent sources');
+    const groupedNoticeCount = await notifications.locator('[role="dialog"], [role="alertdialog"]').count();
+    if (!await equipment.isVisible() || groupedNoticeCount !== 1) throw new Error(`A grouped retry blocked healthy work or duplicated its notice: ${JSON.stringify({ equipmentVisible: await equipment.isVisible(), groupedNoticeCount })}`);
     await page.screenshot({ path: 'output/playwright/work-retry-pending-phone.png' });
     unblockRequests();
     deferredRequests = null;
-    await retryRequests.and(page.locator(':not([aria-busy])')).waitFor();
-    if (!await retryRequests.evaluate(element => document.activeElement === element) || await requestsRecovered.count()) throw new Error('A failed retry lost focus or announced success');
-    if (operations.slice(retryStart).join() !== 'requests.list') throw new Error(`Failed retry duplicated or reloaded unrelated resources: ${operations.slice(retryStart)}`);
+    await waitForOperationsToSettle(['requests.list', 'requests.listCategories', 'venueBookings.list']);
+    await retryGroupedSources.and(page.locator(':not([aria-busy])')).waitFor();
+    if (!await retryGroupedSources.evaluate(element => document.activeElement === element) || await requestsRecovered.count()) throw new Error('A failed grouped retry lost focus or announced success');
+    if (operations.slice(retryStart).sort().join() !== 'requests.list,requests.listCategories,venueBookings.list') throw new Error(`A failed grouped retry reloaded unexpected sources: ${operations.slice(retryStart)}`);
 
     deferredRequests = new Promise(resolve => { unblockRequests = resolve; });
     const exactRetryStart = operations.length;
+    const successfulClickCount = await page.evaluate(() => window.__workRetryClickCount);
     await Promise.all([page.waitForRequest(isRequestsListCall), page.keyboard.press('Space')]);
+    const successfulClickCountAfter = await page.evaluate(() => window.__workRetryClickCount);
+    if (successfulClickCountAfter !== successfulClickCount + 1) throw new Error(`One successful keyboard retry action dispatched ${successfulClickCountAfter - successfulClickCount} clicks`);
     await pendingRetry.waitFor();
     unavailable.delete('requests.list');
+    unavailable.delete('requests.listCategories');
+    unavailable.delete('venueBookings.list');
     unblockRequests();
     deferredRequests = null;
+    await waitForOperationsToSettle(['requests.list', 'requests.listCategories', 'venueBookings.list']);
     await agenda.getByRole('link', { name: /Sunday production request/ }).waitFor();
-    await retryRequests.waitFor({ state: 'hidden' });
+    await retryGroupedSources.waitFor({ state: 'hidden' });
     await requestsRecovered.waitFor();
     if (!await workSchedule.evaluate(element => document.activeElement === element)) throw new Error('A successful focused retry did not take focus to the work schedule');
-    if (operations.slice(exactRetryStart).join() !== 'requests.list') throw new Error(`Retry reloaded unrelated resources: ${operations.slice(exactRetryStart)}`);
+    const successfulReads = countOperations(operations.slice(exactRetryStart));
+    if (Object.keys(successfulReads).sort().join() !== 'requests.list,requests.listCategories,venueBookings.list' || successfulReads['requests.list'] !== 1 || (successfulReads['requests.listCategories'] ?? 0) > 2 || (successfulReads['venueBookings.list'] ?? 0) > 2) throw new Error(`The successful retry exceeded one keyboard command or bounded source reads: ${JSON.stringify(successfulReads)}`);
     await page.screenshot({ path: 'output/playwright/work-retry-complete-phone.png' });
-    await Promise.all([equipment.waitFor(), retryVenue.waitFor(), retryTypes.waitFor()]);
-    const filterRetryStart = operations.length;
-    unavailable.delete('requests.listCategories');
-    await retryTypes.click();
-    await retryTypes.waitFor({ state: 'hidden' });
-    if (operations.slice(filterRetryStart).join() !== 'requests.listCategories') throw new Error('Request-type recovery reloaded unrelated resources');
-    await page.getByRole('button', { name: 'Venue', exact: true }).click();
-    await agenda.getByText('No available work items', { exact: true }).waitFor();
-    await equipment.waitFor({ state: 'hidden' });
-    unavailable.delete('venueBookings.list');
-    await retryVenue.click();
     await agenda.getByRole('link', { name: /Choir practice/ }).waitFor();
-    results.push('Hidden failures and pending data stay out of Equipment. All retains healthy work while requests, request types, and venue bookings recover independently. A pending or failed keyboard retry retains focus. Success focuses Work schedule and announces the restored source.');
+    results.push('Hidden failures stay out of Equipment. Three concurrent authorization outages collapse into one floating retry notice. A pending and failed keyboard retry preserves focus and healthy work; one successful grouped retry recovers all sources and focuses Work schedule.');
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await verifyWorkFilters();
     results.push('Work filters narrow All to matching work types, compose across request and venue groups, keep context across segments, and reset the current segment’s applicable filters.');
     for (const width of [320, 390]) await verifyPhoneFilters(width);
-    results.push('Phone Work filters keep Reset reachable, apply and reset real selections, restore trigger focus on Done and Escape, and keep toolbar targets at least 44×44px.');
+    await verifyPartialWorkLoading();
+    await verifyShortLandscape();
+    results.push('Phone Work display options keep scope, view and active filter cues visible, apply type and filter choices, keep Reset reachable, restore trigger focus on Done and Escape, and keep toolbar targets at least 44×44px.');
 
     for (const width of [820, 390, 320, 1440]) await verifyCollections(width);
     results.push('Work reaches all three collections from its sidebar by keyboard at 820px and 1440px and from the More sheet by touch at 320px and 390px. The List and Board controls, Archived filter, and contextual return work for a read-only member.');

@@ -14,6 +14,7 @@ async (page) => {
   const checklists = [run, template];
   const request = { id: 'checklist-request', title: 'Sunday production', status: 'not_started', category: 'event', categoryName: 'Event', createdAt: now, updatedAt: now, dueDate: null, requestedBy: 'Production team', who: '', what: '', when: '', where: '', why: '', how: '', flow: '' };
   const assignments = new Map();
+  const assigneeWrites = [];
   const writes = [];
   const missing = new Set();
   const errors = [];
@@ -21,6 +22,8 @@ async (page) => {
   let readFailures = 0;
   let nextWrite = null;
   let assignmentListFailure = false;
+  let checklistAssigneeReadFailure = false;
+  let checklistAssigneeWriteFailure = false;
   let pendingChecklistList = null;
   const empty = new Set(['equipment.list','bookings.list','requests.list','requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','requests.listCategories','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
   page.removeAllListeners('pageerror');
@@ -54,8 +57,12 @@ async (page) => {
       if (assignmentListFailure) return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Assignment list unavailable.' } } });
       json = [...assignments].filter(([, id]) => id === user.id).map(([itemId]) => itemId);
     }
-    else if (key === 'checklists.addAssignee') { assignments.set(input.itemId, input.userId); json = true; }
-    else if (key === 'checklists.removeAssignee') { assignments.delete(input.itemId); json = null; }
+    else if (key === 'checklists.addAssignee' || key === 'checklists.removeAssignee') {
+      assigneeWrites.push({ key, itemId: input.itemId, userId: input.userId });
+      if (checklistAssigneeWriteFailure) return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Assignment update unavailable.' } } });
+      if (key === 'checklists.addAssignee') { assignments.set(input.itemId, input.userId); json = true; }
+      else { assignments.delete(input.itemId); json = null; }
+    }
     else if (key === 'users.all') json = [user];
     else if (key === 'checklists.save' || key === 'checklists.create' || key === 'checklists.createFromTemplate') {
       writes.push({ key, input: structuredClone(input) });
@@ -78,7 +85,10 @@ async (page) => {
       if (plan?.outcome === 'commit-failure') return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Committed response unavailable.' } } });
     }
     else if (key === 'users.availableRoles') json = [role];
-    else if (key === 'users.checklistAssignees') json = Object.fromEntries([...assignments].filter(([, id]) => id === user.id).map(([itemId]) => [itemId, [user]]));
+    else if (key === 'users.checklistAssignees') {
+      if (checklistAssigneeReadFailure) return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Checklist assignee read unavailable.' } } });
+      json = Object.fromEntries([...assignments].filter(([, id]) => id === user.id).map(([itemId]) => [itemId, [user]]));
+    }
     else if (key === 'discussion.listComments' || key === 'discussion.listActivity') json = { items: [], nextCursor: null };
     else if (key === 'notification-settings.get') json = { workspaceId: 'checklist-workspace', timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
     else if (key === 'notification-settings.destinationReviews') json = { items: [], nextCursor: null };
@@ -325,16 +335,17 @@ async (page) => {
   role.can_create = true; role.can_update = true; role.can_delete = true; role.can_manage_roles = true; role.name = 'Admin';
   pendingChecklistList = Promise.withResolvers();
   await page.goto(origin + '/requests/' + request.id);
-  const pendingPicker = page.getByLabel('Link existing work', { exact: true });
-  await pendingPicker.waitFor();
-  if (!await pendingPicker.isDisabled()) throw new Error('Linked work picker is interactive before its data arrives');
+  const linkedWorkLoading = page.getByRole('status').filter({ hasText: 'Loading linked work' });
+  await linkedWorkLoading.waitFor();
+  if (await page.getByLabel('Link existing work', { exact: true }).count()) throw new Error('Linked work picker appeared before its data arrived');
   await page.setViewportSize({ width: 320, height: 800 });
-  const visiblePickerLabel = pendingPicker.getByText('Link work', { exact: true });
-  const labelClipped = await visiblePickerLabel.evaluate(element => element.scrollWidth > element.clientWidth);
-  if (labelClipped) throw new Error('Linked work picker label clips on a 320px phone');
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Linked work loading state overflows a 320px phone');
   await page.setViewportSize({ width: 360, height: 800 });
   pendingChecklistList.resolve();
   pendingChecklistList = null;
+  const pendingPicker = page.getByLabel('Link existing work', { exact: true });
+  await pendingPicker.waitFor();
+  if (await pendingPicker.isDisabled()) throw new Error('Linked work picker remained disabled after its data arrived');
   async function openLinkedChecklist() {
     await page.getByRole('button', { name: 'Create linked work', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Create checklist', exact: true }).click();
@@ -405,10 +416,34 @@ async (page) => {
 
   // Navigate through a run link and change a current-user assignment through the editable detail UI.
   await page.setViewportSize({ width: 1440, height: 1000 });
+  checklistAssigneeReadFailure = true;
   await page.getByRole('link', { name: otherRun.name, exact: true }).click();
+  const assigneeLoadError = page.getByRole('alert').filter({ hasText: "Couldn't load checklist assignees" });
+  await assigneeLoadError.waitFor();
+  const assignMembers = page.getByRole('button', { name: 'Assign members', exact: true }).first();
+  if (await assignMembers.isEnabled()) throw new Error('Checklist assignment stayed editable while its member list was unavailable');
+  checklistAssigneeReadFailure = false;
+  await assigneeLoadError.getByRole('button', { name: 'Retry', exact: true }).click();
+  await assigneeLoadError.waitFor({ state: 'hidden' });
+  await assignMembers.waitFor({ state: 'visible' });
+  if (!(await assignMembers.isEnabled())) throw new Error('Checklist assignment stayed disabled after its member list recovered');
   await page.getByRole('button', { name: 'Assign members', exact: true }).click();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).click();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).waitFor({ state: 'hidden' });
+  checklistAssigneeWriteFailure = true;
+  await page.getByRole('button', { name: /Craig Reviewer$/ }).click();
+  const assignmentFailure = page.getByRole('region', { name: 'Notifications' }).getByText("Couldn't add assignee", { exact: true });
+  await assignmentFailure.waitFor();
+  await page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Retry', exact: true }).waitFor();
+  checklistAssigneeWriteFailure = false;
+  const writesBeforePermissionLoss = assigneeWrites.length;
+  role.can_create = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await assignmentFailure.waitFor({ state: 'hidden' });
+  if (assigneeWrites.length !== writesBeforePermissionLoss || assignments.has('reserve-tripod')) throw new Error('A stale checklist assignee retry wrote after add permission was revoked.');
+  role.can_create = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.getByRole('button', { name: /Craig Reviewer$/ }).waitFor();
   await page.getByRole('button', { name: /Craig Reviewer$/ }).click();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).waitFor();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).click();
@@ -427,5 +462,5 @@ async (page) => {
   await page.getByText('Checklist · 3 of 3 complete', { exact: true }).waitFor();
 
   if (missing.size || errors.length) throw new Error(JSON.stringify({ missing: [...missing], errors }));
-  return { passed: true, scenarios: ['runs/templates load retry','blank create503 draft retry','pending duplicate guard','cancel/reopen late completion','template committed ID/read503 retry','optional description clear','Save as template ambiguous retry','queued edits unload warning','collapsed Add item focus','viewer phone/detail/drawer controls and wrapping','newer canonical read beats held acknowledgement','workspace round trip retains draft with retry/discard','linked blank and template creation with stable retry and completion progress','personal checklist view with assignment changes and read-only access'], writes: writes.length };
+  return { passed: true, scenarios: ['runs/templates load retry','blank create503 draft retry','pending duplicate guard','cancel/reopen late completion','template committed ID/read503 retry','optional description clear','Save as template ambiguous retry','queued edits unload warning','collapsed Add item focus','viewer phone/detail/drawer controls and wrapping','newer canonical read beats held acknowledgement','workspace round trip retains draft with retry/discard','linked blank and template creation with stable retry and completion progress','personal checklist view, permission-revoked assignee retry, and read-only access'], writes: writes.length };
 }

@@ -18,7 +18,7 @@ type TabsRootProps = Omit<ComponentProps<typeof BaseTabs.Root>, 'className' | 'd
 }
 
 const tabsListVariants = cv({
-    base: ['flex'],
+    base: ['flex max-w-full min-w-0 overflow-x-auto overscroll-x-contain py-0.5 scrollbar-hidden'],
     variants: {
         variant: {
             default: ['gap-4 px-0 border-b border-secondary'],
@@ -31,14 +31,14 @@ const tabsListVariants = cv({
 // Active styling keys off Base UI's `data-active` attribute rather than the
 // previous computed `${variant}-${active|inactive}` state string.
 const tabsTabVariants = cv({
-    base: ['flex h-control landscape:h-control-lg cursor-pointer items-center justify-center label-sm text-tertiary transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand motion-reduce:transition-none'],
+    base: ['flex h-control min-w-max flex-none cursor-pointer items-center justify-center whitespace-nowrap label-sm text-tertiary transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-border-brand motion-reduce:transition-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 disabled:cursor-not-allowed disabled:opacity-50 landscape:h-control-lg'],
     variants: {
         variant: {
-            default: ['px-1 -mb-px border-b-2 border-transparent hover:text-primary data-[active]:border-brand data-[active]:text-primary'],
+            default: ['px-1 -mb-px border-b-2 border-transparent hover:text-primary data-[active]:border-b-4 data-[active]:border-brand data-[active]:text-primary'],
             pill: [
-                'px-3 rounded-lg',
+                'px-3 rounded-lg border border-transparent',
                 'hover:bg-secondary',
-                'data-[active]:bg-secondary data-[active]:text-primary',
+                'data-[active]:border-2 data-[active]:border-primary data-[active]:bg-secondary data-[active]:text-primary',
             ],
         },
     },

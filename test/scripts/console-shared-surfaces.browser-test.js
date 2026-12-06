@@ -112,6 +112,14 @@ async (page) => {
     if (!await opener.evaluate(element => document.activeElement === element)) throw new Error(`${label}: Escape lost opener focus`);
   }
 
+  async function waitForOverlayAnimation(overlay) {
+    await overlay.waitFor();
+    await overlay.evaluate(async element => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => undefined)));
+    });
+  }
+
   async function verifyAssigneeProperty(width, theme) {
     const control = page.getByRole('button', { name: 'Assign request members', exact: true });
     await control.getByText('3 assignees', { exact: true }).waitFor();
@@ -300,15 +308,48 @@ async (page) => {
 
       for (const kind of ['stream', 'meeting']) {
         await go(`/streams/${kind}/surface-${kind}`, theme);
-        const remove = page.getByRole('button', { name: 'Remove local record', exact: true });
+        const recordName = kind === 'stream' ? stream.title : meeting.topic;
+        const menuLabel = `More ${kind} actions`;
+        const remoteDeleteLabel = kind === 'stream' ? 'Delete YouTube broadcast' : 'Delete Zoom meeting';
+        const remoteDeleteTitle = kind === 'stream' ? 'Delete YouTube broadcast?' : 'Delete Zoom meeting?';
+        const remoteDeleteDescription = kind === 'stream'
+          ? `This permanently deletes “${recordName}” from YouTube and removes its local MOC Console record. This action cannot be undone.`
+          : `This deletes “${recordName}” from Zoom and removes its local MOC Console record. This action cannot be undone.`;
+        const remoteDeleteConfirm = kind === 'stream' ? 'Delete broadcast' : 'Delete meeting';
+        const confirmationTitle = kind === 'stream' ? 'Remove local stream record?' : 'Remove local meeting record?';
+        const confirmationDescription = kind === 'stream'
+          ? `This removes only “${recordName}” from MOC Console. The YouTube broadcast will remain on YouTube.`
+          : `This removes only “${recordName}” from MOC Console. The Zoom meeting will remain in Zoom.`;
+        const actionsTrigger = page.getByRole('button', { name: `More ${kind} actions`, exact: true });
+        await assertHitTarget(actionsTrigger, `${kind} actions ${width} ${theme}`);
+        await actionsTrigger.focus();
+        await actionsTrigger.press('Enter');
+        const actionMenu = page.getByRole('menu', { name: menuLabel, exact: true });
+        const actionDialogName = `${kind === 'stream' ? 'Stream' : 'Meeting'} actions`;
+        if (width < 768) await waitForOverlayAnimation(page.getByRole('dialog', { name: actionDialogName, exact: true }));
+        const remoteDelete = actionMenu.getByRole('menuitem', { name: remoteDeleteLabel, exact: true });
+        await remoteDelete.waitFor();
+        await remoteDelete.focus();
+        await remoteDelete.press('Enter');
+        const remoteConfirmation = page.getByRole('alertdialog');
+        await remoteConfirmation.getByText(remoteDeleteTitle, { exact: true }).waitFor();
+        await remoteConfirmation.getByText(remoteDeleteDescription, { exact: true }).waitFor();
+        await remoteConfirmation.getByRole('button', { name: remoteDeleteConfirm, exact: true }).waitFor();
+        await page.keyboard.press('Escape');
+        await remoteConfirmation.waitFor({ state: 'hidden' });
+        await actionsTrigger.focus();
+        await actionsTrigger.press('Enter');
+        if (width < 768) await waitForOverlayAnimation(page.getByRole('dialog', { name: actionDialogName, exact: true }));
+        await actionMenu.waitFor();
+        const remove = actionMenu.getByRole('menuitem', { name: 'Remove local Console record', exact: true });
         await assertHitTarget(remove, `${kind} local removal ${width} ${theme}`);
-        const visibleText = await remove.locator('.label-sm').evaluate(element => getComputedStyle(element).position !== 'absolute' && element.getBoundingClientRect().width > 10);
-        if (!visibleText) throw new Error(`${kind}: text-only local removal label is hidden`);
         await remove.focus();
         await remove.press('Enter');
-        await page.getByRole('alertdialog').waitFor();
+        const confirmation = page.getByRole('alertdialog');
+        await confirmation.getByText(confirmationTitle, { exact: true }).waitFor();
+        await confirmation.getByText(confirmationDescription, { exact: true }).waitFor();
         await page.keyboard.press('Escape');
-        await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
+        await confirmation.waitFor({ state: 'hidden' });
       }
 
       await go('/scheduled-messages?occurrence=surface-occurrence', theme);

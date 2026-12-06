@@ -51,6 +51,18 @@ function draftDetails(editor: QuoteEditor): Pick<DailyQuoteDraft, 'text' | 'attr
   return { text: editor.text.trim(), attribution: editor.attribution.trim() || null }
 }
 
+function hasUnsavedEditorChanges(editor: QuoteEditor, quotes: DailyQuote[]): boolean {
+  if (!editor.open) return false
+  if (editor.creationAttempt) return true
+  if (!editor.id) return Boolean(editor.text.trim() || editor.attribution.trim() || editor.imageSelection)
+  const savedQuote = quotes.find(quote => quote.id === editor.id)
+  if (!savedQuote) return true
+  return editor.text !== savedQuote.text
+    || editor.attribution !== (savedQuote.attribution ?? '')
+    || editor.imageRemoved
+    || editor.imageSelection !== null
+}
+
 export function useDailyQuotes() {
   const { role, currentWorkspaceId } = useWorkspace()
   const { generation } = useWorkspaceCacheLifecycle()
@@ -64,6 +76,7 @@ export function useDailyQuotes() {
   const tasks = useTaskLifetime(scope)
   const [searchState, setSearchState] = useState({ scope, value: '' })
   const [editorState, setEditorState] = useState<QuoteEditor>(() => emptyEditor(scope))
+  const [discardState, setDiscardState] = useState({ scope, open: false })
   const [localPreview, setLocalPreview] = useState<{ file: File; url: string } | null>(null)
   const [pendingScope, setPendingScope] = useState<string | null>(null)
   const [uploadingScope, setUploadingScope] = useState<string | null>(null)
@@ -71,6 +84,7 @@ export function useDailyQuotes() {
   const busy = useRef<string | null>(null)
   const search = searchState.scope === scope ? searchState.value : ''
   const editor = editorState.scope === scope ? editorState : emptyEditor(scope)
+  const discardConfirmationOpen = discardState.scope === scope && discardState.open
   const attempt = editor.creationAttempt
   const details = draftDetails(editor)
   const imageChanged = editor.imageSelection?.file !== attempt?.imageFile
@@ -120,10 +134,25 @@ export function useDailyQuotes() {
     if (open && canManage) {
       const next = createEditor(scope)
       setEditorState(current => current.scope === scope && current.open ? current : next)
-    } else setEditorState(emptyEditor(scope))
+      return
+    }
+    if (hasUnsavedEditorChanges(editor, resource.data)) {
+      setDiscardState({ scope, open: true })
+      return
+    }
+    setEditorState(emptyEditor(scope))
+    setDiscardState({ scope, open: false })
   }
 
   function closeEditor(): void { changeEditorOpen(false) }
+  function discardEditorChanges(): void {
+    if (isSaving) return
+    setEditorState(emptyEditor(scope))
+    setDiscardState({ scope, open: false })
+  }
+  function changeDiscardConfirmationOpen(open: boolean): void {
+    if (!open && !isSaving) setDiscardState({ scope, open: false })
+  }
   function cancelUpload(): void { uploadTask.current?.abort() }
   function changeText(event: ChangeEvent<HTMLTextAreaElement>): void { setEditorState({ ...editor, text: event.currentTarget.value }) }
   function changeAttribution(event: ChangeEvent<HTMLInputElement>): void { setEditorState({ ...editor, attribution: event.currentTarget.value }) }
@@ -176,6 +205,11 @@ export function useDailyQuotes() {
     const imageUnavailable = error instanceof MocApiError && error.code === 'upload_unavailable'
     const removed = error instanceof MocApiError && error.code === 'creation_removed'
     const rejected = !attempt && error instanceof MocApiError && error.status >= 400 && error.status < 500 && error.status !== 408
+    if (!imageUnavailable && !removed && !rejected) {
+      setEditorState(current => ({ ...current, saveError: undefined }))
+      toast({ title: "Couldn't save quote", description: getErrorMessage(error, 'Please try again.'), variant: 'error' })
+      return
+    }
     const saveError = removed ? 'The earlier quote was removed. Select Save quote to add this draft.' : getErrorMessage(error, 'Please try again.')
     const newCreationId = removed ? randomId() : editor.creationId
     setEditorState(current => ({
@@ -303,7 +337,7 @@ export function useDailyQuotes() {
 
   return {
     state: { search, editorOpen: editor.open, editingId: editor.id, text: editor.text, textError, attribution: editor.attribution, imagePreview, imageName: imageFile?.name, imageError: editor.imageError, imageInvalid: editor.imageSelection?.status === 'invalid', hasImage: Boolean(imageFile || (editor.imageUrl && !editor.imageRemoved)), replacingImage: Boolean(imageFile && editor.imageUrl && !editor.imageRemoved), isSaving, isUploading, saveError: editor.saveError, saveLabel, revisedDraft, recoveredCreation: editor.recoveredCreation, visibleQuotes, todayQuoteId: selection.data?.quote?.id ?? null, isOverridden: selection.data?.overridden === true },
-    actions: { changeSearch, openCreate, editQuoteFor, changeEditorOpen, closeEditor, cancelUpload, changeText, changeAttribution, changeImage, removeImage, imageLoaded, imageFailed, changeActiveFor, selectTodayFor, restoreAutomaticRotation, save, retry, retrySelection },
-    meta: { canManage, canSave, canUseToday, textLimit, attributionLimit, isInitialLoading: resource.isInitialLoading, error: resource.error, refreshError: resource.refreshError, selectionError: selection.error ?? selection.refreshError },
+    actions: { changeSearch, openCreate, editQuoteFor, changeEditorOpen, closeEditor, discardEditorChanges, changeDiscardConfirmationOpen, cancelUpload, changeText, changeAttribution, changeImage, removeImage, imageLoaded, imageFailed, changeActiveFor, selectTodayFor, restoreAutomaticRotation, save, retry, retrySelection },
+    meta: { canManage, canSave, canUseToday, discardConfirmationOpen, textLimit, attributionLimit, isInitialLoading: resource.isInitialLoading, error: resource.error, refreshError: resource.refreshError, selectionError: selection.error ?? selection.refreshError },
   }
 }

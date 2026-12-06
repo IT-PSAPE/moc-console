@@ -5,6 +5,6 @@ export function useDrawerClose(onClose?: () => void) {
   const { actions } = useDrawer();
   return useCallback(() => {
     if (onClose) onClose();
-    else actions.close();
+    else actions.setOpen(false);
   }, [actions, onClose]);
 }

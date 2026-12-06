@@ -129,6 +129,12 @@ async (page) => {
         } else await save.click();
         await input.waitFor({ state: 'hidden' });
         await page.getByRole('button', { name: `Rename Auditorium ${label}`, exact: true }).waitFor();
+        const venueSearch = page.getByRole('textbox', { name: 'Search venues', exact: true });
+        await venueSearch.fill('No venue with this name');
+        await page.getByText('No venues match your search', { exact: true }).waitFor();
+        await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+        if (await venueSearch.inputValue() !== '') throw new Error(`${label}: venue clear search kept the query`);
+        await page.getByRole('button', { name: `Rename Auditorium ${label}`, exact: true }).waitFor();
 
         await visit(`/members`);
         await page.getByRole('heading', { name: 'Members', exact: true }).waitFor();
@@ -196,6 +202,26 @@ async (page) => {
         if (await quoteText.inputValue() !== quote.text) throw new Error(`${label}: registered Edit trigger reset quote draft`);
         await page.getByRole('button', { name: 'Cancel', exact: true }).click();
         await assertReturnedFocus(edit, `${label} Edit quote`, 'Edit quote');
+        if (width === 1440 && theme === 'light') {
+          const addQuote = page.getByRole('button', { name: 'Add quote', exact: true });
+          await addQuote.click();
+          const draftDialog = page.getByRole('dialog', { name: 'Add quote', exact: true });
+          const unsavedText = 'Keep this quote draft until I discard it.';
+          const draftInput = draftDialog.getByRole('textbox', { name: 'Quote', exact: true });
+          await draftInput.fill(unsavedText);
+          await page.keyboard.press('Escape');
+          const discardDialog = page.getByRole('dialog', { name: 'Unsaved changes', exact: true });
+          await discardDialog.getByText('Discard the unsaved quote changes and close the editor?', { exact: true }).waitFor();
+          const savesBeforeDiscard = quoteSaves.length;
+          await discardDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+          await discardDialog.waitFor({ state: 'hidden' });
+          await draftDialog.waitFor();
+          if (await draftInput.inputValue() !== unsavedText) throw new Error(`${label}: Cancel discarded the unsaved quote draft`);
+          await page.keyboard.press('Escape');
+          await page.getByRole('dialog', { name: 'Unsaved changes', exact: true }).getByRole('button', { name: 'Discard', exact: true }).click();
+          await draftDialog.waitFor({ state: 'hidden' });
+          if (quoteSaves.length !== savesBeforeDiscard) throw new Error(`${label}: discarding a quote draft made a save request`);
+        }
         await assertContained(`${label} daily quotes`);
         await page.screenshot({ path: `output/playwright/consumer-quotes-${label}.png` });
         evidence.push({ viewport: label, venue: 'mouse/touch rename saved; toggle and save independently hit-testable', members: 'Role and Member type headers on wider screens; inline field labels on phones', templates: 'chevron remains trailing', quotes: 'Add and Edit keyboard opening, Escape/Cancel restore opener; Edit retains quote' });
@@ -211,7 +237,10 @@ async (page) => {
     await dialog.locator('input[type="file"]').setInputFiles(quoteImage);
     await dialog.getByRole('img', { name: 'Banner image preview' }).waitFor();
     await saveQuote.click();
-    await dialog.getByText('The quote save reply was lost.', { exact: true }).waitFor();
+    const notifications = page.getByRole('region', { name: 'Notifications', exact: true });
+    await notifications.getByText("Couldn't save quote", { exact: true }).waitFor();
+    await notifications.getByText('The quote save reply was lost.', { exact: true }).waitFor();
+    if (await dialog.getByRole('alert').count()) throw new Error('Daily Quote save failure remained inline after moving to notifications');
     if (await quoteText.inputValue() !== newQuote) throw new Error('Daily Quote retry lost the draft');
     await saveQuote.click();
     await dialog.waitFor({ state: 'hidden' });
@@ -253,5 +282,5 @@ async (page) => {
   if (errors.length) throw new Error(`Browser exceptions: ${errors.join('; ')}`);
   if (missing.size) throw new Error(`Missing fixtures: ${[...missing].join(', ')}`);
   if (writes.length !== 6) throw new Error(`Expected six venue rename saves, received ${writes.length}`);
-  return { passed: ['consumer collection/dialog layouts at 1440/390/320 light/dark', 'venue rename mouse/touch targets', 'Daily Quote modal focus return and retained edit data', 'Daily Quote lost reply retains one creation identity and finalized image', 'Scheduled recovery links to Telegram for administrators and shows contact instructions for editors', 'archived booking readable status'], evidence };
+  return { passed: ['consumer collection/dialog layouts at 1440/390/320 light/dark', 'venue rename mouse/touch targets and empty-search recovery', 'Daily Quote modal focus return, retained edit data and unsaved draft cancel/discard', 'Daily Quote lost reply retains one creation identity and finalized image', 'Scheduled recovery links to Telegram for administrators and shows contact instructions for editors', 'archived booking readable status'], evidence };
 }

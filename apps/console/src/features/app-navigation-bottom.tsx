@@ -1,16 +1,18 @@
-import { DotsThree } from '@moc/ui/icons'
+import { DotsThree, MagnifyingGlass } from '@moc/ui/icons'
 import { PrefetchLink } from '@/components/routing/prefetch-link'
-import { Label } from '@moc/ui/components/display/text'
+import { Button } from '@moc/ui/components/controls/button'
 import { BottomNavigation } from '@moc/ui/components/navigation/bottom-navigation'
 import { Modal } from '@moc/ui/components/overlays/modal'
 import { useNavigation } from './app-navigation-context'
 import { AppNavigationMenu } from './app-navigation-menu'
 import { mobilePrimaryDestinations, type MobilePrimaryDestination } from './navigation-sections'
 import { useMoreNavigation } from './use-more-navigation'
+import { useSearch } from './search/search-context'
 
 export function AppNavigationBottom() {
     const { state, actions, meta } = useNavigation()
     const more = useMoreNavigation()
+    const search = useSearch()
 
     function renderPrimary(destination: MobilePrimaryDestination) {
         const { title, route, icon: Icon } = destination
@@ -34,14 +36,13 @@ export function AppNavigationBottom() {
             <Modal.Portal>
                 <Modal.Backdrop />
                 <Modal.Positioner>
-                    <Modal.Panel aria-label="More" aria-labelledby="more-navigation-title">
-                        <Modal.Header className="py-1">
-                            <Label.md id="more-navigation-title">More</Label.md>
-                        </Modal.Header>
-                        <Modal.Content className="gap-0 px-1 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                    <Modal.FullScreenPanel.EdgeToEdge aria-label="More">
+                        <Modal.Header className="pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pl-[max(1.25rem,env(safe-area-inset-left))]">More</Modal.Header>
+                        <Modal.Content className="gap-3 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pt-0">
+                            <Button variant="secondary" icon={<MagnifyingGlass aria-hidden="true" />} onClick={search.actions.openMenu} className="w-full justify-start">Search everything</Button>
                             {meta.moreGroups.map(renderGroup)}
                         </Modal.Content>
-                    </Modal.Panel>
+                    </Modal.FullScreenPanel.EdgeToEdge>
                 </Modal.Positioner>
             </Modal.Portal>
         </Modal>

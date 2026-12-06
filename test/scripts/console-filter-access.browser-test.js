@@ -53,6 +53,15 @@ async (page) => {
     }
   }
 
+  async function assertEdgeToEdge(dialog, label, width) {
+    const bounds = await dialog.boundingBox();
+    if (!bounds || bounds.x !== 0 || bounds.y !== 0 || bounds.width !== width || bounds.height !== 844) {
+      throw new Error(`${label} did not fill the viewport edge to edge: ${JSON.stringify(bounds)}`);
+    }
+    const hasHandleRow = await dialog.evaluate(element => [...element.children].some(child => child.getAttribute('aria-hidden') === 'true' && child.classList.contains('h-11')));
+    if (hasHandleRow) throw new Error(`${label} retained the mobile sheet-handle row`);
+  }
+
   async function checkFocusedControl(surface) {
     const focused = await page.evaluate(() => {
       const element = document.activeElement;
@@ -147,12 +156,29 @@ async (page) => {
       if (width === 390) await tap(trigger);
       else { await trigger.focus(); await trigger.press('Enter'); }
       await waitForDialog();
+      await assertEdgeToEdge(sheet, 'More', width);
       await assertGroup('Work', ['Requests', 'Equipment bookings', 'Venue bookings']);
       await assertGroup('Production', ['Streams', 'Broadcasts']);
       await assertGroup('Communications', ['Messages', 'Telegram']);
       await assertGroup('People & resources', ['Members', 'Equipment', 'Venues', 'Daily quotes']);
       if (await sheet.getByRole('link').count() !== 11) throw new Error('More duplicated a primary destination');
+      const searchEverything = sheet.getByRole('button', { name: 'Search everything', exact: true });
+      await searchEverything.waitFor();
+      const searchPrecedesGroups = await sheet.evaluate(element => {
+        const searchButton = [...element.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Search everything');
+        const firstGroup = element.querySelector('[role="group"][aria-label="Work"]');
+        return Boolean(searchButton && firstGroup && (searchButton.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING));
+      });
+      if (!searchPrecedesGroups) throw new Error('Search everything is not before the More destinations');
       await page.screenshot({ path: `output/playwright/console-more-navigation-${width}.png` });
+      await searchEverything.click();
+      const searchDialog = page.getByRole('dialog', { name: 'Search', exact: true });
+      const searchInput = searchDialog.getByRole('combobox', { name: 'Search', exact: true });
+      await searchInput.and(page.locator(':focus')).waitFor();
+      await page.keyboard.press('Escape');
+      await searchDialog.waitFor({ state: 'hidden' });
+      await sheet.waitFor();
+      await searchEverything.and(page.locator(':focus')).waitFor();
       if (width === 390) await tap(broadcast);
       else {
         for (let index = 0; index < 8 && !await broadcast.evaluate(el => el === document.activeElement); index++) await page.keyboard.press('Tab');
@@ -178,8 +204,25 @@ async (page) => {
         await assertCurrent(link);
       }
       await tap(account);
-      await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+      const accountDialog = page.getByRole('dialog', { name: 'Workspace and account', exact: true });
+      await accountDialog.waitFor();
+      await waitForDialog();
+      await assertEdgeToEdge(accountDialog, 'Workspace and account', width);
+      const accountDialogBounds = await accountDialog.boundingBox();
+      const workspaceOption = accountDialog.locator(`[data-workspace-id="${workspaceId}"]`);
+      await workspaceOption.waitFor();
+      if (await workspaceOption.getAttribute('aria-pressed') !== 'true') throw new Error('Current workspace is not marked as selected');
+      const workspaceOptionBounds = await workspaceOption.boundingBox();
+      if (!workspaceOptionBounds || workspaceOptionBounds.width < accountDialogBounds.width - 48) throw new Error('Workspace option does not use the available dialog width');
+      await accountDialog.getByRole('button', { name: 'Close', exact: true }).click();
+      await accountDialog.waitFor({ state: 'hidden' });
+      await account.and(page.locator(':focus')).waitFor();
+      await account.press('Enter');
+      await accountDialog.waitFor();
+      await accountDialog.getByRole('link', { name: 'Settings', exact: true }).click();
       await page.waitForURL('**/account/settings');
+      await accountDialog.waitFor({ state: 'hidden' });
+      await page.getByRole('heading', { name: 'Settings', exact: true }).and(page.locator(':focus')).waitFor();
       await bar.locator('[aria-current]').waitFor({ state: 'detached' });
     }
 
@@ -220,7 +263,9 @@ async (page) => {
     await productionRail.focus();
     await productionRail.press('ArrowRight');
     const preview = page.getByRole('dialog', { name: 'Production navigation preview', exact: true });
-    await preview.getByRole('button', { name: 'Pin navigation details', exact: true }).click();
+    const pinNavigation = preview.getByRole('button', { name: 'Pin navigation details', exact: true });
+    await pinNavigation.focus();
+    await pinNavigation.press('Enter');
     await preview.waitFor({ state: 'hidden' });
     if (await sidebar.getByRole('link', { name: 'Broadcasts', exact: true }).getAttribute('aria-current') !== 'page' || new URL(page.url()).pathname !== '/broadcasts') throw new Error('Pinning the desktop preview changed the current Broadcasts destination');
     await page.screenshot({ path: 'output/playwright/console-navigation-production-1440.png' });
@@ -318,5 +363,5 @@ async (page) => {
   }
   if (pageErrors.length) throw new Error(`Browser exceptions: ${pageErrors.join('; ')}`);
   if (missing.size) throw new Error(`Missing fixtures: ${[...missing].join(', ')}`);
-  return { passed: ['five form filters at 1440px, 390px, and 320px in light and dark', 'visible checkbox and radio label activation with 44px phone targets', 'Tab focus stays visible and unclipped', 'keyboard Enter, mouse, and touch Done activation', 'filter and sort tab paths', 'bottom navigation order, routes, touch targets, active state, account menu, responsive layout and permission-filtered More sheet at 320px and 390px', 'desktop default destination and compact preview pinning preserve the current route'], evidence };
+  return { passed: ['five form filters at 1440px, 390px, and 320px in light and dark', 'visible checkbox and radio label activation with 44px phone targets', 'Tab focus stays visible and unclipped', 'keyboard Enter, mouse, and touch Done activation', 'filter and sort tab paths', 'bottom navigation order, routes, touch targets, active state, Search everything entry, full-screen workspace/account dialog, responsive layout and permission-filtered More sheet at 320px and 390px', 'desktop default destination and compact preview pinning preserve the current route'], evidence };
 }

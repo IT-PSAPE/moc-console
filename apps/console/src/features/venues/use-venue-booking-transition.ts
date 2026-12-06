@@ -93,6 +93,7 @@ export function useVenueBookingConfirmation<Args extends unknown[]>(surface: str
     async function confirm(...args: Args): Promise<void> {
         if (!current || !canAct(current.booking)) return;
         const { booking, needsRefresh } = current;
+        setConfirmation({ ...current, error: null });
         await task.actions.run(async signal => {
             try {
                 if (needsRefresh) {

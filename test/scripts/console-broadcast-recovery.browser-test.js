@@ -197,6 +197,26 @@ async (page) => {
   async function noErrorToast() {
     if(await page.getByRole('region',{name:'Notifications',exact:true}).getByText(/Couldn't create broadcast|Couldn't upload files|Couldn't create option|Couldn't update broadcast/).count()) throw Error('Error escaped into footer-covering toast.');
   }
+  async function dismissOperationError(dialog, title) {
+    const region=page.getByRole('region',{name:'Notifications',exact:true});
+    const notice=region.getByText(title,{exact:true});
+    await notice.waitFor();
+    const card=region.getByRole('dialog').filter({hasText:title}).first();
+    await card.waitFor();
+    if(await region.getAttribute('aria-live')!=='polite' || await card.getAttribute('aria-hidden')==='true')throw Error(`${title} notification is not announced or accessible.`);
+    await page.keyboard.press('F6');
+    const dismiss=card.getByRole('button',{name:'Dismiss',exact:true});
+    await dismiss.waitFor();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    if(!await dismiss.evaluate(element=>element===document.activeElement))throw Error(`${title} dismiss button is not reachable by keyboard.`);
+    await page.keyboard.press('Enter');
+    await notice.waitFor({state:'hidden'});
+    const submit=dialog.getByRole('button',{name:/^(Create broadcast|Save)$/}).first();
+    await submit.and(page.locator(':enabled')).waitFor();
+    const geometry=await hit(submit);
+    if(!geometry.hitsButton)throw Error(`The ${title} notification blocked the submit control: ${JSON.stringify(geometry)}`);
+  }
   async function openCreateDraft(title, description) {
     await page.getByRole('button',{name:'New broadcast',exact:true}).click();
     const dialog = page.getByRole('dialog',{name:'New broadcast',exact:true});
@@ -228,6 +248,7 @@ async (page) => {
     failStorage = true;
     await activate(createButton);
     await draft.getByText('Retry this file upload.',{exact:true}).first().waitFor();
+    await dismissOperationError(draft,"Couldn't create broadcast");
     await createButton.and(page.locator(':enabled')).waitFor();
     if (createInputs.length !== beforeCreate || storageAttempts !== beforeStart + 1) throw Error('The 503 did not stop creation before its record write.');
     failStorage = false;
@@ -474,10 +495,9 @@ async (page) => {
         for(const useTouch of [false,false,true]){
           const before=storageAttempts;
           await activate(save,useTouch&&width<768);
-          await dialog.getByRole('alert').filter({hasText:form==='create'?"Couldn't create broadcast":"Couldn't upload files"}).waitFor();
+          await dismissOperationError(dialog,form==='create'?"Couldn't create broadcast":"Couldn't upload files");
           await save.and(page.locator(':enabled')).waitFor();
           if(storageAttempts!==before+1)throw Error('Normal footer retry did not send upload.');
-          await noErrorToast();
         }
         await page.screenshot({path:`output/playwright/hrec/accepted-broadcast-${form}-${theme}-${width}.png`});
         failStorage=false;

@@ -77,6 +77,41 @@ async (page) => {
   async function openAccount() {
     const account = page.getByRole('button', { name: /^Account menu for/ });
     await account.click();
+    if ((page.viewportSize()?.width ?? 1440) < 768) {
+      const dialog = page.getByRole('dialog', { name: 'Workspace and account', exact: true });
+      await dialog.waitFor();
+      await dialog.evaluate(async element => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        await Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => undefined)));
+      });
+    }
+  }
+  async function selectWorkspace(name, workspaceId, phone) {
+    const target = phone
+      ? page.getByRole('dialog', { name: 'Workspace and account', exact: true }).locator(`[data-workspace-id="${workspaceId}"]`)
+      : page.getByRole('menuitem', { name, exact: true });
+    await target.click();
+  }
+  async function dismissNoticeByKeyboard(notice) {
+    const dismiss = notice.getByRole('button', { name: 'Dismiss', exact: true });
+    await dismiss.focus();
+    await dismiss.press('Enter');
+    await notice.waitFor({ state: 'detached' });
+  }
+  async function openSettings(phone) {
+    const target = phone
+      ? page.getByRole('dialog', { name: 'Workspace and account', exact: true }).getByRole('link', { name: 'Settings', exact: true })
+      : page.getByRole('menuitem', { name: 'Settings', exact: true });
+    if (phone) {
+      await page.getByRole('region', { name: 'Notifications', exact: true }).getByRole('dialog').filter({ hasText: 'Now viewing Origin workspace.' }).getByText('Now viewing Origin workspace.', { exact: true }).waitFor();
+      const hit = await target.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        const point = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+        return { bounds: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }, targetIsLink: point === element || element.contains(point), obstruction: point?.outerHTML.slice(0, 180) ?? null };
+      });
+      if (!hit.targetIsLink) throw new Error(`Settings link is blocked by an overlay: ${JSON.stringify(hit)}`);
+    }
+    await target.click();
   }
   try {
     for (const phone of [false, true]) {
@@ -85,6 +120,8 @@ async (page) => {
         await prepare(provider);
         const notices = page.getByRole('region', { name: 'Notifications' });
         await notices.getByText('Connected for the workspace where you started authorization.', { exact: true }).waitFor();
+        const connectedNotice = notices.getByRole('dialog').filter({ hasText: 'Connected for the workspace where you started authorization.' });
+        await dismissNoticeByKeyboard(connectedNotice);
         if (exchanges.length !== 1 || exchanges[0].provider !== provider || exchanges[0].workspaceId !== 'oauth-a') throw new Error('Callback exchanged against the visible or unrelated provider scope');
         const other = provider === 'youtube' ? 'zoom' : 'youtube';
         if (!(await page.evaluate(name => sessionStorage.getItem(`moc_oauth_attempt_${name}`), other))) throw new Error('The unrelated pending provider attempt was consumed');
@@ -93,10 +130,13 @@ async (page) => {
         await page.getByRole('button', { name: 'Connect', exact: true }).nth(provider === 'youtube' ? 0 : 1).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `output/playwright/oauth-pinned-${provider}-${phone ? 'phone' : 'desktop'}.png`, animations: 'disabled' });
         await openAccount();
-        await page.getByRole('menuitem', { name: 'Origin workspace', exact: true }).click();
+        await selectWorkspace('Origin workspace', 'oauth-a', phone);
         await page.waitForURL(`${origin}/overview`);
+        const notifications = page.getByRole('region', { name: 'Notifications', exact: true });
+        const workspaceNotice = notifications.getByRole('dialog').filter({ hasText: 'Now viewing Origin workspace.' });
+        await workspaceNotice.getByText('Now viewing Origin workspace.', { exact: true }).waitFor();
         await openAccount();
-        await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+        await openSettings(phone);
         await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
         await page.getByText(label, { exact: true }).waitFor();
       }

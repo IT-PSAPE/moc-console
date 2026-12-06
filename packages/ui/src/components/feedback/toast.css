@@ -1,0 +1,8 @@
+@media (width < 48rem) {
+    body:has(#overlay-root [role="dialog"][data-toast-safe-area][data-open]:not([data-ending-style])) .feedback-toast-viewport,
+    body:has(#overlay-root [role="alertdialog"][data-open]:not([data-ending-style])) .feedback-toast-viewport {
+        top: max(1rem, env(safe-area-inset-top));
+        bottom: auto;
+        max-height: calc(25svh + 2rem);
+    }
+}

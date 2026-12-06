@@ -1,6 +1,7 @@
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { RequestLinkField } from "@/features/request-links/request-link-field"
 import { SplitPanel } from "@moc/ui/components/layout/split-panel"
+import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { Button } from "@moc/ui/components/controls/button"
 import { Badge } from "@moc/ui/components/display/badge"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
@@ -17,7 +18,7 @@ type StreamDetailPanelProps = {
   stream: Stream
   onClose: () => void
   onEdit?: (stream: Stream) => void
-  onDelete?: (stream: Stream) => void
+  onDelete?: (stream: Stream) => Promise<void> | void
 }
 
 export function StreamDetailPanel({ stream, onClose, onEdit, onDelete }: StreamDetailPanelProps) {
@@ -34,7 +35,7 @@ export function StreamDetailPanel({ stream, onClose, onEdit, onDelete }: StreamD
           <Button.Icon aria-label="Edit stream" variant="ghost" size="sm" icon={<EditPencil />} onClick={drawer.actions.edit} />
         )}
         {drawer.meta.canDelete && (
-          <Button.Icon aria-label="Delete stream" variant="danger-secondary" size="sm" icon={<Trash />} onClick={drawer.actions.remove} />
+          <Button.Icon aria-label="Delete YouTube broadcast" variant="danger-secondary" size="sm" icon={<Trash />} onClick={drawer.actions.requestDelete} />
         )}
       </SplitPanel.Header>
 
@@ -50,7 +51,7 @@ export function StreamDetailPanel({ stream, onClose, onEdit, onDelete }: StreamD
             />
           )}
           <div className="flex min-w-0 flex-col gap-1.5">
-            <Label.md className="truncate">{stream.title}</Label.md>
+            <Label.md className="whitespace-normal break-words [overflow-wrap:anywhere]">{stream.title}</Label.md>
             <Badge dot label={streamStatusLabel[stream.streamStatus]} color={streamStatusColor[stream.streamStatus]} />
             <Paragraph.sm className="text-tertiary">{streamPrivacyLabel[stream.privacyStatus]}</Paragraph.sm>
             <Paragraph.sm className="text-tertiary">{formatDateTime(stream.scheduledStartTime)}</Paragraph.sm>
@@ -176,6 +177,15 @@ export function StreamDetailPanel({ stream, onClose, onEdit, onDelete }: StreamD
         )}
         <ItemDiscussionPanel kind="stream" itemId={stream.id} />
       </SplitPanel.Content>
+      <ConfirmationDialog
+        open={drawer.state.deleteOpen}
+        onOpenChange={drawer.actions.setDeleteOpen}
+        title="Delete YouTube broadcast?"
+        description={`This permanently deletes “${stream.title}” from YouTube and removes its local MOC Console record. This action cannot be undone.`}
+        confirmLabel="Delete broadcast"
+        isConfirming={drawer.state.isDeleting}
+        onConfirm={drawer.actions.confirmDelete}
+      />
     </>
   )
 }
