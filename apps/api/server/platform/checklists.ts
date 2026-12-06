@@ -1,8 +1,8 @@
+import { randomUUID } from "node:crypto"
 import { deleteObservedRecord } from "./observed-delete.js"
 import { setRecordRequest } from "./record-request.js"
 import { updateExistingChecklistStructure } from "./checklist-structure-updates.js"
 import { copyChecklist } from "@moc/utils/checklist-copy"
-import { randomId } from "@moc/utils/random-id"
 import { withEntityCreationReceipt } from "./entity-creation-receipt.js"
 import type { Checklist, ChecklistItem, ChecklistSection } from "@moc/types/checklists"
 import type { PlatformOperation } from "./context.js"
@@ -212,7 +212,7 @@ export const operations: Record<string, PlatformOperation> = {
     const templateId = uuidField(input, "templateId")
     const overrides = objectInput(input.overrides, ["id", "name", "description", "scheduledAt", "requestId"])
     const requestId = optionalUuidField(overrides, "requestId")
-    const id = optionalUuidField(overrides, "id") ?? (requestId ? randomId() : undefined)
+    const id = optionalUuidField(overrides, "id") ?? (requestId ? randomUUID() : undefined)
     const scheduledAt = optionalStringField(overrides, "scheduledAt")
     if (id) {
       return withEntityCreationReceipt(context, { kind: "checklist-run", id }, async () => {
