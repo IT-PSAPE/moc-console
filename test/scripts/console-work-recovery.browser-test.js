@@ -106,6 +106,29 @@ async (page) => {
     return keys.reduce((counts, key) => ({ ...counts, [key]: (counts[key] ?? 0) + 1 }), {});
   }
 
+  async function verifyDesktopToolbar() {
+    await page.setViewportSize({ width: 1388, height: 775 });
+    await page.goto(`${origin}/work?view=week`);
+    await calendar.waitFor();
+    const scope = page.getByRole('group', { name: 'Work item types', exact: true });
+    const navigation = page.getByRole('group', { name: 'Calendar navigation', exact: true });
+    const view = page.getByRole('combobox', { name: 'Calendar view', exact: true });
+    const filter = page.getByRole('button', { name: /^Filter work/ });
+    const [scopeBox, navigationBox, viewBox, filterBox] = await Promise.all([scope, navigation, view, filter].map(control => control.boundingBox()));
+    if (!scopeBox || !navigationBox || !viewBox || !filterBox
+      || scopeBox.x + scopeBox.width >= navigationBox.x || navigationBox.x + navigationBox.width >= viewBox.x
+      || viewBox.x + viewBox.width >= filterBox.x || Math.abs(scopeBox.y - filterBox.y) > 4) {
+      throw new Error(`Work toolbar controls are out of order: ${JSON.stringify({ scopeBox, navigationBox, viewBox, filterBox })}`);
+    }
+    const previous = navigation.getByRole('button', { name: 'Previous week', exact: true });
+    await previous.focus();
+    for (const control of [today, navigation.getByRole('button', { name: 'Next week', exact: true }), view, filter]) {
+      await page.keyboard.press('Tab');
+      if (!await control.evaluate(element => element === document.activeElement)) throw new Error('Work toolbar tab order does not match the visual order');
+    }
+    await page.screenshot({ path: 'output/playwright/work-desktop-toolbar.png' });
+  }
+
   async function verifyWorkFilters() {
     const menuButton = page.getByRole('button', { name: /^Filter work/ });
     const requestEvent = agenda.getByRole('link', { name: /Sunday production request/ });
@@ -587,7 +610,8 @@ async (page) => {
     await agenda.getByRole('link', { name: /Choir practice/ }).waitFor();
     results.push('Hidden failures stay out of Equipment. Three concurrent authorization outages collapse into one floating retry notice. A pending and failed keyboard retry preserves focus and healthy work; one successful grouped retry recovers all sources and focuses Work schedule.');
 
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await verifyDesktopToolbar();
+    results.push('Desktop Work keeps scope on the left and date navigation, view picker and Filter on the right. Keyboard focus follows the same order.');
     await verifyWorkFilters();
     results.push('Work filters narrow All to matching work types, compose across request and venue groups, keep context across segments, and reset the current segment’s applicable filters.');
     for (const width of [320, 390]) await verifyPhoneFilters(width);

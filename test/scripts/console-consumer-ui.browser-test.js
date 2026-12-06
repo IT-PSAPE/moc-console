@@ -55,7 +55,6 @@ async (page) => {
     }
     else if (key === 'requests.listCategories') json = [{ id: 'video', key: 'video', name: 'Video', description: null, active: true }];
     else if (key === 'notification-settings.get') json = { workspaceId, timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
-    else if (key === 'notification-settings.destinationReviews') json = { items: [], nextCursor: null };
     else if (key === 'streams.getYouTubeConnection' || key === 'streams.getZoomConnection') json = null;
     else if (key === 'venues.list') json = [venue];
     else if (key === 'venues.update') { writes.push(key); venue = { ...venue, ...input.draft }; json = venue; }

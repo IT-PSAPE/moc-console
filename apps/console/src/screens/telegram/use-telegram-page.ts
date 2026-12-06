@@ -12,7 +12,6 @@ import { isCurrentWorkspaceCacheScope } from '@/data/workspace-cache-scope'
 import { invalidateWorkspaceScope } from '@/data/workspace-entity-cache'
 import { queueWorkspaceMutation } from '@/data/workspace-mutation-queue'
 import { useTaskLifetime } from '@/hooks/use-task-lifetime'
-import { useNotificationDestinationReviews } from './use-notification-destination-reviews'
 import { countActiveGroupRoutes, disableGroupDescription } from './telegram-group-routes'
 
 type PendingGroups = { scope: string; chatIds: string[] }
@@ -25,7 +24,6 @@ export function useTelegramPage() {
   const { currentWorkspaceId } = useWorkspace()
   const { state: usersState, actions: { retryUsers } } = useUsers()
   const groupResource = useWorkspaceResource({ emptyValue: [] as TelegramGroup[], fetcher: fetchTelegramGroups, resource: 'telegram-groups', workspaceId: currentWorkspaceId })
-  const destinationReviews = useNotificationDestinationReviews(groupResource.data)
   const loadGroupsResource = groupResource.load
   const updateGroupsResource = groupResource.updateData
   const { cacheScope } = groupResource
@@ -139,11 +137,7 @@ export function useTelegramPage() {
       pendingChatIds,
       disableTarget,
       connectTarget,
-      destinationReviews: destinationReviews.state,
     },
-    actions: { closeConnect, loadGroups: reloadGroups, loadMembers, openGroupConnect, openMemberConnect, toggleGroup, confirmDisable, changeDisableOpen, destinationReviews: destinationReviews.actions },
-    meta: {
-      destinationReviews: destinationReviews.meta,
-    },
+    actions: { closeConnect, loadGroups: reloadGroups, loadMembers, openGroupConnect, openMemberConnect, toggleGroup, confirmDisable, changeDisableOpen },
   }
 }

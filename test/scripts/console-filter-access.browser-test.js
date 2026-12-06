@@ -28,7 +28,6 @@ async (page) => {
     else if (key === 'dailyQuotes.getDaily') json = { quote: null, date: '2026-11-18', timezone: 'Africa/Johannesburg', overridden: false };
     else if (key === 'requests.listCategories') json = [{ id: 'video', key: 'video', name: 'Video', description: null, active: true }];
     else if (key === 'notification-settings.get') json = { workspaceId, timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
-    else if (key === 'notification-settings.destinationReviews') json = { items: [], nextCursor: null };
     else if (key === 'streams.getYouTubeConnection') json = { id: 'filter-youtube', workspaceId, channelId: 'filter-channel', channelTitle: 'Filter channel', connectedBy: user.id, createdAt: '2026-11-01T00:00:00Z', tokenExpiresAt: '2099-01-01T00:00:00Z', status: 'active', presets: null };
     else if (key === 'streams.getZoomConnection') json = { id: 'filter-zoom', workspaceId, zoomUserId: 'filter-zoom-user', email: user.email, displayName: 'Filter reviewer', connectedBy: user.id, createdAt: '2026-11-01T00:00:00Z', status: 'active' };
     else if (empty.has(key)) json = [];

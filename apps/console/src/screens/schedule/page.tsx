@@ -56,10 +56,7 @@ export function SchedulePage() {
   }
 
   function renderFilters() {
-    if (meta.isLandscape) {
-      return <ScheduleDisplayOptionsDrawer groups={meta.filterGroups} hasActiveFilters={state.hasActiveFilters} itemType={state.itemType} summary={state.displayOptionsSummary} view={state.view} onItemTypeChange={actions.changeItemType} onReset={actions.resetFilters} onValueChange={actions.toggleFilter} onViewChange={actions.changeView} />;
-    }
-    if (!meta.filterGroups.length) return null;
+    if (meta.isLandscape || !meta.filterGroups.length) return null;
 
     return <FilterMenu.Root hasActiveFilters={state.hasActiveFilters} onReset={actions.resetFilters}>
       <FilterMenu.Trigger aria-label="Filter work" />
@@ -70,8 +67,10 @@ export function SchedulePage() {
     </FilterMenu.Root>;
   }
 
-  const itemTypeControl = (
-    <SegmentedControl aria-label="Work item types" className="landscape:hidden" value={state.itemType} onValueChange={actions.changeItemType}>
+  const scopeControl = meta.isLandscape ? (
+    <ScheduleDisplayOptionsDrawer groups={meta.filterGroups} hasActiveFilters={state.hasActiveFilters} itemType={state.itemType} summary={state.displayOptionsSummary} view={state.view} onItemTypeChange={actions.changeItemType} onReset={actions.resetFilters} onValueChange={actions.toggleFilter} onViewChange={actions.changeView} />
+  ) : (
+    <SegmentedControl aria-label="Work item types" value={state.itemType} onValueChange={actions.changeItemType}>
       {scheduleItemTypeOptions.map(option => <SegmentedControl.Item key={option.value} value={option.value}>{option.label}</SegmentedControl.Item>)}
     </SegmentedControl>
   );
@@ -97,7 +96,7 @@ export function SchedulePage() {
         <Paragraph.xs role="status" aria-atomic="true" className="sr-only">{state.recoveryMessage}</Paragraph.xs>
         {state.failureGroups.map(renderFailure)}
         {state.isLoadingDefaultView ? <Page.ContentLoading /> : <Calendar.Container id={meta.calendarId} role="group" aria-label="Work schedule" tabIndex={-1} className="flex min-h-0 flex-1 flex-col rounded-none border-0 shadow-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-brand [&>header]:shrink-0 [&_[data-calendar-month-days]]:min-h-0 [&_[data-calendar-month-days]]:flex-1 [&_[data-calendar-range-root]]:max-h-none [&_[data-calendar-range-root]]:min-h-0 [&_[data-calendar-range-root]]:flex-1">
-          <Calendar.Toolbar className="pr-[max(var(--spacing-page-gutter),env(safe-area-inset-right))] pl-[max(var(--spacing-page-gutter),env(safe-area-inset-left))]" leading={itemTypeControl} period={period} view={state.view} views={state.isSearching || meta.isLandscape ? undefined : calendarViewOptions} onViewChange={actions.changeView} onPrevious={handlePrevious} onNext={handleNext} onToday={actions.goToToday}>
+          <Calendar.Toolbar className="pr-[max(var(--spacing-page-gutter),env(safe-area-inset-right))] pl-[max(var(--spacing-page-gutter),env(safe-area-inset-left))]" leading={scopeControl} period={period} view={state.view} views={state.isSearching || meta.isLandscape ? undefined : calendarViewOptions} onViewChange={actions.changeView} onPrevious={handlePrevious} onNext={handleNext} onToday={actions.goToToday}>
             {renderFilters()}
           </Calendar.Toolbar>
           {renderCalendar()}

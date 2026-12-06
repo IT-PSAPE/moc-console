@@ -25,7 +25,6 @@ vi.doMock('../../../../../../apps/console/src/data/workspace-resource-cache', ()
 vi.doMock('../../../../../../apps/console/src/data/workspace-cache-scope', () => ({ isCurrentWorkspaceCacheScope: () => true }))
 vi.doMock('../../../../../../apps/console/src/data/workspace-entity-cache', () => ({ invalidateWorkspaceScope: vi.fn() }))
 vi.doMock('../../../../../../apps/console/src/data/workspace-mutation-queue', () => ({ queueWorkspaceMutation: (_scope: unknown, _key: string, operation: () => Promise<unknown>) => operation() }))
-vi.doMock('../../../../../../apps/console/src/screens/telegram/use-notification-destination-reviews', () => ({ useNotificationDestinationReviews: () => ({ state: {}, actions: {}, meta: {} }) }))
 const { useTelegramPage } = await import('../../../../../../apps/console/src/screens/telegram/use-telegram-page')
 
 beforeEach(() => {

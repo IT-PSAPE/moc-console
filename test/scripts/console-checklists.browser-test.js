@@ -91,7 +91,6 @@ async (page) => {
     }
     else if (key === 'discussion.listComments' || key === 'discussion.listActivity') json = { items: [], nextCursor: null };
     else if (key === 'notification-settings.get') json = { workspaceId: 'checklist-workspace', timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
-    else if (key === 'notification-settings.destinationReviews') json = { items: [], nextCursor: null };
     else if (key === 'streams.getYouTubeConnection' || key === 'streams.getZoomConnection') json = null;
     else if (empty.has(key)) json = [];
     else { missing.add(key); return route.fulfill({ status: 500, json: { error: { code: 'fixture_missing', message: key } } }); }

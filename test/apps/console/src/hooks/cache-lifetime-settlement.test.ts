@@ -18,7 +18,6 @@ vi.doMock('@moc/ui/components/feedback/feedback-provider', () => ({ useFeedback:
 vi.doMock('../../../../../apps/console/src/features/users/users-provider', () => ({ useUsers: () => ({ state: { users: [], isInitialLoading: false }, actions: { retryUsers: vi.fn() } }) }))
 vi.doMock('../../../../../apps/console/src/data/fetch-telegram-groups', () => ({ fetchTelegramGroups: vi.fn(), setTelegramGroupActive: (...args: unknown[]) => groupWrite(...args) }))
 vi.doMock('../../../../../apps/console/src/data/notification-routes', () => ({ fetchNotificationRoutes: () => Promise.resolve([]) }))
-vi.doMock('../../../../../apps/console/src/screens/telegram/use-notification-destination-reviews', () => ({ useNotificationDestinationReviews: () => ({ state: {}, actions: {}, meta: {} }) }))
 vi.doMock('../../../../../apps/console/src/hooks/use-workspace-resource', () => ({ useWorkspaceResource: () => {
   const scope = captureWorkspaceCacheScope(workspaceId)
   return {

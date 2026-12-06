@@ -56,9 +56,9 @@ test('initial failures, inactive queries, disabled queries and other scopes do n
   expect(renderQueryHook(() => useWorkspaceRefreshRecovery(null), client).state.hasRefreshError).toBe(false)
 })
 
-test('a failure the screen already shows inline, like a failed Load more, does not raise the global notice', async () => {
+test('a failure the screen already shows inline does not raise the global notice', async () => {
   const client = createClient()
-  await failedQuery(client, ['workspace', 'workspace-a', 'notification-destination-reviews'], { meta: inlineErrorQueryMeta })
+  await failedQuery(client, ['workspace', 'workspace-a', 'equipment-kits'], { meta: inlineErrorQueryMeta })
   expect(renderQueryHook(() => useWorkspaceRefreshRecovery('workspace-a'), client).state.hasRefreshError).toBe(false)
   await failedQuery(client, ['workspace', 'workspace-a', 'requests:active'])
   expect(renderQueryHook(() => useWorkspaceRefreshRecovery('workspace-a'), client).state.hasRefreshError).toBe(true)
