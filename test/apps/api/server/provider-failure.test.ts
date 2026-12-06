@@ -55,7 +55,7 @@ describe("providerFailure", () => {
     const failure = providerFailure("YouTube", new ProviderUpstreamError("invalid_request", "scheduled_start_time"))
     assert.deepEqual(failure, {
       status: 400,
-      body: { code: "invalid_request", error: "Choose a start date and time within the next three years." },
+      body: { code: "invalid_request", error: "Choose a valid future start date and time." },
     })
   })
 

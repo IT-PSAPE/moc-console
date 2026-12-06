@@ -10,6 +10,9 @@ import type { CreateStreamParams, StreamMutationResult } from "./create-stream-t
 import { ProviderRequestError } from "@/lib/provider-request-error"
 import { MocApiError } from "@moc/sdk"
 
+// YouTube requires a future timestamp, even when an operator wants to start immediately.
+const IMMEDIATE_START_LEAD_MS = 60_000
+
 export async function createStream(params: CreateStreamParams, requestedWorkspaceId?: string): Promise<StreamMutationResult> {
   const workspaceId = requestedWorkspaceId ?? await getCurrentWorkspaceId()
   const session = await moc.auth.getSession()
@@ -28,7 +31,7 @@ export async function createStream(params: CreateStreamParams, requestedWorkspac
     await checkpointProviderCreateAttempt(attempt, { stage: "complete", message: null }).catch(() => undefined)
     return { stream: previous, thumbnailError: null, reconciliationWarning: previous.pendingMetadata?.message ?? null }
   }
-  const resolvedStartTime = params.scheduledStartTime || new Date().toISOString()
+  const resolvedStartTime = params.scheduledStartTime || new Date(Date.now() + IMMEDIATE_START_LEAD_MS).toISOString()
   const broadcastBody = {
     snippet: { title: params.title, description: params.description || "", scheduledStartTime: resolvedStartTime },
     status: { privacyStatus: params.privacyStatus, selfDeclaredMadeForKids: params.isForKids },

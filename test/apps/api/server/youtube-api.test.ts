@@ -49,6 +49,8 @@ test('maps an oversized YouTube request to a specific client action', async () =
 
 test.each([
   ['invalidTitle', 'title'],
+  ['invalidDescription', 'description'],
+  ['invalidEmbedSetting', 'embedding'],
   ['invalidScheduledStartTime', 'scheduled_start_time'],
   ['invalidLatencyPreferenceOptions', 'latency_preference'],
   ['titleRequired', 'title'],

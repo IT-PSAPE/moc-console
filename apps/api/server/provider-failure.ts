@@ -32,11 +32,13 @@ export type ProviderFailureCode =
   | "upstream_failed"
 
 export type ProviderUpstreamFailureKind = "unauthorized" | "forbidden" | "not_found" | "conflict" | "rate_limited" | "invalid_request" | "failed"
-export type ProviderValidationIssue = "title" | "scheduled_start_time" | "latency_preference" | "payload_size"
+export type ProviderValidationIssue = "title" | "description" | "embedding" | "scheduled_start_time" | "latency_preference" | "payload_size"
 
 const PROVIDER_VALIDATION_MESSAGES: Readonly<Record<ProviderValidationIssue, string>> = {
   title: "Use a title between 1 and 100 characters and try again.",
-  scheduled_start_time: "Choose a start date and time within the next three years.",
+  description: "Use 5,000 characters or fewer for the stream description.",
+  embedding: "YouTube does not allow embedding for this broadcast. Turn off Allow embedding in Advanced settings and try again.",
+  scheduled_start_time: "Choose a valid future start date and time.",
   latency_preference: "Choose a latency setting that works with the other broadcast settings.",
   payload_size: "Reduce the amount of information or choose a smaller thumbnail image, then try again.",
 }

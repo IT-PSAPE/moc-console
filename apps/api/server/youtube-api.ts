@@ -24,6 +24,8 @@ function isQuotaFailure(body: string): boolean {
 const YOUTUBE_VALIDATION_ISSUES: Readonly<Record<string, ProviderValidationIssue>> = {
   invalidTitle: "title",
   titleRequired: "title",
+  invalidDescription: "description",
+  invalidEmbedSetting: "embedding",
   invalidScheduledStartTime: "scheduled_start_time",
   scheduledStartTimeRequired: "scheduled_start_time",
   invalidLatencyPreferenceOptions: "latency_preference",
