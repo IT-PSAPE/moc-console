@@ -38,7 +38,6 @@ async (page) => {
     else if (key === 'push.config') json = { enabled: false, publicKey: null };
     else if (key === 'requests.listCategories') json = [];
     else if (key === 'notification-settings.get') json = { workspaceId: 'profile-workspace', timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
-    else if (key === 'notification-settings.destinationReviews') json = { items: [], nextCursor: null };
     else if (empty.has(key)) json = [];
     else { missing.add(key); return route.fulfill({ status: 500, json: { error: { code: 'fixture_missing', message: key } } }); }
     return route.fulfill({ json });

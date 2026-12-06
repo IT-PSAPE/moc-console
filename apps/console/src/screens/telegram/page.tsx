@@ -8,7 +8,6 @@ import { MemberDestinationRow } from './member-destination-row'
 import { TelegramGroupsSection } from './groups-section'
 import { TelegramProvider, useTelegramContext } from './telegram-context'
 import { UsersProvider } from '@/features/users/users-provider'
-import { NotificationDestinationReviews } from './notification-destination-reviews'
 import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 
 export function TelegramPage() {
@@ -36,7 +35,6 @@ function TelegramPageContent() {
         <Page.Content width="standard" className="flex min-w-0 flex-col gap-8">
           {state.isInitialLoading ? <Page.ContentLoading /> : <>
           <TelegramGroupsSection />
-          <NotificationDestinationReviews />
           <Section>
             <Section.Header title="Individual members" />
             <Section.Body>

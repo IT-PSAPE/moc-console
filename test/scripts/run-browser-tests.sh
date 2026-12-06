@@ -17,7 +17,7 @@ case "$app" in
       console-auth-admission
       console-workspace-authority
       console-oauth-lifecycle
-      console-telegram-review
+      console-telegram
       console-interaction-races
       console-editor-guards
       console-checklists
