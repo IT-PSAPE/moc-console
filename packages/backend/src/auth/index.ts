@@ -104,6 +104,7 @@ export function getAuth() {
       },
     },
     advanced: {
+      ipAddress: { ipAddressHeaders: ["x-forwarded-for"] },
       database: { generateId: "uuid" },
       defaultCookieAttributes: { httpOnly: true, secure: secureCookies, sameSite: "lax", path: "/api" },
       useSecureCookies: secureCookies,

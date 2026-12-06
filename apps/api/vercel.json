@@ -14,8 +14,10 @@
     { "source": "/api/auth/(sign-in/social|sign-in/email|callback/google)", "destination": "/api/auth/_proxy?authPath=$1" },
     { "source": "/api/storage/([^/]+)/(.*)", "destination": "/api/storage/_proxy?storagePath=$1/$2" },
     { "source": "/api/public/submissions", "destination": "/api/notify/public-submissions" },
-    { "source": "/api/youtube/v3/(.*)", "destination": "/api/youtube/v3/_proxy?rewrittenPath=$1" },
-    { "source": "/api/zoom/v2/(.*)", "destination": "/api/zoom/v2/_proxy?rewrittenPath=$1" }
+    { "source": "/api/youtube/v3/(.*)", "destination": "/api/youtube/_proxy?rewrittenPath=$1" },
+    { "source": "/api/zoom/v2/(.*)", "destination": "/api/zoom/_proxy?rewrittenPath=$1" },
+    { "source": "/api/youtube/oauth/(start|exchange|refresh|revoke)", "destination": "/api/youtube/_oauth?oauthAction=$1" },
+    { "source": "/api/zoom/oauth/(start|exchange|refresh|revoke)", "destination": "/api/zoom/_oauth?oauthAction=$1" }
   ],
   "headers": [
     {

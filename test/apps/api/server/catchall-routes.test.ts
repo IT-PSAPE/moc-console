@@ -57,7 +57,9 @@ describe("catchall API route dispatch", () => {
     for (const path of ["oauth/exchange", "v3/_proxy"]) {
       await handler({ query: { path: path.split("/") } }, createResponse())
     }
-    assert.deepEqual(calls, ["oauth:exchange", "proxy:"])
+    await handler({ url: "/api/youtube/_oauth?oauthAction=start", query: { path: "_oauth" } }, createResponse())
+    await handler({ url: "/api/youtube/_proxy?rewrittenPath=liveBroadcasts", query: { path: "_proxy" } }, createResponse())
+    assert.deepEqual(calls, ["oauth:exchange", "proxy:", "oauth:start", "proxy:"])
   })
 
   it("returns 404 for routes outside the explicit allowlist", async () => {

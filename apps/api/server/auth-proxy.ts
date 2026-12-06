@@ -1,3 +1,4 @@
+import { isIP } from "node:net"
 import { isAuthMethodAllowed, isGoogleSignInBody, parseEmailSignInBody } from "../../../packages/backend/src/auth/routes.js"
 import { getAuthConfiguration } from "../../../packages/backend/src/auth/configuration.js"
 import { dispatchAuth, type AuthHandler } from "../../../packages/backend/src/auth/session.js"
@@ -11,6 +12,13 @@ export type AuthProxyOptions = {
   trustedOrigins: readonly string[]
   dispatch?: AuthHandler
   limitPasswordSignIn?: typeof consumeRateLimit
+}
+
+// Forward only the address asserted by Vercel, not client-supplied proxy headers.
+export function trustedAuthClientAddress(headers: ApiRequest["headers"]): string | undefined {
+  if (process.env.VERCEL !== "1") return undefined
+  const address = headerValue(headers, "x-vercel-forwarded-for")?.trim()
+  return address && isIP(address) ? address : undefined
 }
 
 export function createAuthProxyHandler(options: AuthProxyOptions) {
@@ -88,8 +96,10 @@ export function createAuthProxyHandler(options: AuthProxyOptions) {
 
     const cookie = headerValue(request.headers, "cookie") ?? ""
     const target = new URL(`${path.path}${path.query}`, options.canonicalOrigin)
+    const clientAddress = trustedAuthClientAddress(request.headers)
     const headers = new Headers({
       origin,
+      ...(clientAddress ? { "x-forwarded-for": clientAddress } : {}),
       "content-type": "application/json",
       ...(cookie ? { cookie } : {}),
     })
@@ -134,14 +144,14 @@ export default async function handler(request: ApiRequest, response: AuthProxyRe
   await createAuthProxyHandler({ trustedOrigins: config.trustedOrigins, canonicalOrigin: config.publicBaseUrl })(request, response)
 }
 
-export function createAuthSessionResolver(options: AuthProxyOptions): (cookie: string, origin?: string) => Promise<unknown> {
+export function createAuthSessionResolver(options: AuthProxyOptions): (cookie: string, origin?: string, clientAddress?: string) => Promise<unknown> {
   const trustedOrigins = normalizeAuthOrigins(options.trustedOrigins)
   const dispatch = options.dispatch ?? dispatchAuth
 
-  return async function resolveSession(cookie: string, requestedOrigin?: string): Promise<unknown> {
+  return async function resolveSession(cookie: string, requestedOrigin?: string, clientAddress?: string): Promise<unknown> {
     const origin = trustedRequestOrigin({ headers: { origin: requestedOrigin } }, options.canonicalOrigin, trustedOrigins)
     if (!origin) return null
-    const headers = new Headers({ origin, ...(cookie ? { cookie } : {}) })
+    const headers = new Headers({ origin, ...(cookie ? { cookie } : {}), ...(clientAddress ? { "x-forwarded-for": clientAddress } : {}) })
     const target = new URL("/api/auth/get-session", options.canonicalOrigin)
     const response = await dispatch(new Request(target, { headers, redirect: "manual" }))
     if (response.status === 401) return null

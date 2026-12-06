@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { createAuthProxyHandler } from "../../../../apps/api/server/auth-proxy.js"
+import { createAuthProxyHandler, createAuthSessionResolver, trustedAuthClientAddress } from "../../../../apps/api/server/auth-proxy.js"
 import { authRequestPath } from "../../../../apps/api/server/auth-proxy-helpers.js"
 
 function responseRecorder() {
@@ -19,6 +19,28 @@ function responseRecorder() {
 }
 
 describe("auth proxy", () => {
+  it("preserves the single Vercel-asserted client IP during session lookup", async () => {
+    const previous = process.env.VERCEL
+    process.env.VERCEL = "1"
+    try {
+      expect(trustedAuthClientAddress({ "x-forwarded-for": "192.0.2.99" })).toBeUndefined()
+      expect(trustedAuthClientAddress({ "x-vercel-forwarded-for": "192.0.2.3, 192.0.2.4" })).toBeUndefined()
+      const address = trustedAuthClientAddress({ "x-vercel-forwarded-for": "192.0.2.5" })
+      const resolve = createAuthSessionResolver({
+        canonicalOrigin: "https://console.test",
+        trustedOrigins: ["https://console.test"],
+        dispatch: async (request) => {
+          expect(request.headers.get("x-forwarded-for")).toBe("192.0.2.5")
+          return Response.json(null)
+        },
+      })
+      await resolve("session=abc", "https://console.test", address)
+    } finally {
+      if (previous === undefined) delete process.env.VERCEL
+      else process.env.VERCEL = previous
+    }
+  })
+
   it("resolves nested deployment rewrites without forwarding routing metadata", () => {
     expect(authRequestPath({ url: "/api/auth/_proxy?authPath=sign-in%2Fsocial&path=_proxy", headers: {} }))
       .toEqual({ path: "/api/auth/sign-in/social", query: "" })

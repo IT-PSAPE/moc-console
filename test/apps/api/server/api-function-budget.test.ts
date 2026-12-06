@@ -32,7 +32,10 @@ describe("Vercel API function budget", () => {
     assert.equal(config.functions?.["api/youtube/[...path].ts"]?.maxDuration, 60)
     assert.equal(config.functions?.["api/zoom/[...path].ts"]?.maxDuration, 60)
     assert.equal(config.crons, undefined)
-    assert.ok(config.rewrites?.some(({ source, destination }) => source === "/api/youtube/v3/(.*)" && destination.startsWith("/api/youtube/v3/_proxy")))
-    assert.ok(config.rewrites?.some(({ source, destination }) => source === "/api/zoom/v2/(.*)" && destination.startsWith("/api/zoom/v2/_proxy")))
+    for (const provider of ["youtube", "zoom"]) {
+      assert.ok(config.rewrites?.some(({ source, destination }) => source === `/api/${provider}/oauth/(start|exchange|refresh|revoke)` && destination === `/api/${provider}/_oauth?oauthAction=$1`))
+    }
+    assert.ok(config.rewrites?.some(({ source, destination }) => source === "/api/youtube/v3/(.*)" && destination === "/api/youtube/_proxy?rewrittenPath=$1"))
+    assert.ok(config.rewrites?.some(({ source, destination }) => source === "/api/zoom/v2/(.*)" && destination === "/api/zoom/_proxy?rewrittenPath=$1"))
   })
 })

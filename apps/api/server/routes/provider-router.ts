@@ -1,19 +1,31 @@
 import type { ApiRequest, ApiResponse } from "../http.js"
 import { routeParameterSegments, type ApiHandler } from "../route-dispatch.js"
 
+const OAUTH_ACTIONS = new Set(["start", "exchange", "refresh", "revoke"])
+
 export type ProviderRouteDependencies = { oauth: ApiHandler; proxy: ApiHandler }
 
 export function createProviderRouter(dependencies: ProviderRouteDependencies, apiFamily: "youtube" | "zoom"): ApiHandler {
   return async function providerRouter(request: ApiRequest, response: ApiResponse): Promise<void> {
-    const segments = routeParameterSegments(request, "path")
+    const url = request.url ? new URL(request.url, "http://localhost") : null
+    const prefix = `/api/${apiFamily}/`
+    const segments = url?.pathname.startsWith(prefix)
+      ? url.pathname.slice(prefix.length).split("/").filter(Boolean)
+      : routeParameterSegments(request, "path")
     const familyIndex = segments.indexOf(apiFamily)
     const routeSegments = familyIndex >= 0 ? segments.slice(familyIndex + 1) : segments
-    if (routeSegments[0] === "oauth") {
-      request.query = { ...request.query, action: routeSegments[1] }
+    const [kind, action] = routeSegments
+    const placeholder = kind === "[...path]"
+    const rewrittenActions = url?.searchParams.getAll("oauthAction") ?? []
+    const oauthAction = kind === "oauth" ? action
+      : (kind === "_oauth" || placeholder) && rewrittenActions.length === 1 ? rewrittenActions[0] : undefined
+    if (oauthAction && OAUTH_ACTIONS.has(oauthAction)) {
+      request.query = { ...request.query, action: oauthAction }
       await dependencies.oauth(request, response)
       return
     }
-    if (routeSegments[0] === "v3" || routeSegments[0] === "v2") {
+    const hasProxyPath = url?.searchParams.has("rewrittenPath") || url?.searchParams.has("providerPath")
+    if (kind === "_proxy" || (placeholder && hasProxyPath) || kind === (apiFamily === "youtube" ? "v3" : "v2")) {
       await dependencies.proxy(request, response)
       return
     }
