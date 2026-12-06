@@ -26,14 +26,20 @@ function requiredEnv(name: string): string {
 
 export function getStorageClient(): S3Client {
   if (client) return client
-  const endpoint = process.env.AWS_ENDPOINT_URL_S3 ?? process.env.NEON_STORAGE_ENDPOINT
+  const endpoint = requiredEnv("SUPABASE_STORAGE_S3_ENDPOINT")
+  // Keep Supabase credentials separate from the legacy provider’s Vercel settings.
+  const dedicatedId = process.env.SUPABASE_STORAGE_ACCESS_KEY_ID
+  const dedicatedSecret = process.env.SUPABASE_STORAGE_SECRET_ACCESS_KEY
+  if (Boolean(dedicatedId) !== Boolean(dedicatedSecret)) throw new Error("Supabase Storage requires both S3 credentials")
   client = new S3Client({
-    ...(endpoint ? { endpoint } : {}),
-    region: process.env.AWS_REGION ?? process.env.NEON_STORAGE_REGION ?? "us-east-2",
+    endpoint,
+    region: requiredEnv("SUPABASE_STORAGE_S3_REGION"),
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
     forcePathStyle: true,
     credentials: {
-      accessKeyId: requiredEnv("AWS_ACCESS_KEY_ID"),
-      secretAccessKey: requiredEnv("AWS_SECRET_ACCESS_KEY"),
+      accessKeyId: dedicatedId ?? requiredEnv("AWS_ACCESS_KEY_ID"),
+      secretAccessKey: dedicatedSecret ?? requiredEnv("AWS_SECRET_ACCESS_KEY"),
     },
   })
   return client

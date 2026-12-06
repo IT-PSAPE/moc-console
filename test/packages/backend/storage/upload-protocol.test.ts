@@ -28,6 +28,11 @@ describe("storage upload protocol", () => {
     expect(getUploadPolicy("stream-thumbnail", 1024)).toMatchObject({ ok: true, bucket: "media" })
   })
 
+  test.each(["broadcast-audio", "broadcast-video", "avatar"])("enforces the production storage limit for %s", (purpose) => {
+    expect(getUploadPolicy(purpose, 50_000_000)).toMatchObject({ ok: true, maxSize: 50_000_000 })
+    expect(getUploadPolicy(purpose, 50_000_001)).toMatchObject({ ok: false })
+  })
+
   test("creates API-owned, path-safe media URLs", () => {
     expect(makeUploadUrl("media", "workspace/id/thumb image.png")).toBe(
       "/api/storage/media/workspace/id/thumb%20image.png",

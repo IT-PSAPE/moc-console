@@ -1,4 +1,6 @@
-import { createAuthSessionResolver } from "./auth-proxy.js"
+import { getAuthConfiguration } from "../../../packages/backend/src/auth/configuration.js"
+import type { AuthHandler } from "../../../packages/backend/src/auth/session.js"
+import { createAuthSessionResolver, trustedAuthClientAddress } from "./auth-proxy.js"
 import { headerValue, type ApiResponse } from "./http.js"
 
 export type AuthenticatedUser = {
@@ -11,26 +13,20 @@ type AuthSession = {
   session?: { id?: unknown } | null
   user?: { id?: unknown; email?: unknown } | null
 }
-type SessionResolver = (cookie: string, origin?: string) => Promise<unknown>
+type SessionResolver = (cookie: string, origin?: string, clientAddress?: string) => Promise<unknown>
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export function createSessionResolver(options: {
-  functionUrl: string
-  secret: string
   trustedOrigins: readonly string[]
-  canonicalOrigin?: string
-  fetch?: typeof fetch
+  canonicalOrigin: string
+  dispatch?: AuthHandler
 }): SessionResolver {
   return createAuthSessionResolver(options)
 }
 
 function sessionResolverFromEnvironment(): SessionResolver {
-  const functionUrl = process.env.NEON_AUTH_FUNCTION_URL
-  const secret = process.env.MOC_AUTH_SERVICE_SECRET
-  const trustedOrigins = (process.env.MOC_AUTH_TRUSTED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean)
-  const canonicalOrigin = process.env.MOC_CONSOLE_ORIGIN
-  if (!functionUrl || !secret || trustedOrigins.length === 0) throw new Error("Authentication service is not configured")
-  return createSessionResolver({ functionUrl, secret, trustedOrigins, canonicalOrigin })
+  const { publicBaseUrl, trustedOrigins } = getAuthConfiguration()
+  return createSessionResolver({ trustedOrigins, canonicalOrigin: publicBaseUrl })
 }
 
 function cookieValue(headers: Record<string, string | string[] | undefined>): string {
@@ -45,7 +41,9 @@ export async function requireAuthenticatedSession(headers: Record<string, string
   let result: unknown
   try {
     const resolver = resolveSession ?? sessionResolverFromEnvironment()
-    result = await resolver(cookie, headerValue(normalizedHeaders, "origin") ?? undefined)
+    const origin = headerValue(normalizedHeaders, "origin") ?? undefined
+    const address = trustedAuthClientAddress(normalizedHeaders)
+    result = address ? await resolver(cookie, origin, address) : await resolver(cookie, origin)
   } catch (error) {
     if (error instanceof AuthError) throw error
     throw new AuthServiceUnavailableError()

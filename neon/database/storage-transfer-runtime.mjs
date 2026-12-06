@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
@@ -11,11 +11,34 @@ export const objectDirectory = resolve(migrationDirectory, 'objects');
 export const manifestPath = resolve(migrationDirectory, 'storage-transfer-manifest.json');
 
 export function loadMigrationEnvironment() {
-  process.loadEnvFile(resolve(projectRoot, 'neon/.env.local'));
+  const file = resolve(projectRoot, 'neon/.env.local');
+  if (existsSync(file)) process.loadEnvFile(file);
   return process.env;
 }
 
+export function safeStorageTargetRef(env = process.env) {
+  const ref = env.MOC_STORAGE_TARGET_PROJECT_REF;
+  if (!ref) return null;
+  if (!/^[a-z]{20}$/.test(ref) || ref === 'jypshhgfuvwmtbbcxmhs') {
+    throw new Error('Select a separate Supabase Storage project, never the live legacy source');
+  }
+  return ref;
+}
+
 export function createStorageClient(env = process.env) {
+  const ref = safeStorageTargetRef(env);
+  if (ref) {
+    const { MOC_STORAGE_TARGET_REGION: region, MOC_STORAGE_TARGET_ACCESS_KEY_ID: accessKeyId, MOC_STORAGE_TARGET_SECRET_ACCESS_KEY: secretAccessKey } = env;
+    if (!(region && accessKeyId && secretAccessKey)) throw new Error('Target Supabase S3 credentials are not configured');
+    return new S3Client({
+      endpoint: `https://${ref}.storage.supabase.co/storage/v1/s3`,
+      region,
+      forcePathStyle: true,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
+      credentials: { accessKeyId, secretAccessKey },
+    });
+  }
   if (!env.NEON_STORAGE_ENDPOINT || !env.NEON_STORAGE_ACCESS_KEY_ID || !env.NEON_STORAGE_SECRET_ACCESS_KEY) {
     throw new Error('Neon Storage credentials are not configured');
   }
@@ -29,8 +52,13 @@ export function createStorageClient(env = process.env) {
 
 export async function readStorageManifest() {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  if (manifest.version !== 1 || !Array.isArray(manifest.objects) || manifest.objects.length !== 41
-      || manifest.objects.some((object) => object.state === 'blocked')) {
+  const snapshot = JSON.parse(await readFile(resolve(migrationDirectory, 'source-snapshot.json'), 'utf8'));
+  const inventory = new Set((snapshot.storageObjects ?? []).map(object => object.id));
+  if (snapshot.projectId !== 'jypshhgfuvwmtbbcxmhs' || !Array.isArray(snapshot.storageObjects)
+      || inventory.size !== snapshot.storageObjects.length
+      || manifest.version !== 1 || !Array.isArray(manifest.objects) || manifest.objects.length !== inventory.size
+      || manifest.objects.some((object) => object.state === 'blocked' || !inventory.delete(object.sourceObject?.id))
+      || inventory.size !== 0) {
     throw new Error('Protected Storage manifest is incomplete or contains unresolved references');
   }
   for (const object of manifest.objects) {

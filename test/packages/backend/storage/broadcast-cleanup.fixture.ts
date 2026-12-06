@@ -30,7 +30,8 @@ export async function setup(): Promise<void> {
   process.env.DATABASE_URL = databaseUrl
   vi.stubEnv("AWS_ACCESS_KEY_ID", "cleanup-fixture")
   vi.stubEnv("AWS_SECRET_ACCESS_KEY", "cleanup-fixture")
-  vi.stubEnv("AWS_ENDPOINT_URL_S3", "http://127.0.0.1:1")
+  vi.stubEnv("SUPABASE_STORAGE_S3_REGION", "us-east-1")
+  vi.stubEnv("SUPABASE_STORAGE_S3_ENDPOINT", "http://127.0.0.1:1")
   const fixture = await createMembershipFixture(pool!, 2)
   workspaceId = fixture.workspaceId
   ;[ownerId, otherAdminId] = fixture.users

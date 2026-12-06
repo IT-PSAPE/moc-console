@@ -57,11 +57,19 @@ class ApiStorageError extends Error {
   }
 }
 
-function parseRoute(request: ApiRequest): string[] {
-  const pathname = new URL(request.url ?? "/api/storage", "http://moc.local").pathname
-  const raw = pathname.replace(/^\/api\/storage\/?/, "")
+export function parseStorageRoute(request: ApiRequest): string[] {
+  const parsed = new URL(request.url ?? "/api/storage", "http://moc.local")
+  const proxyPaths = ["/api/storage/_proxy", "/api/storage/[...path]"]
+  const rewrite = parsed.searchParams.getAll("storagePath")
+  const raw = proxyPaths.includes(parsed.pathname)
+    ? (rewrite.length === 1 ? rewrite[0] : "")
+    : parsed.pathname.replace(/^\/api\/storage\/?/, "")
   if (!raw) return []
-  return raw.split("/").map((part) => decodeURIComponent(part))
+  const parts = raw.split("/").map((part) => decodeURIComponent(part))
+  if (parts.some((part) => !part || part === "." || part === ".." || /[/\\\x00]/.test(part))) {
+    throw new ApiStorageError("invalid_path", "Invalid Storage path", 400)
+  }
+  return parts
 }
 
 async function readJson(request: BinaryRequest, limit = 64 * 1024): Promise<Json> {
@@ -364,7 +372,7 @@ export async function handleStorageRequest(request: BinaryRequest, response: Str
       writeJson(response, 403, { error: { code: "forbidden_origin", message: "Forbidden origin" }, requestId: randomUUID() })
       return
     }
-    const segments = parseRoute(request)
+    const segments = parseStorageRoute(request)
     if (segments[0] === "uploads" && segments.length === 1 && request.method === "POST") {
       const user = await requireAuthenticatedUser(normaliseHeaders(request.headers))
       await createUpload(request, response, user.userId)

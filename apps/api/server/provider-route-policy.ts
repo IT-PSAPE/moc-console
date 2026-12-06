@@ -26,9 +26,7 @@ type ProviderRequestDetails = {
 }
 
 /**
- * Single-segment URL the deployment's rewrites aim nested provider paths at,
- * because a `[...path]` function here only receives one path segment. See the
- * rewrite note in vercel.json.
+ * Single-segment endpoint for rewrites targeting the provider catchall.
  */
 export const PROVIDER_PROXY_SEGMENT = "/_proxy"
 
@@ -83,11 +81,14 @@ function providerRequestDetails(requestUrl: string | undefined, routePrefix: str
   }
 
   const normalizedPrefix = `/${routePrefix.split("/").filter(Boolean).join("/")}`
-  if (!parsedUrl.pathname.startsWith(`${normalizedPrefix}/`)) {
-    throw new ProviderRouteError("Provider operation is not allowed")
-  }
+  const familyPrefix = normalizedPrefix.slice(0, normalizedPrefix.lastIndexOf("/"))
+  const underVersion = parsedUrl.pathname.startsWith(`${normalizedPrefix}/`)
+  const familyRemainder = parsedUrl.pathname.slice(familyPrefix.length)
+  const flatProxy = parsedUrl.pathname.startsWith(`${familyPrefix}/`)
+    && (familyRemainder === PROVIDER_PROXY_SEGMENT || PLACEHOLDER_SEGMENT.test(familyRemainder))
+  if (!underVersion && !flatProxy) throw new ProviderRouteError("Provider operation is not allowed")
 
-  const remainder = parsedUrl.pathname.slice(normalizedPrefix.length)
+  const remainder = flatProxy ? PROVIDER_PROXY_SEGMENT : parsedUrl.pathname.slice(normalizedPrefix.length)
 
   // A rewritten request has no provider path left in the URL — the pathname is
   // the rewrite target — so the parameter is the only source. It stays subject

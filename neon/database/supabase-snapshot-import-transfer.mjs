@@ -68,9 +68,18 @@ export async function importAuthUsers(client, snapshot, profiles, workspaces, me
   }
 }
 
-export async function applyPlan(client, snapshot, validation, snapshotDigest, plan) {
+export async function applyPlan(client, snapshot, validation, snapshotDigest, plan, preparedTarget = false) {
   await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
   try {
+    if (preparedTarget) {
+      // The finalizer takes the same lock, so importing and changing the
+      // target contract cannot race.
+      await client.query('SELECT pg_catalog.pg_advisory_xact_lock(443780912, 1)');
+      const state = await client.query(
+        "SELECT to_regclass('moc_migrations.applied') IS NOT NULL AS finalized",
+      );
+      if (state.rows[0].finalized) throw new Error('The prepared target has already been finalized');
+    }
     const lockNames = tables.map((table) => qualifiedName(table.targetSchema, table.name));
     await client.query(`LOCK TABLE ${lockNames.join(', ')}, moc_auth."user", moc_auth.account, moc_auth.session, moc_auth.verification IN ACCESS EXCLUSIVE MODE`);
     const currentState = await targetState(client);
@@ -112,6 +121,12 @@ export async function applyPlan(client, snapshot, validation, snapshotDigest, pl
     if (importedState.authCounts.user !== snapshot.authUsers.length || importedState.authCounts.account !== snapshot.authUsers.length
       || importedState.authCounts.session !== 0 || importedState.authCounts.verification !== 0) {
       throw new Error('Imported auth identity verification failed');
+    }
+    if (preparedTarget) {
+      await client.query(
+        'INSERT INTO moc_import_stage.snapshot_receipt (singleton, digest) VALUES (true, $1) ON CONFLICT (singleton) DO UPDATE SET digest = EXCLUDED.digest, imported_at = now()',
+        [snapshotDigest],
+      );
     }
     await client.query('COMMIT');
   } catch (error) {

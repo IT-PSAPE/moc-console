@@ -1,6 +1,8 @@
+import { vi } from "vitest"
+import * as session from "../../../packages/backend/src/auth/session.js"
+
 const AUTH_ENVIRONMENT = {
-  NEON_AUTH_FUNCTION_URL: "https://auth.test",
-  MOC_AUTH_SERVICE_SECRET: "local-auth-test-secret-with-sufficient-entropy",
+  MOC_AUTH_PUBLIC_BASE_URL: "http://localhost:5173",
   MOC_AUTH_TRUSTED_ORIGINS: "http://localhost:5173",
   MOC_CONSOLE_ORIGIN: "http://localhost:5173",
 }
@@ -10,10 +12,15 @@ export const authCookieHeaders = {
   origin: "http://localhost:5173",
 }
 
+let mock: ReturnType<typeof vi.spyOn<typeof session, "dispatchAuth">> | undefined
+
 export function configureAuthSessionTestEnvironment(): () => void {
   const previous = Object.fromEntries(Object.keys(AUTH_ENVIRONMENT).map((key) => [key, process.env[key]]))
   Object.assign(process.env, AUTH_ENVIRONMENT)
+  mock = vi.spyOn(session, "dispatchAuth")
   return () => {
+    mock?.mockRestore()
+    mock = undefined
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key]
       else process.env[key] = value
@@ -21,12 +28,10 @@ export function configureAuthSessionTestEnvironment(): () => void {
   }
 }
 
-export function withAuthSessionResponse(fallback: typeof fetch, userId: string, email = "person@example.test"): typeof fetch {
-  return async (input, init) => {
-    const url = new URL(String(input))
-    if (url.hostname === "auth.test" && url.pathname === "/api/auth/get-session") {
-      return Response.json({ session: { id: "auth-test-session", userId, expiresAt: new Date(Date.now() + 60_000).toISOString() }, user: { id: userId, email } })
-    }
-    return fallback(input, init)
-  }
+export function mockAuthSessionResponse(userId: string, email = "person@example.test"): void {
+  if (!mock) throw new Error("Auth session test environment is not configured")
+  mock.mockImplementation(async () => Response.json({
+    session: { id: "auth-test-session", userId, expiresAt: new Date(Date.now() + 60_000).toISOString() },
+    user: { id: userId, email },
+  }))
 }

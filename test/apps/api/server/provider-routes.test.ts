@@ -11,6 +11,9 @@ import { authorizeProviderRoute } from "../../../../apps/api/server/provider-rou
 // vercel.json), so both forms have to authorize to the same upstream path.
 const YOUTUBE_CALLS: Array<[string, string, string]> = [
   ["GET", "/api/youtube/v3/moc-records", "/moc-records"],
+  ["GET", "/api/youtube/_proxy?part=snippet&rewrittenPath=liveBroadcasts", "/liveBroadcasts?part=snippet"],
+  ["POST", "/api/youtube/_proxy?part=snippet&rewrittenPath=liveBroadcasts", "/liveBroadcasts?part=snippet"],
+  ["POST", "/api/youtube/[...path]?id=test&streamId=ingest&part=id&providerPath=liveBroadcasts%2Fbind&rewrittenPath=_proxy", "/liveBroadcasts/bind?id=test&streamId=ingest&part=id"],
   ["GET", "/api/youtube/v3/videoCategories?part=snippet&regionCode=US", "/videoCategories?part=snippet&regionCode=US"],
   // Confirming the connection still authenticates as the recorded channel, which
   // is what authorizes deleting streams that vanished from YouTube.
@@ -32,6 +35,7 @@ const YOUTUBE_CALLS: Array<[string, string, string]> = [
 ]
 
 const ZOOM_CALLS: Array<[string, string, string]> = [
+  ["GET", "/api/zoom/_proxy?type=upcoming&rewrittenPath=users%2Fme%2Fmeetings", "/users/me/meetings?type=upcoming"],
   ["GET", "/api/zoom/v2/moc-records?id=00000000-0000-4000-8000-000000000001", "/moc-records?id=00000000-0000-4000-8000-000000000001"],
   // Every Zoom route is nested, so none of them arrive un-collapsed.
   ["GET", "/api/zoom/v2/_proxy?type=upcoming&page_size=30&providerPath=users%2Fme%2Fmeetings", "/users/me/meetings?type=upcoming&page_size=30"],

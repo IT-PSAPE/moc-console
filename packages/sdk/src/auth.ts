@@ -65,6 +65,15 @@ export function createAuthClient(transport: MocTransport) {
     }
   }
 
+  async function signInWithEmail(email: string, password: string): Promise<MoCAuthResult> {
+    try {
+      await transport.request("/api/auth/sign-in/email", { method: "POST", json: { email, password } })
+      return { error: null }
+    } catch (error) {
+      return { error: asError(error) }
+    }
+  }
+
   async function signOut(): Promise<MoCAuthResult> {
     try {
       await transport.request("/api/auth/sign-out", { method: "POST", json: {} })
@@ -74,5 +83,5 @@ export function createAuthClient(transport: MocTransport) {
     }
   }
 
-  return { getSession, signInWithGoogle, signOut }
+  return { getSession, signInWithGoogle, signInWithEmail, signOut }
 }

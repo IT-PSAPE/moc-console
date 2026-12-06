@@ -1,4 +1,4 @@
-import { getPrimaryKey } from './domain-import-transfer.mjs';
+import { getColumns, getPrimaryKey } from './domain-import-transfer.mjs';
 import { qualifiedName, quoteIdentifier, tables } from './domain-import-tables.mjs';
 import { allowedTargetOnlyColumns, canonicalJson } from './supabase-snapshot-validation.mjs';
 
@@ -93,11 +93,14 @@ export async function verifyTargetOnlyDefaults(client, validation) {
     request_id: null,
     attendee_ids: [],
     send_time: '00:00:00',
+    default_calendar_view: 'week',
+    overview_item_kinds: ['request', 'equipment', 'venue', 'stream', 'message'],
   };
   for (const table of tables) {
-    const extras = allowedTargetOnlyColumns(table);
-    if (extras.length === 0) continue;
     const item = validation.byName.get(`${table.sourceSchema}.${table.name}`);
+    const targetColumns = new Set(await getColumns(client, table.targetSchema, table.name));
+    const extras = allowedTargetOnlyColumns(table).filter((column) => targetColumns.has(column) && !item.columns.includes(column));
+    if (extras.length === 0) continue;
     const primaryKey = await getPrimaryKey(client, table.targetSchema, table.name);
     const columns = [...primaryKey, ...extras];
     const result = await client.query(

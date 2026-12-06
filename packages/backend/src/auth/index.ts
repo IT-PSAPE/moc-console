@@ -1,28 +1,20 @@
 import { betterAuth } from "better-auth"
 import { Pool } from "pg"
 import type { Pool as PoolType } from "pg"
+import { databaseConnectionString } from "../database.js"
+import { authPoolOptions } from "./pool-options.js"
 import { getAuthConfiguration } from "./configuration.js"
 import { verifiedGoogleUserInfo } from "./google.js"
-import { acceptInvitations, canSignInWithEmail } from "./invitations.js"
+import { acceptInvitations, canSignInWithEmail, hasWorkspaceMembership } from "./invitations.js"
+import { hashPassword, verifyPassword } from "./password.js"
 
 let authPool: PoolType | undefined
 type InvitationIdentity = { id: string; email: string; name: string; surname: string; image: string | null }
 
 function getAuthPool(): PoolType {
   if (authPool) return authPool
-  // Auth selects its schema at connection startup, which requires a direct
-  // connection when Neon supplies both direct and transaction-pooled URLs.
-  const connectionString = process.env.NEON_AUTH_DATABASE_URL ?? process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? process.env.NEON_DATABASE_URL
-  if (!connectionString) throw new Error("Auth database connection is not configured")
-  authPool = new Pool({
-    connectionString,
-    options: "-c search_path=moc_auth,public",
-    max: 4,
-    idleTimeoutMillis: 20_000,
-    connectionTimeoutMillis: 5_000,
-    application_name: "moc-auth",
-    allowExitOnIdle: true,
-  })
+  const connectionString = databaseConnectionString(process.env.SUPABASE_AUTH_DATABASE_URL)
+  authPool = new Pool(authPoolOptions(connectionString))
   return authPool
 }
 
@@ -49,7 +41,12 @@ export function getAuth() {
     baseURL: publicBaseUrl,
     trustedOrigins,
     onAPIError: { errorURL: `${publicBaseUrl}/login` },
-    emailAndPassword: { enabled: false },
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      requireEmailVerification: true,
+      password: { hash: hashPassword, verify: verifyPassword },
+    },
     socialProviders: {
       google: {
         clientId: process.env.GOOGLE_CLIENT_ID ?? "",
@@ -95,12 +92,19 @@ export function getAuth() {
       session: {
         create: {
           async before(session, context) {
-            if (!context || !await admitGoogleSessionUser(session.userId)) return false
+            if (!context) return false
+            // Better Auth verifies the imported credential and verified email
+            // before this endpoint can create a session for that exact user.
+            const allowed = context.path === "/sign-in/email"
+              ? await hasWorkspaceMembership(session.userId)
+              : await admitGoogleSessionUser(session.userId)
+            if (!allowed) return false
           },
         },
       },
     },
     advanced: {
+      ipAddress: { ipAddressHeaders: ["x-forwarded-for"] },
       database: { generateId: "uuid" },
       defaultCookieAttributes: { httpOnly: true, secure: secureCookies, sameSite: "lax", path: "/api" },
       useSecureCookies: secureCookies,

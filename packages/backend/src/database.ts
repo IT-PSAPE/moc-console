@@ -1,4 +1,6 @@
-import { Pool, type PoolClient, type QueryResultRow } from 'pg';
+import { rootCertificates } from 'node:tls';
+import { Pool, type PoolClient, type PoolConfig, type QueryResultRow } from 'pg';
+import { SUPABASE_DB_CA } from './supabase-db-ca.js';
 
 export type DatabaseActor = {
   userId: string | null;
@@ -20,8 +22,8 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 
 let database: Pool | undefined;
 
-function connectionString(): string {
-  const value = process.env.DATABASE_URL ?? process.env.NEON_DATABASE_URL;
+export function databaseConnectionString(value = process.env.SUPABASE_DATABASE_URL
+  ?? (process.env.NODE_ENV === 'production' ? undefined : process.env.DATABASE_URL)): string {
   if (!value) throw new Error('Database connection is not configured');
 
   let parsed: URL;
@@ -34,14 +36,34 @@ function connectionString(): string {
     throw new Error('Database connection configuration is invalid');
   }
   const sslMode = parsed.searchParams.get('sslmode');
-  if (parsed.hostname.endsWith('.neon.tech') && !['require', 'verify-ca', 'verify-full'].includes(sslMode ?? '')) {
-    throw new Error('Neon database connections must require TLS');
+  if (parsed.hostname.endsWith('.neon.tech')) throw new Error('Use the Supabase database connection');
+  const managed = parsed.hostname.endsWith('.supabase.co') || parsed.hostname.endsWith('.supabase.com');
+  if (managed && !['require', 'verify-ca', 'verify-full'].includes(sslMode ?? '')) {
+    throw new Error('Supabase database connections must require TLS');
+  }
+  if (managed && parsed.searchParams.get('uselibpqcompat') === 'true' && sslMode !== 'verify-full') {
+    throw new Error('Supabase database connections must verify the server identity');
   }
   return value;
 }
 
+export function databasePoolOptions(connectionString = databaseConnectionString()): Pick<PoolConfig, 'connectionString' | 'ssl'> {
+  const target = new URL(connectionString);
+  const hosted = target.hostname.endsWith('.supabase.co') || target.hostname.endsWith('.supabase.com');
+  if (!hosted || ['sslrootcert', 'sslcert', 'sslkey'].some((key) => target.searchParams.has(key))) return { connectionString };
+  // node-postgres replaces the ssl object when sslmode is left in the URI.
+  // Set TLS explicitly here to add the provider CA and retain hostname verification.
+  target.searchParams.delete('sslmode');
+  target.searchParams.delete('ssl');
+  target.searchParams.delete('uselibpqcompat');
+  return {
+    connectionString: target.toString(),
+    ssl: { ca: [...rootCertificates, SUPABASE_DB_CA], rejectUnauthorized: true },
+  };
+}
+
 export function getDatabase(): Pool {
-  database ??= new Pool({ connectionString: connectionString(), ...poolConfig });
+  database ??= new Pool({ ...databasePoolOptions(), ...poolConfig });
   return database;
 }
 
@@ -62,7 +84,11 @@ function validateActor(actor: DatabaseActor): void {
 
 export async function withActor<T>(actor: DatabaseActor, work: (client: PoolClient) => Promise<T>): Promise<T> {
   validateActor(actor);
-  const client = await getDatabase().connect();
+  const client = await getDatabase().connect().catch((error: unknown) => {
+    const code = (error as { code?: unknown } | null)?.code;
+    console.error('MoC database connection failed', typeof code === 'string' && /^[A-Z0-9_]{1,50}$/.test(code) ? code : 'unclassified');
+    throw error;
+  });
   let releaseError: Error | undefined;
   try {
     await client.query('BEGIN');

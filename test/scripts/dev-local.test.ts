@@ -1,8 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
+import { setTimeout as wait } from 'node:timers/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
@@ -33,7 +34,16 @@ test('local API serves changed dependencies and recovers from a broken handler w
   const script = join(api, 'scripts/dev-local.ts')
   const dependency = join(api, 'server/registry.ts')
   await copyFile(join(repository, 'apps/api/scripts/dev-local.ts'), script)
-  await writeFile(dependency, 'export const operation = "old operation"\n')
+
+  async function saveDependency(source: string): Promise<void> {
+    // Publish a complete module in one rename so Vite never reloads a
+    // partially written fixture on a fast or heavily loaded runner.
+    const temporaryFile = `${dependency}.next`
+    await writeFile(temporaryFile, source)
+    await rename(temporaryFile, dependency)
+  }
+
+  await saveDependency('export const operation = "old operation"\n')
   await writeFile(join(api, 'api/probe.ts'), 'import { operation } from "../server/registry.ts"\nexport default function handler(_request, response) { response.json({ operation }) }\n')
   const port = await availablePort()
   const child = spawn(process.execPath, [script], { cwd: directory, env: { ...process.env, MOC_API_PORT: String(port), MOC_API_HOST: '127.0.0.1' }, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -52,13 +62,18 @@ test('local API serves changed dependencies and recovers from a broken handler w
   try {
     await expect.poll(() => output, { timeout: 8_000 }).toContain('[local-api] listening')
     expect(await responseOperation()).toBe('old operation')
-    await writeFile(dependency, 'export const operation = "new quote operation"\n')
+    await saveDependency('export const operation = "new quote operation"\n')
     await expect.poll(responseOperation, { timeout: 3_000 }).toBe('new quote operation')
-    await writeFile(dependency, 'throw new Error("temporary fixture failure")\nexport const operation = "broken"\n')
+    // Vite's file watcher coalesces change events within 50 ms. Separate editor saves.
+    await wait(75)
+    await saveDependency('throw new Error("temporary fixture failure")\nexport const operation = "broken"\n')
     await expect.poll(responseOperation, { timeout: 3_000 }).toBeUndefined()
-    await writeFile(dependency, 'export const operation = "recovered quote operation"\n')
+    await wait(75)
+    await saveDependency('export const operation = "recovered quote operation"\n')
     await expect.poll(responseOperation, { timeout: 3_000 }).toBe('recovered quote operation')
     expect(child.exitCode).toBeNull()
+  } catch (error) {
+    throw new Error(`Local API probe failed. Child output:\n${output}`, { cause: error })
   } finally {
     await stop(child)
     await rm(directory, { recursive: true, force: true })

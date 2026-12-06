@@ -3,8 +3,18 @@ import type { PlatformContext } from "../../../../../apps/api/server/platform/co
 import { operations } from "../../../../../apps/api/server/platform/checklists.ts"
 
 function makeContext(query: (text: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }>): PlatformContext {
+  let pending = false
+  const transactionQuery: typeof query = async (text, values) => {
+    if (pending) throw new Error("A transaction client cannot run overlapping queries")
+    pending = true
+    try {
+      return await query(text, values)
+    } finally {
+      pending = false
+    }
+  }
   return {
-    db: { query } as unknown as PlatformContext["db"],
+    db: { query: transactionQuery } as unknown as PlatformContext["db"],
     userId: "user-1",
     workspaceId: "verified-workspace",
   }

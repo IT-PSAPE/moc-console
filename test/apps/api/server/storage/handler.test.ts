@@ -3,6 +3,9 @@ import type { QueryResultRow } from "pg"
 import { runWithSqlFixture, setSqlFixture } from "../sql-fixture.js"
 import type { ApiRequest, ApiResponse } from "../../../../../apps/api/server/http"
 
+const dispatchAuth = vi.hoisted(() => vi.fn())
+vi.mock("../../../../../packages/backend/src/auth/session.js", () => ({ dispatchAuth }))
+
 const { handleStorageRequest } = await import("../../../../../apps/api/server/storage/handler")
 const objectOwner = "22222222-2222-4222-8222-222222222222"
 
@@ -41,16 +44,16 @@ async function withStorageSession(work: () => Promise<void>): Promise<void> {
   vi.stubEnv("ALLOWED_ORIGINS", "https://console.example.test")
   vi.stubEnv("MOC_CONSOLE_ORIGIN", "https://console.example.test")
   vi.stubEnv("MOC_AUTH_TRUSTED_ORIGINS", "https://console.example.test")
-  vi.stubEnv("NEON_AUTH_FUNCTION_URL", "https://auth.example.test")
-  vi.stubEnv("MOC_AUTH_SERVICE_SECRET", "storage-test-secret")
+  vi.stubEnv("SUPABASE_STORAGE_S3_ENDPOINT", "http://127.0.0.1:1")
+  vi.stubEnv("SUPABASE_STORAGE_S3_REGION", "us-east-1")
   vi.stubEnv("AWS_ACCESS_KEY_ID", "storage-test-id")
   vi.stubEnv("AWS_SECRET_ACCESS_KEY", "storage-test-secret")
-  vi.stubGlobal("fetch", async () => Response.json({ session: { id: "session" }, user: { id: userId, email: "viewer@example.test" } }))
+  dispatchAuth.mockImplementation(async () => Response.json({ session: { id: "session" }, user: { id: userId, email: "viewer@example.test" } }))
   try {
     await runWithSqlFixture(work)
   } finally {
     vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
+    dispatchAuth.mockReset()
   }
 }
 

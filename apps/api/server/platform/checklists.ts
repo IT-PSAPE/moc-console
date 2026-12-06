@@ -42,19 +42,15 @@ async function loadOne(db: Parameters<PlatformOperation["run"]>[0]["db"], worksp
   const templateResult = await db.query<HeaderRow>(`SELECT id,workspace_id,name,description,created_at,${updatedAtColumn} AS updated_at
     FROM checklist_templates WHERE workspace_id=$1 AND id=$2`, [workspaceId, id])
   if (templateResult.rows[0]) {
-    const [sections, items] = await Promise.all([
-      db.query<SectionRow>("SELECT id, checklist_template_id, name, sort_order FROM template_sections WHERE checklist_template_id=$1", [id]),
-      db.query<ItemRow>("SELECT id, checklist_template_id, template_section_id, label, sort_order FROM template_items WHERE checklist_template_id=$1", [id]),
-    ])
+    const sections = await db.query<SectionRow>("SELECT id, checklist_template_id, name, sort_order FROM template_sections WHERE checklist_template_id=$1", [id])
+    const items = await db.query<ItemRow>("SELECT id, checklist_template_id, template_section_id, label, sort_order FROM template_items WHERE checklist_template_id=$1", [id])
     return mapChecklist(templateResult.rows[0], sections.rows, items.rows, "template")
   }
   const runResult = await db.query<HeaderRow>(`SELECT id,workspace_id,name,description,scheduled_at,request_id,created_at,${updatedAtColumn} AS updated_at
     FROM checklists WHERE workspace_id=$1 AND id=$2`, [workspaceId, id])
   if (!runResult.rows[0]) return undefined
-  const [sections, items] = await Promise.all([
-    db.query<SectionRow>("SELECT id, checklist_id, name, sort_order FROM checklist_sections WHERE checklist_id=$1", [id]),
-    db.query<ItemRow>("SELECT id, checklist_id, section_id, label, checked, sort_order FROM checklist_items WHERE checklist_id=$1", [id]),
-  ])
+  const sections = await db.query<SectionRow>("SELECT id, checklist_id, name, sort_order FROM checklist_sections WHERE checklist_id=$1", [id])
+  const items = await db.query<ItemRow>("SELECT id, checklist_id, section_id, label, checked, sort_order FROM checklist_items WHERE checklist_id=$1", [id])
   return mapChecklist(runResult.rows[0], sections.rows, items.rows, "instance")
 }
 
@@ -69,21 +65,18 @@ async function loadTemplateSnapshot(db: Parameters<PlatformOperation["run"]>[0][
 }
 
 async function loadAll(db: Parameters<PlatformOperation["run"]>[0]["db"], workspaceId: string): Promise<Checklist[]> {
-  const [templates, runs] = await Promise.all([
-    db.query<HeaderRow>(`SELECT id,workspace_id,name,description,created_at,${updatedAtColumn} AS updated_at FROM checklist_templates WHERE workspace_id=$1 ORDER BY created_at DESC`, [workspaceId]),
-    db.query<HeaderRow>(`SELECT id,workspace_id,name,description,scheduled_at,request_id,created_at,${updatedAtColumn} AS updated_at FROM checklists WHERE workspace_id=$1 ORDER BY scheduled_at ASC`, [workspaceId]),
-  ])
+  // The actor and workspace permissions belong to this transaction's one client.
+  const templates = await db.query<HeaderRow>(`SELECT id,workspace_id,name,description,created_at,${updatedAtColumn} AS updated_at FROM checklist_templates WHERE workspace_id=$1 ORDER BY created_at DESC`, [workspaceId])
+  const runs = await db.query<HeaderRow>(`SELECT id,workspace_id,name,description,scheduled_at,request_id,created_at,${updatedAtColumn} AS updated_at FROM checklists WHERE workspace_id=$1 ORDER BY scheduled_at ASC`, [workspaceId])
   const templateIds = templates.rows.map((row) => row.id)
   const runIds = runs.rows.map((row) => row.id)
-  const [templateSections, templateItems, runSections, runItems] = await Promise.all([
-    templateIds.length ? db.query<SectionRow>("SELECT id,checklist_template_id,name,sort_order FROM template_sections WHERE checklist_template_id=ANY($1::uuid[])", [templateIds]) : { rows: [] as SectionRow[] },
-    templateIds.length ? db.query<ItemRow>("SELECT id,checklist_template_id,template_section_id,label,sort_order FROM template_items WHERE checklist_template_id=ANY($1::uuid[])", [templateIds]) : { rows: [] as ItemRow[] },
-    runIds.length ? db.query<SectionRow>("SELECT id,checklist_id,name,sort_order FROM checklist_sections WHERE checklist_id=ANY($1::uuid[])", [runIds]) : { rows: [] as SectionRow[] },
-    runIds.length ? db.query<ItemRow>("SELECT id,checklist_id,section_id,label,checked,sort_order FROM checklist_items WHERE checklist_id=ANY($1::uuid[])", [runIds]) : { rows: [] as ItemRow[] },
-  ])
+  const templateSections = templateIds.length ? (await db.query<SectionRow>("SELECT id,checklist_template_id,name,sort_order FROM template_sections WHERE checklist_template_id=ANY($1::uuid[])", [templateIds])).rows : []
+  const templateItems = templateIds.length ? (await db.query<ItemRow>("SELECT id,checklist_template_id,template_section_id,label,sort_order FROM template_items WHERE checklist_template_id=ANY($1::uuid[])", [templateIds])).rows : []
+  const runSections = runIds.length ? (await db.query<SectionRow>("SELECT id,checklist_id,name,sort_order FROM checklist_sections WHERE checklist_id=ANY($1::uuid[])", [runIds])).rows : []
+  const runItems = runIds.length ? (await db.query<ItemRow>("SELECT id,checklist_id,section_id,label,checked,sort_order FROM checklist_items WHERE checklist_id=ANY($1::uuid[])", [runIds])).rows : []
   return [
-    ...templates.rows.map((row) => mapChecklist(row, templateSections.rows, templateItems.rows, "template")),
-    ...runs.rows.map((row) => mapChecklist(row, runSections.rows, runItems.rows, "instance")),
+    ...templates.rows.map((row) => mapChecklist(row, templateSections, templateItems, "template")),
+    ...runs.rows.map((row) => mapChecklist(row, runSections, runItems, "instance")),
   ]
 }
 

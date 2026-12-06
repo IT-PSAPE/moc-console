@@ -30,12 +30,13 @@ See [ADR-0008](../../docs/adr/0008-extract-moc-api-app.md) for why this exists.
 | `POST /api/zoom/oauth/{exchange,refresh,revoke}` | MOC Console (browser) | HttpOnly MoC session cookie |
 | `* /api/zoom/v2/*` | MOC Console (browser) | HttpOnly MoC session cookie + workspace permission |
 | `POST /api/telegram/webhook` | Telegram | webhook secret |
+| `POST /api/cron/{job}` | Supabase Cron | dedicated bearer secret and opt-in flag |
 | `GET /api/health` | deployment monitor | none |
 
-Neon schedules the weekly archive (Mondays 00:00 UTC), notification maintenance
+Supabase Cron schedules the weekly archive (Mondays 00:00 UTC), notification maintenance
 (daily 01:00 UTC), provider sync (daily 09:00 UTC), and scheduled-message delivery
 and Console push processing (every minute). These schedules stay disabled until
-`MOC_ENABLE_PRODUCTION_JOBS` is enabled during cutover.
+`MOC_ENABLE_SUPABASE_JOBS` is enabled during cutover.
 Telegram calls exactly one webhook URL per bot, and that registration lives in
 Telegram, not in this repo or in Vercel. After the API changes host, or when
 the bot stops answering `/start` and group commands, re-register it from
@@ -65,7 +66,7 @@ shapes, a 32 KiB body limit, exact-origin CORS, fail-closed rate limiting, and
 type/prefix matching. Mutations use `updatedAt` for optimistic concurrency, so
 an older browser cannot overwrite a newer change. Each update or deletion and
 its requester-originated notification outbox row commit in the same database
-transaction; an immediate delivery failure is retried by the scheduled Neon notification worker.
+transaction; an immediate delivery failure is retried by the scheduled notification worker.
 
 The public URL is rewritten internally to the existing `/api/notify/[kind]`
 function. This keeps the deployment within the Vercel function budget without
@@ -137,7 +138,7 @@ consolidated to keep routing and authorization policy in one place.
 Browser calls arrive cross-origin and carry a session plus workspace context in
 cookies and workspace headers (`x-moc-workspace`), so `ALLOWED_ORIGINS` is an exact allow-list
 and the API echoes the caller's origin — never `*`. Unset means no browser
-origin is allowed. Telegram and Neon workers send no `Origin` and are unaffected.
+origin is allowed. Telegram and scheduler requests send no `Origin` and are unaffected.
 Public submission management additionally requires an allowed `Origin`; it is
 intentionally a browser-only bearer-code boundary.
 
@@ -147,9 +148,8 @@ sign-in origins separately through `MOC_AUTH_TRUSTED_ORIGINS`.
 
 ## Environment
 
-See [.env.example](.env.example) and the [migration runbook](../../docs/vercel-neon-migration.md).
-The API uses server-only PostgreSQL/S3 credentials and the signed Neon auth
-Function boundary. Backend credentials stay in server-only environment variables.
+See [.env.example](.env.example) and the [migration runbook](../../docs/supabase-cutover.md).
+The API uses server-only Supabase PostgreSQL/S3 credentials and hosts Better Auth directly. Backend credentials stay in server-only environment variables.
 Authentication uses opaque host-only HttpOnly cookies through app-origin rewrites.
 
 ## Local development
@@ -218,13 +218,13 @@ unexpired occurrences, or accepts `template.save`, `template.delete`, `schedule.
 and attendance use the same service-only transactional RPCs. Participant
 responses require the sender's linked identity and snapshotted roster membership.
 
-The Neon scheduled-message worker runs every minute. It materializes an upcoming
+The scheduled-message worker runs every minute. It materializes an upcoming
 delivery window, queues messages due at the configured local date and time,
 cleans expired keyboards and retries edits. Workspace editors can also use Send
 now. Reads and writes enforce expiry immediately.
 
-Deploy only after the standalone Neon schema and worker configuration in
-[the deployment guide](../../docs/vercel-neon-migration.md) have been verified.
+Deploy only after the Supabase schema and worker configuration in
+[the deployment guide](../../docs/supabase-cutover.md) have been verified.
 Groups should have the bot as an administrator for reliable
 command-origin ephemeral replies. Management and time input have **no DM
 fallback**; users restart disappeared ephemeral sessions.

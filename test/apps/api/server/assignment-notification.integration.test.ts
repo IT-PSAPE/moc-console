@@ -5,7 +5,7 @@ import { afterAll, afterEach, describe, expect, test, vi } from "vitest"
 import assignmentNotification, { assignmentEventKey } from "../../../../apps/api/server/routes/notifications/assignment.js"
 import { operations } from "../../../../apps/api/server/platform/requests.js"
 import type { ApiResponse } from "../../../../apps/api/server/http.js"
-import { authCookieHeaders, configureAuthSessionTestEnvironment, withAuthSessionResponse } from "../auth-test-session.js"
+import { authCookieHeaders, configureAuthSessionTestEnvironment, mockAuthSessionResponse } from "../auth-test-session.js"
 import { createMembershipFixture } from "./platform/membership-integrity-fixture.js"
 
 const databaseUrl = process.env.MOC_TEST_DATABASE_URL
@@ -23,7 +23,8 @@ async function assign(actorId: string, workspaceId: string, input: AssignmentInp
 }
 
 async function wake(actorId: string, { requestId, userId, duty }: AssignmentInput, telegram: typeof fetch): Promise<{ status: number; body: unknown }> {
-  vi.stubGlobal("fetch", withAuthSessionResponse(telegram, actorId))
+  mockAuthSessionResponse(actorId)
+  vi.stubGlobal("fetch", telegram)
   const result = { status: 200, body: undefined as unknown }
   const response: ApiResponse = {
     status(code) { result.status = code; return response },

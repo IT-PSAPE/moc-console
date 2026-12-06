@@ -35,8 +35,8 @@ describe('MoC platform boundary', () => {
     const { dependencies: deps, calls } = dependencies()
     const { result, sink } = response()
     const resolveSession = createSessionResolver({
-      functionUrl: 'https://auth.example.test', secret: 'fixture', trustedOrigins: [headers.origin],
-      fetch: async () => Response.json(null, { status: upstream }),
+      canonicalOrigin: headers.origin, trustedOrigins: [headers.origin],
+      dispatch: async () => Response.json(null, { status: upstream }),
     })
     deps.authenticate = (requestHeaders) => requireAuthenticatedUser(requestHeaders, resolveSession)
     const run = vi.fn()

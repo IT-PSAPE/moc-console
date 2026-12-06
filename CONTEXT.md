@@ -1,6 +1,6 @@
 # MOC Platform
 
-The MOC platform has four Vercel deployments: an authenticated staff Console, the public Request PWA, the public Broadcast player, and the application-facing API. All frontend access goes through `@moc/sdk` and the API. Neon hosts PostgreSQL, private object storage, authentication functions and scheduled workers.
+The MOC platform has four Vercel deployments: an authenticated staff Console, the public Request PWA, the public Broadcast player, and the application-facing API. All frontend access goes through `@moc/sdk` and the API. Supabase hosts PostgreSQL, private object storage and the scheduler; the API runs Better Auth and the workers.
 
 ## Language
 
@@ -13,7 +13,7 @@ The public, anonymous PWA where end users submit booking and culture requests an
 _Avoid_: "the request portal", "the public site"
 
 **MOC API**:
-The headless application boundary (`apps/api`, api.psape.co.za). It owns application data operations, authentication and storage proxies, Telegram webhooks, YouTube and Zoom OAuth/proxies, and notification ingest. Neon Functions own authentication execution and scheduled work. No frontend ships server code or server secrets.
+The headless application boundary (`apps/api`, api.psape.co.za). It owns application data operations, authentication and storage proxies, Telegram webhooks, YouTube and Zoom OAuth/proxies, and notification ingest. Supabase Cron invokes the API workers. No frontend ships server code or server secrets.
 _Avoid_: "the notification service" (it is not only notifications).
 
 **MOC Broadcast**:
@@ -66,7 +66,7 @@ _Avoid_: "the maintenance page"
 
 - A **Workspace** owns many **Requests**, **Bookings**, **Equipment**, **Checklists**, and **Streams**.
 - A **Request** is created via a **Public flow** (MOC Request) and managed via the **Requests portal** (MOC Console); once archived it stays on the same page, behind the status filter.
-- All apps share the API contract and Neon database. API actor context and PostgreSQL RLS distinguish **Public flow** access from **Authenticated flow** access.
+- All apps share the API contract and Supabase database. API actor context and PostgreSQL RLS distinguish **Public flow** access from **Authenticated flow** access.
 - Console, Request, and Broadcast call the MOC API through same-origin `/api/*` routes. Vercel rewrites those routes to the API deployment; local Vite servers use the server-only `MOC_API_PROXY_TARGET` setting.
 
 ## Console navigation

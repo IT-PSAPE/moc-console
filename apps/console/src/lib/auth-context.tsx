@@ -21,6 +21,7 @@ type AuthState = {
   isRefreshingSession: boolean
   retrySession: () => void
   signInWithGoogle: () => Promise<{ error: Error | null }>
+  signInWithEmail: (email: string, password: string) => Promise<{ error: Error | null }>
   signOut: () => Promise<SignOutOutcome>
   refreshProfile: () => Promise<void>
 }
@@ -178,6 +179,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: null }
   }
 
+  async function signInWithEmail(email: string, password: string): Promise<{ error: Error | null }> {
+    const result = await moc.auth.signInWithEmail(email, password)
+    if (result.error) return { error: result.error }
+    try {
+      const request = ++sessionRequestRef.current
+      const nextSession = await readSession()
+      if (request !== sessionRequestRef.current) return { error: null }
+      if (!nextSession) return { error: new Error("Your sign-in could not be confirmed. Please try again.") }
+      commitSession(nextSession)
+      setLoading(false)
+      setIsRefreshingSession(false)
+      void reconcileWebPushOwner(nextSession.user.id).catch(() => undefined)
+      notifyOtherTabs()
+      return { error: null }
+    } catch (error) {
+      return { error: sessionCheckError(error) }
+    }
+  }
+
   async function signOut(): Promise<SignOutOutcome> {
     if (signingOutRef.current) return "superseded"
     signingOutRef.current = true
@@ -221,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext value={{ session, user, profile, callbackError, loading, restoreError, isRefreshingSession, retrySession, signInWithGoogle, signOut, refreshProfile }}>
+    <AuthContext value={{ session, user, profile, callbackError, loading, restoreError, isRefreshingSession, retrySession, signInWithGoogle, signInWithEmail, signOut, refreshProfile }}>
       {children}
     </AuthContext>
   )

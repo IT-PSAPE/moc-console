@@ -5,6 +5,7 @@ import { validateAuthUsers, validateStorage } from './supabase-snapshot-identiti
 
 export const expectedSupabaseProjectId = 'jypshhgfuvwmtbbcxmhs';
 const targetOnlyColumns = new Map([
+  ['public.users', new Set(['default_calendar_view', 'overview_item_kinds'])],
   ['public.bookings', new Set(['request_id'])],
   ['public.streams', new Set(['request_id'])],
   ['public.venue_bookings', new Set(['request_id'])],
@@ -14,7 +15,7 @@ const targetOnlyColumns = new Map([
 ]);
 const allowedColumnTypes = new Set([
   'bigint', 'booking_status', 'boolean', 'broadcast_kind', 'date', 'equipment_category', 'equipment_status',
-  'integer', 'jsonb', 'numeric', 'request_status', 'stream_status', 'text', 'text[]',
+  'integer', 'jsonb', 'numeric', 'request_priority', 'request_status', 'stream_status', 'text', 'text[]',
   'timestamp with time zone', 'uuid', 'uuid[]', 'venue_booking_status', 'youtube_connection_status',
   'zoom_meeting_type', 'zoom_recurrence_type',
 ]);

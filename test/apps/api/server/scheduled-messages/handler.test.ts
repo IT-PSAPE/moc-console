@@ -3,7 +3,7 @@ import { describe, it as runnerIt } from 'vitest'
 import type { ApiRequest, ApiResponse } from '../../../../../apps/api/server/http.js'
 import type { QueryResultRow } from 'pg'
 import { runWithSqlFixture, setSqlFixture } from '../sql-fixture.js'
-import { authCookieHeaders, configureAuthSessionTestEnvironment, withAuthSessionResponse } from '../../auth-test-session.js'
+import { authCookieHeaders, configureAuthSessionTestEnvironment, mockAuthSessionResponse } from '../../auth-test-session.js'
 
 function it(name:string,body:()=>Promise<void>):void { runnerIt(name,()=>runWithSqlFixture(body)) }
 const {handleScheduledMessages,mutateScheduledMessages}=await import('../../../../../apps/api/server/scheduled-messages/handler.js')
@@ -36,7 +36,7 @@ describe('scheduled message attendee snapshot', () => {
     const cleanupAuth=configureAuthSessionTestEnvironment()
     const workspaceId = '10000000-0000-4000-8000-000000000001'
     let rosterRead = false
-    globalThis.fetch=withAuthSessionResponse(originalFetch,'20000000-0000-4000-8000-000000000002','editor@example.test')
+    mockAuthSessionResponse('20000000-0000-4000-8000-000000000002','editor@example.test')
     setSqlFixture({
       queryRows:async(text:string,values:readonly unknown[]=[]):Promise<QueryResultRow[]>=>{
         if(text.includes('public.workspace_timezone')) {

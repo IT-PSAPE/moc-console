@@ -6,7 +6,8 @@ import { Readable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 
-const { putStorageObjectIfAbsent } = await import('../../neon/database/storage-object-upload.mjs') as {
+const { putStorageObjectIfAbsent, putSupabaseStorageObjectIfAbsent } = await import('../../neon/database/storage-object-upload.mjs') as {
+  putSupabaseStorageObjectIfAbsent: (client: { send: (command: unknown) => Promise<unknown> }, ref: string, key: string, object: Record<string, unknown>, path: string, fetcher: (url: URL, options: RequestInit & { body: AsyncIterable<Uint8Array> }) => Promise<Response>) => Promise<void>
   putStorageObjectIfAbsent: (client: { send: (command: unknown) => Promise<unknown> }, object: Record<string, unknown>, path: string) => Promise<void>
 }
 
@@ -81,6 +82,38 @@ describe('private storage upload', () => {
       store.rejectPutWhenPresent = true
       await expect(putStorageObjectIfAbsent(store, object, path)).rejects.toThrow('Existing private object differs')
       expect(store.bytes.toString()).toBe('different object')
+    })
+  })
+})
+
+describe('Supabase migration storage target', () => {
+  const ref = 'abcdefghijklmnopqrst'
+
+  it('creates without upsert and verifies the resulting object bytes and metadata', async () => {
+    await withLocalObject(async (path, object) => {
+      const store = new FakePrivateStore()
+      await putSupabaseStorageObjectIfAbsent(store, ref, 'sb_secret_test', object, path, async (url, options) => {
+        expect(url.origin).toBe(`https://${ref}.supabase.co`)
+        expect(options.method).toBe('POST')
+        expect(options.redirect).toBe('error')
+        const headers = new Headers(options.headers)
+        expect(headers.get('x-upsert')).toBe('false')
+        store.metadata = JSON.parse(Buffer.from(headers.get('x-metadata') ?? '', 'base64').toString())
+        const chunks: Buffer[] = []
+        for await (const chunk of options.body) chunks.push(Buffer.from(chunk))
+        store.bytes = Buffer.concat(chunks)
+        return new Response(null, { status: 200 })
+      })
+      expect(store.bytes?.toString()).toBe('verified source bytes')
+    })
+  })
+
+  it('refuses an object conflict with mismatched bytes', async () => {
+    await withLocalObject(async (path, object) => {
+      const store = new FakePrivateStore()
+      store.bytes = Buffer.from('different bytes')
+      await expect(putSupabaseStorageObjectIfAbsent(store, ref, 'sb_secret_test', object, path, async () => new Response(null, { status: 409 }))).rejects.toThrow('refusing to overwrite')
+      expect(store.bytes.toString()).toBe('different bytes')
     })
   })
 })
