@@ -5,7 +5,6 @@ import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
 import { Input } from "@moc/ui/components/form/input";
 import { FilterMenu } from "@moc/ui/components/overlays/filter-menu";
 import { RetryNotification } from "@moc/ui/components/feedback/retry-notification";
-import { LoadingSpinner } from "@moc/ui/components/feedback/spinner";
 import { InteractiveSurface } from "@moc/ui/components/controls/interactive-surface";
 import { Label as TextLabel, Paragraph } from "@moc/ui/components/display/text";
 import { Link } from "react-router-dom";
@@ -24,7 +23,10 @@ const filterIcons = { categories: Label, venueEvents: CalendarIcon, venues: MapP
 export function SchedulePage() {
   const { state, actions, meta } = useSchedule();
   const { returnTo } = useDetailLinkState();
-  const period = meta.periodLabel && <TextLabel.sm role="status" aria-atomic="true" className="text-secondary">{meta.periodLabel}</TextLabel.sm>;
+  const period = meta.periodLabel && <div role="status" aria-atomic="true" aria-busy={state.isInitialLoading || undefined} className="flex flex-wrap items-center gap-x-2">
+    <TextLabel.sm className="text-secondary">{meta.periodLabel}</TextLabel.sm>
+    {state.isInitialLoading ? <TextLabel.xs className="text-tertiary">Loading work…</TextLabel.xs> : null}
+  </div>;
 
   function renderEvent(event: CalendarEvent<ScheduleEvent>) {
     const scheduleEvent = event.data;
@@ -74,14 +76,12 @@ export function SchedulePage() {
     </SegmentedControl>
   );
   function renderCalendar() {
-    if (state.isSearching) return <ScheduleAgendaList groups={state.agendaGroups} returnTo={returnTo} emptyTitle="No matching work items" />;
+    if (state.isSearching) return <ScheduleAgendaList groups={state.agendaGroups} returnTo={returnTo} emptyTitle="No matching work items" isLoading={state.isInitialLoading} />;
     switch (state.view) {
       case "month": return <Calendar.Month className="flex min-h-0 flex-1 flex-col" onDateSelect={actions.selectDate} date={state.month} events={state.events} renderEvent={renderEvent} renderPreviewEvent={renderPreviewEvent} />;
       case "day": return <Calendar.Day date={state.date} events={state.events} renderEvent={renderEvent} currentTimeScrollRequest={state.currentTimeScrollRequest} />;
       case "week": return <Calendar.Week date={state.date} events={state.events} renderEvent={renderEvent} currentTimeScrollRequest={state.currentTimeScrollRequest} />;
-      case "agenda": return state.agendaGroups.length || !state.isInitialLoading
-        ? <ScheduleAgendaList groups={state.agendaGroups} returnTo={returnTo} emptyTitle={state.hasIncompleteEvents ? 'No available work items' : undefined} />
-        : null;
+      case "agenda": return <ScheduleAgendaList groups={state.agendaGroups} returnTo={returnTo} emptyTitle={state.hasIncompleteEvents ? 'No available work items' : undefined} isLoading={state.isInitialLoading} />;
     }
   }
 
@@ -100,7 +100,6 @@ export function SchedulePage() {
           <Calendar.Toolbar className="pr-[max(var(--spacing-page-gutter),env(safe-area-inset-right))] pl-[max(var(--spacing-page-gutter),env(safe-area-inset-left))]" leading={itemTypeControl} period={period} view={state.view} views={state.isSearching || meta.isLandscape ? undefined : calendarViewOptions} onViewChange={actions.changeView} onPrevious={handlePrevious} onNext={handleNext} onToday={actions.goToToday}>
             {renderFilters()}
           </Calendar.Toolbar>
-          {state.isInitialLoading ? <LoadingSpinner className="shrink-0 py-3" size="sm" /> : null}
           {renderCalendar()}
         </Calendar.Container>}
       </Page.Content>

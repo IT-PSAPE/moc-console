@@ -59,7 +59,7 @@ export function Toast({ toast }: ToastProps) {
                     ) : null}
                 </div>
                 {dismissible ? (
-                    <BaseToast.Close render={<Button.Icon aria-label="Dismiss" icon={<Xmark />} variant="ghost" size="sm" className="mt-0.5" />} />
+                    <BaseToast.Close aria-hidden={false} render={<Button.Icon aria-label="Dismiss" icon={<Xmark />} variant="ghost" size="sm" className="mt-0.5" />} />
                 ) : null}
             </BaseToast.Content>
         </BaseToast.Root>

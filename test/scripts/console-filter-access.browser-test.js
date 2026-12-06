@@ -53,6 +53,15 @@ async (page) => {
     }
   }
 
+  async function assertEdgeToEdge(dialog, label, width) {
+    const bounds = await dialog.boundingBox();
+    if (!bounds || bounds.x !== 0 || bounds.y !== 0 || bounds.width !== width || bounds.height !== 844) {
+      throw new Error(`${label} did not fill the viewport edge to edge: ${JSON.stringify(bounds)}`);
+    }
+    const hasHandleRow = await dialog.evaluate(element => [...element.children].some(child => child.getAttribute('aria-hidden') === 'true' && child.classList.contains('h-11')));
+    if (hasHandleRow) throw new Error(`${label} retained the mobile sheet-handle row`);
+  }
+
   async function checkFocusedControl(surface) {
     const focused = await page.evaluate(() => {
       const element = document.activeElement;
@@ -147,6 +156,7 @@ async (page) => {
       if (width === 390) await tap(trigger);
       else { await trigger.focus(); await trigger.press('Enter'); }
       await waitForDialog();
+      await assertEdgeToEdge(sheet, 'More', width);
       await assertGroup('Work', ['Requests', 'Equipment bookings', 'Venue bookings']);
       await assertGroup('Production', ['Streams', 'Broadcasts']);
       await assertGroup('Communications', ['Messages', 'Telegram']);
@@ -163,10 +173,12 @@ async (page) => {
       await page.screenshot({ path: `output/playwright/console-more-navigation-${width}.png` });
       await searchEverything.click();
       const searchDialog = page.getByRole('dialog', { name: 'Search', exact: true });
-      await searchDialog.getByRole('combobox', { name: 'Search', exact: true }).waitFor();
+      const searchInput = searchDialog.getByRole('combobox', { name: 'Search', exact: true });
+      await searchInput.and(page.locator(':focus')).waitFor();
       await page.keyboard.press('Escape');
       await searchDialog.waitFor({ state: 'hidden' });
       await sheet.waitFor();
+      await searchEverything.and(page.locator(':focus')).waitFor();
       if (width === 390) await tap(broadcast);
       else {
         for (let index = 0; index < 8 && !await broadcast.evaluate(el => el === document.activeElement); index++) await page.keyboard.press('Tab');
@@ -195,8 +207,8 @@ async (page) => {
       const accountDialog = page.getByRole('dialog', { name: 'Workspace and account', exact: true });
       await accountDialog.waitFor();
       await waitForDialog();
+      await assertEdgeToEdge(accountDialog, 'Workspace and account', width);
       const accountDialogBounds = await accountDialog.boundingBox();
-      if (!accountDialogBounds || accountDialogBounds.x > 1 || accountDialogBounds.y > 9 || accountDialogBounds.width < width - 1 || accountDialogBounds.height < 835 || accountDialogBounds.y + accountDialogBounds.height < 843) throw new Error('Workspace and account did not fill the mobile viewport');
       const workspaceOption = accountDialog.locator(`[data-workspace-id="${workspaceId}"]`);
       await workspaceOption.waitFor();
       if (await workspaceOption.getAttribute('aria-pressed') !== 'true') throw new Error('Current workspace is not marked as selected');
@@ -251,7 +263,9 @@ async (page) => {
     await productionRail.focus();
     await productionRail.press('ArrowRight');
     const preview = page.getByRole('dialog', { name: 'Production navigation preview', exact: true });
-    await preview.getByRole('button', { name: 'Pin navigation details', exact: true }).click();
+    const pinNavigation = preview.getByRole('button', { name: 'Pin navigation details', exact: true });
+    await pinNavigation.focus();
+    await pinNavigation.press('Enter');
     await preview.waitFor({ state: 'hidden' });
     if (await sidebar.getByRole('link', { name: 'Broadcasts', exact: true }).getAttribute('aria-current') !== 'page' || new URL(page.url()).pathname !== '/broadcasts') throw new Error('Pinning the desktop preview changed the current Broadcasts destination');
     await page.screenshot({ path: 'output/playwright/console-navigation-production-1440.png' });

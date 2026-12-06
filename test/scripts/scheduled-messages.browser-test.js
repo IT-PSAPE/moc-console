@@ -62,7 +62,7 @@ async (entryPage) => {
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error(`Messages list overflows the ${width}px portrait viewport`);
       const headingBounds = await messagesHeading.boundingBox();
       const actionBounds = await primaryAction.boundingBox();
-      if (!headingBounds || !actionBounds || Math.abs(headingBounds.y - actionBounds.y) > 12) throw new Error(`Messages header wraps before its actions at ${width}px`);
+      if (!headingBounds || !actionBounds || Math.abs((headingBounds.y + headingBounds.height / 2) - (actionBounds.y + actionBounds.height / 2)) > 4 || headingBounds.x + headingBounds.width > actionBounds.x) throw new Error(`Messages header wraps before its actions at ${width}px`);
       await page.screenshot({ path: `output/playwright/scheduled-messages-empty-${width}.png` });
     }
     await page.setViewportSize({ width: 390, height: 844 });

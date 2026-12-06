@@ -275,5 +275,5 @@ async (initialPage) => {
 
   if (writes.map(write => write.mode).join(',') !== 'stale,failed,ok,ok') throw new Error(`Unexpected assignment writes: ${JSON.stringify(writes)}`);
   if (pageErrors.length) throw new Error(pageErrors.join('\n'));
-  return { output: 'output/quality/workflow/assign', tested: 'desktop hover and keyboard, touch preview, 0/1/3/9/20, stale and failed writes, confirmed visible assignment and removal, admin/editor/custom/viewer scopes' };
+  return { output: 'output/quality/workflow/assign', tested: 'desktop hover and keyboard, touch preview, 0/1/3/9/20, stale and failed writes, confirmed assignment/removal, undo dismissed without writing after permission loss, admin/editor/custom/viewer scopes' };
 }

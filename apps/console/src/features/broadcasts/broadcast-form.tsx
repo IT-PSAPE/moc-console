@@ -40,7 +40,7 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
 
   return (
     <>
-      {open && state.saveError && !blockingError ? <Notification title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
+      {open && state.saveError && !blockingError && !state.discardChangesOpen ? <Notification title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
       <Modal.Form onSubmit={handleSubmit}>
       <Modal.Content>
         <FormField label="Title" htmlFor={titleId} required>
@@ -93,7 +93,7 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
         />
       </Modal.Content>
 
-      <Modal.Footer feedback={blockingError && state.saveError ? <Alert title={state.saveError.title} description={state.saveError.description} variant="error" action={state.saveError.reviewHref ? <Button.Link variant="secondary" render={<a href={state.saveError.reviewHref} target="_blank" rel="noopener noreferrer" />}>Review saved broadcast</Button.Link> : undefined} /> : undefined}>
+      <Modal.Footer feedback={blockingError && state.saveError && !state.discardChangesOpen ? <Alert title={state.saveError.title} description={state.saveError.description} variant="error" action={state.saveError.reviewHref ? <Button.Link variant="secondary" render={<a href={state.saveError.reviewHref} target="_blank" rel="noopener noreferrer" />}>Review saved broadcast</Button.Link> : undefined} /> : undefined}>
         <Button variant="secondary" disabled={state.isSubmitting} onClick={actions.requestClose}>Cancel</Button>
         <Button type="submit" disabled={state.isSubmitting || state.isChecking}>{meta.submitLabel}</Button>
       </Modal.Footer>

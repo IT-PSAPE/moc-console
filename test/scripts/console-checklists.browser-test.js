@@ -444,6 +444,7 @@ async (page) => {
   role.can_create = true;
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.getByRole('button', { name: /Craig Reviewer$/ }).waitFor();
+  await page.getByRole('button', { name: /Craig Reviewer$/ }).click();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).waitFor();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).click();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).waitFor({ state: 'hidden' });
@@ -461,5 +462,5 @@ async (page) => {
   await page.getByText('Checklist · 3 of 3 complete', { exact: true }).waitFor();
 
   if (missing.size || errors.length) throw new Error(JSON.stringify({ missing: [...missing], errors }));
-  return { passed: true, scenarios: ['runs/templates load retry','blank create503 draft retry','pending duplicate guard','cancel/reopen late completion','template committed ID/read503 retry','optional description clear','Save as template ambiguous retry','queued edits unload warning','collapsed Add item focus','viewer phone/detail/drawer controls and wrapping','newer canonical read beats held acknowledgement','workspace round trip retains draft with retry/discard','linked blank and template creation with stable retry and completion progress','personal checklist view with assignment changes and read-only access'], writes: writes.length };
+  return { passed: true, scenarios: ['runs/templates load retry','blank create503 draft retry','pending duplicate guard','cancel/reopen late completion','template committed ID/read503 retry','optional description clear','Save as template ambiguous retry','queued edits unload warning','collapsed Add item focus','viewer phone/detail/drawer controls and wrapping','newer canonical read beats held acknowledgement','workspace round trip retains draft with retry/discard','linked blank and template creation with stable retry and completion progress','personal checklist view, permission-revoked assignee retry, and read-only access'], writes: writes.length };
 }

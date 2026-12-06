@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRe
 import { Button } from '../controls/button'
 import { ResizeHandle } from '../controls/resize-handle'
 import { OverlayContent, OverlayFooter, OverlayHeader, type OverlayFooterProps } from '../overlays/overlay-primitives'
-import { useIsLandscape } from '../../hooks/use-is-landscape'
+import { LANDSCAPE_BREAKPOINT, useIsLandscape } from '../../hooks/use-is-landscape'
 import { useSplitPanelSize } from '../../hooks/use-split-panel-size'
 import { Drawer } from '../overlays/drawer'
 import { DelayedVisibility } from '../feedback/delayed-visibility'
@@ -166,6 +166,23 @@ function SplitPanelDetail({ children, className, style, ...props }: HTMLAttribut
     const attachContent = useCallback((element: HTMLDivElement | null) => {
         if (element && contentHost) element.appendChild(contentHost)
     }, [contentHost])
+    const lastFocusedDetailRef = useRef<HTMLElement | null>(null)
+    const previousLandscapeRef = useRef(state.isLandscape)
+
+    useLayoutEffect(() => {
+        if (!contentHost) return
+        const host = contentHost
+
+        function rememberDetailFocus(event: FocusEvent) {
+            const target = event.target
+            if (target instanceof HTMLElement && host.contains(target)) {
+                lastFocusedDetailRef.current = target
+            }
+        }
+
+        host.addEventListener('focusin', rememberDetailFocus)
+        return () => host.removeEventListener('focusin', rememberDetailFocus)
+    }, [contentHost])
 
     useLayoutEffect(() => {
         const detail = detailRef.current
@@ -176,11 +193,32 @@ function SplitPanelDetail({ children, className, style, ...props }: HTMLAttribut
         detail.focus()
 
         return () => {
+            const isMovingToMobileDrawer = state.isOpen && ownerDocument.defaultView?.innerWidth < LANDSCAPE_BREAKPOINT
+            if (isMovingToMobileDrawer) return
+
             const activeElement = ownerDocument.activeElement
             const focusWasInDetail = activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement || detail.contains(activeElement)
             if (opener?.isConnected && focusWasInDetail) opener.focus({ preventScroll: true })
         }
-    }, [detailRef, primaryRef, state.isDesktopOpen])
+    }, [detailRef, primaryRef, state.isDesktopOpen, state.isOpen])
+
+    useLayoutEffect(() => {
+        const previousIsLandscape = previousLandscapeRef.current
+        previousLandscapeRef.current = state.isLandscape
+        if (previousIsLandscape === state.isLandscape || !state.isOpen) return
+
+        const focusTarget = lastFocusedDetailRef.current
+        const ownerWindow = contentHost?.ownerDocument.defaultView
+        if (!focusTarget || !contentHost?.contains(focusTarget) || !ownerWindow) return
+
+        const frameId = ownerWindow.requestAnimationFrame(() => {
+            if (focusTarget.isConnected && contentHost.contains(focusTarget)) {
+                focusTarget.focus({ preventScroll: true })
+            }
+        })
+
+        return () => ownerWindow.cancelAnimationFrame(frameId)
+    }, [contentHost, state.isLandscape, state.isOpen])
 
     if (!state.isOpen) return null
 

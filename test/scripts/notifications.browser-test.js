@@ -33,6 +33,7 @@ async (page) => {
     assert(await cards.count() === 2, 'A source rerender duplicated notifications');
 
     assert(await initial.getByRole('button', { name: 'Retry', exact: true }).count() === 1, 'The retry action is hidden from assistive technology before focusing notifications');
+    assert(await initial.getByRole('button', { name: 'Dismiss', exact: true }).count() === 1, 'The dismiss action is hidden from assistive technology before focusing notifications');
     await page.keyboard.press('F6');
     assert(await region.evaluate(element => element === document.activeElement), 'F6 did not focus notifications');
     await initial.getByRole('button', { name: 'Retry', exact: true }).click();
@@ -58,6 +59,7 @@ async (page) => {
     await page.getByRole('button', { name: 'Show success', exact: true }).click();
     const success = cards.filter({ hasText: 'Saved successfully' });
     await success.waitFor();
+    assert(await success.getByRole('button', { name: 'Dismiss', exact: true }).count() === 1, 'A transient toast cannot be dismissed by assistive technology before focusing notifications');
     await settle();
     await success.hover();
     await page.waitForTimeout(700);
@@ -72,25 +74,77 @@ async (page) => {
     assert(persistentErrorCount === 1, `Expected one persistent error notification; found ${persistentErrorCount}: ${await region.innerText()}`);
 
     await reset();
-    const desktop = await cards.first().boundingBox();
+    const desktop = await cards.last().boundingBox();
     assert(desktop && Math.abs(1440 - desktop.x - desktop.width - 24) < 2, 'Desktop placement is not bottom right');
     assert(desktop && Math.abs(900 - desktop.y - desktop.height - 24) < 2, 'Desktop bottom inset is incorrect');
     await page.getByRole('button', { name: 'Show six errors', exact: true }).click();
-    assert(await cards.count() === 8, 'More than three errors were discarded');
-    assert(await cards.evaluateAll(elements => elements.every(element => !element.inert)), 'Overflow notifications cannot be interacted with');
+    assert(await cards.count() === 8, 'The first six independent errors were not retained');
+    assert(await cards.evaluateAll(elements => elements.every(element => !element.inert)), 'Notifications cannot be interacted with at the visible limit');
     const firstStackPositions = await cards.evaluateAll(elements => elements.slice(0, 2).map(element => element.getBoundingClientRect().y));
-    assert(firstStackPositions.length === 2 && firstStackPositions[0] > firstStackPositions[1], 'The newest notification is not at the bottom of the visual stack');
+    assert(firstStackPositions.length === 2 && firstStackPositions[0] < firstStackPositions[1], 'The oldest toast does not appear first in DOM and visual order');
     await page.getByRole('button', { name: 'Show six errors', exact: true }).click();
     await settle();
-    assert(await cards.count() === 8, 'The notification queue exceeded its eight visible slots');
-    await dismiss(cards.filter({ hasText: 'Independent error 4' }));
+    assert(await cards.count() === 14, 'Older notifications were discarded after more than eight were added');
+    assert(await cards.evaluateAll(elements => elements.every(element => !element.inert)), 'An older notification became unreachable after more than eight were added');
+    const orderedTitles = await cards.evaluateAll(elements => elements.map(element => element.innerText.split('\n')[0]));
+    assert(orderedTitles[0] === 'Initial load failed' && orderedTitles[1] === 'Persistent information' && orderedTitles.at(-1) === 'Independent error 12', 'DOM reading order does not run from oldest to newest');
+    const visualOrder = await cards.evaluateAll(elements => [elements[0].getBoundingClientRect().y, elements[elements.length - 1].getBoundingClientRect().y]);
+    assert(visualOrder[0] < visualOrder[1], 'Visual stack order does not run from oldest at the top to newest at the bottom');
+    const stackViewport = await region.evaluate(element => ({ height: element.clientHeight, scrollHeight: element.scrollHeight, overflow: getComputedStyle(element).overflowY }));
+    assert(stackViewport.overflow === 'auto' && stackViewport.scrollHeight > stackViewport.height && stackViewport.height <= 900, 'The full notification stack is not available in a bounded scrollable viewport');
+    const bottomPosition = await region.evaluate(element => ({ top: element.scrollTop, max: element.scrollHeight - element.clientHeight }));
+    assert(Math.abs(bottomPosition.max - bottomPosition.top) < 2, 'A reader at the bottom did not follow the newest notification');
+
+    await region.evaluate(element => { element.scrollTop = 0; });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await page.getByRole('button', { name: 'Show six errors', exact: true }).click();
     await settle();
-    assert(await cards.count() === 8, 'Dismissing a visible notification did not promote a queued error');
+    assert(await cards.count() === 20, 'Additional notifications were discarded while the reader was scrolled up');
+    const readerPosition = await region.evaluate(element => element.scrollTop);
+    assert(readerPosition < 2, 'Adding a notification jumped a reader who had scrolled up to the newest item');
+
+    assert(await initial.evaluate(element => !element.inert), 'The oldest notification is inert after the stack grows');
+    await page.keyboard.press('F6');
+    await page.keyboard.press('Tab');
+    const firstTabFocus = await page.evaluate(() => {
+        const active = document.activeElement;
+        const card = active?.closest('[role="dialog"], [role="alertdialog"]');
+        const bounds = card?.getBoundingClientRect();
+        const viewport = document.querySelector('[aria-label="Notifications"]')?.getBoundingClientRect();
+        return { title: card?.textContent ?? '', visible: Boolean(bounds && viewport && bounds.bottom > viewport.top && bounds.top < viewport.bottom) };
+    });
+    assert(firstTabFocus.title.includes('Initial load failed') && firstTabFocus.visible, 'F6 + Tab did not focus the oldest notification and scroll it into view');
+    let oldestDismissReached = false;
+    for (let index = 0; index < 40 && !oldestDismissReached; index += 1) {
+        oldestDismissReached = await page.evaluate(() => {
+            const active = document.activeElement;
+            const card = active?.closest('[role="dialog"], [role="alertdialog"]');
+            return Boolean(card?.textContent?.includes('Initial load failed') && active?.getAttribute('aria-label') === 'Dismiss');
+        });
+        if (oldestDismissReached) break;
+        await page.keyboard.press('Tab');
+        oldestDismissReached = await page.evaluate(() => {
+            const active = document.activeElement;
+            const card = active?.closest('[role="dialog"], [role="alertdialog"]');
+            return Boolean(card?.textContent?.includes('Initial load failed') && active?.getAttribute('aria-label') === 'Dismiss');
+        });
+    }
+    assert(oldestDismissReached, 'Keyboard traversal cannot reach the oldest notification dismiss control');
+    await page.keyboard.press('Tab');
+    const nextTabCard = await page.evaluate(() => document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')?.textContent ?? '');
+    assert(nextTabCard.includes('Persistent information'), 'Tab did not continue from the oldest toast to the next toast');
+    await initial.getByRole('button', { name: 'Dismiss', exact: true }).click();
+    await initial.waitFor({ state: 'detached' });
+    assert(await cards.count() === 19, 'Dismissing the oldest notification removed unrelated errors');
+    const errorSeven = cards.filter({ hasText: 'Independent error 7' });
+    const errorEight = cards.filter({ hasText: 'Independent error 8' });
+    await dismiss(errorSeven);
+    assert(await errorEight.count() === 1 && await cards.count() === 18, 'Dismissing one overflowed notification removed its neighbors');
     await settle();
     await page.screenshot({ path: 'output/playwright/notifications/desktop-stack.png', scale: 'css' });
 
     await reset(390, 844);
-    const mobile = await cards.first().boundingBox();
+    const mobile = await cards.last().boundingBox();
     assert(mobile && Math.abs(mobile.x + mobile.width / 2 - 195) < 2, 'Mobile notifications are not centered');
     assert(mobile && Math.abs(844 - mobile.y - mobile.height - 16) < 2, 'Mobile notifications are not at the bottom');
     await page.getByRole('button', { name: 'Show six errors', exact: true }).click();
@@ -115,6 +169,7 @@ async (page) => {
     const initialDedupeIds = await dedupeIds.innerText();
     assert(initialDedupeIds.includes('toast:resource:workspace-a,toast:resource:workspace-a'), 'Repeated same-key errors returned different IDs');
     assert(await workspaceA.getByRole('button', { name: 'Retry', exact: true }).count() === 1, 'A transient toast retry is hidden from assistive technology before focusing notifications');
+    assert(await workspaceA.getByRole('button', { name: 'Dismiss', exact: true }).count() === 1, 'A transient toast dismiss action is hidden from assistive technology before focusing notifications');
     await page.keyboard.press('F6');
     assert(await region.evaluate(element => element === document.activeElement), 'F6 did not expose a deduplicated error to keyboard users');
     await workspaceA.getByRole('button', { name: 'Retry', exact: true }).click();
@@ -173,6 +228,7 @@ async (page) => {
     await page.locator('main button').filter({ hasText: 'Show action error' }).evaluate(element => element.click());
     const actionFailure = cards.filter({ hasText: 'Action failed' });
     await actionFailure.waitFor();
+    assert(await actionFailure.getByRole('button', { name: 'Dismiss', exact: true }).count() === 1, 'A toast dismiss action is hidden from assistive technology while the dialog is open');
     assert(await region.evaluate(element => getComputedStyle(element).zIndex) === '10000', 'Notification layer is below dialogs');
     const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
     const cancelTarget = await cancel.evaluate(element => {
@@ -188,6 +244,34 @@ async (page) => {
     await dialog.waitFor({ state: 'detached' });
     await page.waitForFunction(element => document.activeElement === element, await opener.elementHandle());
     assert(await actionFailure.isVisible(), 'Closing the dialog dismissed an independent notification');
+
+    for (const [width, height] of [[320, 480], [390, 500]]) {
+        await reset(width, height);
+        await opener.click();
+        const compactDialog = page.getByRole('alertdialog', { name: 'Confirm operation', exact: true });
+        await compactDialog.waitFor();
+        await page.locator('main button').filter({ hasText: 'Show six errors' }).evaluate(element => element.click());
+        await settle();
+        assert(await cards.count() === 8, `Expected the full notification stack at ${width}×${height}`);
+        const compactDock = await region.boundingBox();
+        assert(compactDock && compactDock.y <= 18, `Notifications did not move to the top at ${width}×${height}`);
+        const compactViewport = await region.evaluate(element => ({ height: element.clientHeight, maxHeight: Number.parseFloat(getComputedStyle(element).maxHeight), scrollHeight: element.scrollHeight, inertCount: Array.from(element.children).filter(child => child.inert).length }));
+        assert(compactViewport.height <= compactViewport.maxHeight + 1 && compactViewport.scrollHeight > compactViewport.height && compactViewport.inertCount === 0, `The stacked notifications are not reachable in the compact viewport at ${width}×${height}`);
+        const compactCancel = compactDialog.getByRole('button', { name: 'Cancel', exact: true });
+        const compactTarget = await compactCancel.evaluate(element => {
+            const bounds = element.getBoundingClientRect();
+            const x = bounds.x + bounds.width / 2;
+            const y = bounds.y + bounds.height / 2;
+            const hit = document.elementFromPoint(x, y);
+            return { x, y, hitTarget: hit === element || element.contains(hit) };
+        });
+        assert(compactTarget.hitTarget, `The notification stack blocks Cancel at ${width}×${height}`);
+        await page.screenshot({ path: `output/playwright/notifications/modal-toast-${width}x${height}.png`, scale: 'css' });
+        await page.mouse.click(compactTarget.x, compactTarget.y);
+        await compactDialog.waitFor({ state: 'detached' });
+        await page.waitForFunction(element => document.activeElement === element, await opener.elementHandle());
+        assert(await cards.count() === 8, `Closing the dialog dismissed the stacked notifications at ${width}×${height}`);
+    }
 
     await reset(390, 844);
     await opener.click();
@@ -220,5 +304,5 @@ async (page) => {
     await page.evaluate(() => document.exitFullscreen());
     await page.waitForFunction(() => document.querySelector('#overlay-root')?.contains(document.querySelector('[aria-label="Notifications"]')));
 
-    return 'Passed: StrictMode, updates, retry loading, dismissal, source cleanup/reactivation, success timeout, persistent errors, independent stacks, desktop/mobile placement, overflow, long text, F6, modal interactions, and fullscreen.';
+    return 'Passed: StrictMode, updates, retry loading, dismissal, source cleanup/reactivation, success timeout, persistent errors, independent stacks, desktop/mobile placement, overflow, long text, F6, modal hit-testing at compact sizes, and fullscreen.';
 }

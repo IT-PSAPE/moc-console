@@ -115,7 +115,7 @@ async (page) => {
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       if (phone) {
         const accountDialog = page.getByRole('dialog', { name: 'Workspace and account', exact: true });
-        await accountDialog.getByText(savedName, { exact: true }).waitFor();
+        await accountDialog.getByText(`${savedName} ${user.surname}`, { exact: true }).waitFor();
         await selectAccountAction('Edit profile', phone);
       } else {
         await revealAccount();

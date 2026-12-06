@@ -90,6 +90,15 @@ async (page) => {
       : page.getByRole('menuitem', { name: 'Settings', exact: true });
     await target.click();
   }
+  async function dismissNotifications() {
+    const notifications = page.getByRole('region', { name: 'Notifications', exact: true });
+    const dialogs = notifications.getByRole('dialog');
+    while (await dialogs.count()) {
+      const dialog = dialogs.first();
+      await dialog.getByRole('button', { name: 'Dismiss', exact: true }).click();
+      await dialog.waitFor({ state: 'detached' });
+    }
+  }
   try {
     for (const phone of [false, true]) {
       await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
@@ -107,6 +116,9 @@ async (page) => {
         await openAccount();
         await selectWorkspace('Origin workspace', 'oauth-a', phone);
         await page.waitForURL(`${origin}/overview`);
+        const notifications = page.getByRole('region', { name: 'Notifications', exact: true });
+        await notifications.getByText('Now viewing Origin workspace.', { exact: true }).waitFor();
+        await dismissNotifications();
         await openAccount();
         await openSettings(phone);
         await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();

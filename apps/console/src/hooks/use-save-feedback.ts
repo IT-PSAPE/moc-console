@@ -11,13 +11,17 @@ type SaveFeedbackOptions<Args extends unknown[]> = {
   errorMessage: string
 }
 
-type SaveFeedbackError = { title: string; description: string; reviewHref?: string }
+type SaveFeedbackError = { title: string; description: string; reviewHref?: string; blocking?: boolean }
 
-function errorFeedback(cause: unknown): { title: string; reviewHref?: string } | null {
+function errorFeedback(cause: unknown): { title?: string; reviewHref?: string; blocking?: boolean } | null {
   if (!(cause instanceof Error) || !("feedback" in cause)) return null
   const value = cause.feedback
-  if (!value || typeof value !== "object" || !("title" in value) || typeof value.title !== "string") return null
-  return { title: value.title, ...("reviewHref" in value && typeof value.reviewHref === "string" ? { reviewHref: value.reviewHref } : {}) }
+  if (!value || typeof value !== "object") return null
+  const title = "title" in value && typeof value.title === "string" ? value.title : undefined
+  const reviewHref = "reviewHref" in value && typeof value.reviewHref === "string" ? value.reviewHref : undefined
+  const blocking = "blocking" in value && value.blocking === true ? true : undefined
+  if (!title && !reviewHref && !blocking) return null
+  return { ...(title ? { title } : {}), ...(reviewHref ? { reviewHref } : {}), ...(blocking ? { blocking } : {}) }
 }
 
 export function useSaveFeedback<Args extends unknown[]>({ save, discard, scope, successTitle, errorTitle, errorMessage }: SaveFeedbackOptions<Args>) {

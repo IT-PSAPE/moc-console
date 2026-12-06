@@ -2,7 +2,7 @@ import { CommandMenu } from '@moc/ui/components/overlays/command-menu'
 import { Button } from '@moc/ui/components/controls/button'
 import { Label } from '@moc/ui/components/display/text'
 import { Spinner } from '@moc/ui/components/feedback/spinner'
-import { useRef } from 'react'
+import type { RefObject } from 'react'
 import { SearchResultRow } from './search-result-row'
 import type { SearchResult } from './search-types'
 import { useSearchMenu } from './use-search-menu'
@@ -11,8 +11,11 @@ function renderResult(result: SearchResult) {
     return <SearchResultRow key={result.id} result={result} />
 }
 
-export function SearchMenuBody() {
-    const inputRef = useRef<HTMLInputElement>(null)
+type SearchMenuBodyProps = {
+    inputRef: RefObject<HTMLInputElement | null>
+}
+
+export function SearchMenuBody({ inputRef }: SearchMenuBodyProps) {
     const { state, actions } = useSearchMenu(focusInput)
 
     function focusInput(): void {

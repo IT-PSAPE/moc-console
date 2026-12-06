@@ -64,7 +64,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
   return (
     <>
       <Modal open={open} onOpenChange={handleOpenChange} closeOnBackdropClick={false}>
-        {open && state.saveError ? <Notification title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
+        {open && state.saveError && !state.discardChangesOpen ? <Notification title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
         <Modal.Portal>
           <Modal.Backdrop />
           <Modal.Positioner>

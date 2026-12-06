@@ -83,6 +83,20 @@ async (page) => {
   const errorTitles = { 'venue-create': "Couldn't add venue", 'venue-rename': "Couldn't update venue", 'venue-cancel': "Couldn't cancel booking", 'venue-reject': "Couldn't complete action", 'profile-text': "Couldn't update profile", 'profile-photo': "Couldn't upload photo", 'stream-edit': "Couldn't update stream", 'meeting-edit': "Couldn't update meeting", 'template-save': "Couldn't save template", 'invitation-create': "Couldn't send invitation", 'invitation-resend': "Couldn't update invitation", 'invitation-revoke': "Couldn't update invitation" };
   async function settle() { await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))); }
   async function confirmAndSettle(confirm) { await confirm.click(); await confirm.waitFor({ state: 'hidden' }); }
+  async function dismissNotification(title) {
+    const region=page.getByRole('region',{name:'Notifications',exact:true});
+    const card=region.getByRole('dialog').filter({hasText:title}).first();
+    await card.waitFor();
+    if(await region.getAttribute('aria-live')!=='polite' || await card.getAttribute('aria-hidden')==='true')throw Error(title+' notification is not announced or accessible');
+    await page.keyboard.press('F6');
+    const dismiss=card.getByRole('button',{name:'Dismiss',exact:true});
+    await dismiss.waitFor();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    if(!await dismiss.evaluate(element=>element===document.activeElement))throw Error(title+' notification dismiss button is not reachable by keyboard');
+    await page.keyboard.press('Enter');
+    await card.waitFor({state:'detached'});
+  }
   async function probe(name, key, button, field, confirm, floatingFeedback=false) {
     let release, captured;
     let attempts = 0;
@@ -108,16 +122,7 @@ async (page) => {
       const toastTitle=toastRegion.getByText(errorTitles[name],{exact:true});
       if(floatingFeedback){
         await toastTitle.first().waitFor();
-        const card=toastRegion.getByRole('dialog').filter({hasText:errorTitles[name]}).first();
-        await card.waitFor();
-        if(await toastRegion.getAttribute('aria-live')!=='polite' || await card.getAttribute('aria-hidden')==='true')throw Error(name+' notification is not announced or accessible');
-        await page.keyboard.press('F6');
-        const dismiss=card.getByRole('button',{name:'Dismiss',exact:true});
-        await dismiss.waitFor();
-        await page.keyboard.press('Tab');
-        await page.keyboard.press('Tab');
-        if(!await dismiss.evaluate(element=>element===document.activeElement))throw Error(name+' notification dismiss button is not reachable by keyboard');
-        await page.keyboard.press('Enter');
+        await dismissNotification(errorTitles[name]);
         await toastTitle.first().waitFor({state:'hidden'});
       }else await page.locator('[role=alert][aria-live=assertive]').filter({ hasText: errorTitles[name] }).first().waitFor();
       if (field && await field.inputValue() !== retained) throw Error(name + ' discarded its failed draft');
@@ -128,6 +133,8 @@ async (page) => {
       if(floatingFeedback) {
         await toastTitle.first().waitFor();
         await toastRegion.getByRole('dialog').filter({hasText:errorTitles[name]}).first().waitFor();
+        await dismissNotification(errorTitles[name]);
+        await toastTitle.first().waitFor({state:'hidden'});
       }
       else await page.locator('[role=alert][aria-live=assertive]').filter({ hasText: errorTitles[name] }).first().waitFor();
       await button.and(page.locator('button:enabled')).waitFor();
@@ -194,10 +201,26 @@ async (page) => {
       const zoom = page.getByRole('slider', { name: 'Zoom', exact: true });
       await page.getByRole('button', { name: 'Use photo', exact: true }).and(page.locator('button:enabled')).waitFor();
       await zoom.press('ArrowRight');
+      const usePhoto=page.getByRole('button',{name:'Use photo',exact:true});
+      await page.evaluate(() => {
+        const prototype=HTMLCanvasElement.prototype;
+        Object.defineProperty(window,'__mocTestOriginalToBlob',{configurable:true,value:prototype.toBlob});
+        prototype.toBlob=function(callback){callback(null)};
+      });
+      await usePhoto.click();
+      await dismissNotification("Couldn't prepare photo");
+      await usePhoto.and(page.locator('button:enabled')).waitFor();
+      await usePhoto.click();
+      await page.getByRole('region',{name:'Notifications',exact:true}).getByRole('dialog').filter({hasText:"Couldn't prepare photo"}).waitFor();
+      await dismissNotification("Couldn't prepare photo");
+      await page.evaluate(() => {
+        HTMLCanvasElement.prototype.toBlob=window.__mocTestOriginalToBlob;
+        delete window.__mocTestOriginalToBlob;
+      });
       await probe('profile-photo', '/api/storage/uploads POST', page.getByRole('button', { name: 'Use photo', exact: true }), zoom, undefined, true);
       for (const kind of ['stream', 'meeting']) {
         await page.goto(origin + '/streams/' + kind + '/rec-' + kind);
-        await page.getByRole('button', { name: 'Edit', exact: true }).click();
+        await page.getByRole('button', { name: 'Edit ' + kind, exact: true }).click();
         const field = page.getByRole('textbox', { name: kind === 'stream' ? 'Stream title' : 'Meeting topic', exact: true });
         await field.fill('Submitted ' + kind + ' A');
         await probe(kind + '-edit', kind === 'stream' ? '/api/youtube/v3/liveBroadcasts PUT' : '/api/zoom/v2/meetings/12345 PATCH', page.getByRole('button', { name: kind === 'stream' ? 'Update stream' : 'Update meeting', exact: true }), field);

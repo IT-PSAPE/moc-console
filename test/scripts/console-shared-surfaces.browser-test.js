@@ -112,6 +112,14 @@ async (page) => {
     if (!await opener.evaluate(element => document.activeElement === element)) throw new Error(`${label}: Escape lost opener focus`);
   }
 
+  async function waitForOverlayAnimation(overlay) {
+    await overlay.waitFor();
+    await overlay.evaluate(async element => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => undefined)));
+    });
+  }
+
   async function verifyAssigneeProperty(width, theme) {
     const control = page.getByRole('button', { name: 'Assign request members', exact: true });
     await control.getByText('3 assignees', { exact: true }).waitFor();
@@ -317,6 +325,8 @@ async (page) => {
         await actionsTrigger.focus();
         await actionsTrigger.press('Enter');
         const actionMenu = page.getByRole('menu', { name: menuLabel, exact: true });
+        const actionDialogName = `${kind === 'stream' ? 'Stream' : 'Meeting'} actions`;
+        if (width < 768) await waitForOverlayAnimation(page.getByRole('dialog', { name: actionDialogName, exact: true }));
         const remoteDelete = actionMenu.getByRole('menuitem', { name: remoteDeleteLabel, exact: true });
         await remoteDelete.waitFor();
         await remoteDelete.focus();
@@ -329,6 +339,7 @@ async (page) => {
         await remoteConfirmation.waitFor({ state: 'hidden' });
         await actionsTrigger.focus();
         await actionsTrigger.press('Enter');
+        if (width < 768) await waitForOverlayAnimation(page.getByRole('dialog', { name: actionDialogName, exact: true }));
         await actionMenu.waitFor();
         const remove = actionMenu.getByRole('menuitem', { name: 'Remove local Console record', exact: true });
         await assertHitTarget(remove, `${kind} local removal ${width} ${theme}`);

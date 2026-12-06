@@ -33,7 +33,7 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
               <Label.md>New equipment</Label.md>
             </Modal.Header>
             <Modal.Form onSubmit={actions.submit}>
-            {open && state.error && !state.error.reviewHref ? <Notification title={state.error.title} description={state.error.description} variant="error" /> : null}
+            {open && state.error && !state.error.reviewHref && !state.error.blocking ? <Notification title={state.error.title} description={state.error.description} variant="error" /> : null}
             <Modal.Content>
               <FormField label="Name" required>
                 <Input
@@ -74,7 +74,7 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
                 />
               </FormField>
             </Modal.Content>
-            <Modal.Footer feedback={state.error?.reviewHref ? <Alert title={state.error.title} description={state.error.description} variant="error" action={<Button.Link variant="secondary" size="sm" render={<a href={state.error.reviewHref} target="_blank" rel="noopener noreferrer" />}>Review saved item</Button.Link>} /> : undefined}>
+            <Modal.Footer feedback={state.error && (state.error.reviewHref || state.error.blocking) ? <Alert title={state.error.title} description={state.error.description} variant="error" action={state.error.reviewHref ? <Button.Link variant="secondary" size="sm" render={<a href={state.error.reviewHref} target="_blank" rel="noopener noreferrer" />}>Review saved item</Button.Link> : undefined} /> : undefined}>
               <Modal.Close>
                 <Button variant="secondary">Cancel</Button>
               </Modal.Close>

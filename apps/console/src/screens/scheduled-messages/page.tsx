@@ -14,8 +14,8 @@ export function ScheduledMessagesScreen() {
     const { state, actions } = useScheduledMessagesContext()
     return <Page>
         <Page.Header className="landscape:gap-2">
-            <Page.Heading><Page.Title>Messages</Page.Title></Page.Heading>
-            <Page.Controls className="landscape:w-auto landscape:flex-nowrap landscape:[&>[data-ui-control]]:flex-none">
+            <Page.Heading className="landscape:flex-none"><Page.Title>Messages</Page.Title></Page.Heading>
+            <Page.Controls className="landscape:ml-auto landscape:w-auto landscape:flex-nowrap landscape:[&>[data-ui-control]]:flex-none">
                 <Button.Link icon={<Plus />} render={<Link to={`/${routes.scheduledMessageNew}`} onClick={actions.startMessage} />}>New message</Button.Link>
                 <Dropdown placement="bottom-end">
                     <Dropdown.Trigger><Button.Icon variant="secondary" aria-label="More message actions" icon={<MoreActions />} disabled={state.busy} /></Dropdown.Trigger>

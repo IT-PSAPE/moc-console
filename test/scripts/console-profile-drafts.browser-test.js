@@ -99,8 +99,17 @@ async (page) => {
       phase = `${phone ? 'phone' : 'desktop'} failed save`;
       failProfileSave = true;
       await editor.getByRole('button', { name: 'Save', exact: true }).click();
-      await editor.getByRole('alert').getByText("Couldn't update profile", { exact: true }).waitFor();
-      if (await page.getByRole('region', { name: 'Notifications', exact: true }).getByText("Couldn't update profile", { exact: true }).count()) throw new Error('Profile save failure escaped into an overlay.');
+      const notices = page.getByRole('region', { name: 'Notifications', exact: true });
+      const failureNotice = notices.getByRole('dialog').filter({ hasText: "Couldn't update profile" });
+      await failureNotice.waitFor();
+      if (await notices.getAttribute('aria-live') !== 'polite' || await editor.getByRole('alert').filter({ hasText: "Couldn't update profile" }).count()) throw new Error('Profile save failure is not a floating announcement.');
+      await page.keyboard.press('F6');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      const dismiss = failureNotice.getByRole('button', { name: 'Dismiss', exact: true });
+      if (!await dismiss.evaluate(element => element === document.activeElement)) throw new Error('Profile error dismissal is not reachable by keyboard.');
+      await page.keyboard.press('Enter');
+      await failureNotice.waitFor({ state: 'detached' });
       await expectFields({ 'given-name': 'Unsaved first name', 'family-name': 'Remote surname', duty: 'Visible-tab duty', status: 'Unsaved status' });
       await page.screenshot({ path: `output/playwright/profile-inline-failure-${phone ? 'phone' : 'desktop'}.png` });
       phase = `${phone ? 'phone' : 'desktop'} successful retry`;
@@ -129,7 +138,13 @@ async (page) => {
       await page.screenshot({ path: `output/playwright/profile-drafts-${phone ? 'phone' : 'desktop'}.png` });
       await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
       await editor.waitFor({ state: 'hidden' });
-      for (const button of await page.getByRole('button', { name: 'Dismiss', exact: true }).all()) { await button.click(); await button.waitFor({ state: 'hidden' }); }
+      const staleNoticeDismissals = page.getByRole('button', { name: 'Dismiss', exact: true });
+      while (await staleNoticeDismissals.count()) {
+        const dismiss = staleNoticeDismissals.first();
+        const notice = dismiss.locator('xpath=ancestor::*[@role="dialog"]');
+        await dismiss.click();
+        await notice.waitFor({ state: 'detached' });
+      }
     }
   } catch (error) {
     throw new Error(`Profile ${phase}: ${error.message}`);

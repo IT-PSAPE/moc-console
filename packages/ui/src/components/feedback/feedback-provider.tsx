@@ -6,7 +6,8 @@ export { useFeedback } from './feedback-context'
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
     return (
-        <BaseToast.Provider timeout={4000} limit={8}>
+        // Keep every retained notice actionable; the viewport bounds visible height and scrolls.
+        <BaseToast.Provider timeout={4000} limit={Number.MAX_SAFE_INTEGER}>
             <FeedbackRoot>{children}</FeedbackRoot>
         </BaseToast.Provider>
     )

@@ -25,16 +25,19 @@ function FeedbackFixture() {
     const [dedupeRetryCount, setDedupeRetryCount] = useState(0)
     const dedupeRetryResolver = useRef<(() => void) | null>(null)
     const dedupeRetryAttempts = useRef(0)
+    const errorBatch = useRef(0)
 
     function rerender(): void { setRenderCount(current => current + 1) }
     function toggleSource(): void { setSource(current => !current) }
     function retry(): void { setRetryCount(current => current + 1); setRetrying(true) }
     function finishRetry(): void { setRetrying(false) }
-    function showSuccess(): void { toast({ title: 'Saved successfully', variant: 'success', duration: 600 }) }
+    function showSuccess(): void { toast({ title: 'Saved successfully', variant: 'success', duration: 1500 }) }
     function showError(): void { toast({ title: 'Action failed', variant: 'error' }) }
     function showMany(): void {
+        const batch = errorBatch.current
+        errorBatch.current += 1
         for (let index = 1; index <= 6; index += 1) {
-            toast({ title: `Independent error ${index}`, description: 'Each error can be dismissed separately.', variant: 'error' })
+            toast({ title: `Independent error ${batch * 6 + index}`, description: 'Each error can be dismissed separately.', variant: 'error' })
         }
     }
     function showLong(): void { notify({ title: 'Long error', description: 'https://example.com/'.repeat(30), variant: 'error' }) }
