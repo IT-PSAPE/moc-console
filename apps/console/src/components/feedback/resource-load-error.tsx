@@ -1,12 +1,16 @@
 import { Button } from "@moc/ui/components/controls/button";
-import { Alert } from "@moc/ui/components/feedback/alert";
+import { EmptyState } from "@moc/ui/components/feedback/empty-state";
+import type { ReactNode } from "react";
 
 type ResourceLoadErrorProps = {
-  error: Error;
+  error: Error | string;
+  icon?: ReactNode;
+  isRetrying?: boolean;
   onRetry: () => void;
   title: string;
 };
 
-export function ResourceLoadError({ error, onRetry, title }: ResourceLoadErrorProps) {
-  return <Alert variant="error" title={title} description={error.message} action={<Button variant="secondary" onClick={onRetry}>Retry</Button>} />;
+export function ResourceLoadError({ error, icon, isRetrying = false, onRetry, title }: ResourceLoadErrorProps) {
+  const description = typeof error === 'string' ? error : error.message;
+  return <EmptyState role="alert" icon={icon} title={title} description={description} action={<Button variant="secondary" onClick={onRetry} disabled={isRetrying} aria-busy={isRetrying || undefined}>{isRetrying ? 'Retrying…' : 'Retry'}</Button>} />;
 }

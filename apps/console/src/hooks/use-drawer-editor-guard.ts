@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type RefObject } from "react";
+import { useDetailLinkState } from "./use-detail-return";
+import { useCallback, useEffect, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
-import { useBeforeUnloadWarning } from "./use-before-unload-warning";
+import { useUnsavedNavigationGuard } from "./use-unsaved-navigation-guard";
 
 type DrawerEditorGuardOptions = {
   close: () => void;
@@ -14,48 +15,29 @@ type DrawerEditorGuardOptions = {
 
 export function useDrawerEditorGuard({ close, discard, href, isDirty, isDirtyRef, requestCloseRef, save }: DrawerEditorGuardOptions) {
   const navigate = useNavigate();
-  const [isPromptOpen, setPromptOpen] = useState(false);
-  useBeforeUnloadWarning(isDirty);
+  const linkState = useDetailLinkState();
+  const guard = useUnsavedNavigationGuard({ isDirty, save, discard });
+  const { requestContinue } = guard.actions;
 
   useEffect(() => {
     if (isDirtyRef) isDirtyRef.current = isDirty;
+    return () => { if (isDirtyRef) isDirtyRef.current = false; };
   }, [isDirty, isDirtyRef]);
 
-  useEffect(() => {
-    if (requestCloseRef) requestCloseRef.current = () => setPromptOpen(true);
-    return () => { if (requestCloseRef) requestCloseRef.current = null; };
-  }, [requestCloseRef]);
+  const requestClose = useCallback(() => requestContinue(close), [close, requestContinue]);
 
-  const requestClose = useCallback(() => {
-    if (isDirty) setPromptOpen(true);
-    else close();
-  }, [close, isDirty]);
+  useEffect(() => {
+    if (requestCloseRef) requestCloseRef.current = requestClose;
+    return () => { if (requestCloseRef) requestCloseRef.current = null; };
+  }, [requestClose, requestCloseRef]);
+
+  function navigateFullPage() {
+    navigate(href, { state: linkState });
+  }
 
   function openFullPage() {
-    if (isDirty) {
-      setPromptOpen(true);
-      return;
-    }
-    close();
-    navigate(href);
+    requestContinue(navigateFullPage);
   }
 
-  async function saveAndClose() {
-    const result = await save();
-    if (result === false) return;
-    setPromptOpen(false);
-    close();
-  }
-
-  function discardAndClose() {
-    discard();
-    setPromptOpen(false);
-    close();
-  }
-
-  function cancel() {
-    setPromptOpen(false);
-  }
-
-  return { state: { isPromptOpen }, actions: { cancel, discardAndClose, openFullPage, requestClose, saveAndClose } };
+  return { state: { isPromptOpen: guard.state.isBlocked }, actions: { cancel: guard.actions.cancel, discardAndClose: guard.actions.discardAndContinue, openFullPage, requestClose, saveAndClose: guard.actions.saveAndContinue } };
 }

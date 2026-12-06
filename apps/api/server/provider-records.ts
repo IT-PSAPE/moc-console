@@ -1,5 +1,6 @@
-import { getSupabaseAdmin } from "./supabase-admin.js"
+import { queryRows, withActor } from "@moc/backend/database"
 import { isUuid } from "./notifications/signed-ingest.js"
+import { STREAM_READ_COLUMNS, MEETING_READ_COLUMNS } from "./streams/read-columns.js"
 
 export type ProviderRecordsResource = "youtube-streams" | "zoom-meetings"
 export type ProviderRecordsProvider = "youtube" | "zoom"
@@ -15,47 +16,22 @@ export type ProviderRecordsReader = (
   resource: ProviderRecordsResource,
   workspaceId: string,
   id: string | null,
+  userId?: string,
 ) => Promise<unknown[]>
-
-const STREAM_COLUMNS =
-  "id, workspace_id, youtube_broadcast_id, youtube_stream_id, title, description, thumbnail_url, privacy_status, is_for_kids, scheduled_start_time, actual_start_time, actual_end_time, stream_status, stream_url, stream_key, ingestion_url, category_id, tags, latency_preference, enable_dvr, enable_embed, enable_auto_start, enable_auto_stop, playlist_id, created_by, created_at, updated_at"
-const ZOOM_MEETING_COLUMNS =
-  "id, workspace_id, zoom_meeting_id, topic, description, meeting_type, start_time, duration, timezone, join_url, password, recurrence_type, recurrence_interval, recurrence_days, waiting_room, mute_on_entry, continuous_chat, created_by, created_at, updated_at"
-
-async function readZoomMeetings(workspaceId: string, id: string | null): Promise<unknown[]> {
-  let query = getSupabaseAdmin()
-    .from("zoom_meetings")
-    .select(ZOOM_MEETING_COLUMNS)
-    .eq("workspace_id", workspaceId)
-
-  if (id) query = query.eq("id", id)
-
-  const { data, error } = await query.order("start_time", { ascending: true, nullsFirst: false })
-  if (error) throw new Error("Unable to read zoom-meetings")
-  return data ?? []
-}
-
-async function readYouTubeStreams(workspaceId: string, id: string | null): Promise<unknown[]> {
-  let query = getSupabaseAdmin()
-    .from("streams")
-    .select(STREAM_COLUMNS)
-    .eq("workspace_id", workspaceId)
-
-  if (id) query = query.eq("id", id)
-
-  const { data, error } = await query.order("created_at", { ascending: false })
-  if (error) throw new Error("Unable to read youtube-streams")
-  return data ?? []
-}
 
 export async function readProviderRecords(
   resource: ProviderRecordsResource,
   workspaceId: string,
   id: string | null,
+  userId?: string,
 ): Promise<unknown[]> {
-  return resource === "zoom-meetings"
-    ? readZoomMeetings(workspaceId, id)
-    : readYouTubeStreams(workspaceId, id)
+  const columns = resource === "zoom-meetings" ? MEETING_READ_COLUMNS.replace("zoom_meeting_id,", "zoom_meeting_id::double precision AS zoom_meeting_id,") : STREAM_READ_COLUMNS
+  const table = resource === "zoom-meetings" ? "zoom_meetings" : "streams"
+  const order = resource === "zoom-meetings" ? "start_time ASC NULLS LAST" : "created_at DESC"
+  const sql = `SELECT ${columns} FROM public.${table} WHERE workspace_id=$1 AND ($2::uuid IS NULL OR id=$2::uuid) ORDER BY ${order}`
+  const params = [workspaceId, id]
+  if (userId) return withActor({ userId, workspaceId, role: "moc_app" }, async (db) => (await db.query(sql, params)).rows)
+  return queryRows(sql, params)
 }
 
 export async function resolveProviderRecordsResponse(
@@ -63,11 +39,12 @@ export async function resolveProviderRecordsResponse(
   path: string,
   workspaceId: string,
   readRecords: ProviderRecordsReader = readProviderRecords,
+  userId?: string,
 ): Promise<ProviderRecordsResult> {
   const id = new URL(path, "https://moc.invalid").searchParams.get("id")
   if (id && !isUuid(id)) return { status: 400, body: { error: "Invalid record ID" } }
 
   const resource: ProviderRecordsResource = provider === "zoom" ? "zoom-meetings" : "youtube-streams"
-  const records = await readRecords(resource, workspaceId, id)
+  const records = await readRecords(resource, workspaceId, id, userId)
   return { status: 200, body: { records } }
 }

@@ -3,11 +3,14 @@ import { TextArea } from '@moc/ui/components/form/text-area'
 import { FormLabel } from '@moc/ui/components/form/form-label'
 import { FieldError } from '@/features/components/field-error'
 import { Checkbox } from '@moc/ui/components/form/checkbox'
+import { MAX_REQUESTED_EQUIPMENT_QUANTITY, type RequestedEquipmentQuantities } from '@moc/types/equipment'
+import { QuantityStepper } from '@/features/components/quantity-stepper'
+import { getEquipmentQuantity } from '@/features/requested-equipment'
 import { useBookingEquipmentPicker } from '../hooks/use-booking-equipment-picker'
 import type { StepValidationErrors } from '@/features/hooks/use-step-validation'
 
-// These choices are submitted as requested equipment labels rather than
-// inventory row IDs. Inventory allocation happens after the booking request.
+// These choices are submitted as requested equipment labels with a quantity
+// rather than inventory row IDs. Inventory allocation happens after the booking request.
 export const BOOKABLE_EQUIPMENT = [
   'Wireless Microphone',
   'Speaker',
@@ -24,38 +27,38 @@ const OTHER_LABEL = 'Other'
 
 type BookingEquipmentPickerProps = {
   selected: string[]
-  onToggle: (label: string) => void
+  quantities: RequestedEquipmentQuantities
+  onQuantityChange: (label: string, quantity: number) => void
   otherEquipment: string
   onOtherChange: (text: string) => void
   errors: StepValidationErrors
+  required?: boolean
 }
 
-export function BookingEquipmentPicker({ selected, onToggle, otherEquipment, onOtherChange, errors }: BookingEquipmentPickerProps) {
-  const picker = useBookingEquipmentPicker({ otherEquipment, onOtherChange, onToggle })
+export function BookingEquipmentPicker({ selected, quantities, onQuantityChange, otherEquipment, onOtherChange, errors, required = true }: BookingEquipmentPickerProps) {
+  const picker = useBookingEquipmentPicker({ options: BOOKABLE_EQUIPMENT, selected, otherEquipment, onOtherChange, onQuantityChange })
 
-  function renderEquipment(label: typeof BOOKABLE_EQUIPMENT[number]) {
+  function renderEquipment(label: string, index: number) {
     return (
-      <Checkbox
+      <QuantityStepper
         key={label}
-        id={label === BOOKABLE_EQUIPMENT[0] ? 'booking-equipment' : undefined}
-        value={label}
-        checked={selected.includes(label)}
-        onChange={picker.actions.changeEquipment}
-        aria-describedby={errors['booking-equipment'] ? 'booking-equipment-error' : undefined}
-        className="w-full rounded-lg border border-secondary px-3 py-2.5"
-      >
-        <Label.sm>{label}</Label.sm>
-      </Checkbox>
+        label={label}
+        value={getEquipmentQuantity({ requestedEquipment: selected, requestedEquipmentQuantities: quantities }, label)}
+        max={MAX_REQUESTED_EQUIPMENT_QUANTITY}
+        onChange={picker.actions.changeQuantity}
+        focusId={index === 0 ? 'booking-equipment' : undefined}
+      />
     )
   }
 
   return (
     <fieldset aria-invalid={Boolean(errors['booking-equipment']) || undefined} aria-describedby={errors['booking-equipment'] ? 'booking-equipment-error' : undefined} className="flex flex-col gap-4">
-      <legend className="sr-only">Equipment</legend>
-      <FormLabel label="Equipment" required />
+      <legend className="sr-only">Requested equipment</legend>
+      <FormLabel label="Requested equipment" required={required} />
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{picker.state.announcement}</div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {BOOKABLE_EQUIPMENT.map(renderEquipment)}
+      <div className="grid grid-cols-2 gap-2 landscape:grid-cols-1">
+        {picker.state.equipmentOptions.map(renderEquipment)}
         <Checkbox checked={picker.state.isOtherOpen} onChange={picker.actions.toggleOther} className="w-full rounded-lg border border-secondary px-3 py-2.5">
           <Label.sm>{OTHER_LABEL}</Label.sm>
         </Checkbox>

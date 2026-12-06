@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { describe, it } from "node:test"
+import { describe, it } from "vitest"
 
 import { buildBookingDetail, buildChecklistDetail, buildRequestDetail, buildVenueBookingDetail, type FormatSettings } from "../../../../../apps/api/server/telegram-mini-app/view-builders.js"
 import type { BookingRecord } from "../../../../../apps/api/server/telegram-mini-app/store/booking-store.js"
@@ -16,7 +16,6 @@ function requestRecord(overrides: Partial<RequestRecord> = {}): RequestRecord {
     title: "Lower third",
     trackingCode: "REQ-ABC123",
     status: "in_progress",
-    priority: "high",
     category: "graphic_design",
     requestedBy: "Craig",
     dueDate: "2026-09-30T10:00:00.000Z",
@@ -26,7 +25,6 @@ function requestRecord(overrides: Partial<RequestRecord> = {}): RequestRecord {
     whereText: "Main hall",
     why: "Introduce guest",
     how: "Match template",
-    notes: "Spelling confirmed",
     ...overrides,
   }
 }
@@ -40,9 +38,9 @@ function bookingRecord(overrides: Partial<BookingRecord> = {}): BookingRecord {
     status: "booked",
     bookedBy: "Craig",
     checkedOutAt: "2026-09-30T10:00:00.000Z",
+    actualCheckedOutAt: null,
     expectedReturnAt: "2026-09-30T18:00:00.000Z",
     returnedAt: null,
-    notes: null,
     items: [
       { id: "i1", equipmentId: "e1", name: "Camera A", serialNumber: "SN1", category: "camera" },
       { id: "i2", equipmentId: "e2", name: "Lens A", serialNumber: "SN2", category: "lens" },
@@ -63,7 +61,6 @@ function venueRecord(overrides: Partial<VenueBookingRecord> = {}): VenueBookingR
     eventOther: "Youth night",
     startsAt: "2026-09-30T10:00:00.000Z",
     endsAt: "2026-09-30T12:00:00.000Z",
-    notes: null,
     recurrence: null,
     occurrences: [],
     ...overrides,
@@ -87,15 +84,14 @@ function checklistRecord(overrides: Partial<ChecklistRecord> = {}): ChecklistRec
 }
 
 describe("buildRequestDetail", () => {
-  it("formats the request's five-Ws plus category/priority/due fields", () => {
+  it("formats the request's five-Ws plus category/due fields", () => {
     const detail = buildRequestDetail(requestRecord(), "Graphic Design", format, [])
     assert.equal(detail.kind, "request")
-    assert.equal(detail.status.label, "In Progress")
+    assert.equal(detail.status.label, "In progress")
     assert.equal(detail.status.color, "yellow")
-    assert.deepEqual(detail.fields.map((f) => f.label), ["Who", "What", "When", "Where", "Why", "How", "Category", "Priority", "Due"])
+    assert.deepEqual(detail.fields.map((f) => f.label), ["Who", "What", "When", "Where", "Why", "How", "Category", "Due"])
     assert.equal(detail.fields.find((f) => f.label === "Category")?.value, "Graphic Design")
-    assert.equal(detail.fields.find((f) => f.label === "Priority")?.value, "High")
-    assert.equal(detail.notes, "Spelling confirmed")
+    assert.equal('notes' in detail, false)
     assert.deepEqual(detail.equipment, [])
     assert.equal(detail.scanMode, null)
   })
@@ -116,6 +112,15 @@ describe("buildBookingDetail", () => {
 
     const returned = buildBookingDetail(bookingRecord({ status: "returned", returnedAt: "2026-09-30T19:00:00.000Z" }), format, [], true)
     assert.equal(returned.fields.some((f) => f.label === "Returned"), true)
+  })
+
+  it("keeps the planned checkout, planned return, and a later actual checkout visible", () => {
+    const detail = buildBookingDetail(bookingRecord({ status: "checked_out", actualCheckedOutAt: "2026-10-01T10:00:00.000Z" }), format, [], true)
+    const planned = buildBookingDetail(bookingRecord(), format, [], true)
+    assert.deepEqual(detail.fields.slice(0, 3), planned.fields.slice(0, 3))
+    assert.equal(planned.fields.some(field => field.label === "Checked out"), false)
+    assert.equal(detail.fields[3].label, "Checked out")
+    assert.notEqual(detail.fields[3].value, detail.fields[1].value)
   })
 
   it("computes scanMode from status, and always null when the viewer cannot update", () => {

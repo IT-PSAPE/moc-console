@@ -1,10 +1,11 @@
 import { Checkbox } from '@moc/ui/components/form/checkbox'
 import { Input } from '@moc/ui/components/form/input'
-import { FormField, FormLabel } from '@moc/ui/components/form/form-label'
+import { FormField } from '@moc/ui/components/form/form-field'
+import { FormLabel } from '@moc/ui/components/form/form-label'
 import { Select } from '@moc/ui/components/form/select'
 import { Paragraph } from '@moc/ui/components/display/text'
 import { FieldError } from '@/features/components/field-error'
-import { inferVenueRecurrencePreset, venueRecurrencePresetItems, type VenueRecurrenceAction, type VenueRecurrencePreset } from '@/features/venue-recurrence'
+import { inferVenueRecurrencePreset, venueRecurrencePresetItems, venueRecurrenceWeekdays, type VenueRecurrenceAction, type VenueRecurrencePreset } from '@/features/venue-recurrence'
 import type { StepValidationErrors } from '@/features/hooks/use-step-validation'
 import type { VenueRecurrence, VenueRecurrenceEnd, VenueRecurrenceFrequency } from '@moc/types/venues'
 import type { ChangeEvent } from 'react'
@@ -13,11 +14,6 @@ const frequencyItems: Array<{ label: string; value: VenueRecurrenceFrequency }> 
   { label: 'day', value: 'day' },
   { label: 'week', value: 'week' },
   { label: 'month', value: 'month' },
-]
-
-const weekdays = [
-  { label: 'Mon', value: 1 }, { label: 'Tue', value: 2 }, { label: 'Wed', value: 3 },
-  { label: 'Thu', value: 4 }, { label: 'Fri', value: 5 }, { label: 'Sat', value: 6 }, { label: 'Sun', value: 7 },
 ]
 
 type VenueRecurrenceFieldsProps = {
@@ -66,7 +62,7 @@ export function VenueRecurrenceFields({ value, bookingDate, errors, onChange }: 
     return <Select.Item key={item.value} value={item.value}>{item.label}</Select.Item>
   }
 
-  function renderWeekday(item: (typeof weekdays)[number]) {
+  function renderWeekday(item: (typeof venueRecurrenceWeekdays)[number]) {
     return (
       <Checkbox key={item.value} value={String(item.value)} checked={value?.weekdays.includes(item.value) ?? false} onChange={handleWeekdayChange}>
         <Paragraph.xs>{item.label}</Paragraph.xs>
@@ -95,7 +91,7 @@ export function VenueRecurrenceFields({ value, bookingDate, errors, onChange }: 
 
       {value && preset === 'custom' && (
         <div className="flex flex-col gap-4">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-3 portrait:grid-cols-1">
             <FormField label="Repeat every" htmlFor="recurrence-interval">
               <Input id="recurrence-interval" aria-label="Repeat interval" aria-invalid={Boolean(errors.recurrence)} aria-describedby={errors.recurrence ? 'recurrence-error' : undefined} type="number" min={1} max={365} value={value.interval} onChange={handleIntervalChange} />
             </FormField>
@@ -109,7 +105,7 @@ export function VenueRecurrenceFields({ value, bookingDate, errors, onChange }: 
           {value.frequency === 'week' && (
             <div className="flex flex-col gap-2">
               <FormLabel label="Repeat on" />
-              <div className="flex flex-wrap gap-x-4 gap-y-1">{weekdays.map(renderWeekday)}</div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">{venueRecurrenceWeekdays.map(renderWeekday)}</div>
             </div>
           )}
           <FieldError id="recurrence-error" message={errors.recurrence} />
@@ -119,7 +115,7 @@ export function VenueRecurrenceFields({ value, bookingDate, errors, onChange }: 
       {value && (
         <div className="flex flex-col gap-2">
           <FormLabel label="Ends" />
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-3 portrait:grid-cols-1">
             <Select.Root name="recurrence-end" items={endItems} value={value.end?.type ?? null} onValueChange={handleEndTypeChange}>
               <Select.Trigger aria-label="Recurrence end" aria-invalid={Boolean(errors['recurrence-end'])} aria-describedby={errors['recurrence-end'] ? 'recurrence-end-error' : undefined} placeholder="Select when it ends" />
               <Select.Content>{endItems.map(renderEnd)}</Select.Content>

@@ -8,34 +8,32 @@ import { RequestDetails } from '@/features/components/request-details'
 import { RequestFlow } from '@/features/components/request-flow'
 import { RequestReview } from '@/features/components/request-review'
 import { useRequestForm } from '@/features/hooks/use-request-form'
+import { useSubmissionConfirmation } from '@/features/hooks/use-submission-confirmation'
 import { routes } from '@/screens/console-routes'
 import { StepIndicatorBar } from '@/features/components/step-indicator-bar';
 import { FlowHeader } from '@/features/components/flow-header'
 import { PublicFlow } from '@/features/components/public-flow'
 import { StepErrorSummary } from '@/features/components/step-error-summary'
-import { useRequestCategories } from '@/features/hooks/use-request-categories'
 import type { FormEvent } from 'react'
-import type { RequestCategoryOption } from '@/types/tracking'
 
-function resolveCategoryName(categories: RequestCategoryOption[], value: string): string {
-  return categories.find((category) => category.value === value)?.label ?? value
-}
+const stepLabels = ['Request basics', 'Request details', 'Flow of events', 'Review request']
 
 export function RequestScreen() {
   const navigate = useNavigate()
-  const categoryOptions = useRequestCategories()
-  const { state, actions } = useRequestForm(categoryOptions.state.categories)
-  const isLastStep = state.step === 4
-  const categoryName = resolveCategoryName(categoryOptions.state.categories, state.data.category)
+  const { state, actions, meta, categoryOptions } = useRequestForm()
+  const submitAndConfirm = useSubmissionConfirmation('request', state, actions.submit)
+  const categoryAvailability = categoryOptions.state.categoryAvailability
 
   async function handleNext() {
+    if (state.submitting) return
+    if (!state.canContinue) {
+      actions.explainBlocked()
+      return
+    }
     if (!actions.validateCurrentStep()) return
 
-    if (isLastStep) {
-      const result = await actions.submit()
-      if (result) {
-        navigate(routes.publicConfirmation, { state: { type: 'request', trackingCode: result.trackingCode, title: state.data.title } })
-      }
+    if (meta.isLastStep) {
+      await submitAndConfirm()
     } else {
       actions.nextStep()
     }
@@ -54,28 +52,35 @@ export function RequestScreen() {
     void handleNext()
   }
 
+  if (state.recoveryReceipt) return null
+
   return (
-    <PublicLayout className="py-8 sm:py-12">
+    <PublicLayout className="py-8 portrait:py-6">
       <FlowHeader title="New request" onBack={handleBack} />
 
       <PublicFlow.Narrow as="form" noValidate onSubmit={handleSubmit}>
         <PublicFlow.Progress>
-          <StepIndicatorBar currentStep={state.step} totalSteps={4} />
+          <StepIndicatorBar currentStep={state.step} totalSteps={meta.totalSteps} />
         </PublicFlow.Progress>
 
         <StepErrorSummary errors={state.validationErrors} />
 
-        {state.step === 1 && <RequestBasicInfo data={state.data} categories={categoryOptions.state.categories} onChange={actions.setField} errors={state.validationErrors} />}
-        {state.step === 2 && <RequestDetails data={state.data} onChange={actions.setField} errors={state.validationErrors} />}
-        {state.step === 3 && <RequestFlow data={state.data} onChange={actions.setField} />}
-        {state.step === 4 && <RequestReview data={state.data} categoryName={categoryName} />}
+        <PublicFlow.Step step={state.step} aria-label={stepLabels[state.step - 1]}>
+          {state.step === 1 && <RequestBasicInfo data={state.data} categories={categoryOptions.state.categories} categoryUnavailable={categoryAvailability.unavailable} categoryPlaceholder={categoryAvailability.placeholder} onChange={actions.setField} onDueDatePartsChange={actions.setDueDateParts} errors={state.validationErrors} />}
+          {state.step === 2 && <RequestDetails data={state.data} onChange={actions.setField} errors={state.validationErrors} />}
+          {state.step === 3 && <RequestFlow data={state.data} onChange={actions.setField} errors={state.validationErrors} />}
+          {meta.isLastStep && <RequestReview data={state.data} categoryName={state.categoryName} dueDateLabel={state.dueDateLabel} />}
+        </PublicFlow.Step>
 
-        {categoryOptions.state.error && <Alert title="Could not load categories" description={categoryOptions.state.error} variant="error" style="filled" />}
-        {state.error && <Alert title="Submission failed" description={state.error} variant="error" style="filled" />}
+        {categoryOptions.state.error && <Alert title="Request categories unavailable" description="Your details are saved. Check your connection and try again." variant="error" action={<Button type="button" variant="secondary" size="sm" onClick={categoryOptions.actions.retry}>Retry</Button>} />}
+        {!categoryOptions.state.loading && !categoryOptions.state.error && categoryOptions.state.categories.length === 0 && <Alert title="No request categories are available" description="Try again later." variant="warning" style="filled" />}
 
         <PublicFlow.Actions>
-          <Button type="submit" disabled={state.submitting || categoryOptions.state.loading || categoryOptions.state.categories.length === 0} className="rounded-full">
-            {state.submitting ? <Spinner size="sm" /> : isLastStep ? 'Submit' : 'Next'}
+          {state.categoryIssue && <Alert title="Request category unavailable" description={state.categoryIssue} variant="error" action={<Button type="button" variant="secondary" size="sm" onClick={actions.recoverCategory}>Choose another category</Button>} />}
+          {state.error && <Alert title="Submission failed" description={state.error} variant="error" />}
+          <Button type="submit" disabled={state.submitting}>
+            {state.submitting || state.loadingCategories ? <Spinner size="sm" /> : null}
+            {state.submitting ? 'Submitting…' : state.loadingCategories ? 'Loading options…' : meta.isLastStep ? 'Submit' : 'Next'}
           </Button>
         </PublicFlow.Actions>
       </PublicFlow.Narrow>

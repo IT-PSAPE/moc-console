@@ -5,6 +5,8 @@ import { areAllItemsScanned, findBookingItemFromScan } from "@moc/utils/equipmen
 
 type UseBookingCollectionOptions = {
   booking: Booking;
+  /** Close the scanner as soon as every item is scanned; leave it open when the scan flow offers a next step. */
+  closeWhenComplete?: boolean;
   onItemCollected: (item: BookingItem) => void;
   onItemAlreadyCollected: (item: BookingItem) => void;
   onUnknownCode: (rawValue: string) => void;
@@ -17,6 +19,7 @@ type BookingScanProgress = {
 
 export function useBookingCollection({
   booking,
+  closeWhenComplete = true,
   onItemCollected,
   onItemAlreadyCollected,
   onUnknownCode,
@@ -50,6 +53,8 @@ export function useBookingCollection({
 
   const handleDetected = useCallback((rawValue: string) => {
     const currentBooking = bookingRef.current;
+    // Once everything is scanned the camera may still see a code; ignore it instead of reporting duplicates.
+    if (!closeWhenComplete && areAllItemsScanned(currentBooking.items, scannedItemIdsRef.current)) return;
     const matchedItem = findBookingItemFromScan(currentBooking.items, rawValue);
 
     if (!matchedItem) {
@@ -68,10 +73,10 @@ export function useBookingCollection({
     setScanProgress({ bookingId: currentBooking.id, scannedItemIds: nextScanned });
     onItemCollected(matchedItem);
 
-    if (areAllItemsScanned(currentBooking.items, nextScanned)) {
+    if (closeWhenComplete && areAllItemsScanned(currentBooking.items, nextScanned)) {
       closeScannerRef.current();
     }
-  }, [onItemAlreadyCollected, onItemCollected, onUnknownCode]);
+  }, [closeWhenComplete, onItemAlreadyCollected, onItemCollected, onUnknownCode]);
 
   const scanner = useQrScanner({ onDetected: handleDetected });
   const closeScanner = scanner.actions.closeScanner;

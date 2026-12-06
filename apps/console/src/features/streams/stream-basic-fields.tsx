@@ -1,98 +1,85 @@
 import type { ChangeEvent } from "react"
+import { useId } from "react"
 import { Input } from "@moc/ui/components/form/input"
 import { DateTimeFields } from "@moc/ui/components/form/date-time-fields"
 import { TextArea } from "@moc/ui/components/form/text-area"
-import { FormLabel } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-field"
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
 import type { StreamPrivacy } from "@moc/types/streams/stream"
 import { streamPrivacyLabel } from "@moc/types/streams/stream-constants"
+import type { UpdateStreamField } from "./use-stream-form"
 
 type StreamBasicFieldsProps = {
   title: string
+  titleError?: string
   description: string
   scheduledStartTime: string
+  startTimeError?: string
   privacyStatus: StreamPrivacy
   isForKids: boolean
-  onTitleChange: (value: string) => void
-  onDescriptionChange: (value: string) => void
-  onScheduledStartChange: (value: string) => void
-  onPrivacyChange: (value: StreamPrivacy) => void
-  onIsForKidsChange: (value: boolean) => void
+  onUpdate: UpdateStreamField
 }
 
-export function StreamBasicFields({
-  title,
-  description,
-  scheduledStartTime,
-  privacyStatus,
-  isForKids,
-  onTitleChange,
-  onDescriptionChange,
-  onScheduledStartChange,
-  onPrivacyChange,
-  onIsForKidsChange,
-}: StreamBasicFieldsProps) {
+export function StreamBasicFields({ title, titleError, description, scheduledStartTime, startTimeError, privacyStatus, isForKids, onUpdate }: StreamBasicFieldsProps) {
+  const fieldId = useId()
+  const titleId = `${fieldId}-title`
+  const descriptionId = `${fieldId}-description`
+
   function handleTitleChange(event: ChangeEvent<HTMLInputElement>) {
-    onTitleChange(event.target.value)
+    onUpdate('title', event.target.value)
   }
 
   function handleDescriptionChange(event: ChangeEvent<HTMLTextAreaElement>) {
-    onDescriptionChange(event.target.value)
+    onUpdate('description', event.target.value)
   }
 
   function handleScheduledStartChange(value: string) {
-    onScheduledStartChange(value)
+    onUpdate('scheduledStartTime', value)
   }
 
   function handlePrivacyChange(value: string) {
-    onPrivacyChange(value as StreamPrivacy)
+    onUpdate('privacyStatus', value as StreamPrivacy)
   }
 
   function handleIsForKidsChange(value: string) {
-    onIsForKidsChange(value === "yes")
+    onUpdate('isForKids', value === "yes")
   }
 
   return (
     <>
-      {/* ─── Title ─── */}
-      <div className="flex flex-col gap-1.5">
-        <FormLabel label="Title" required />
+      <FormField label="Title" htmlFor={titleId} required>
         <Input
+          id={titleId}
           aria-label="Stream title"
           name="stream-title"
           autoComplete="off"
           value={title}
           onChange={handleTitleChange}
-          placeholder="Stream title"
         />
-      </div>
+        {titleError ? <FormField.Error>{titleError}</FormField.Error> : null}
+      </FormField>
 
-      {/* ─── Description ─── */}
-      <div className="flex flex-col gap-1.5">
-        <FormLabel label="Description" />
+      <FormField label="Description" htmlFor={descriptionId} optional>
         <TextArea
+          id={descriptionId}
           aria-label="Stream description"
           name="stream-description"
           value={description}
           onChange={handleDescriptionChange}
-          placeholder="Stream description…"
           rows={3}
         />
-      </div>
+      </FormField>
 
-      {/* ─── Scheduled Start ─── */}
       <DateTimeFields
         label="Scheduled start"
         name="scheduled-start"
         optional
         value={scheduledStartTime}
         onChange={handleScheduledStartChange}
-        helperText={!scheduledStartTime ? "Leave empty to start immediately when going live." : undefined}
+        errorText={startTimeError}
       />
 
-      {/* ─── Privacy ─── */}
-      <div className="flex flex-col gap-1.5">
-        <FormLabel label="Privacy" />
+      <FormField label="Privacy">
         <SegmentedControl
           fill
           value={privacyStatus}
@@ -104,11 +91,9 @@ export function StreamBasicFields({
             </SegmentedControl.Item>
           ))}
         </SegmentedControl>
-      </div>
+      </FormField>
 
-      {/* ─── Made for kids ─── */}
-      <div className="flex flex-col gap-1.5">
-        <FormLabel label="Made for kids" />
+      <FormField label="Made for kids">
         <SegmentedControl
           fill
           value={isForKids ? "yes" : "no"}
@@ -117,7 +102,7 @@ export function StreamBasicFields({
           <SegmentedControl.Item value="no">No</SegmentedControl.Item>
           <SegmentedControl.Item value="yes">Yes</SegmentedControl.Item>
         </SegmentedControl>
-      </div>
+      </FormField>
     </>
   )
 }

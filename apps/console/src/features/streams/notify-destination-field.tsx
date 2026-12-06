@@ -1,5 +1,5 @@
 import { Combobox } from "@moc/ui/components/form/combobox"
-import { FormLabel } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-field"
 import { Paragraph } from "@moc/ui/components/display/text"
 import {
   notifyDestinationKey,
@@ -7,6 +7,7 @@ import {
   type NotifyDestination,
 } from "@moc/types/streams"
 import { useNotifyDestinations } from "./use-notify-destinations"
+import type { ReactNode } from "react"
 
 // Overrides where the creation notification for this stream/meeting is sent.
 //
@@ -23,6 +24,10 @@ export type DestinationOption = NotifyDestination & {
 type NotifyDestinationFieldProps = {
   value: NotifyDestination[]
   onChange: (destinations: NotifyDestination[]) => void
+  disabled?: boolean
+  placeholder?: string
+  hint?: ReactNode
+  required?: boolean
 }
 
 /**
@@ -33,7 +38,7 @@ type NotifyDestinationFieldProps = {
  * offering them would promise a delivery that never happens. Closed topics
  * are excluded for the same reason: Telegram rejects posts to them.
  */
-export function NotifyDestinationField({ value, onChange }: NotifyDestinationFieldProps) {
+export function NotifyDestinationField({ value, onChange, disabled = false, placeholder, hint, required = false }: NotifyDestinationFieldProps) {
   const { state, actions } = useNotifyDestinations(value, onChange)
   const { options, selected, status } = state
   const isLoading = status === "loading"
@@ -44,9 +49,7 @@ export function NotifyDestinationField({ value, onChange }: NotifyDestinationFie
   const hasOptions = options.length > 0
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <FormLabel label="Send notification to" optional />
-
+    <FormField label="Send notification to" optional={!required} required={required}>
       <Combobox.Root
         multiple
         items={options}
@@ -54,7 +57,7 @@ export function NotifyDestinationField({ value, onChange }: NotifyDestinationFie
         onValueChange={actions.changeDestinations as never}
         itemToStringLabel={(option: DestinationOption) => option.label}
         isItemEqualToValue={sameNotifyDestination}
-        disabled={!hasOptions}
+        disabled={disabled || !hasOptions}
       >
         <Combobox.ChipsField
           chipLabel={(option: DestinationOption) => option.label}
@@ -63,7 +66,7 @@ export function NotifyDestinationField({ value, onChange }: NotifyDestinationFie
             isLoading
               ? "Loading destinations…"
               : hasOptions
-                ? "Use notification settings"
+                ? placeholder ?? "Use notification settings"
                 : "No Telegram groups registered"
           }
         />
@@ -78,15 +81,15 @@ export function NotifyDestinationField({ value, onChange }: NotifyDestinationFie
 
       {failed ? (
         <Paragraph.xs className="text-error">
-          Couldn't load your Telegram groups. The notification will follow your notification settings.
+          {hint ?? "Couldn't load your Telegram groups. The notification will follow your notification settings."}
         </Paragraph.xs>
       ) : (
         <Paragraph.xs className="text-quaternary">
-          {selected.length > 0
+          {hint ?? (selected.length > 0
             ? "Sent only to the destinations above, instead of the ones in your notification settings."
-            : "Leave empty to follow your notification settings."}
+            : "Leave empty to follow your notification settings.")}
         </Paragraph.xs>
       )}
-    </div>
+    </FormField>
   )
 }

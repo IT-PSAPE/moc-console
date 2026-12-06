@@ -1,26 +1,34 @@
-import { CalendarRange, Package, User } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Calendar, Cube as Box, User } from '@moc/ui/icons'
+import { Badge } from '@moc/ui/components/display/badge'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import type { Booking } from '@moc/types/equipment'
-import { formatUtcIsoInBrowserTimeZone } from '@moc/utils/browser-date-time'
+import { formatDateTimeRange } from '@moc/utils/date-format-range'
+import { useBookingAttention } from './use-booking-attention'
 
-export function BookingItemContent({ booking }: { booking: Booking }) {
-    const checkedOut = formatUtcIsoInBrowserTimeZone(booking.checkedOutDate)
-    const expectedReturn = formatUtcIsoInBrowserTimeZone(booking.expectedReturnAt)
+/** Children render first in the trailing badges, for status the surrounding view does not already show. */
+export function BookingItemContent({ booking, children }: { booking: Booking; children?: ReactNode }) {
+    const checkout = (booking.returnedDate && booking.actualCheckedOutAt) || booking.checkedOutDate
+    const period = formatDateTimeRange(checkout, booking.returnedDate ?? booking.expectedReturnAt)
     const itemCount = booking.items.length
+    const attention = useBookingAttention(booking)
 
     return (
         <ListItemCard.Root>
             <ListItemCard.Content>
                 <ListItemCard.Title>{booking.title}</ListItemCard.Title>
-                {booking.notes && <ListItemCard.Subtitle>{booking.notes}</ListItemCard.Subtitle>}
+            </ListItemCard.Content>
+            <ListItemCard.Trailing>
+                {children}
+                {attention && <Badge color="red" label={attention.label} />}
                 <ListItemCard.Meta>
                     <ListItemCard.MetaItem icon={<User />}>{booking.bookedBy}</ListItemCard.MetaItem>
-                    <ListItemCard.MetaItem icon={<CalendarRange />}>
-                        {checkedOut} → {booking.returnedDate ? formatUtcIsoInBrowserTimeZone(booking.returnedDate) : expectedReturn}
+                    <ListItemCard.MetaItem icon={<Calendar />}>
+                        {period}
                     </ListItemCard.MetaItem>
-                    <ListItemCard.MetaItem icon={<Package />}>{itemCount} item{itemCount === 1 ? '' : 's'}</ListItemCard.MetaItem>
+                    <ListItemCard.MetaItem icon={<Box />}>{itemCount} item{itemCount === 1 ? '' : 's'}</ListItemCard.MetaItem>
                 </ListItemCard.Meta>
-            </ListItemCard.Content>
+            </ListItemCard.Trailing>
         </ListItemCard.Root>
     )
 }

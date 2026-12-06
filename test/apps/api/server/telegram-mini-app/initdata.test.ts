@@ -1,19 +1,8 @@
 import assert from "node:assert/strict"
-import { createHmac } from "node:crypto"
-import { describe, it } from "node:test"
+import { describe, it } from "vitest"
 
 import { verifyInitData } from "../../../../../apps/api/server/telegram-mini-app/initdata.js"
-
-const BOT_TOKEN = "123456:FAKE-TEST-TOKEN"
-
-function signInitData(fields: Record<string, string>, botToken: string = BOT_TOKEN): string {
-  const params = new URLSearchParams(fields)
-  const pairs = [...params.entries()].map(([key, value]) => `${key}=${value}`).sort()
-  const secretKey = createHmac("sha256", "WebAppData").update(botToken).digest()
-  const hash = createHmac("sha256", secretKey).update(pairs.join("\n")).digest("hex")
-  params.set("hash", hash)
-  return params.toString()
-}
+import { FIXTURE_BOT_TOKEN as BOT_TOKEN, signInitData } from "./signed-init-data.fixture"
 
 function buildFields(overrides: Partial<{ authDate: number; userId: number }> = {}): Record<string, string> {
   const authDate = overrides.authDate ?? Math.floor(Date.now() / 1_000)

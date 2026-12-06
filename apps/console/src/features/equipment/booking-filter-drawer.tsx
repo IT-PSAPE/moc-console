@@ -1,6 +1,5 @@
 import { Label } from "@moc/ui/components/display/text";
 import { Checkbox } from "@moc/ui/components/form/checkbox";
-import { FormLabel } from "@moc/ui/components/form/form-label";
 import { Radio, RadioGroup } from "@moc/ui/components/form/radio";
 import { Tabs } from "@moc/ui/components/layout/tabs";
 import { FilterDrawer } from "@moc/ui/components/overlays/filter-drawer";
@@ -51,7 +50,7 @@ export function BookingFilterDrawer({ filters }: BookingFilterDrawerProps) {
                         value={key}
                         onChange={handleStatusChange}
                       >
-                        <FormLabel label={label} />
+                        {label}
                       </Checkbox>
                     ))}
                   </FilterDrawer.Options>
@@ -64,43 +63,53 @@ export function BookingFilterDrawer({ filters }: BookingFilterDrawerProps) {
                   value={sortValue}
                   onValueChange={handleSortChange}
                 >
-                <FilterDrawer.Group label="Checked Out Date">
+                <FilterDrawer.Group label="Next due">
                   <FilterDrawer.Options>
-                    <Radio value="checkedOutDate-desc">
-                      <FormLabel label="Newest first" />
+                    <Radio value="nextTime-asc">
+                      Soonest first
                     </Radio>
-                    <Radio value="checkedOutDate-asc">
-                      <FormLabel label="Oldest first" />
+                    <Radio value="nextTime-desc">
+                      Latest first
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Expected Return">
+                <FilterDrawer.Group label="Planned checkout">
+                  <FilterDrawer.Options>
+                    <Radio value="checkedOutDate-desc">
+                      Newest first
+                    </Radio>
+                    <Radio value="checkedOutDate-asc">
+                      Oldest first
+                    </Radio>
+                  </FilterDrawer.Options>
+                </FilterDrawer.Group>
+                <FilterDrawer.Group label="Expected return">
                   <FilterDrawer.Options>
                     <Radio value="expectedReturnAt-asc">
-                      <FormLabel label="Due soon" />
+                      Due soon
                     </Radio>
                     <Radio value="expectedReturnAt-desc">
-                      <FormLabel label="Due later" />
+                      Due later
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
                 <FilterDrawer.Group label="Title">
                   <FilterDrawer.Options>
                     <Radio value="title-asc">
-                      <FormLabel label="A-Z" />
+                      A-Z
                     </Radio>
                     <Radio value="title-desc">
-                      <FormLabel label="Z-A" />
+                      Z-A
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Booked By">
+                <FilterDrawer.Group label="Booked by">
                   <FilterDrawer.Options>
                     <Radio value="bookedBy-asc">
-                      <FormLabel label="A-Z" />
+                      A-Z
                     </Radio>
                     <Radio value="bookedBy-desc">
-                      <FormLabel label="Z-A" />
+                      Z-A
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>

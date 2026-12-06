@@ -3,21 +3,11 @@ import { Indicator } from "@moc/ui/components/display/indicator";
 import { Label } from "@moc/ui/components/display/text";
 import type { Booking } from "@moc/types/equipment";
 import { bookingStatusGroup } from "@moc/types/equipment";
-import { ResponsiveDetailAction } from "@/features/responsive-detail-action";
-import { routes } from "@/screens/console-routes";
-import { BookingItemContent } from "./booking-item-content";
+import { BookingListRow } from "./booking-list-row";
 
 export function BookingListView({ bookings, onSelect }: { bookings: Booking[]; onSelect: (booking: Booking) => void }) {
   function renderBooking(booking: Booking) {
-    function handleSelect() {
-      onSelect(booking)
-    }
-
-    return (
-      <ResponsiveDetailAction.Card key={booking.id} mobileHref={`/${routes.bookings}/${booking.id}`} onActivate={handleSelect}>
-        <BookingItemContent booking={booking} />
-      </ResponsiveDetailAction.Card>
-    )
+    return <BookingListRow key={booking.id} booking={booking} onSelect={onSelect} />
   }
 
   return (
@@ -28,8 +18,8 @@ export function BookingListView({ bookings, onSelect }: { bookings: Booking[]; o
         return (
           <GroupedList.Group key={group.key}>
             <GroupedList.Header>
-              <Indicator color={group.color} className="size-6" />
-              <Label.sm>{group.label}</Label.sm>
+              <Indicator.Dot color={group.color} className="size-2" />
+              <Label.xs className="text-quaternary">{group.label}</Label.xs>
             </GroupedList.Header>
             <GroupedList.Content>
               {items.map(renderBooking)}

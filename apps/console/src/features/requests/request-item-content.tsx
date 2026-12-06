@@ -1,25 +1,35 @@
-import { CalendarFold, CircleAlert, Tag } from 'lucide-react'
+import { Calendar, Tag as Label } from '@moc/ui/icons'
+import { Badge } from '@moc/ui/components/display/badge'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import type { Request } from '@moc/types/requests'
-import { getCategoryLabel, priorityLabel } from '@moc/types/requests'
-import { formatUtcIsoInBrowserTimeZone } from '@moc/utils/browser-date-time'
+import { getCategoryLabel } from '@moc/types/requests'
+import { formatDateTime } from '@moc/utils/date-format'
+import { AssigneeAvatars } from '@/features/assignees/assignee-avatars'
+import { useRequestAssigneeSummaries } from './request-assignee-index-context'
+import { useRequestAttention } from './use-request-attention'
 
 export function RequestItemContent({ request }: { request: Request }) {
+    const attention = useRequestAttention(request)
+    const assignees = useRequestAssigneeSummaries(request.id)
+
     return (
         <ListItemCard.Root>
             <ListItemCard.Content>
                 <ListItemCard.Title>{request.title}</ListItemCard.Title>
                 <ListItemCard.Subtitle>{request.what}</ListItemCard.Subtitle>
+            </ListItemCard.Content>
+            <ListItemCard.Trailing>
+                {attention && <Badge color="red" label={attention.label} />}
                 <ListItemCard.Meta>
-                    <ListItemCard.MetaItem className={request.priority === 'urgent' ? 'text-error' : undefined} icon={<CircleAlert />}>{priorityLabel[request.priority]}</ListItemCard.MetaItem>
-                    <ListItemCard.MetaItem icon={<Tag />}>{getCategoryLabel(request.category, request.categoryName)}</ListItemCard.MetaItem>
+                    <ListItemCard.MetaItem icon={<Label />}>{getCategoryLabel(request.category, request.categoryName)}</ListItemCard.MetaItem>
                     {request.dueDate && (
-                        <ListItemCard.MetaItem icon={<CalendarFold />}>
-                            {formatUtcIsoInBrowserTimeZone(request.dueDate, { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                        <ListItemCard.MetaItem icon={<Calendar />}>
+                            {formatDateTime(request.dueDate)}
                         </ListItemCard.MetaItem>
                     )}
                 </ListItemCard.Meta>
-            </ListItemCard.Content>
+                {assignees.length > 0 && <AssigneeAvatars assignees={assignees} max={3} size="xs" />}
+            </ListItemCard.Trailing>
         </ListItemCard.Root>
     )
 }

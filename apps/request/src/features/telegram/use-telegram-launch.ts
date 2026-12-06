@@ -3,12 +3,9 @@ import { getTelegramWebApp, loadTelegramWebApp } from "@/lib/telegram-web-app"
 import type { TelegramColorScheme, TelegramWebApp } from "@/lib/telegram-web-app"
 import { parseMiniAppStartParam } from "@moc/notifications"
 import type { MiniAppTarget } from "@moc/notifications"
+import { useDocumentThemeOverride } from "@moc/ui/hooks/use-system-theme"
 
 export type TelegramLaunchStatus = "loading" | "ready" | "unavailable"
-
-function applyColorScheme(colorScheme: TelegramColorScheme) {
-  document.documentElement.dataset.theme = colorScheme === "dark" ? "dark" : "light"
-}
 
 // Loads the Telegram Web App SDK on mount, exposes its ready state, parsed
 // start param and color scheme, and keeps <html data-theme> in sync with
@@ -19,6 +16,7 @@ export function useTelegramLaunch() {
   const [webApp, setWebApp] = useState<TelegramWebApp | null>(null)
   const [colorScheme, setColorScheme] = useState<TelegramColorScheme>("light")
   const [target, setTarget] = useState<MiniAppTarget | null>(null)
+  useDocumentThemeOverride(webApp ? colorScheme : undefined)
 
   useEffect(() => {
     let cancelled = false
@@ -38,7 +36,6 @@ export function useTelegramLaunch() {
       setTarget(parseMiniAppStartParam(app.initDataUnsafe.start_param))
       setWebApp(app)
       setColorScheme(app.colorScheme)
-      applyColorScheme(app.colorScheme)
       setStatus("ready")
     })
 
@@ -58,7 +55,6 @@ export function useTelegramLaunch() {
         return
       }
       setColorScheme(current.colorScheme)
-      applyColorScheme(current.colorScheme)
     }
 
     webApp.onEvent("themeChanged", handleThemeChanged)

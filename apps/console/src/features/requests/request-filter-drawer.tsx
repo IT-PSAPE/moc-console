@@ -1,64 +1,65 @@
 import { Label } from "@moc/ui/components/display/text";
 import { Checkbox } from "@moc/ui/components/form/checkbox";
-import { FormLabel } from "@moc/ui/components/form/form-label";
+import { FormField } from "@moc/ui/components/form/form-field";
 import { Input } from "@moc/ui/components/form/input";
+import { ManagedOptionPicker } from "@moc/ui/components/form/managed-option-picker";
 import { Radio, RadioGroup } from "@moc/ui/components/form/radio";
 import { Tabs } from "@moc/ui/components/layout/tabs";
 import { FilterDrawer } from "@moc/ui/components/overlays/filter-drawer";
-import { priorityLabel, statusLabel } from "@moc/types/requests";
-import type { RequestCategoryDefinition } from "@moc/types/requests";
-import type { Category } from "@moc/types/requests/category";
-import type { Priority } from "@moc/types/requests/priority";
+import { statusLabel, type RequestCategoryDefinition } from "@moc/types/requests";
 import type { Status } from "@moc/types/requests/status";
 import type { ChangeEvent } from "react";
-import type { useRequestFilters } from "./use-request-filters";
+import { hasRequestResettableState, type useRequestFilters } from "./use-request-filters";
 import { parseSortValue } from "@/utils/parse-sort-value";
+import { useRequests } from "./request-provider";
+import { useWorkspace } from "@/lib/workspace-context";
+import type { RequestWorkView } from "./request-work-view";
 
 type RequestFilterDrawerProps = {
     filters: ReturnType<typeof useRequestFilters>;
-    categories: RequestCategoryDefinition[];
+    workView: RequestWorkView;
+    onReset: () => void;
 };
 
-export function RequestFilterDrawer({ filters, categories }: RequestFilterDrawerProps) {
-    const { filters: state, toggleCategory, togglePriority, toggleStatus, setDateRange, setSort, reset, hasActiveFilters } = filters;
+function getRequestTypeKey(category: RequestCategoryDefinition): string { return category.key; }
+function getRequestTypeLabel(category: RequestCategoryDefinition): string { return category.name; }
+function getRequestTypeActive(category: RequestCategoryDefinition): boolean { return category.active; }
+
+export function RequestFilterDrawer({ filters, workView, onReset }: RequestFilterDrawerProps) {
+    const { filters: state, toggleStatus, setDateStart, setDateEnd, setSort, hasActiveFilters } = filters;
+    const { role, currentWorkspaceId } = useWorkspace();
+    const { state: requestState, actions: requestActions } = useRequests();
+    const canManageTypes = role?.can_manage_roles === true;
+    const onCreateType = canManageTypes ? requestActions.createRequestType : undefined;
+    const onRenameType = canManageTypes ? requestActions.renameRequestType : undefined;
+    const onTypeActiveChange = canManageTypes ? requestActions.setRequestTypeActive : undefined;
+    const drawerHasActiveFilters = hasRequestResettableState(filters.filters, hasActiveFilters, workView);
 
     const sortValue = `${state.sortField}-${state.sortDirection}`;
+
+    function handleTypeChange(category: RequestCategoryDefinition | null) {
+        filters.setCategory(category?.key ?? null);
+    }
 
     function handleSortChange(value: string) {
         const [field, direction] = parseSortValue(value);
         setSort(field as Parameters<typeof setSort>[0], direction as Parameters<typeof setSort>[1]);
     }
 
-    function handleCategoryChange(event: ChangeEvent<HTMLInputElement>) {
-        toggleCategory(event.target.value as Category);
-    }
-
     function handleStatusChange(event: ChangeEvent<HTMLInputElement>) {
         toggleStatus(event.target.value as Status);
     }
 
-    function handlePriorityChange(event: ChangeEvent<HTMLInputElement>) {
-        togglePriority(event.target.value as Priority);
-    }
-
     function handleStartDateChange(event: ChangeEvent<HTMLInputElement>) {
-        setDateRange(event.target.value, state.dateRange.end);
+        setDateStart(event.target.value);
     }
 
     function handleEndDateChange(event: ChangeEvent<HTMLInputElement>) {
-        setDateRange(state.dateRange.start, event.target.value);
-    }
-
-    function renderCategory(category: RequestCategoryDefinition) {
-        return (
-            <Checkbox key={category.key} checked={state.categories.has(category.key)} value={category.key} onChange={handleCategoryChange}>
-                <FormLabel label={category.name} />
-            </Checkbox>
-        );
+        setDateEnd(event.target.value);
     }
 
     return (
-        <FilterDrawer hasActiveFilters={hasActiveFilters} onReset={reset}>
+        <FilterDrawer hasActiveFilters={drawerHasActiveFilters} onReset={onReset}>
                 <Tabs defaultTab="filters">
                     <Tabs.List>
                         <Tabs.Tab value="filters">
@@ -72,9 +73,10 @@ export function RequestFilterDrawer({ filters, categories }: RequestFilterDrawer
                         {/* ── Filters ── */}
                         <Tabs.Panel value="filters">
                             <FilterDrawer.Group label="Type">
-                                <FilterDrawer.Options>
-                                    {categories.map(renderCategory)}
-                                </FilterDrawer.Options>
+                                <ManagedOptionPicker.Root key={currentWorkspaceId ?? "none"} options={requestState.requestCategories} value={state.category} onValueChange={handleTypeChange} getOptionKey={getRequestTypeKey} getOptionLabel={getRequestTypeLabel} getOptionActive={getRequestTypeActive} onCreate={onCreateType} onRename={onRenameType} onActiveChange={onTypeActiveChange} label="Type" placeholder="Filter by type">
+                                    <ManagedOptionPicker.Field className="w-full" />
+                                    <ManagedOptionPicker.Content />
+                                </ManagedOptionPicker.Root>
                             </FilterDrawer.Group>
                             <FilterDrawer.Group label="Status">
                                     <FilterDrawer.Options>
@@ -85,29 +87,14 @@ export function RequestFilterDrawer({ filters, categories }: RequestFilterDrawer
                                                 value={key}
                                                 onChange={handleStatusChange}
                                             >
-                                                <FormLabel label={label} />
-                                            </Checkbox>
-                                        ))}
-                                    </FilterDrawer.Options>
-                                </FilterDrawer.Group>
-                                <FilterDrawer.Group label="Priority">
-                                    <FilterDrawer.Options>
-                                        {(Object.entries(priorityLabel) as [Priority, string][]).map(([key, label]) => (
-                                            <Checkbox
-                                                key={key}
-                                                checked={state.priorities.has(key)}
-                                                value={key}
-                                                onChange={handlePriorityChange}
-                                            >
-                                                <FormLabel label={label} />
+                                                {label}
                                             </Checkbox>
                                         ))}
                                     </FilterDrawer.Options>
                                 </FilterDrawer.Group>
                                 <FilterDrawer.Group label="Timeline">
                                     <FilterDrawer.Options>
-                                        <label className="space-y-1 *:odd:ml-1">
-                                            <FormLabel label="Start Date" />
+                                        <FormField label="Start date">
                                             <Input
                                                 aria-label="Request timeline start date"
                                                 name="request-timeline-start"
@@ -115,9 +102,8 @@ export function RequestFilterDrawer({ filters, categories }: RequestFilterDrawer
                                                 value={state.dateRange.start}
                                                 onChange={handleStartDateChange}
                                             />
-                                        </label>
-                                        <label className="space-y-1 *:odd:ml-1">
-                                            <FormLabel label="End Date" />
+                                        </FormField>
+                                        <FormField label="End date">
                                             <Input
                                                 aria-label="Request timeline end date"
                                                 name="request-timeline-end"
@@ -125,7 +111,7 @@ export function RequestFilterDrawer({ filters, categories }: RequestFilterDrawer
                                                 value={state.dateRange.end}
                                                 onChange={handleEndDateChange}
                                             />
-                                        </label>
+                                        </FormField>
                                     </FilterDrawer.Options>
                                 </FilterDrawer.Group>
                             </Tabs.Panel>
@@ -139,40 +125,40 @@ export function RequestFilterDrawer({ filters, categories }: RequestFilterDrawer
                                 <FilterDrawer.Group label="Name">
                                     <FilterDrawer.Options>
                                         <Radio value="title-asc">
-                                            <FormLabel label="A-Z" />
+                                            A-Z
                                         </Radio>
                                         <Radio value="title-desc">
-                                            <FormLabel label="Z-A" />
+                                            Z-A
                                         </Radio>
                                     </FilterDrawer.Options>
                                 </FilterDrawer.Group>
                                 <FilterDrawer.Group label="Due date">
                                     <FilterDrawer.Options>
                                         <Radio value="dueDate-asc">
-                                            <FormLabel label="Ascending" />
+                                            Ascending
                                         </Radio>
                                         <Radio value="dueDate-desc">
-                                            <FormLabel label="Descending" />
+                                            Descending
                                         </Radio>
                                     </FilterDrawer.Options>
                                 </FilterDrawer.Group>
                                 <FilterDrawer.Group label="Created date">
                                     <FilterDrawer.Options>
                                         <Radio value="createdAt-asc">
-                                            <FormLabel label="Ascending" />
+                                            Ascending
                                         </Radio>
                                         <Radio value="createdAt-desc">
-                                            <FormLabel label="Descending" />
+                                            Descending
                                         </Radio>
                                     </FilterDrawer.Options>
                                 </FilterDrawer.Group>
                                 <FilterDrawer.Group label="Type">
                                     <FilterDrawer.Options>
                                         <Radio value="category-asc">
-                                            <FormLabel label="A-Z" />
+                                            A-Z
                                         </Radio>
                                         <Radio value="category-desc">
-                                            <FormLabel label="Z-A" />
+                                            Z-A
                                         </Radio>
                                     </FilterDrawer.Options>
                                 </FilterDrawer.Group>

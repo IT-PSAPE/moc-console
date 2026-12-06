@@ -1,43 +1,27 @@
-import { useSearchParams } from "react-router-dom"
-import { useWorkspace } from "@/lib/workspace-context"
-
-export type SettingsTab = "general" | "members" | "request-options" | "telegram" | "streams" | "automation"
-
-export const settingsTabLabel: Record<SettingsTab, string> = {
-  automation: "Automation",
-  general: "General",
-  members: "Members",
-  "request-options": "Request options",
-  streams: "Streaming",
-  telegram: "Telegram",
-}
+import { useEffect } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { routes } from '@/screens/console-routes'
+import { useWorkspace } from '@/lib/workspace-context'
 
 export function useSettingsScreen() {
-  const { role } = useWorkspace()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const { role, currentWorkspaceId } = useWorkspace()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const canManage = role?.can_manage_roles === true
-  const canEdit = role?.can_update === true
-  const tabs: SettingsTab[] = canManage ? ["general", "members", "request-options", "telegram", "streams", "automation"] : canEdit ? ['general','members'] : ["general"]
-  const tabParam = searchParams.get("tab")
-  // Keep existing bookmarks for these settings pointing at the combined view.
-  const resolvedTab = ["venues", "events", "request-categories"].includes(tabParam ?? "") ? "request-options" : tabParam
-  const requestedTab = (resolvedTab === "workspace" ? "general" : resolvedTab) as SettingsTab | null
-  const requestedTabIsAvailable = requestedTab !== null && tabs.includes(requestedTab)
-  const activeTab: SettingsTab = requestedTabIsAvailable ? requestedTab : "general"
-
-  function selectTab(value: string): void {
-    if (!tabs.includes(value as SettingsTab)) return
-    const nextParams = new URLSearchParams(searchParams)
-    nextParams.set("tab", value)
-    setSearchParams(nextParams)
+  const canViewMembers = canManage || role?.can_update === true
+  const tabParam = searchParams.get('tab')
+  const legacyRoutes: Record<string, string> = {
+    members: `/${routes.members}`,
+    'request-options': `/${routes.requests}`,
+    'request-categories': `/${routes.requests}`,
+    venues: `/${routes.venues}`,
+    events: `/${routes.venues}`,
   }
+  const legacyRoute = tabParam && (tabParam === 'members' ? canViewMembers : canManage) ? legacyRoutes[tabParam] : null
 
-  return {
-    actions: { selectTab },
-    meta: {
-      activeTab,
-      canManage,
-      tabs,
-    },
-  }
+  useEffect(() => {
+    if (legacyRoute) navigate(legacyRoute, { replace: true })
+  }, [legacyRoute, navigate])
+
+  return { meta: { canManage, workspaceId: currentWorkspaceId } }
 }

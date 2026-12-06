@@ -1,20 +1,23 @@
-import { UserPlus } from "lucide-react";
+import { UserPlus } from '@moc/ui/icons';
 import { AssigneeAvatars } from "@/features/assignees/assignee-avatars";
 import { MemberPicker } from "@/features/assignees/member-picker";
 import { Button } from "@moc/ui/components/controls/button";
 import type { ChecklistItem } from "@moc/types/checklists";
 import { useChecklistAssigneesContext } from "./checklist-assignees-provider";
+import { useChecklistPermissions } from "./use-checklist-permissions";
 
 export function ChecklistItemAssignees({ item }: { item: ChecklistItem }) {
   const { state, actions } = useChecklistAssigneesContext();
   const assignees = state.assigneesMap.get(item.id) ?? [];
+  const { canCreate, canDelete } = useChecklistPermissions();
 
-  function add(userId: string) { void actions.add(item.id, userId); }
-  function remove(userId: string) { void actions.remove(item.id, userId); }
+  function add(userId: string) { if (canCreate) void actions.add(item.id, userId); }
+  function remove(userId: string) { if (canDelete) void actions.remove(item.id, userId); }
+  if (!canCreate && !canDelete) return assignees.length ? <AssigneeAvatars assignees={assignees} max={2} /> : null;
 
   return (
-    <MemberPicker assignees={assignees} onAdd={add} onRemove={remove}>
-      <Button.Unstyled aria-label="Assign members" className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded p-1 text-quaternary transition-colors hover:bg-tertiary hover:text-secondary md:min-h-0 md:min-w-0">
+    <MemberPicker assignees={assignees} onAdd={canCreate ? add : undefined} onRemove={canDelete ? remove : undefined}>
+      <Button.Unstyled aria-label="Assign members" className="flex h-control-sm min-w-0 shrink-0 items-center justify-center gap-1 rounded-lg px-1 text-quaternary transition-colors hover:bg-secondary hover:text-secondary landscape:h-control-lg">
         {assignees.length > 0 ? <AssigneeAvatars assignees={assignees} max={2} /> : <UserPlus className="size-4" />}
       </Button.Unstyled>
     </MemberPicker>

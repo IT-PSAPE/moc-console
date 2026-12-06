@@ -1,6 +1,6 @@
 import type { ComponentType, MouseEvent } from "react";
 import { useDroppable } from "@dnd-kit/core";
-import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { CaretDown as NavArrowDown, Plus, Trash } from '@moc/ui/icons';
 import { Button } from "@moc/ui/components/controls/button";
 import { Accordion } from "@moc/ui/components/display/accordion";
 import { Paragraph } from "@moc/ui/components/display/text";
@@ -13,6 +13,7 @@ import { DroppableZone } from "./droppable-zone";
 import { InlineItemInput } from "./inline-item-input";
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog";
 import { useState } from "react";
+import { useChecklistPermissions } from "./use-checklist-permissions";
 
 type SectionRowProps = {
   section: ChecklistSection;
@@ -33,6 +34,7 @@ type SectionRowProps = {
 export function SectionRow({ section, onToggle, onAddItem, onRenameItem, onDeleteItem, onRenameSection, onDeleteSection, activeItemId, overItemId, isAddingItem, onRequestAddItem, onDismissAdd, itemSlot }: SectionRowProps) {
   const { setNodeRef } = useDroppable({ id: `section:${section.id}` });
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const { canCreate, canDelete } = useChecklistPermissions();
   const checkedCount = section.items.filter((item) => item.checked).length;
   const activeIndex = activeItemId ? section.items.findIndex((item) => `item:${item.id}` === activeItemId) : -1;
   function renameSection(name: string) { onRenameSection(section.id, name); }
@@ -44,15 +46,15 @@ export function SectionRow({ section, onToggle, onAddItem, onRenameItem, onDelet
   return (
     <div ref={setNodeRef}>
       <Accordion.Item value={section.id} className="border-b border-secondary">
-        <div className="group/section flex items-center">
-          <div className="pl-3"><DraggableSectionHandle sectionId={section.id} /></div>
-          <Accordion.Trigger className="flex items-center gap-3 px-2 py-2.5 pl-1.5 transition-colors hover:bg-tertiary">
-            <ChevronDown className="size-4 shrink-0 text-tertiary transition-transform group-data-[panel-open]:rotate-180" />
-            <InlineEditableText value={section.name} onSave={renameSection} className="label-sm text-left" />
-            <Paragraph.xs className="shrink-0 text-tertiary">{checkedCount}/{section.items.length}</Paragraph.xs>
+        <div className="group/section relative flex items-center gap-2 pt-4 pb-2">
+          <DraggableSectionHandle sectionId={section.id} />
+          <Accordion.Trigger aria-label={`Toggle section ${section.name}`} className="flex h-control-sm w-8 items-center justify-center rounded-lg transition-colors hover:bg-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand landscape:h-control-lg landscape:w-11">
+            <NavArrowDown className="size-4 shrink-0 text-tertiary transition-transform group-data-[panel-open]:rotate-180" />
           </Accordion.Trigger>
-          <Button.Icon aria-label="Add item" variant="ghost" icon={<Plus />} className="mr-2 shrink-0 !p-1 text-tertiary hover:text-secondary" onClick={requestAdd} />
-          <Button.Icon aria-label="Delete section" variant="ghost" icon={<Trash2 />} className="mr-2 shrink-0 !p-1 text-quaternary hover:text-secondary" onClick={openDeleteSection} />
+          <InlineEditableText value={section.name} onSave={renameSection} ariaLabel={`Section name: ${section.name}`} wrap className="label-sm min-w-0 flex-1 text-left" />
+          <Paragraph.xs className="shrink-0 text-tertiary">{checkedCount}/{section.items.length}</Paragraph.xs>
+          {canCreate && <Button.Icon aria-label="Add item" variant="ghost" size="sm" icon={<Plus />} className="shrink-0 text-tertiary" onClick={requestAdd} />}
+          {canDelete && <Button.Icon aria-label="Delete section" variant="ghost" size="sm" icon={<Trash />} className="shrink-0 text-quaternary" onClick={openDeleteSection} />}
         </div>
 
         <Accordion.Content>

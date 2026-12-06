@@ -1,10 +1,10 @@
-import { Inbox } from "lucide-react"
+import { Archive as Drawer } from '@moc/ui/icons'
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 
 export function MiniAppNoTargetView() {
   return (
     <EmptyState
-      icon={<Inbox />}
+      icon={<Drawer />}
       headingLevel="h1"
       title="Nothing to open"
       description="Tap View on a MOC message in Telegram to see its details here."

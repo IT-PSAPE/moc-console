@@ -1,12 +1,12 @@
 import assert from "node:assert/strict"
-import { describe, it } from "node:test"
+import { describe, it } from "vitest"
 
 import type { StreamUpsertRow, YouTubeBroadcastSyncRow } from "../../../../../apps/api/server/streams/broadcast-row.js"
 import type { YouTubeSyncConnection } from "../../../../../apps/api/server/streams/provider-connections.js"
 import { syncWorkspaceYouTubeBroadcasts } from "../../../../../apps/api/server/streams/youtube-broadcast-sync.js"
 import type { AdoptedStreamRow, TrackedStreamRow, YouTubeSyncDependencies } from "../../../../../apps/api/server/streams/youtube-sync-store.js"
 
-const connection: YouTubeSyncConnection = { channelId: "channel-1", connectedBy: "connecting-user", workspaceId: "workspace-1" }
+const connection: YouTubeSyncConnection = { generation: "generation-1", channelId: "channel-1", connectedBy: "connecting-user", workspaceId: "workspace-1" }
 const now = new Date("2026-08-05T12:00:00.000Z")
 
 type Recorded = {
@@ -28,6 +28,8 @@ function createDependencies(
   recorded: Recorded = { announced: [], deleted: [], upserted: [] },
 ): { dependencies: YouTubeSyncDependencies; recorded: Recorded } {
   const dependencies: YouTubeSyncDependencies = {
+    captureGeneration: async () => "generation-1",
+    hydrateDetails: async () => [],
     announceStream: async (_workspaceId, row) => {
       recorded.announced.push(row.youtube_broadcast_id)
     },
@@ -62,6 +64,16 @@ function tracked(broadcastId: string, createdBy: string): TrackedStreamRow {
 }
 
 describe("syncWorkspaceYouTubeBroadcasts", () => {
+  it("anchors provider reconciliation to the local version read before the network call", async () => {
+    const order: string[] = []
+    const { dependencies, recorded } = createDependencies({
+      readTrackedStreams: async () => { order.push("local"); return [{ ...tracked("known", "user"), updated_at: "2026-11-18T00:00:00.123456Z" }] },
+      fetchCurrentBroadcasts: async () => { order.push("provider"); return [broadcast("known", "ready", "2099-01-01T12:00:00Z")] },
+    })
+    await syncWorkspaceYouTubeBroadcasts(connection, dependencies)
+    assert.equal(order[0], "local")
+    assert.equal(recorded.upserted[0].expected_updated_at, "2026-11-18T00:00:00.123456Z")
+  })
   it("adopts only current or upcoming broadcasts and always reconciles tracked ones", async () => {
     const { dependencies, recorded } = createDependencies({
       fetchCurrentBroadcasts: async () => [
@@ -79,6 +91,7 @@ describe("syncWorkspaceYouTubeBroadcasts", () => {
     // A newly adopted row is credited to whoever authorised the integration; a
     // tracked row keeps the author it already had.
     assert.deepEqual(recorded.upserted.map((row) => row.created_by), ["connecting-user", "original-author"])
+    assert.equal(recorded.upserted[0].expected_updated_at, null)
     // Only the adopted broadcast is announced, never the finished one.
     assert.deepEqual(recorded.announced, ["upcoming"])
   })

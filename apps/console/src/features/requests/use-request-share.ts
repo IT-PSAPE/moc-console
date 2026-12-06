@@ -2,6 +2,7 @@ import { useFeedback } from '@moc/ui/components/feedback/feedback-provider'
 import type { Request } from '@moc/types/requests'
 import { getErrorMessage } from '@moc/utils/get-error-message'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useWorkspace } from '@/lib/workspace-context'
 import {
   buildRequestScreenshotFileName,
   buildRequestShareUrl,
@@ -21,7 +22,8 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
   const [isSharingScreenshot, setIsSharingScreenshot] = useState(false)
   const [isCopyingScreenshot, setIsCopyingScreenshot] = useState(false)
   const [hasCopiedScreenshot, setHasCopiedScreenshot] = useState(false)
-  const shareUrl = buildRequestShareUrl(request.id)
+  const { currentWorkspaceId } = useWorkspace()
+  const shareUrl = currentWorkspaceId ? buildRequestShareUrl(request.id, currentWorkspaceId) : null
 
   useEffect(() => {
     return () => {
@@ -32,6 +34,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
   }, [])
 
   const shareLink = useCallback(async () => {
+    if (!shareUrl) return
     if (!navigator.share) {
       toast({
         title: 'Sharing is not supported here',
@@ -52,7 +55,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
     } catch (error) {
       if (!isShareCancelled(error)) {
         toast({
-          title: 'Could not share link',
+          title: "Couldn't share link",
           description: getErrorMessage(error, 'The request link could not be shared.'),
           variant: 'error',
         })
@@ -75,7 +78,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
     const target = targetRef.current
     if (!target) {
       toast({
-        title: 'Could not share screenshot',
+        title: "Couldn't share screenshot",
         description: 'The request details are not ready yet.',
         variant: 'error',
       })
@@ -104,7 +107,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
     } catch (error) {
       if (!isShareCancelled(error)) {
         toast({
-          title: 'Could not share screenshot',
+          title: "Couldn't share screenshot",
           description: getErrorMessage(error, 'The request screenshot could not be shared.'),
           variant: 'error',
         })
@@ -127,7 +130,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
     const target = targetRef.current
     if (!target) {
       toast({
-        title: 'Could not copy screenshot',
+        title: "Couldn't copy screenshot",
         description: 'The request details are not ready yet.',
         variant: 'error',
       })
@@ -166,7 +169,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
       toast({ title: 'Screenshot copied', variant: 'success' })
     } catch (error) {
       toast({
-        title: 'Could not copy screenshot',
+        title: "Couldn't copy screenshot",
         description: getErrorMessage(error, 'The request screenshot could not be copied.'),
         variant: 'error',
       })

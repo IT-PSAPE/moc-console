@@ -1,3 +1,4 @@
+import { useCopyFeedback } from "@/hooks/use-copy-feedback"
 import { useEffect, useState } from "react"
 import { createTelegramLinkToken, unlinkTelegram } from "@/data/fetch-users"
 import { useAuth } from "@/lib/auth-context"
@@ -13,7 +14,8 @@ export function useTelegramLink(userId: string, telegramChatId: string | null) {
   const { toast } = useFeedback()
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState<PendingTelegramLink | null>(null)
-  const [copied, setCopied] = useState<TelegramCopyTarget | null>(null)
+  const { state: { copiedField }, actions: { copy: copyValue } } = useCopyFeedback<TelegramCopyTarget>(1500)
+  const copied = telegramChatId ? null : copiedField
   const [unlinkOpen, setUnlinkOpen] = useState(false)
 
   // The profile is loaded once at sign-in, but the link itself completes in
@@ -33,7 +35,6 @@ export function useTelegramLink(userId: string, telegramChatId: string | null) {
   useEffect(() => {
     if (!telegramChatId) return
     setPending(null)
-    setCopied(null)
   }, [telegramChatId])
 
   async function link() {
@@ -56,7 +57,7 @@ export function useTelegramLink(userId: string, telegramChatId: string | null) {
     } catch (error) {
       if (popup && !popup.closed) popup.close()
       toast({
-        title: "Could not start Telegram link",
+        title: "Couldn't start Telegram link",
         description: error instanceof Error ? error.message : "Please try again.",
         variant: "error",
       })
@@ -69,14 +70,8 @@ export function useTelegramLink(userId: string, telegramChatId: string | null) {
     if (pending) window.open(pending.url, "_blank", "noopener,noreferrer")
   }
 
-  async function copy(kind: TelegramCopyTarget, value: string) {
-    try {
-      await navigator.clipboard.writeText(value)
-      setCopied(kind)
-      window.setTimeout(() => setCopied((current) => current === kind ? null : current), 1500)
-    } catch {
-      toast({ title: "Could not copy", variant: "error" })
-    }
+  async function copy(kind: TelegramCopyTarget, value: string): Promise<void> {
+    await copyValue(value, kind)
   }
 
   async function unlink() {
@@ -88,7 +83,7 @@ export function useTelegramLink(userId: string, telegramChatId: string | null) {
       setUnlinkOpen(false)
     } catch (error) {
       toast({
-        title: "Could not disconnect Telegram",
+        title: "Couldn't disconnect Telegram",
         description: error instanceof Error ? error.message : "Please try again.",
         variant: "error",
       })

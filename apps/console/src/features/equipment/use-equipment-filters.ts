@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { equipmentCategoryLabel, equipmentStatusLabel } from "@moc/types/equipment";
 import type { Equipment } from "@moc/types/equipment/equipment";
 import type { EquipmentCategory } from "@moc/types/equipment/category";
 import type { EquipmentStatus } from "@moc/types/equipment/status";
 import { areSetsEqual } from "@/utils/sets";
-import { useQueryText } from "@/hooks/use-query-text";
+import { readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 
 // ─── Filter / Sort state ───────────────────────────────
 
@@ -21,17 +22,25 @@ export type EquipmentFilters = {
 const defaultFilters: EquipmentFilters = {
   search: "",
   categories: new Set(),
-  statuses: new Set<EquipmentStatus>(["available", "booked"]),
-  sortField: "lastActiveDate",
-  sortDirection: "desc",
+  statuses: new Set<EquipmentStatus>(["available", "booked", "booked_out", "maintenance"]),
+  sortField: "name",
+  sortDirection: "asc",
 };
+const categories = Object.keys(equipmentCategoryLabel) as EquipmentCategory[];
+const statuses = Object.keys(equipmentStatusLabel) as EquipmentStatus[];
+const sortFields: SortField[] = ["name", "lastActiveDate", "category"];
+const filterKeys = ["category", "status", "sort"];
 
 // ─── Hook ──────────────────────────────────────────────
 
 export function useEquipmentFilters(equipment: Equipment[]) {
-  const [filterState, setFilters] = useState<EquipmentFilters>(defaultFilters);
-  const [search, setSearchQuery] = useQueryText();
-  const filters = useMemo(() => ({ ...filterState, search }), [filterState, search]);
+  const { filterParams, search, setSearch, update } = useCollectionFilterQuery(filterKeys);
+  const filters = useMemo(() => ({
+    search,
+    categories: readFilterSet(filterParams.get("category"), categories, defaultFilters.categories),
+    statuses: readFilterSet(filterParams.get("status"), statuses, defaultFilters.statuses),
+    ...readFilterSort(filterParams.get("sort"), sortFields, defaultFilters),
+  }), [filterParams, search]);
 
   const filtered = useMemo(() => {
     let result = equipment;
@@ -73,43 +82,33 @@ export function useEquipmentFilters(equipment: Equipment[]) {
 
   // ─── Actions ─────────────────────────────────────────
 
-  function setSearch(search: string) {
-    setSearchQuery(search);
-  }
-
   function toggleCategory(category: EquipmentCategory) {
-    setFilters((f) => {
-      const next = new Set(f.categories);
-      if (next.has(category)) next.delete(category);
-      else next.add(category);
-      return { ...f, categories: next };
-    });
+    update(toggleFilterChange("category", categories, category, defaultFilters.categories));
   }
 
   function toggleStatus(status: EquipmentStatus) {
-    setFilters((f) => {
-      const next = new Set(f.statuses);
-      if (next.has(status)) next.delete(status);
-      else next.add(status);
-      return { ...f, statuses: next };
-    });
+    update(toggleFilterChange("status", statuses, status, defaultFilters.statuses));
   }
 
   function setSort(field: SortField, direction: SortDirection) {
-    setFilters((f) => ({ ...f, sortField: field, sortDirection: direction }));
+    update({ sort: writeFilterSort(field, direction, defaultFilters) });
   }
 
   function reset() {
-    setFilters(defaultFilters);
-    setSearchQuery("");
+    update({ q: null, category: null, status: null, sort: null });
   }
 
-  const hasActiveFilters = filters.categories.size > 0 || !areSetsEqual(filters.statuses, defaultFilters.statuses);
+  // Each filter group counts once; search and sort have their own controls.
+  const activeFilterCount = [filters.categories.size > 0, !areSetsEqual(filters.statuses, defaultFilters.statuses)].filter(Boolean).length;
+  const hasResultFilters = Boolean(filters.search.trim()) || activeFilterCount > 0;
+  const hasActiveFilters = hasResultFilters || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection;
 
   return {
     filters,
     filtered,
     hasActiveFilters,
+    activeFilterCount,
+    hasResultFilters,
     setSearch,
     toggleCategory,
     toggleStatus,

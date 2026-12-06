@@ -5,13 +5,12 @@ import { BroadcastSlider } from "./broadcast-slider"
 
 export function BroadcastScrubber() {
   const { state, actions } = useBroadcastPlaybackContext()
-  const { durationSeconds, elapsedSeconds } = state
+  const { durationSeconds, elapsedSeconds, isSeekable } = state
   const { seek } = actions
-  const isSeekable = durationSeconds > 0
   const elapsedLabel = formatElapsedTime(elapsedSeconds, durationSeconds)
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="col-span-full flex flex-col gap-1">
       <BroadcastSlider
         ariaLabel="Seek"
         ariaValueText={elapsedLabel}

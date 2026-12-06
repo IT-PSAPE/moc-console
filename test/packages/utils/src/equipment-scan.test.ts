@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import {
   areAllItemsScanned,
   buildEquipmentQrPayload,
@@ -55,6 +55,11 @@ describe("findBookingItemFromScan", () => {
 
     const encoded = buildEquipmentQrPayload({ id: "unknown-id", name: "X", serialNumber: "SN-1" })
     expect(findBookingItemFromScan(items, encoded)).toEqual(items[0])
+  })
+
+  test('preserves literal printed serials that contain slash characters', () => {
+    const labeledItems = [{ id: 'item-a', equipmentId: 'equipment-a', serialNumber: 'FX3/001' }]
+    expect(findBookingItemFromScan(labeledItems, '  FX3/001  ')).toEqual(labeledItems[0])
   })
 
   test("returns null when nothing matches", () => {

@@ -35,8 +35,9 @@ export async function probeMediaFile(file: File, kind: MediaElementKind): Promis
       const media = document.createElement(kind)
 
       function handleLoadedMetadata() {
+        const duration = media.duration
         cleanup()
-        resolve({ durationSeconds: Number.isFinite(media.duration) ? media.duration : null, isDecodable: true })
+        resolve({ durationSeconds: Number.isFinite(duration) ? duration : null, isDecodable: true })
       }
 
       function handleError() {

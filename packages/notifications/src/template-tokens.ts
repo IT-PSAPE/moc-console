@@ -46,15 +46,15 @@ function specs(...names: string[]): readonly TokenSpec[] {
 // keyboard now carries that Open button instead, but a workspace that
 // customised its template around {{linkUrl}} keeps working.
 const REQUEST_TOKENS = specs(
-  "title", "status", "priority", "category", "requesterName", "requestedBy",
+  "title", "status", "category", "requesterName", "requestedBy",
   "dueDate", "createdAt", "updatedAt", "trackingCode",
-  "who", "what", "whenText", "whereText", "why", "how", "notes", "flow",
+  "who", "what", "whenText", "whereText", "why", "how", "flow",
   "linkUrl",
 );
 
 const BOOKING_TOKENS = specs(
   "title", "status", "requesterName", "bookedBy",
-  "checkedOutAt", "expectedReturnAt", "returnedAt", "notes", "trackingCode",
+  "checkedOutAt", "expectedReturnAt", "returnedAt", "trackingCode",
   "itemCount", "equipmentName", "equipmentNames",
   "equipmentCategory", "equipmentLocation", "equipmentSerial",
   "linkUrl",
@@ -63,7 +63,7 @@ const BOOKING_TOKENS = specs(
 const VENUE_BOOKING_TOKENS = specs(
   "title", "status", "requesterName",
   "venueName", "venueDescription", "eventName",
-  "startsAt", "endsAt", "slotCount", "duration", "notes",
+  "startsAt", "endsAt", "slotCount", "duration",
   "repeatPattern", "occurrenceCount",
   "trackingCode",
   "linkUrl",

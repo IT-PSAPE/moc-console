@@ -23,12 +23,12 @@ function useMiniAppController() {
       viewer: detail.state.viewer,
       errorCode: detail.state.errorCode,
       errorMessage: detail.state.errorMessage,
-      actionPending: detail.state.actionPending,
+      pendingMutation: detail.state.pendingMutation,
     },
     actions: {
       runAction: detail.actions.runAction,
       reload: detail.actions.reload,
-      applyResponse: detail.actions.applyResponse,
+      completeBookingScan: detail.actions.completeBookingScan,
       setDetail: detail.actions.setDetail,
     },
     meta: {

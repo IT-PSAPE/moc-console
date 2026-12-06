@@ -2,29 +2,28 @@ import { useEffect } from "react"
 import { useEquipment } from "@/features/equipment/equipment-provider"
 import { useBookingFilters } from "@/features/equipment/use-booking-filters"
 import { useViewQuery } from "@/hooks/use-view-query"
-import { useIsMobile } from "@moc/ui/hooks/use-is-mobile"
+import { useIsLandscape } from "@moc/ui/hooks/use-is-landscape"
 import type { Booking } from "@moc/types/equipment"
 import { useListDetailSelection } from "@/hooks/use-list-detail-selection"
-import { useVisibleResourceRefresh } from "@/hooks/use-visible-resource-refresh"
 
 const bookingViews = ["list", "kanban", "calendar"] as const
 
 export function useBookingsScreen() {
   const {
-    state: { bookings, isLoadingBookings },
-    actions: { loadBookings, loadEquipment },
+    state: { bookings, isInitialLoadingBookings, bookingsError },
+    actions: { loadBookings, loadEquipment, retryBookings },
   } = useEquipment()
   const [view, setView] = useViewQuery(bookingViews, "list")
-  const isMobile = useIsMobile()
+  const isLandscape = useIsLandscape()
   const filters = useBookingFilters(bookings)
-  const detail = useListDetailSelection<Booking>(bookings)
+  const detail = useListDetailSelection<Booking>(bookings, { isLoading: isInitialLoadingBookings })
   const { close: closeDetail, select: selectBooking } = detail.actions
-  const activeView = isMobile && view === "kanban" ? "list" : view
+  const activeView = isLandscape && view === "kanban" ? "list" : view
 
-  useVisibleResourceRefresh(loadBookings)
   useEffect(() => {
+    void loadBookings()
     void loadEquipment()
-  }, [loadEquipment])
+  }, [loadBookings, loadEquipment])
 
   useEffect(() => {
     if (activeView !== "list") closeDetail()
@@ -36,12 +35,15 @@ export function useBookingsScreen() {
 
   return {
     state: { detailOpen: detail.state.isOpen, selectedBooking: detail.state.selectedItem },
-    actions: { changeView, closeDetail, selectBooking },
+    actions: { changeView, closeDetail, selectBooking, retry: retryBookings },
     meta: {
       filters,
-      isLoading: isLoadingBookings,
-      isMobile,
+      isFiltered: filters.hasResultFilters || bookings.length > 0,
+      emptyHidden: filters.hidesByDefault ? { title: "No active bookings", onShowAll: filters.showAll } : undefined,
+      isInitialLoading: isInitialLoadingBookings,
+      isLandscape,
       activeView,
+      error: bookingsError,
     },
   }
 }

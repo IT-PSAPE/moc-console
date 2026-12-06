@@ -6,6 +6,7 @@ import { ScrollArea } from '@moc/ui/components/display/scroll-area'
 import { Calendar } from '@moc/ui/components/display/calendar'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { Spinner } from '@moc/ui/components/feedback/spinner'
+import { useDateSlotPickerCalendar } from './use-date-slot-picker-calendar'
 
 // A cal.com-style date + time picker: a month calendar on the left, the
 // selected day's slots in a scrollable column on the right (stacked
@@ -139,7 +140,7 @@ function DateSlotPickerRoot({ children, className, selectedDate, onSelectDate, s
 
   return (
     <DateSlotPickerContext.Provider value={value}>
-      <div className={cn('grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]', className)}>
+      <div className={cn('grid grid-cols-[minmax(0,1fr)_16rem] tablet:grid-cols-1 gap-6', className)}>
         {children}
       </div>
     </DateSlotPickerContext.Provider>
@@ -151,11 +152,13 @@ function DateSlotPickerRoot({ children, className, selectedDate, onSelectDate, s
 type DateSlotPickerCalendarProps = {
   className?: string
   defaultMonth?: Date
+  today?: Date
   isDateDisabled?: (date: Date) => boolean
 }
 
-function DateSlotPickerCalendar({ className, defaultMonth, isDateDisabled }: DateSlotPickerCalendarProps) {
+function DateSlotPickerCalendar({ className, defaultMonth, today, isDateDisabled }: DateSlotPickerCalendarProps) {
   const { state, actions } = useDateSlotPickerContext()
+  const { month, changeMonth } = useDateSlotPickerCalendar(state.selectedDate, defaultMonth ?? today)
 
   function renderDay({ date, isCurrentMonth, isToday }: { date: Date; isCurrentMonth: boolean; isToday: boolean }) {
     const disabled = Boolean(isDateDisabled?.(date))
@@ -185,7 +188,7 @@ function DateSlotPickerCalendar({ className, defaultMonth, isDateDisabled }: Dat
     )
   }
 
-  return <Calendar className={className} defaultMonth={defaultMonth} renderDay={renderDay} />
+  return <Calendar className={className} month={month} onMonthChange={changeMonth} today={today} renderDay={renderDay} />
 }
 
 // ─── Slots ───────────────────────────────────────────────
@@ -222,7 +225,7 @@ function DateSlotPickerSlots({ children, className, 'aria-label': ariaLabel = 'A
     // A definite height, not `h-full`: the grid row is auto-sized, so a
     // percentage height resolved to auto and the column grew to fit every
     // slot — which is what made the whole page scroll instead of the list.
-    <ScrollArea className={cn('h-72 lg:h-96', className)}>
+    <ScrollArea className={cn('h-96 tablet:h-72', className)}>
       <ScrollArea.Viewport ref={viewportRef}>
         <ScrollArea.Content aria-label={ariaLabel} role="group" className="flex flex-col gap-2 p-1">
           {children}

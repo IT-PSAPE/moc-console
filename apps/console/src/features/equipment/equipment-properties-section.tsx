@@ -11,7 +11,7 @@ import type {
   EquipmentStatus,
   EquipmentCategory,
 } from "@moc/types/equipment";
-import { Hash, Loader, MapPin, Tag, User } from "lucide-react";
+import { Hash as Hashtag, ArrowsClockwise as Refresh, MapPin, Tag as Label, User } from '@moc/ui/icons';
 import type { ChangeEvent } from "react";
 
 const allStatuses: EquipmentStatus[] = [
@@ -35,16 +35,14 @@ const categoryItems = allCategories.map((category) => ({ label: equipmentCategor
 
 type EquipmentPropertiesSectionProps = {
   draft: Equipment;
+  disabled?: boolean;
   onUpdateField: <K extends keyof Equipment>(
     field: K,
     value: Equipment[K],
   ) => void;
 };
 
-export function EquipmentPropertiesSection({
-  draft,
-  onUpdateField,
-}: EquipmentPropertiesSectionProps) {
+export function EquipmentPropertiesSection({ draft, onUpdateField, disabled }: EquipmentPropertiesSectionProps) {
   function handleLocationChange(event: ChangeEvent<HTMLInputElement>) {
     onUpdateField("location", event.target.value);
   }
@@ -66,20 +64,20 @@ export function EquipmentPropertiesSection({
   }
 
   return (
-    <div className="px-4 space-y-3">
-      <MetaRow icon={<Hash />} label="Serial Number">
+    <div className="space-y-3">
+      <MetaRow icon={<Hashtag />} label="Serial number">
         <Paragraph.sm>{draft.serialNumber}</Paragraph.sm>
       </MetaRow>
 
-      <MetaRow icon={<Tag />} label="Category">
-        <Select.Root name="equipment-category" items={categoryItems} value={draft.category} onValueChange={handleCategoryChange}>
+      <MetaRow icon={<Label />} label="Category">
+        <Select.Root disabled={disabled} name="equipment-category" items={categoryItems} value={draft.category} onValueChange={handleCategoryChange}>
           <Select.Trigger aria-label="Equipment category" style="ghost" />
           <Select.Content>{allCategories.map(renderCategory)}</Select.Content>
         </Select.Root>
       </MetaRow>
 
-      <MetaRow icon={<Loader />} label="Status">
-        <Select.Root name="equipment-status" items={statusItems} value={draft.status} onValueChange={handleStatusChange}>
+      <MetaRow icon={<Refresh />} label="Status">
+        <Select.Root disabled={disabled} name="equipment-status" items={statusItems} value={draft.status} onValueChange={handleStatusChange}>
           <Select.Trigger aria-label="Equipment status" style="ghost" />
           <Select.Content>{allStatuses.map(renderStatus)}</Select.Content>
         </Select.Root>
@@ -87,18 +85,18 @@ export function EquipmentPropertiesSection({
 
       <MetaRow icon={<MapPin />} label="Location">
         <Input
+          disabled={disabled}
           aria-label="Equipment location"
           name="equipment-location"
           autoComplete="off"
           type="text"
           value={draft.location}
           onChange={handleLocationChange}
-          placeholder="Enter location"
           style={"ghost"}
         />
       </MetaRow>
 
-      <MetaRow icon={<User />} label="Booked By">
+      <MetaRow icon={<User />} label="Booked by">
         <Paragraph.sm>{draft.bookedBy ?? "—"}</Paragraph.sm>
       </MetaRow>
     </div>

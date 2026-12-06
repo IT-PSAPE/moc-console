@@ -2,6 +2,7 @@ import { Switch } from "@base-ui/react/switch";
 import { cn } from "@moc/utils/cn";
 import { cv } from "@moc/utils/cv";
 import type { ReactNode } from "react";
+import { Label } from "../display/text";
 
 type ToggleProps = {
     checked: boolean
@@ -13,10 +14,15 @@ type ToggleProps = {
     'aria-label'?: string
 }
 
+// Off-state edge: an inset ring (no layout shift) in `border-primary`, which
+// reaches 3:1 against the white and dark surfaces the track sits on. The
+// `after:` pseudo-element widens the pointer target to 24x24 on desktop and
+// 44x44 on phones without changing the visual track.
 const trackVariants = cv({
     base: [
-        'relative inline-flex shrink-0 rounded-full transition-colors motion-reduce:transition-none after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 md:after:hidden',
-        'focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-border-brand/10',
+        'relative inline-flex shrink-0 rounded-full ring-1 ring-inset transition-colors motion-reduce:transition-none',
+        'after:absolute after:top-1/2 after:left-1/2 after:h-6 after:w-full after:min-w-6 after:-translate-x-1/2 after:-translate-y-1/2 landscape:after:size-11',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand',
         // Base UI marks the disabled Switch.Root with `data-disabled` + `aria-disabled`
         // (it stays focusable), not the native `:disabled` pseudo-class.
         'data-[disabled]:cursor-not-allowed data-[disabled]:!bg-quaternary',
@@ -27,8 +33,8 @@ const trackVariants = cv({
             md: ['h-5 w-9'],
         },
         checked: {
-            true: ['bg-brand_solid'],
-            false: ['bg-quaternary'],
+            true: ['bg-brand_solid ring-transparent'],
+            false: ['bg-quaternary ring-border-primary'],
         },
     },
     defaultVariants: {
@@ -38,7 +44,7 @@ const trackVariants = cv({
 })
 
 const thumbVariants = cv({
-    base: ['inline-block rounded-full bg-white shadow translate-y-0.5 transition-transform motion-reduce:transition-none'],
+    base: ['inline-block rounded-full bg-white shadow-xs translate-y-0.5 transition-transform motion-reduce:transition-none'],
     variants: {
         size: {
             sm: ['size-3'],
@@ -74,9 +80,9 @@ export function Toggle({ checked, onChange, disabled, size = 'md', className, ch
     if (!children) return control
 
     return (
-        <label className={cn('inline-flex min-h-11 items-center gap-2 has-[:disabled]:cursor-not-allowed md:min-h-0', className)}>
+        <label className={cn('inline-flex min-h-0 landscape:min-h-control-lg items-center gap-2 has-[:disabled]:cursor-not-allowed', className)}>
             {control}
-            {children}
+            <Label.sm className="font-medium text-secondary">{children}</Label.sm>
         </label>
     )
 }

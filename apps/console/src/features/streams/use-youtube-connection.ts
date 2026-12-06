@@ -1,33 +1,19 @@
-import { useCallback, useState } from "react"
+import { useCallback } from "react"
 import { disconnectYouTube } from "@/data/mutate-streams"
 import { useWorkspace } from "@/lib/workspace-context"
-import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
-import { getErrorMessage } from "@moc/utils/get-error-message"
 import { useStreams } from "./streams-provider"
 import { useYouTubeOAuth } from "./use-youtube-oauth"
+import { useProviderDisconnect } from './use-provider-disconnect'
 
 export function useYouTubeConnection() {
   const { role } = useWorkspace()
-  const { toast } = useFeedback()
   const {
     state: { youtubeConnection, isLoadingConnection },
     actions: { setYouTubeConnection },
   } = useStreams()
   const { startOAuthFlow } = useYouTubeOAuth()
-  const [isDisconnecting, setIsDisconnecting] = useState(false)
-
-  const disconnect = useCallback(async () => {
-    setIsDisconnecting(true)
-    try {
-      await disconnectYouTube()
-      setYouTubeConnection(null)
-      toast({ title: "YouTube disconnected", variant: "success" })
-    } catch (error) {
-      toast({ title: "Failed to disconnect YouTube", description: getErrorMessage(error, "The YouTube connection could not be removed."), variant: "error" })
-    } finally {
-      setIsDisconnecting(false)
-    }
-  }, [setYouTubeConnection, toast])
+  const clearConnection = useCallback(() => setYouTubeConnection(null), [setYouTubeConnection])
+  const { isDisconnecting, disconnect } = useProviderDisconnect({ connection: youtubeConnection, provider: 'YouTube', resource: 'youtube-connection', request: disconnectYouTube, onDisconnected: clearConnection })
 
   return {
     state: { isDisconnecting },

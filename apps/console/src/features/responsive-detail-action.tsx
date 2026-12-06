@@ -1,7 +1,8 @@
 import type { MouseEventHandler, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { InteractiveSurface } from '@moc/ui/components/controls/interactive-surface'
-import { useIsMobile } from '@moc/ui/hooks/use-is-mobile'
+import { useIsLandscape } from '@moc/ui/hooks/use-is-landscape'
+import { useResponsiveDetailLink } from '@/hooks/use-detail-return'
 
 type ResponsiveDetailActionProps = {
     children: ReactNode
@@ -10,34 +11,21 @@ type ResponsiveDetailActionProps = {
     onActivate: MouseEventHandler<HTMLButtonElement>
 }
 
-function ResponsiveDetailActionRoot({ children, className, mobileHref, onActivate }: ResponsiveDetailActionProps) {
-    const isMobile = useIsMobile()
+type DetailLinkProps = Omit<ResponsiveDetailActionProps, 'onActivate'>
 
-    if (isMobile) {
-        return (
-            <InteractiveSurface.Link render={<Link to={mobileHref} />} className={className}>
-                {children}
-            </InteractiveSurface.Link>
-        )
-    }
-
-    return (
-        <InteractiveSurface className={className} onClick={onActivate}>
-            {children}
-        </InteractiveSurface>
-    )
+// Only the phone layout navigates to a full page, so only it follows the current location.
+// The desktop layout opens the split pane and must not re-render on every URL change.
+function DetailCardLink({ children, className, mobileHref }: DetailLinkProps) {
+    const link = useResponsiveDetailLink(mobileHref)
+    return <InteractiveSurface.CardLink render={<Link {...link} />} className={className}>{children}</InteractiveSurface.CardLink>
 }
 
 function ResponsiveDetailCardAction({ children, className, mobileHref, onActivate }: ResponsiveDetailActionProps) {
-    const isMobile = useIsMobile()
+    const isLandscape = useIsLandscape()
 
-    if (isMobile) {
-        return <InteractiveSurface.CardLink render={<Link to={mobileHref} />} className={className}>{children}</InteractiveSurface.CardLink>
-    }
+    if (isLandscape) return <DetailCardLink className={className} mobileHref={mobileHref}>{children}</DetailCardLink>
 
-    return <InteractiveSurface.Card className={className} onClick={onActivate}>{children}</InteractiveSurface.Card>
+    return <InteractiveSurface.Card className={className} onClick={onActivate} data-detail-trigger={mobileHref}>{children}</InteractiveSurface.Card>
 }
 
-export const ResponsiveDetailAction = Object.assign(ResponsiveDetailActionRoot, {
-    Card: ResponsiveDetailCardAction,
-})
+export const ResponsiveDetailAction = { Card: ResponsiveDetailCardAction }

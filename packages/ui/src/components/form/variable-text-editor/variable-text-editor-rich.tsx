@@ -10,9 +10,9 @@ export function VariableTextEditorRich() {
     if (state.view !== 'editor') return null
     if (meta.richFallback) return meta.richFallback
     return <>
-        <RichTextEditor.Content />
+        <RichTextEditor.Content aria-label={meta['aria-label']} />
         <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Insert a variable">
-            <Label.xs className="mr-1 text-tertiary">Insert variable</Label.xs>
+            <Label.xs className="mr-1 text-quaternary">Insert variable</Label.xs>
             {meta.variables.map(renderVariable)}
         </div>
     </>

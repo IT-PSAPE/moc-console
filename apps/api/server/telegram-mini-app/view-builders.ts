@@ -1,5 +1,5 @@
 // Pure formatting: turns store records into the MiniAppDetail shapes the
-// Mini App renders as-is. No Supabase, no network — unit-testable in
+// Mini App renders as-is. No database or network access — unit-testable in
 // isolation from the ops that load the data.
 
 import { formatInstant, type DateFormatPreset, type MiniAppAction, type MiniAppChecklistDetail, type MiniAppChecklistItem, type MiniAppEntityDetail, type MiniAppField } from "@moc/notifications"
@@ -32,7 +32,6 @@ export function buildRequestDetail(
     { label: "Why", value: request.why },
     { label: "How", value: request.how },
     { label: "Category", value: categoryName },
-    { label: "Priority", value: titleCase(request.priority) },
     { label: "Due", value: date(request.dueDate, format) },
   ]
 
@@ -43,7 +42,6 @@ export function buildRequestDetail(
     trackingCode: request.trackingCode,
     status: { value: request.status, label: requestStatusLabel(request.status), color: requestStatusColor(request.status) },
     fields,
-    notes: request.notes,
     actions,
     equipment: [],
     scanMode: null,
@@ -60,9 +58,10 @@ export function buildBookingDetail(
 ): MiniAppEntityDetail {
   const fields: MiniAppField[] = [
     { label: "Requester", value: booking.bookedBy },
-    { label: "Checked out", value: date(booking.checkedOutAt, format) },
+    { label: "Planned checkout", value: date(booking.checkedOutAt, format) },
     { label: "Expected return", value: date(booking.expectedReturnAt, format) },
   ]
+  if (booking.actualCheckedOutAt) fields.push({ label: "Checked out", value: date(booking.actualCheckedOutAt, format) })
   if (booking.returnedAt) fields.push({ label: "Returned", value: date(booking.returnedAt, format) })
   fields.push({ label: "Items", value: String(booking.items.length) })
 
@@ -81,7 +80,6 @@ export function buildBookingDetail(
     trackingCode: booking.trackingCode,
     status: { value: booking.status, label: bookingStatusLabel(booking.status), color: bookingStatusColor(booking.status) },
     fields,
-    notes: booking.notes,
     actions,
     equipment: booking.items.map((item) => ({
       id: item.id,
@@ -142,7 +140,6 @@ export function buildVenueBookingDetail(
     trackingCode: record.trackingCode,
     status: { value: phase, label: venueBookingPhaseLabel[phase] ?? titleCase(phase), color: venuePhaseColor(phase) },
     fields,
-    notes: record.notes,
     actions,
     equipment: [],
     scanMode: null,

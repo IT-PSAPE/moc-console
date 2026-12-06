@@ -1,14 +1,27 @@
+import { Suspense } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
-import { Page } from '@moc/ui/components/layout/page'
+import { Label } from '@moc/ui/components/display/text'
 import { Button } from '@moc/ui/components/controls/button'
+import { SplitPanel } from '@moc/ui/components/layout/split-panel'
+import { LoadingSpinner } from '@moc/ui/components/feedback/spinner'
 import { ScheduledMessages } from '@/features/scheduled-messages/scheduled-messages'
+import { useScheduledMessagesContext } from '@/features/scheduled-messages/scheduled-messages-context'
 import { routes } from '../../console-routes'
-import { useScheduledMessageCompose } from './use-scheduled-message-compose'
+
 export function ScheduledMessageComposeScreen() {
-    useScheduledMessageCompose()
-    return <Page>
-        <Page.Header className="max-w-content-md"><Page.Heading><Button.Link variant="ghost" className="-ml-3 w-fit" icon={<ArrowLeft />} render={<Link to={`/${routes.scheduledMessages}`} />}>Scheduled messages</Button.Link><Page.Title>Schedule a message</Page.Title><Page.Description>Choose a template, fill in its variables, then set the destination and schedule.</Page.Description></Page.Heading></Page.Header>
-        <Page.Content width="standard" className="flex flex-col gap-6"><ScheduledMessages.Schedules /></Page.Content>
-    </Page>
+    const { state, actions, meta } = useScheduledMessagesContext()
+    const sendNow = state.draft.sendMode === 'now'
+    return <>
+        <SplitPanel.Header className="h-auto items-start py-3">
+            <SplitPanel.Close aria-label="Close message composer" />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-1"><Label.md>New message</Label.md></div>
+        </SplitPanel.Header>
+        <SplitPanel.Content className="@container">
+            <Suspense fallback={<LoadingSpinner size="lg" />}><ScheduledMessages.Composer /></Suspense>
+        </SplitPanel.Content>
+        <SplitPanel.Footer>
+            <Button.Link variant="secondary" render={<Link to={`/${routes.scheduledMessages}`} />}>Cancel</Button.Link>
+            <Button disabled={state.isInitialLoading || state.busy || !meta.canReviewDestination || Boolean(meta.creationPreviewError)} onClick={actions.requestCreate}>{sendNow ? 'Review send' : 'Review schedule'}</Button>
+        </SplitPanel.Footer>
+    </>
 }

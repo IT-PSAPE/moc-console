@@ -1,57 +1,38 @@
-import { Badge } from '@moc/ui/components/display/badge'
 import { MetaRow } from '@moc/ui/components/display/meta-row'
 import { Label } from '@moc/ui/components/display/text'
-import { Package, User, CalendarDays, CalendarCheck, StickyNote, FileText, Plus } from 'lucide-react'
+import { User, Calendar, CalendarCheck, File as Page } from '@moc/ui/icons'
+import { Divider } from '@moc/ui/components/display/divider'
+import { RequestedEquipmentSummary } from './requested-equipment-summary'
 import type { BookingFormData } from '@/types/booking'
-import { formatDateTime } from '@/lib/utils'
 
 type BookingReviewProps = {
   data: BookingFormData
+  checkoutLabel: string
+  expectedReturnLabel: string
 }
 
-export function BookingReview({ data }: BookingReviewProps) {
-  // TODO(equipment-inventory): STOPGAP — review reflects the hardcoded
-  // selection (requestedEquipment + otherEquipment) rather than fetched
-  // equipment. Restore the fetched-item summary when inventory is back.
-  const other = data.otherEquipment.trim()
-
+export function BookingReview({ data, checkoutLabel, expectedReturnLabel }: BookingReviewProps) {
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
       <section className="flex flex-col gap-3">
-        <Label.xs className="text-tertiary uppercase tracking-wider">Booking summary</Label.xs>
+        <Label.xs className="text-tertiary uppercase tracking-wider">Equipment request summary</Label.xs>
         <div className="flex flex-col gap-3">
-          <MetaRow icon={<FileText />} label="Title">
+          <MetaRow icon={<Page />} label="Title">
             <Label.sm>{data.title}</Label.sm>
           </MetaRow>
-          <MetaRow icon={<Package />} label="Equipment">
-            <div className="flex flex-wrap gap-1.5">
-              {data.requestedEquipment.map((label) => (
-                <Badge key={label} label={label} color="blue" variant="outline" />
-              ))}
-              {other && <Badge label="Other" color="gray" variant="outline" />}
-            </div>
-          </MetaRow>
-          {other && (
-            <MetaRow icon={<Plus />} label="Other">
-              <Label.sm>{other}</Label.sm>
-            </MetaRow>
-          )}
-          <MetaRow icon={<User />} label="Booked by">
+          <MetaRow icon={<User />} label="Requested by">
             <Label.sm>{data.bookedBy}</Label.sm>
           </MetaRow>
-          <MetaRow icon={<CalendarDays />} label="Checkout">
-            <Label.sm>{formatDateTime(data.checkedOutAt)}</Label.sm>
+          <MetaRow icon={<Calendar />} label="Checkout">
+            <Label.sm>{checkoutLabel}</Label.sm>
           </MetaRow>
           <MetaRow icon={<CalendarCheck />} label="Expected return">
-            <Label.sm>{formatDateTime(data.expectedReturnAt)}</Label.sm>
+            <Label.sm>{expectedReturnLabel}</Label.sm>
           </MetaRow>
-          {data.notes && (
-            <MetaRow icon={<StickyNote />} label="Notes">
-              <Label.sm>{data.notes}</Label.sm>
-            </MetaRow>
-          )}
         </div>
       </section>
+      <Divider />
+      <RequestedEquipmentSummary requestedEquipment={data.requestedEquipment} requestedEquipmentQuantities={data.requestedEquipmentQuantities} otherEquipment={data.otherEquipment} />
     </div>
   )
 }

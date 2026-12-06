@@ -1,13 +1,7 @@
-import { supabase } from '@moc/data/supabase'
+import { moc } from '@/lib/moc-client'
 import { workspaceId } from '@/lib/workspace'
-import type { PublicVenue } from '@moc/types/venues'
+import type { PublicVenueCatalog } from '@moc/sdk'
 
-export async function fetchPublicVenues(): Promise<PublicVenue[]> {
-  const { data, error } = await supabase.rpc('public_list_venues', {
-    p_workspace_id: workspaceId,
-  })
-
-  if (error) throw new Error(error.message)
-
-  return (data ?? []) as PublicVenue[]
+export async function fetchPublicVenueCatalog(): Promise<PublicVenueCatalog> {
+  return moc.publicSubmissions.getVenueCatalog(workspaceId)
 }

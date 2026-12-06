@@ -1,77 +1,45 @@
-import { Badge } from "@moc/ui/components/display/badge";
-import { Button } from "@moc/ui/components/controls/button";
-import { Label, Paragraph } from "@moc/ui/components/display/text";
-import { equipmentCategoryLabel } from "@moc/types/equipment";
-import type { BookingItem } from "@moc/types/equipment";
-import { ChevronRight, Package } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Badge } from "@moc/ui/components/display/badge"
+import { Button } from "@moc/ui/components/controls/button"
+import { DividedList } from "@moc/ui/components/display/divided-list"
+import { Section } from "@moc/ui/components/display/section"
+import { Paragraph } from "@moc/ui/components/display/text"
+import { Alert } from "@moc/ui/components/feedback/alert"
+import { RecordPicker } from "@moc/ui/components/form/record-picker"
+import { formatRequestedEquipment, listRequestedEquipment, type Booking, type BookingItem, type RequestedEquipmentItem } from "@moc/types/equipment"
+import { BookingItemRow } from "./booking-item-row"
+import type { BookingAllocation } from "./use-booking-allocation"
 
-// Shared between the booking drawer and the booking detail page so the
-// equipment-item list renders identically in both places. `scannedItemIds`
-// reflects transient, per-session scan progress and is only supplied where a
-// scan flow is active; the "Scanned" tick is not persisted state.
-export function BookingItemsSection({
-  items,
-  scannedItemIds,
-  onNavigate,
-}: {
-  items: BookingItem[];
-  scannedItemIds?: ReadonlySet<string>;
-  onNavigate?: () => void;
-}) {
-  return (
-    <section className="mt-6 px-4">
-      <Label.xs className="uppercase tracking-wide text-quaternary">
-        Items ({items.length})
-      </Label.xs>
-      <div className="mt-2 border-t border-border-secondary">
-        {items.length === 0 && (
-          <Paragraph.sm className="py-3 text-tertiary">
-            No equipment is associated with this booking.
-          </Paragraph.sm>
-        )}
-        {items.map((item) => (
-          <BookingItemRow
-            key={item.id}
-            item={item}
-            isScanned={scannedItemIds?.has(item.id) ?? false}
-            onNavigate={onNavigate}
-          />
-        ))}
-      </div>
-    </section>
-  );
+type BookingItemsSectionProps = {
+  booking: Booking
+  allocation: BookingAllocation
+  scannedItemIds?: ReadonlySet<string>
 }
 
-function BookingItemRow({ item, isScanned, onNavigate }: { item: BookingItem; isScanned: boolean; onNavigate?: () => void }) {
-  const navigate = useNavigate();
+export function BookingItemsSection({ booking, allocation, scannedItemIds }: BookingItemsSectionProps) {
+  function requestedItem(item: RequestedEquipmentItem) {
+    return <Badge key={item.label} label={formatRequestedEquipment(item)} color="gray" className="max-w-full" />
+  }
 
-  function handleClick() {
-    onNavigate?.();
-    navigate(`/equipment/${item.equipmentId}`);
+  function allocatedItem(item: BookingItem) {
+    return <BookingItemRow key={item.id} item={item} isScanned={scannedItemIds?.has(item.id) ?? false} canRemove={allocation.meta.canAllocate} disabled={allocation.meta.isDisabled} onRemove={allocation.actions.remove} />
   }
 
   return (
-    <Button.Unstyled
-      type="button"
-      onClick={handleClick}
-      className="flex w-full items-center gap-3 py-3 border-b border-border-secondary text-left hover:bg-tertiary transition-colors"
-    >
-      {item.equipmentThumbnail ? (
-        <img src={item.equipmentThumbnail} alt={item.equipmentName} width="40" height="40" className="size-10 rounded object-cover" />
-      ) : (
-        <span className="flex size-10 shrink-0 items-center justify-center rounded bg-secondary text-quaternary">
-          <Package className="size-5" />
-        </span>
+    <section className="space-y-3">
+      {Boolean(booking.requestedEquipment?.length || booking.otherEquipment) && (
+        <div className="space-y-2">
+          <Section.Header size="sm" headingLevel="h2" title="Requested equipment" className="pb-0" />
+          {Boolean(booking.requestedEquipment?.length) && <div className="flex flex-wrap gap-2">{listRequestedEquipment(booking.requestedEquipment, booking.requestedEquipmentQuantities).map(requestedItem)}</div>}
+          {booking.otherEquipment && <Paragraph.sm className="whitespace-pre-wrap text-secondary [overflow-wrap:anywhere]">{booking.otherEquipment}</Paragraph.sm>}
+        </div>
       )}
-      <div className="flex-1 min-w-0">
-        <Label.sm className="block truncate">{item.equipmentName}</Label.sm>
-        <Paragraph.xs className="text-tertiary">
-          {equipmentCategoryLabel[item.equipmentCategory]}
-        </Paragraph.xs>
-      </div>
-      {isScanned ? <Badge color="green" label="Scanned" /> : null}
-      <ChevronRight className="size-4 text-quaternary" />
-    </Button.Unstyled>
-  );
+      <Section.Header size="sm" headingLevel="h2" title={`Allocated equipment (${booking.items.length})`} className="pb-0" />
+      {booking.items.length > 0 ? <DividedList>{booking.items.map(allocatedItem)}</DividedList> : <Paragraph.sm className="text-tertiary">No inventory has been allocated yet.</Paragraph.sm>}
+      {allocation.meta.canAllocate && (
+        <RecordPicker label="Allocate equipment" placeholder={allocation.state.isLoading ? "Loading equipment…" : allocation.state.options.length ? "Choose available equipment…" : "No available equipment"} options={allocation.state.options} value={null} onSelect={allocation.actions.add} disabled={allocation.meta.isDisabled || allocation.state.isLoading || !allocation.state.options.length} />
+      )}
+      {allocation.state.error && <Alert title="Allocation needs attention" description={allocation.state.error} variant="error" action={<Button variant="secondary" size="sm" onClick={allocation.actions.refresh} disabled={allocation.meta.isDisabled}>Refresh</Button>} />}
+      {allocation.meta.canAllocate && allocation.state.equipmentError && <Alert title="Couldn't load equipment" description="Retry to load available inventory." variant="error" action={<Button variant="secondary" size="sm" onClick={allocation.actions.retry}>Retry</Button>} />}
+    </section>
+  )
 }

@@ -1,7 +1,9 @@
-export type { Equipment } from "./equipment";
-export type { EquipmentStatus } from "./status";
-export type { EquipmentCategory } from "./category";
-export type { Booking, BookingItem, BookingStatus } from "./booking";
+export type { Equipment } from "./equipment.js";
+export type { EquipmentStatus } from "./status.js";
+export type { EquipmentCategory } from "./category.js";
+export type { Booking, BookingItem, BookingStatus } from "./booking.js";
+export type { RequestedEquipmentItem, RequestedEquipmentQuantities } from "./requested-equipment.js";
+export { MAX_REQUESTED_EQUIPMENT_QUANTITY, formatRequestedEquipment, listRequestedEquipment } from "./requested-equipment.js";
 export {
   equipmentStatusLabel,
   equipmentStatusColor,
@@ -10,4 +12,4 @@ export {
   bookingStatusLabel,
   bookingStatusColor,
   bookingStatusGroup,
-} from "./constants";
+} from "./constants.js";

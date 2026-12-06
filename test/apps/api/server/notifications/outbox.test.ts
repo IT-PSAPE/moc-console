@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
-import { describe, it } from "node:test"
+import { describe, it } from "vitest"
 
-import { buildPayload, type OutboxRow } from "../../../../../apps/api/server/notifications/outbox.js"
+import { buildPayload, claimPendingOutboxRow, outboxRetryAt, type OutboxRow } from "../../../../../apps/api/server/notifications/outbox.js"
 import type { VenueBookingCreatedPayload } from "../../../../../apps/api/server/notifications/dispatch.js"
 
 function venueBookingRow(overrides: Partial<OutboxRow["payload"]> = {}): OutboxRow {
@@ -38,7 +38,7 @@ function withConsoleBaseUrl<T>(value: string | undefined, run: () => T): T {
 }
 
 describe("buildPayload — venue_booking.*", () => {
-  it("builds the venue booking payload with a /venues/:id console deep link", () => {
+  it("builds the venue booking payload with a workspace-scoped console deep link", () => {
     withConsoleBaseUrl("https://console.example.com", () => {
       const payload = buildPayload(venueBookingRow()) as VenueBookingCreatedPayload
       assert.deepEqual(payload, {
@@ -49,7 +49,7 @@ describe("buildPayload — venue_booking.*", () => {
         startsAt: "2026-09-05T18:00:00+00:00",
         endsAt: "2026-09-05T20:00:00+00:00",
         venueBookingId: "11111111-1111-1111-1111-111111111111",
-        linkUrl: "https://console.example.com/venues/11111111-1111-1111-1111-111111111111",
+        linkUrl: "https://console.example.com/venues/11111111-1111-1111-1111-111111111111?workspace=workspace-1",
       })
     })
   })
@@ -59,7 +59,7 @@ describe("buildPayload — venue_booking.*", () => {
       const row = venueBookingRow()
       row.event_type = "venue_booking.cancelled"
       const payload = buildPayload(row) as VenueBookingCreatedPayload
-      assert.equal(payload.linkUrl, "https://console.example.com/venues/11111111-1111-1111-1111-111111111111")
+      assert.equal(payload.linkUrl, "https://console.example.com/venues/11111111-1111-1111-1111-111111111111?workspace=workspace-1")
     })
   })
 
@@ -74,6 +74,19 @@ describe("buildPayload — venue_booking.*", () => {
       const row = venueBookingRow()
       row.payload.venueName = undefined
       assert.throws(() => buildPayload(row), /Venue booking notification is missing required details/)
+    })
+  })
+})
+
+describe("buildPayload — workspace-scoped detail links", () => {
+  it.each([["request", "requests"], ["booking", "bookings"]])("keeps the %s workspace in the Console link", (entityType, collection) => {
+    withConsoleBaseUrl("https://console.example.com", () => {
+      const row = { ...venueBookingRow(), entity_type: entityType, event_type: `${entityType}.created` }
+      const payload = buildPayload(row)
+      assert.ok("linkUrl" in payload && payload.linkUrl)
+      const link = new URL(payload.linkUrl)
+      assert.equal(link.pathname, `/${collection}/${row.entity_id}`)
+      assert.equal(link.searchParams.get("workspace"), row.workspace_id)
     })
   })
 })
@@ -149,5 +162,43 @@ describe("buildPayload — requester deletion", () => {
         linkUrl: "",
       })
     })
+  })
+})
+
+describe("outboxRetryAt", () => {
+  it("uses the existing exponential retry schedule and exponent bound", () => {
+    const now = Date.UTC(2026, 7, 5, 12, 0, 0)
+    assert.equal(outboxRetryAt(1, now), "2026-08-05T12:00:02.000Z")
+    assert.equal(outboxRetryAt(4, now), "2026-08-05T12:00:16.000Z")
+    assert.equal(outboxRetryAt(10, now), "2026-08-05T12:17:04.000Z")
+    assert.equal(outboxRetryAt(11, now), "2026-08-05T12:17:04.000Z")
+    assert.equal(outboxRetryAt(12, now), "2026-08-05T12:17:04.000Z")
+  })
+})
+
+describe("claimPendingOutboxRow", () => {
+  it("claims a pending event with one guarded update and returns no row when another worker won", async () => {
+    const statements: Array<{ sql: string; values?: readonly unknown[] }> = []
+    const pendingRow: OutboxRow = {
+      id: "outbox-1",
+      workspace_id: "workspace-1",
+      event_type: "stream.created",
+      entity_type: "stream",
+      entity_id: "stream-1",
+      event_key: "stream.created:stream-1",
+      payload: { title: "Sunday Service" },
+      attempt_count: 0,
+    }
+    const runQuery = async (sql: string, values?: readonly unknown[]) => {
+      statements.push({ sql, values })
+      return statements.length === 1 ? [pendingRow] : []
+    }
+
+    assert.deepEqual(await claimPendingOutboxRow("outbox-1", runQuery), pendingRow)
+    assert.equal(await claimPendingOutboxRow("outbox-1", runQuery), null)
+    assert.match(statements[0]?.sql ?? "", /UPDATE public\.notification_outbox/)
+    assert.match(statements[0]?.sql ?? "", /WHERE id = \$1 AND status = 'pending' AND next_attempt_at <= now\(\)/)
+    assert.match(statements[0]?.sql ?? "", /RETURNING id, workspace_id, event_type/)
+    assert.deepEqual(statements[0]?.values, ["outbox-1"])
   })
 })

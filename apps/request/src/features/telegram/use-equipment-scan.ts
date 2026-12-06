@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { findBookingItemFromScan } from "@moc/utils/equipment-scan"
-import { postTelegramMiniApp } from "@/data/telegram-mini-app"
+import { randomId } from "@moc/utils/random-id"
 import type { TelegramWebApp } from "@/lib/telegram-web-app"
-import type { MiniAppEquipmentItem, MiniAppResponse, MiniAppScanMode } from "@moc/notifications"
+import type { MiniAppEquipmentItem, MiniAppScanMode } from "@moc/notifications"
+import type { BookingScanResult, BookingScanSubmission } from "./use-mini-app-detail"
 
 type UseEquipmentScanOptions = {
   bookingId: string
   items: MiniAppEquipmentItem[]
   scanMode: MiniAppScanMode | null
-  initData: string
   webApp: TelegramWebApp | null
-  onSubmitted: (response: MiniAppResponse) => void
+  onSubmit: (submission: BookingScanSubmission) => Promise<BookingScanResult | undefined>
 }
 
 type ScanSession = { key: string; scannedItemIds: ReadonlySet<string> }
+type ScanSubmission = ScanSession & { idempotencyKey: string }
 
 // Drives Telegram's native showScanQrPopup as a continuous scan session: the
 // popup stays open between scans (the callback always returns false), each
@@ -22,7 +23,7 @@ type ScanSession = { key: string; scannedItemIds: ReadonlySet<string> }
 // early with whatever has been scanned. Starting the scan automatically for a
 // "sc_<bookingId>" launch target is the caller's concern (see
 // equipment-scan-section.tsx) — this hook only exposes `start`.
-export function useEquipmentScan({ bookingId, items, scanMode, initData, webApp, onSubmitted }: UseEquipmentScanOptions) {
+export function useEquipmentScan({ bookingId, items, scanMode, webApp, onSubmit }: UseEquipmentScanOptions) {
   // Scan progress is session-local and keyed by booking and scan mode, so a
   // different booking — or the return scan after a check-out — starts fresh.
   // Adjusting state during render (rather than in an effect) avoids an extra
@@ -35,43 +36,49 @@ export function useEquipmentScan({ bookingId, items, scanMode, initData, webApp,
     setSession({ key: sessionKey, scannedItemIds })
   }
 
-  const [isScanning, setIsScanning] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [scanningSession, setScanningSession] = useState<string | null>(null)
+  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null)
+  const sessionKeyRef = useRef(sessionKey)
   const scannedItemIdsRef = useRef(scannedItemIds)
   const itemsRef = useRef(items)
+  const submissionRef = useRef<ScanSubmission | null>(null)
 
   useEffect(() => {
+    sessionKeyRef.current = sessionKey
     scannedItemIdsRef.current = scannedItemIds
-  }, [scannedItemIds])
+  }, [scannedItemIds, sessionKey])
 
   useEffect(() => {
     itemsRef.current = items
   }, [items])
 
   const submit = useCallback(async () => {
-    if (!scanMode || isSubmitting) {
-      return
+    if (!scanMode || sessionKeyRef.current !== sessionKey) return
+    const scannedItemIds = scannedItemIdsRef.current
+    let submission = submissionRef.current
+    if (submission?.key !== sessionKey || submission.scannedItemIds !== scannedItemIds) {
+      submission = { key: sessionKey, scannedItemIds, idempotencyKey: randomId() }
+      submissionRef.current = submission
     }
 
-    setIsSubmitting(true)
-    const response = await postTelegramMiniApp({
-      op: "booking.scan_complete",
-      initData,
+    const result = await onSubmit({
       bookingId,
       mode: scanMode,
-      scannedItemIds: Array.from(scannedItemIdsRef.current),
+      scannedItemIds: Array.from(submission.scannedItemIds),
+      idempotencyKey: submission.idempotencyKey,
     })
-    setIsSubmitting(false)
-    onSubmitted(response)
-  }, [bookingId, initData, isSubmitting, onSubmitted, scanMode])
+    if (!result || submissionRef.current !== submission) return
+    setFailure(result.retryError === null ? null : { key: sessionKey, message: result.retryError })
+  }, [bookingId, onSubmit, scanMode, sessionKey])
 
   const finish = useCallback(() => {
     webApp?.closeScanQrPopup()
-    setIsScanning(false)
+    setScanningSession(null)
     void submit()
   }, [submit, webApp])
 
   const handleScanned = useCallback((rawValue: string): boolean => {
+    if (sessionKeyRef.current !== sessionKey) return false
     const match = findBookingItemFromScan(itemsRef.current, rawValue)
 
     if (!match) {
@@ -102,17 +109,25 @@ export function useEquipmentScan({ bookingId, items, scanMode, initData, webApp,
       return
     }
 
-    setIsScanning(true)
+    setFailure(null)
+    setScanningSession(sessionKey)
     webApp.showScanQrPopup({ text: "Scan an item" }, handleScanned)
-  }, [handleScanned, scanMode, webApp])
+  }, [handleScanned, scanMode, sessionKey, webApp])
 
   const scannedCount = scannedItemIds.size
   const totalCount = items.length
   const isComplete = totalCount > 0 && scannedCount >= totalCount
 
   return {
-    state: { isScanning, scannedItemIds, scannedCount, totalCount, isComplete, isSubmitting },
-    actions: { start, finish },
+    state: {
+      isScanning: scanningSession === sessionKey,
+      scannedItemIds,
+      scannedCount,
+      totalCount,
+      isComplete,
+      submitError: failure?.key === sessionKey ? failure.message : null,
+    },
+    actions: { start, finish, retrySubmission: submit },
     meta: {},
   }
 }

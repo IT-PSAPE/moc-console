@@ -38,9 +38,9 @@ function decodeText(encoding: number, body: Uint8Array): string {
   return new TextDecoder(label).decode(body).replace(/\0+$/, "")
 }
 
-function indexOfTerminator(bytes: Uint8Array, start: number): number {
-  for (let index = start; index < bytes.length; index += 1) {
-    if (bytes[index] === 0) return index
+function indexOfTerminator(bytes: Uint8Array, start: number, width = 1): number {
+  for (let index = start; index + width <= bytes.length; index += width) {
+    if (bytes[index] === 0 && (width === 1 || bytes[index + 1] === 0)) return index
   }
 
   return bytes.length
@@ -53,8 +53,9 @@ function parsePicture(body: Uint8Array): Id3Picture | null {
   const mimeType = decodeText(0, body.subarray(1, mimeEnd))
   // encoding byte, mime + terminator, picture type byte, then the description.
   const descriptionStart = mimeEnd + 2
-  const descriptionEnd = indexOfTerminator(body, descriptionStart)
-  const data = body.subarray(descriptionEnd + 1)
+  const terminatorWidth = body[0] === 1 || body[0] === 2 ? 2 : 1
+  const descriptionEnd = indexOfTerminator(body, descriptionStart, terminatorWidth)
+  const data = body.subarray(descriptionEnd + terminatorWidth)
 
   if (!mimeType.startsWith("image/") || data.length === 0) return null
 

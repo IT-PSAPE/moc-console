@@ -21,13 +21,15 @@ const transparentTrackClassName = [
   "[&::-webkit-slider-runnable-track]:bg-transparent",
   "[&::-moz-range-track]:bg-transparent",
   "[&::-moz-range-progress]:bg-transparent",
+  "[&::-webkit-slider-thumb]:bg-(--color-text-brand)",
+  "[&::-moz-range-thumb]:bg-(--color-text-brand)",
 ].join(" ")
 
 export function BroadcastSlider({ ariaLabel, ariaValueText, className, disabled, fillRatio, max, onChange, step, value }: BroadcastSliderProps) {
   return (
     <div className={cn("relative flex min-w-0 flex-1 items-center", className)}>
-      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-quaternary">
-        <div className="h-full rounded-full bg-brand_solid" style={{ width: `${Math.min(Math.max(fillRatio, 0), 1) * 100}%` }} />
+      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-(--color-border-primary)">
+        <div className="h-full rounded-full bg-(--color-text-brand)" style={{ width: `${Math.min(Math.max(fillRatio, 0), 1) * 100}%` }} />
       </div>
       <Range
         aria-label={ariaLabel}

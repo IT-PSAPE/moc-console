@@ -4,8 +4,9 @@ import type { ApiRequest } from "./http.js"
 const REQUEST_ID_HEADER = "x-request-id"
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/
 const REQUIRED_RUNTIME_ENVIRONMENT = [
-  "VITE_SUPABASE_URL",
-  "SUPABASE_SECRET_KEY",
+  "SUPABASE_DATABASE_URL",
+  "BETTER_AUTH_SECRET",
+  "MOC_AUTH_TRUSTED_ORIGINS",
   "ALLOWED_ORIGINS",
 ] as const
 

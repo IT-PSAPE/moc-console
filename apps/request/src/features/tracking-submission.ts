@@ -1,7 +1,8 @@
 import { formatUtcIsoForBrowserDateTimeInput } from "@moc/utils/browser-date-time"
 import { formatUtcIsoForDateTimeInput } from "@moc/utils/zoned-date-time"
 import { VENUE_EVENT_OTHER_ID } from "@moc/types/venues"
-import { getBookingUserNotes } from "./booking-notes"
+import { normalizeVenueSlotStarts } from "@/features/venue-slots"
+import { normalizeEquipmentQuantities } from "@/features/requested-equipment"
 import type { BookingFormData } from "@/types/booking"
 import type { RequestFormData } from "@/types/request"
 import type { VenueBookingFormData } from "@/types/venue-booking"
@@ -49,7 +50,6 @@ export function canRequesterModify(result: TrackingRequestResult | TrackingBooki
 export function toRequestEditData(result: TrackingRequestResult): RequestFormData {
   return {
     title: result.title,
-    priority: result.priority,
     category: result.category,
     dueDate: formatUtcIsoForBrowserDateTimeInput(result.dueDate),
     requestedBy: result.requestedBy,
@@ -59,21 +59,20 @@ export function toRequestEditData(result: TrackingRequestResult): RequestFormDat
     whereText: result.whereText,
     why: result.why,
     how: result.how,
-    notes: result.notes ?? "",
     flow: result.flow ?? "",
   }
 }
 
 export function toBookingEditData(result: TrackingBookingResult): BookingFormData {
+  const requestedEquipment = result.requestedEquipment ?? []
   return {
     title: result.title,
-    equipmentIds: result.items.map((item) => item.equipmentId),
-    requestedEquipment: result.requestedEquipment,
+    requestedEquipment,
+    requestedEquipmentQuantities: normalizeEquipmentQuantities(requestedEquipment, result.requestedEquipmentQuantities),
     otherEquipment: result.otherEquipment,
     bookedBy: result.bookedBy,
     checkedOutAt: formatUtcIsoForBrowserDateTimeInput(result.checkedOutAt),
     expectedReturnAt: formatUtcIsoForBrowserDateTimeInput(result.expectedReturnAt),
-    notes: getBookingUserNotes(result),
   }
 }
 
@@ -84,7 +83,7 @@ export function toVenueEditData(result: TrackingVenueBookingResult): VenueBookin
     eventId: result.eventId ?? VENUE_EVENT_OTHER_ID,
     eventOther: result.eventOther ?? "",
     bookingDate: formatUtcIsoForDateTimeInput(result.startsAt, result.timeZone).slice(0, 10),
-    slotStarts: result.slotStarts,
+    slotStarts: normalizeVenueSlotStarts(result.slotStarts),
     recurrence: result.recurrence,
   }
 }

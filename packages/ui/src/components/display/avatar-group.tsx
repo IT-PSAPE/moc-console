@@ -25,14 +25,14 @@ const overlapClassBySize: Record<AvatarGroupSize, string> = {
 }
 
 const overflowClassBySize: Record<AvatarGroupSize, string> = {
-    '2xs': 'size-5 text-[9px] leading-none',
-    'xs': 'size-6 text-[10px] leading-none',
+    '2xs': 'size-6 text-xs leading-none',
+    'xs': 'size-6 text-xs leading-none',
     'sm': 'size-8 text-xs leading-none',
 }
 
 // Match the surface color so the ring around each avatar appears as a clean
 // "cutout" against the page background.
-const ringClass = 'shadow-[0_0_0_2px_var(--color-background-primary)]'
+const ringClass = 'ring-2 ring-background-primary'
 
 export function AvatarGroup({ items, max = 3, size = '2xs', className }: AvatarGroupProps) {
     if (items.length === 0) return null

@@ -1,4 +1,4 @@
-import type { VenueBookingPhase } from "./status";
+import type { VenueBookingPhase } from "./status.js";
 
 // ─── The bookable day ──────────────────────────────────
 // 08:00 to 23:00 in the workspace's own time zone, in 30-minute steps: 30
@@ -17,10 +17,16 @@ export const VENUE_SLOTS_PER_DAY =
 export const venueBookingPhaseLabel: Record<VenueBookingPhase, string> = {
   booked: "Booked",
   approved: "Approved",
-  in_progress: "In Progress",
+  in_progress: "In progress",
   completed: "Completed",
   rejected: "Rejected",
   cancelled: "Cancelled",
+};
+
+// Requesters read "Booked" as confirmed, so an unapproved booking says what it awaits.
+export const venueBookingPublicPhaseLabel: Record<VenueBookingPhase, string> = {
+  ...venueBookingPhaseLabel,
+  booked: "Awaiting approval",
 };
 
 // ─── Colors ────────────────────────────────────────────
@@ -41,7 +47,7 @@ export const venueBookingPhaseColor = {
 export const venueBookingPhaseGroups = [
   { key: "booked", label: "Booked", color: "blue" },
   { key: "approved", label: "Approved", color: "purple" },
-  { key: "in_progress", label: "In Progress", color: "yellow" },
+  { key: "in_progress", label: "In progress", color: "yellow" },
   { key: "completed", label: "Completed", color: "green" },
   { key: "rejected", label: "Rejected", color: "red" },
   { key: "cancelled", label: "Cancelled", color: "gray" },

@@ -1,4 +1,6 @@
-import type { StreamStatus, StreamPrivacy, LatencyPreference } from "./stream"
+import type { StreamStatus, StreamPrivacy, LatencyPreference } from "./stream.js"
+
+export const YOUTUBE_THUMBNAIL_MAX_SIZE_BYTES = 2 * 1024 * 1024
 
 // ─── Labels ────────────────────────────────────────────
 
@@ -18,7 +20,7 @@ export const streamPrivacyLabel: Record<StreamPrivacy, string> = {
 export const latencyPreferenceLabel: Record<LatencyPreference, string> = {
   normal: "Normal",
   low: "Low",
-  ultraLow: "Ultra Low",
+  ultraLow: "Ultra low",
 }
 
 export const latencyPreferenceHint: Record<LatencyPreference, string> = {

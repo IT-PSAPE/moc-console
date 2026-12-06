@@ -1,13 +1,24 @@
-import { Label } from "./text"
+import { Paragraph } from "./text"
+import { cn } from "@moc/utils/cn"
+import type { ReactNode } from "react"
 
-export function MetaRow({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+// Two-column label/value row for detail pages: a fluid, capped label column
+// (icon + caption) on the left, the value — plain text or a `style="ghost"`
+// control — filling the remainder.
+export function MetaRow({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 [&_[data-ui-control]]:min-h-9">
-      <div className="flex min-h-6 w-40 shrink-0 flex-1 items-center gap-2 text-tertiary">
-        <span className="*:size-4">{icon}</span>
-        <Label.xs className="text-tertiary truncate w-full">{label}</Label.xs>
+    <div className="grid grid-cols-[minmax(0,min(9rem,36%))_minmax(0,1fr)] items-start gap-4 min-h-control">
+      <div className="flex min-h-control min-w-0 items-start gap-2 py-2 landscape:min-h-control-lg landscape:py-3 text-tertiary">
+        <span className="*:size-4 shrink-0">{icon}</span>
+        <Paragraph.xs className="min-w-0 break-words text-tertiary">{label}</Paragraph.xs>
       </div>
-      <div className="flex min-h-6 min-w-0 flex-[2] items-center break-words">{children}</div>
+      <div data-ui-property-value className={cn(
+        "flex min-h-control min-w-0 flex-col items-start justify-center py-2 [overflow-wrap:anywhere] paragraph-sm text-primary landscape:min-h-control-lg landscape:py-3",
+        "[&>:not([data-ui-property-control])]:min-w-0 [&>:not([data-ui-property-control])]:max-w-full",
+        "[&>[data-ui-property-control]]:-my-2 [&>:has([data-ui-property-control])]:-my-2 landscape:[&>[data-ui-property-control]]:-my-3 landscape:[&>:has([data-ui-property-control])]:-my-3",
+        "[&_[data-ui-property-control]]:-ml-[var(--ui-property-control-inset)] [&_[data-ui-property-control]]:w-[calc(100%+var(--ui-property-control-inset))]",
+        "[&>[data-ui-property-control=choice]]:max-w-[calc(16rem+var(--ui-property-control-inset))] landscape:[&>[data-ui-property-control=choice]]:max-w-none",
+      )}>{children}</div>
     </div>
   )
 }

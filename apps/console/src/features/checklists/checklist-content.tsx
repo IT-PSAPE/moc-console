@@ -6,6 +6,8 @@ import {
     type Announcements,
     type ScreenReaderInstructions,
 } from '@dnd-kit/core'
+import { Plus } from '@moc/ui/icons'
+import { Button } from '@moc/ui/components/controls/button'
 import { Accordion } from '@moc/ui/components/display/accordion'
 import type { Checklist, ChecklistItem } from '@moc/types/checklists'
 import { cn } from '@moc/utils/cn'
@@ -17,7 +19,7 @@ import { InlineItemInput } from './inline-item-input'
 import { InlineSectionInput } from './inline-section-input'
 import { SectionGhost } from './section-ghost'
 import { SectionRow } from './section-row'
-import type { ChecklistAddRequest } from './checklist-types'
+import type { ChecklistAddRequest, ChecklistUpdate } from './checklist-types'
 import { useChecklistContent } from './use-checklist-content'
 
 export { getChecklistCounts } from './checklist-helpers'
@@ -48,7 +50,7 @@ const announcements: Announcements = {
 
 type ChecklistContentProps = {
     checklist: Checklist
-    onUpdate: (checklist: Checklist) => void
+    onUpdate: (update: ChecklistUpdate) => void
     /** Set externally to trigger an add-item or add-section input */
     addRequest?: ChecklistAddRequest
     /** Called when the inline input is dismissed */
@@ -95,11 +97,14 @@ export function ChecklistContent({ checklist, onUpdate, addRequest = null, onAdd
                             onDismiss={actions.dismissAdd}
                         />
                     )}
+                    {meta.isEmpty && meta.canAddInline && !state.currentAdd && (
+                        <Button variant="ghost" size="sm" icon={<Plus />} className="my-1 self-start" onClick={actions.requestAddTop}>Add item</Button>
+                    )}
                 </DroppableZone>
 
                 {/* Sections with accordion */}
                 {meta.hasSections && (
-                    <Accordion type="multiple" defaultValue={checklist.sections.map((s) => s.id)} data-main>
+                    <Accordion type="multiple" value={state.expandedSections} onValueChange={actions.setExpandedSections} data-main>
                         {checklist.sections.map((section) => (
                             <SectionRow
                                 key={section.id}

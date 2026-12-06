@@ -1,9 +1,9 @@
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { cn } from "@moc/utils/cn";
 import { cv } from "@moc/utils/cv";
-import { ChevronDown } from "lucide-react";
-import { createContext, useContext, useState, type ComponentProps, type ReactNode } from "react";
-import { useIsMobile } from "../../hooks/use-is-mobile";
+import { Check, CaretDown as NavArrowDown } from '../../icons';
+import { createContext, useContext, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { useIsLandscape } from "../../hooks/use-is-landscape";
 import { Drawer } from "../overlays/drawer";
 import { mobileSheetPositionerClassName } from "../overlays/mobile-sheet";
 import { useOverlayStack } from "../overlays/overlay-provider";
@@ -12,19 +12,37 @@ type SelectRootProps<Value> = Omit<BaseSelect.Root.Props<Value, false>, "onOpenC
     onOpenChange?: (nextOpen: boolean, eventDetails?: BaseSelect.Root.ChangeEventDetails) => void;
 };
 type Styled<Props> = Omit<Props, "className"> & { className?: string };
-const SelectContext = createContext({ isMobile: false });
+type SelectContextValue = {
+    state: { isLandscape: boolean; isOpen: boolean; fieldLabel: string };
+    actions: Record<string, never>;
+    meta: { openedByKeyboard: RefObject<boolean> };
+};
+const SelectContext = createContext<SelectContextValue | null>(null);
 
 function SelectRoot<Value>({ defaultOpen, onOpenChange, open, ...props }: SelectRootProps<Value>) {
-    const isMobile = useIsMobile();
+    const isLandscape = useIsLandscape();
+    const triggerRef = useRef<HTMLElement | null>(null);
+    const openedByKeyboard = useRef(false);
+    const [fieldLabel, setFieldLabel] = useState('Select an option');
     const isControlled = open !== undefined;
     const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen ?? false);
     const isOpen = isControlled ? open : uncontrolledOpen;
     function handleOpenChange(nextOpen: boolean, eventDetails: BaseSelect.Root.ChangeEventDetails) {
+        if (nextOpen) {
+            const trigger = eventDetails.trigger instanceof HTMLElement ? eventDetails.trigger : null;
+            triggerRef.current = trigger;
+            openedByKeyboard.current = eventDetails.event.type.startsWith('key');
+            const labelId = trigger?.getAttribute('aria-labelledby');
+            const label = trigger?.getAttribute('aria-label') ?? labelId?.split(' ').map(getLabelText).filter(Boolean).join(' ');
+            setFieldLabel(label || 'Select an option');
+        }
         if (!isControlled) {
             setUncontrolledOpen(nextOpen);
         }
         onOpenChange?.(nextOpen, eventDetails);
     }
+
+    function getLabelText(id: string): string | undefined { return document.getElementById(id)?.textContent?.trim(); }
 
     function handleDrawerOpenChange(nextOpen: boolean) {
         if (nextOpen === isOpen) return;
@@ -35,14 +53,14 @@ function SelectRoot<Value>({ defaultOpen, onOpenChange, open, ...props }: Select
     }
 
     const select = (
-        <SelectContext.Provider value={{ isMobile }}>
-            <BaseSelect.Root {...props} modal={isMobile ? false : props.modal} open={isOpen} onOpenChange={handleOpenChange} />
+        <SelectContext.Provider value={{ state: { isLandscape, isOpen, fieldLabel }, actions: {}, meta: { openedByKeyboard } }}>
+            <BaseSelect.Root {...props} modal={isLandscape ? false : props.modal} open={isOpen} onOpenChange={handleOpenChange} />
         </SelectContext.Provider>
     );
 
-    if (!isMobile) return select;
+    if (!isLandscape) return select;
 
-    return <Drawer mobileSide="bottom" open={isOpen} onOpenChange={handleDrawerOpenChange}>{select}</Drawer>;
+    return <Drawer mobileSide="bottom" open={isOpen} onOpenChange={handleDrawerOpenChange} triggerRef={triggerRef}>{select}</Drawer>;
 }
 
 type SelectTriggerProps = Omit<ComponentProps<typeof BaseSelect.Trigger>, "children" | "className"> & {
@@ -56,9 +74,10 @@ type SelectTriggerProps = Omit<ComponentProps<typeof BaseSelect.Trigger>, "child
 
 const triggerVariants = cv({
     base: [
-        "relative flex min-h-11 w-full items-center gap-1.5 text-left paragraph-sm !leading-none md:min-h-0",
-        "bg-secondary data-[disabled]:cursor-not-allowed data-[disabled]:bg-tertiary",
-        "focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-border-brand/10",
+        "relative flex w-full items-center gap-2 rounded-lg text-left text-primary field-text !leading-none",
+        "transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:text-quaternary",
+        "focus-within:outline-none focus-within:border-brand focus-within:ring-3 focus-within:ring-border-brand/20",
+        "aria-invalid:border-error aria-invalid:focus-within:ring-border-error/20",
     ],
     variants: {
         state: {
@@ -67,14 +86,17 @@ const triggerVariants = cv({
         },
         style: {
             outline: [
-                "rounded-lg border border-secondary px-3 py-2",
-                "focus-visible:border-brand data-[disabled]:border-primary",
+                "bg-primary border border-primary shadow-xs",
+                "data-[disabled]:border-primary data-[disabled]:bg-tertiary",
             ],
-            ghost: ["rounded-md px-2 py-1.5"],
+            ghost: [
+                "bg-transparent border border-transparent shadow-none",
+                "hover:bg-secondary focus-within:bg-primary",
+            ],
         },
         size: {
-            sm: ["min-h-9 px-3 py-1.5 text-sm"],
-            md: [],
+            sm: ["h-control-sm px-2.5 landscape:h-control-lg [--ui-property-control-inset:11px]"],
+            md: ["h-control px-3 landscape:h-control-lg [--ui-property-control-inset:13px]"],
         },
     },
     defaultVariants: {
@@ -86,12 +108,12 @@ const triggerVariants = cv({
 
 function SelectTrigger({ children, className, placeholder, size, state, style = "outline", ...props }: SelectTriggerProps) {
     return (
-        <BaseSelect.Trigger data-ui-control className={cn(triggerVariants({ size, state, style }), className)} {...props}>
+        <BaseSelect.Trigger data-ui-control data-ui-property-control={style === 'ghost' ? 'choice' : undefined} className={cn(triggerVariants({ size, state, style }), className)} {...props} {...(props['aria-label'] ? { 'aria-labelledby': props['aria-labelledby'] } : {})}>
             {children ?? (
                 <>
                     <BaseSelect.Value className="min-w-0 flex-1 truncate" placeholder={placeholder} />
-                    <BaseSelect.Icon className="shrink-0 text-tertiary">
-                        <ChevronDown className="size-4" />
+                    <BaseSelect.Icon className="shrink-0 text-quaternary">
+                        <NavArrowDown className="size-4" />
                     </BaseSelect.Icon>
                 </>
             )}
@@ -99,20 +121,29 @@ function SelectTrigger({ children, className, placeholder, size, state, style = 
     );
 }
 
-function SelectContent({ children, className }: { children: ReactNode; className?: string }) {
-    const { isMobile } = useContext(SelectContext);
+function SelectContent({ children, className, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy }: { children: ReactNode; className?: string; 'aria-label'?: string; 'aria-labelledby'?: string }) {
+    const context = useContext(SelectContext);
+    if (!context) throw new Error('Select.Content must be used within Select.Root');
+    const { state: { isLandscape, fieldLabel }, meta: { openedByKeyboard } } = context;
     const { state: overlayState } = useOverlayStack();
+    const listRef = useRef<HTMLDivElement | null>(null);
+
+    function getInitialFocus(): boolean | HTMLElement {
+        if (!openedByKeyboard.current) return true;
+        const list = listRef.current;
+        return list?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]:not([data-disabled])') ?? list?.querySelector<HTMLElement>('[role="option"]:not([data-disabled])') ?? true;
+    }
 
     return (
-        isMobile ? (
+        isLandscape ? (
             <Drawer.Portal>
                 <Drawer.Backdrop />
                 <BaseSelect.Portal container={overlayState.rootElement ?? undefined}>
                     <BaseSelect.Positioner alignItemWithTrigger={false} className={mobileSheetPositionerClassName}>
-                        <Drawer.Panel>
+                        <Drawer.Panel initialFocus={getInitialFocus} aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : fieldLabel)} aria-labelledby={ariaLabelledBy} className="[--select-visible-content-height:calc(94dvh_-_var(--drawer-snap-point-offset,0px)_-_4rem)]">
                             <Drawer.Content className="overflow-hidden !pb-0">
-                                <BaseSelect.Popup className="flex min-h-0 flex-1 flex-col outline-none">
-                                    <BaseSelect.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
+                                <BaseSelect.Popup className="flex min-h-0 max-h-[var(--select-visible-content-height)] flex-1 flex-col outline-none">
+                                    <BaseSelect.List ref={listRef} aria-label={ariaLabel ?? fieldLabel} aria-labelledby={ariaLabelledBy} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
                                         {children}
                                     </BaseSelect.List>
                                 </BaseSelect.Popup>
@@ -126,7 +157,7 @@ function SelectContent({ children, className }: { children: ReactNode; className
                 <BaseSelect.Positioner alignItemWithTrigger={false} sideOffset={6} className="z-[9050] outline-none">
                     <BaseSelect.Popup
                         className={cn(
-                            "pointer-events-auto max-h-[min(var(--available-height),16rem)] min-w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-hidden rounded-xl border border-secondary bg-primary shadow-lg outline-none",
+                            "pointer-events-auto max-h-[min(var(--available-height),16rem)] min-w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-hidden rounded-lg border border-secondary bg-primary shadow-lg outline-none",
                             "origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 motion-reduce:transition-none",
                             "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
                             "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
@@ -147,21 +178,19 @@ function SelectItem({ children, className, description, ...props }: Styled<Compo
     return (
         <BaseSelect.Item
             className={cn(
-                "group flex min-h-11 w-full cursor-default items-center gap-2 rounded-lg px-4 py-2 paragraph-sm text-secondary outline-none md:min-h-0 md:px-3",
+                "group flex h-control landscape:h-control-lg w-full cursor-default items-center gap-2 rounded-md px-2.5 label-sm font-medium text-secondary outline-none",
                 "data-[highlighted]:bg-secondary data-[highlighted]:text-primary data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
                 className,
             )}
             {...props}
         >
-            <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex min-w-0 flex-1 flex-col justify-center">
                 <BaseSelect.ItemText className="truncate">{children}</BaseSelect.ItemText>
                 {description && <span className="paragraph-xs whitespace-normal text-tertiary">{description}</span>}
             </span>
-            <span className="flex size-4 shrink-0 items-center justify-center rounded-full border border-secondary group-data-[selected]:border-brand">
-                <BaseSelect.ItemIndicator keepMounted className="flex size-full items-center justify-center opacity-0 group-data-[selected]:opacity-100">
-                    <span className="size-2 rounded-full bg-brand_solid" />
-                </BaseSelect.ItemIndicator>
-            </span>
+            <BaseSelect.ItemIndicator keepMounted className="flex size-4 shrink-0 items-center justify-center opacity-0 group-data-[selected]:opacity-100">
+                <Check className="size-4 text-brand" />
+            </BaseSelect.ItemIndicator>
         </BaseSelect.Item>
     );
 }

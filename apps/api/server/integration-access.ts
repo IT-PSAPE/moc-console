@@ -9,7 +9,9 @@ import {
   type IntegrationProvider,
   type StoredIntegrationTokens,
 } from "./integration-oauth-store.js"
-import { getSupabaseAdmin } from "./supabase-admin.js"
+import { withActor } from "@moc/backend/database"
+import { assertIntegrationGeneration, IntegrationConnectionChangedError } from "@moc/backend/integrations/connection-generation"
+import { checkIntegrationGeneration } from "./integration-operation.js"
 import { refreshYouTubeToken, resolveYouTubeOAuthConfig, YouTubeReauthRequiredError } from "./youtube-oauth.js"
 import { refreshZoomToken, resolveZoomOAuthConfig, ZoomReauthRequiredError } from "./zoom-oauth.js"
 
@@ -29,6 +31,7 @@ export { YouTubeReauthRequiredError, ZoomReauthRequiredError }
 
 type GetIntegrationAccessTokenOptions = {
   forceRefresh?: boolean
+  generation?: string
 }
 
 function isAccessTokenCurrent(tokens: StoredIntegrationTokens): boolean {
@@ -39,20 +42,25 @@ function connectionTable(provider: IntegrationProvider): "youtube_connections" |
   return provider === "youtube" ? "youtube_connections" : "zoom_connections"
 }
 
-async function syncPublicConnection(provider: IntegrationProvider, workspaceId: string, tokenExpiresAt: string): Promise<void> {
-  const { error } = await getSupabaseAdmin()
-    .from(connectionTable(provider))
-    .update({ status: "active", token_expires_at: tokenExpiresAt })
-    .eq("workspace_id", workspaceId)
-  if (error) console.error(`Unable to update ${provider} connection metadata:`, error)
+async function syncPublicConnection(provider: IntegrationProvider, workspaceId: string, tokenExpiresAt: string, generation?: string): Promise<void> {
+  try {
+    await withActor({ userId: null, workspaceId, role: "moc_worker" }, async (client) => {
+      if (generation) await assertIntegrationGeneration(provider, workspaceId, generation, client)
+      await client.query(`UPDATE public.${connectionTable(provider)} SET status='active',token_expires_at=$2 WHERE workspace_id=$1`, [workspaceId, tokenExpiresAt])
+    })
+  } catch (error) {
+    if (error instanceof IntegrationConnectionChangedError) throw error
+    console.error(`Unable to update ${provider} connection metadata:`, error)
+  }
 }
 
 export type IntegrationReauthDependencies = {
-  getIntegrationTokens: (provider: IntegrationProvider, workspaceId: string) => Promise<StoredIntegrationTokens | null>
+  getIntegrationTokens: (provider: IntegrationProvider, workspaceId: string, generation?: string) => Promise<StoredIntegrationTokens | null>
   markIntegrationReauthRequiredIfRefreshTokenMatches: (
     provider: IntegrationProvider,
     workspaceId: string,
     expectedRefreshToken: string,
+    generation?: string,
   ) => Promise<boolean>
 }
 
@@ -70,8 +78,9 @@ export async function markIntegrationReauthRequiredIfRefreshTokenCurrent(
   workspaceId: string,
   rejectedRefreshToken: string,
   dependencies: IntegrationReauthDependencies = productionReauthDependencies,
+  generation?: string,
 ): Promise<boolean> {
-  return dependencies.markIntegrationReauthRequiredIfRefreshTokenMatches(provider, workspaceId, rejectedRefreshToken)
+  return dependencies.markIntegrationReauthRequiredIfRefreshTokenMatches(provider, workspaceId, rejectedRefreshToken, generation)
 }
 
 /**
@@ -83,10 +92,11 @@ export async function markIntegrationReauthRequiredForStoredToken(
   workspaceId: string,
   failedAccessToken: string,
   dependencies: IntegrationReauthDependencies = productionReauthDependencies,
+  generation?: string,
 ): Promise<boolean> {
-  const current = await dependencies.getIntegrationTokens(provider, workspaceId)
+  const current = await dependencies.getIntegrationTokens(provider, workspaceId, generation)
   if (!current || current.accessToken !== failedAccessToken) return false
-  return markIntegrationReauthRequiredIfRefreshTokenCurrent(provider, workspaceId, current.refreshToken, dependencies)
+  return markIntegrationReauthRequiredIfRefreshTokenCurrent(provider, workspaceId, current.refreshToken, dependencies, generation)
 }
 
 async function refreshProviderToken(provider: IntegrationProvider, refreshToken: string): Promise<StoredIntegrationTokens> {
@@ -115,12 +125,13 @@ async function waitForRefresh(
   provider: IntegrationProvider,
   workspaceId: string,
   previous: StoredIntegrationTokens,
+  generation?: string,
 ): Promise<string | null> {
   const deadline = Date.now() + REFRESH_WAIT_TIMEOUT_MS
   while (Date.now() < deadline) {
     await wait(REFRESH_WAIT_MS)
-    const current = await getIntegrationTokens(provider, workspaceId)
-    if (!current) throw new IntegrationNotConnectedError(provider)
+    const current = await getIntegrationTokens(provider, workspaceId, generation)
+    if (!current) { if (generation) await checkIntegrationGeneration(provider, workspaceId, generation); throw new IntegrationNotConnectedError(provider) }
     const refreshed = current.accessToken !== previous.accessToken
       || current.refreshToken !== previous.refreshToken
       || current.tokenExpiresAt !== previous.tokenExpiresAt
@@ -135,10 +146,11 @@ async function refreshIntegrationAccessToken(
   provider: IntegrationProvider,
   workspaceId: string,
   forceRefresh: boolean,
+  generation?: string,
 ): Promise<string> {
   for (;;) {
-    const current = await getIntegrationTokens(provider, workspaceId)
-    if (!current) throw new IntegrationNotConnectedError(provider)
+    const current = await getIntegrationTokens(provider, workspaceId, generation)
+    if (!current) { if (generation) await checkIntegrationGeneration(provider, workspaceId, generation); throw new IntegrationNotConnectedError(provider) }
     if (!forceRefresh && isAccessTokenCurrent(current)) return current.accessToken
 
     const lockId = randomUUID()
@@ -148,10 +160,11 @@ async function refreshIntegrationAccessToken(
       current.refreshToken,
       lockId,
       new Date(Date.now() + REFRESH_LOCK_MS).toISOString(),
+      generation,
     )
 
     if (!acquired) {
-      const refreshedAccessToken = await waitForRefresh(provider, workspaceId, current)
+      const refreshedAccessToken = await waitForRefresh(provider, workspaceId, current, generation)
       if (refreshedAccessToken) return refreshedAccessToken
       forceRefresh = false
       continue
@@ -160,12 +173,12 @@ async function refreshIntegrationAccessToken(
     let complete = false
     try {
       const next = await refreshProviderToken(provider, current.refreshToken)
-      complete = await completeIntegrationTokenRefresh(provider, workspaceId, current.refreshToken, lockId, next)
+      complete = await completeIntegrationTokenRefresh(provider, workspaceId, current.refreshToken, lockId, next, generation)
       if (!complete) {
         forceRefresh = false
         continue
       }
-      await syncPublicConnection(provider, workspaceId, next.tokenExpiresAt)
+      await syncPublicConnection(provider, workspaceId, next.tokenExpiresAt, generation)
       return next.accessToken
     } catch (error) {
       if (error instanceof YouTubeReauthRequiredError || error instanceof ZoomReauthRequiredError) {
@@ -173,6 +186,7 @@ async function refreshIntegrationAccessToken(
           provider,
           workspaceId,
           current.refreshToken,
+          undefined, generation,
         )
         // An expired lease let another worker rotate the token first. Restart
         // from storage so this request can use that worker's valid credentials
@@ -186,7 +200,7 @@ async function refreshIntegrationAccessToken(
     } finally {
       if (!complete) {
         try {
-          await releaseIntegrationRefreshLock(provider, workspaceId, lockId)
+          await releaseIntegrationRefreshLock(provider, workspaceId, lockId, generation)
         } catch (error) {
           console.error(`Unable to release ${provider} token refresh lock:`, error)
         }
@@ -198,11 +212,11 @@ async function refreshIntegrationAccessToken(
 export async function getIntegrationAccessToken(
   provider: IntegrationProvider,
   workspaceId: string,
-  { forceRefresh = false }: GetIntegrationAccessTokenOptions = {},
+  { forceRefresh = false, generation }: GetIntegrationAccessTokenOptions = {},
 ): Promise<string> {
-  const current = await getIntegrationTokens(provider, workspaceId)
-  if (!current) throw new IntegrationNotConnectedError(provider)
+  const current = await getIntegrationTokens(provider, workspaceId, generation)
+  if (!current) { if (generation) await checkIntegrationGeneration(provider, workspaceId, generation); throw new IntegrationNotConnectedError(provider) }
   if (!forceRefresh && isAccessTokenCurrent(current)) return current.accessToken
 
-  return refreshIntegrationAccessToken(provider, workspaceId, forceRefresh)
+  return refreshIntegrationAccessToken(provider, workspaceId, forceRefresh, generation)
 }

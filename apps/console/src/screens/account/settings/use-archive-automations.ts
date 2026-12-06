@@ -1,69 +1,53 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
-import { useFeedback } from '@moc/ui/components/feedback/feedback-provider'
+import { useCallback, type ChangeEvent } from 'react'
 import { useWorkspace } from '@/lib/workspace-context'
 import { DEFAULT_AUTO_ARCHIVE_COMPLETED_REQUESTS_DAYS, DEFAULT_AUTO_ARCHIVE_RETURNED_BOOKINGS_DAYS, fetchNotificationSettings, updateAutoArchiveDays } from '@/data/notification-settings'
+import type { NotificationSettings } from '@/data/notification-settings'
+import { useWorkspaceResource } from '@/hooks/use-workspace-resource'
+import { useSettingsResourceLoading } from './settings-loading-context'
+import { useSettingsAutosave } from './use-settings-autosave'
+import { useSaveStatus } from '@/hooks/use-save-status'
 
-function parsePositiveInteger(value: string): number | null {
-    const days = Number.parseInt(value, 10)
-    return Number.isInteger(days) && days > 0 ? days : null
+type ArchiveFields = { requestDaysInput: string; bookingDaysInput: string }
+const INVALID_DAYS_MESSAGE = 'Enter a whole number of days, 1 or more.'
+function validateDays(_key: keyof ArchiveFields, value: string): string | null {
+  const days = Number(value)
+  return value.trim() !== '' && Number.isInteger(days) && days > 0 ? null : INVALID_DAYS_MESSAGE
 }
 
 export function useArchiveAutomations() {
-    const { toast } = useFeedback()
-    const { currentWorkspaceId } = useWorkspace()
-    const [requestDaysInput, setRequestDaysInput] = useState(String(DEFAULT_AUTO_ARCHIVE_COMPLETED_REQUESTS_DAYS))
-    const [bookingDaysInput, setBookingDaysInput] = useState(String(DEFAULT_AUTO_ARCHIVE_RETURNED_BOOKINGS_DAYS))
-    const [savedRequestDays, setSavedRequestDays] = useState(DEFAULT_AUTO_ARCHIVE_COMPLETED_REQUESTS_DAYS)
-    const [savedBookingDays, setSavedBookingDays] = useState(DEFAULT_AUTO_ARCHIVE_RETURNED_BOOKINGS_DAYS)
-    const [isLoading, setIsLoading] = useState(true)
+  const { currentWorkspaceId } = useWorkspace()
+  const resource = useWorkspaceResource<NotificationSettings | null>({ emptyValue: null, fetcher: fetchNotificationSettings, resource: 'notification-settings', workspaceId: currentWorkspaceId })
+  const savedRequestDays = resource.data?.autoArchiveCompletedRequestsDays ?? DEFAULT_AUTO_ARCHIVE_COMPLETED_REQUESTS_DAYS
+  const savedBookingDays = resource.data?.autoArchiveReturnedBookingsDays ?? DEFAULT_AUTO_ARCHIVE_RETURNED_BOOKINGS_DAYS
+  const updateResource = resource.updateData
+  const loadResource = resource.load
+  useSettingsResourceLoading('archive-settings', resource.isInitialLoading)
 
-    const load = useCallback(async () => {
-        if (!currentWorkspaceId) {
-            setIsLoading(false)
-            return
-        }
-        setIsLoading(true)
-        try {
-            const settings = await fetchNotificationSettings(currentWorkspaceId)
-            setSavedRequestDays(settings.autoArchiveCompletedRequestsDays)
-            setSavedBookingDays(settings.autoArchiveReturnedBookingsDays)
-            setRequestDaysInput(String(settings.autoArchiveCompletedRequestsDays))
-            setBookingDaysInput(String(settings.autoArchiveReturnedBookingsDays))
-        } catch (error) {
-            toast({ title: "Couldn't load archive automations", description: error instanceof Error ? error.message : 'Unknown error', variant: 'error' })
-        } finally {
-            setIsLoading(false)
-        }
-    }, [currentWorkspaceId, toast])
+  const persist = useCallback(async (patch: Partial<ArchiveFields>): Promise<Partial<ArchiveFields>> => {
+    if (!currentWorkspaceId) throw new Error('Select a workspace')
+    const settings = await updateAutoArchiveDays(currentWorkspaceId, {
+      ...(patch.requestDaysInput !== undefined ? { completedRequestsDays: Number(patch.requestDaysInput) } : {}),
+      ...(patch.bookingDaysInput !== undefined ? { returnedBookingsDays: Number(patch.bookingDaysInput) } : {}),
+    })
+    return {
+      ...(patch.requestDaysInput !== undefined ? { requestDaysInput: String(settings.autoArchiveCompletedRequestsDays) } : {}),
+      ...(patch.bookingDaysInput !== undefined ? { bookingDaysInput: String(settings.autoArchiveReturnedBookingsDays) } : {}),
+    }
+  }, [currentWorkspaceId])
+  const onSaved = useCallback((patch: Partial<ArchiveFields>): void => {
+    updateResource(current => current ? { ...current,
+      ...(patch.requestDaysInput !== undefined ? { autoArchiveCompletedRequestsDays: Number(patch.requestDaysInput) } : {}),
+      ...(patch.bookingDaysInput !== undefined ? { autoArchiveReturnedBookingsDays: Number(patch.bookingDaysInput) } : {}),
+    } : current)
+  }, [updateResource])
+  const { state: autosave, actions } = useSettingsAutosave<ArchiveFields>({ scope: currentWorkspaceId ?? '', saved: { requestDaysInput: String(savedRequestDays), bookingDaysInput: String(savedBookingDays) }, persist, onSaved, invalidate: resource.invalidate, validate: validateDays })
+  const { requestDaysInput, bookingDaysInput } = autosave.values
+  const saveStatus = useSaveStatus(autosave.isSaving, autosave.saveError !== null)
 
-    useEffect(() => { void load() }, [load])
-
-    const save = useCallback(async (nextRequestDays: number, nextBookingDays: number) => {
-        if (!currentWorkspaceId) return
-        try {
-            await updateAutoArchiveDays(currentWorkspaceId, nextRequestDays, nextBookingDays)
-            setSavedRequestDays(nextRequestDays)
-            setSavedBookingDays(nextBookingDays)
-            toast({ title: 'Archive automations updated', variant: 'success' })
-        } catch (error) {
-            setRequestDaysInput(String(savedRequestDays))
-            setBookingDaysInput(String(savedBookingDays))
-            toast({ title: "Couldn't update archive automations", description: error instanceof Error ? error.message : 'Unknown error', variant: 'error' })
-        }
-    }, [currentWorkspaceId, savedBookingDays, savedRequestDays, toast])
-
-    const changeRequestDays = useCallback((event: ChangeEvent<HTMLInputElement>) => setRequestDaysInput(event.target.value), [])
-    const changeBookingDays = useCallback((event: ChangeEvent<HTMLInputElement>) => setBookingDaysInput(event.target.value), [])
-    const saveRequestDays = useCallback(async () => {
-        const days = parsePositiveInteger(requestDaysInput)
-        if (days === null) return setRequestDaysInput(String(savedRequestDays))
-        if (days !== savedRequestDays) await save(days, savedBookingDays)
-    }, [requestDaysInput, save, savedBookingDays, savedRequestDays])
-    const saveBookingDays = useCallback(async () => {
-        const days = parsePositiveInteger(bookingDaysInput)
-        if (days === null) return setBookingDaysInput(String(savedBookingDays))
-        if (days !== savedBookingDays) await save(savedRequestDays, days)
-    }, [bookingDaysInput, save, savedBookingDays, savedRequestDays])
-
-    return { state: { requestDaysInput, bookingDaysInput, isLoading }, actions: { changeRequestDays, changeBookingDays, saveRequestDays, saveBookingDays } }
+  function changeRequestDays(event: ChangeEvent<HTMLInputElement>): void { actions.setField('requestDaysInput', event.target.value) }
+  function changeBookingDays(event: ChangeEvent<HTMLInputElement>): void { actions.setField('bookingDaysInput', event.target.value) }
+  function saveRequestDays(): Promise<void> { return actions.saveField('requestDaysInput') }
+  function saveBookingDays(): Promise<void> { return actions.saveField('bookingDaysInput') }
+  const retryLoad = useCallback(() => loadResource(true), [loadResource])
+  return { state: { requestDaysInput, bookingDaysInput, requestDaysError: autosave.fieldErrors.requestDaysInput ?? null, bookingDaysError: autosave.fieldErrors.bookingDaysInput ?? null, saveStatus, isLoading: resource.isLoading, loadError: resource.error }, actions: { changeRequestDays, changeBookingDays, saveRequestDays, saveBookingDays, retrySave: actions.retrySave, retryLoad } }
 }

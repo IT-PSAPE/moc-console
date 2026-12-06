@@ -3,14 +3,15 @@ import { bookingStatusLabel } from "@moc/types/equipment"
 import type { BookingStatus } from "@moc/types/equipment"
 
 const statuses: BookingStatus[] = ["booked", "checked_out", "returned"]
-const statusItems = statuses.map((status) => ({ label: bookingStatusLabel[status], value: status }))
+const statusItems = [...statuses, "archived" as const].map((status) => ({ label: bookingStatusLabel[status], value: status }))
 
 type BookingStatusSelectProps = {
   status: BookingStatus
   onSelectStatus: (status: BookingStatus) => void
+  disabled?: boolean
 }
 
-export function BookingStatusSelect({ status, onSelectStatus }: BookingStatusSelectProps) {
+export function BookingStatusSelect({ status, onSelectStatus, disabled }: BookingStatusSelectProps) {
   function handleChange(value: BookingStatus | null) {
     if (value) onSelectStatus(value)
   }
@@ -20,8 +21,8 @@ export function BookingStatusSelect({ status, onSelectStatus }: BookingStatusSel
   }
 
   return (
-    <Select.Root name="booking-status" items={statusItems} value={status} onValueChange={handleChange}>
-      <Select.Trigger aria-label="Booking status" style="ghost" />
+    <Select.Root name="booking-status" items={statusItems} value={status} onValueChange={handleChange} disabled={disabled}>
+      <Select.Trigger aria-label="Booking status" style="ghost" disabled={disabled} />
       <Select.Content>{statuses.map(renderStatus)}</Select.Content>
     </Select.Root>
   )

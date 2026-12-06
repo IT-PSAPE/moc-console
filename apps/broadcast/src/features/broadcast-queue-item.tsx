@@ -21,13 +21,13 @@ export function BroadcastQueueItem({ display, isActive, item, onSelect }: Broadc
     <li>
       <InteractiveSurface
         aria-current={isActive ? "true" : undefined}
-        className="flex w-full min-w-0 items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-secondary"
+        className="flex w-full min-w-0 items-start gap-3 rounded-lg p-1.5 transition-colors hover:bg-secondary focus-visible:-outline-offset-2!"
         onClick={handleSelect}
       >
-        <BroadcastCover className="size-10 rounded-md" coverUrl={display.coverUrl} iconClassName="size-4" title={display.title} />
+        <BroadcastCover alt="" className="size-10 rounded-md" coverUrl={display.coverUrl} iconClassName="size-4" title={display.title} />
         <span className="min-w-0 flex-1">
-          <Label.sm className={cn("block truncate", isActive ? "text-brand" : "text-primary")}>{display.title}</Label.sm>
-          {display.artist ? <Paragraph.xs className="block truncate text-quaternary">{display.artist}</Paragraph.xs> : null}
+          <Label.sm className={cn("block [overflow-wrap:anywhere]", isActive ? "text-brand" : "text-primary")}>{display.title}</Label.sm>
+          {display.artist ? <Paragraph.xs className="block [overflow-wrap:anywhere] text-quaternary">{display.artist}</Paragraph.xs> : null}
         </span>
       </InteractiveSurface>
     </li>

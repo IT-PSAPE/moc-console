@@ -1,50 +1,51 @@
 import { Button } from "@moc/ui/components/controls/button"
-import { Maximize2, Minimize2, Pause, Play, SkipBack, SkipForward } from "lucide-react"
+import { Spinner } from "@moc/ui/components/feedback/spinner"
+import { Pause, Play, SkipBack, SkipForward } from '@moc/ui/icons'
+import type { ReactNode } from "react"
 import { useBroadcastPlaybackContext } from "./broadcast-playback-provider"
+import { BroadcastSkipButton } from "./broadcast-skip-button"
+import { SHORTCUT_SEEK_SECONDS } from "./broadcast-shortcuts"
 
 const stepButtonClassName = "size-11 min-w-0 rounded-full border-transparent [&_svg]:size-6"
 
-export function BroadcastTransport() {
-  const { state, actions } = useBroadcastPlaybackContext()
-  const { isFullscreen, isPlaying } = state
-  const { moveToNext, moveToPrevious, togglePlayback } = actions
+type BroadcastTransportProps = { secondaryAction?: ReactNode; trailingAction?: ReactNode }
 
-  function handleToggleFullscreen() {
-    void actions.toggleFullscreen()
-  }
+export function BroadcastTransport({ secondaryAction, trailingAction }: BroadcastTransportProps) {
+  const { state, actions } = useBroadcastPlaybackContext()
+  const { isBuffering, isPlaying, isSeekable } = state
+  const { moveToNext, moveToPrevious, togglePlayback } = actions
+  const playIcon = isPlaying ? <Pause weight="fill" /> : <Play weight="fill" />
 
   return (
     <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center">
-      <div className="col-start-2 flex items-center justify-center gap-3">
+      {secondaryAction}
+      <div className="col-start-2 flex items-center justify-center gap-3 portrait:gap-1 group-[:fullscreen]/video:short:gap-1">
+        {isSeekable ? <BroadcastSkipButton seconds={-SHORTCUT_SEEK_SECONDS} /> : null}
         <Button.Icon
           aria-label="Previous item"
           variant="ghost"
           className={stepButtonClassName}
-          icon={<SkipBack className="fill-current" />}
+          icon={<SkipBack />}
           onClick={moveToPrevious}
         />
         <Button.Icon
+          aria-busy={isBuffering || undefined}
           aria-label={isPlaying ? "Pause" : "Play"}
-          variant="ghost"
-          className="size-14 min-w-0 rounded-full border-transparent [&_svg]:size-8"
-          icon={isPlaying ? <Pause className="fill-current" /> : <Play className="fill-current" />}
+          variant="primary"
+          className="size-14 min-w-0 rounded-full [&_svg]:size-7"
+          icon={isBuffering ? <Spinner size="md" role="presentation" aria-hidden="true" className="size-7! text-inherit" /> : playIcon}
           onClick={togglePlayback}
         />
         <Button.Icon
           aria-label="Next item"
           variant="ghost"
           className={stepButtonClassName}
-          icon={<SkipForward className="fill-current" />}
+          icon={<SkipForward />}
           onClick={moveToNext}
         />
+        {isSeekable ? <BroadcastSkipButton seconds={SHORTCUT_SEEK_SECONDS} /> : null}
       </div>
-      <Button.Icon
-        aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-        variant="ghost"
-        className="size-11 min-w-0 shrink-0 rounded-full border-transparent text-quaternary hover:text-primary [&_svg]:size-4"
-        icon={isFullscreen ? <Minimize2 /> : <Maximize2 />}
-        onClick={handleToggleFullscreen}
-      />
+      {trailingAction}
     </div>
   )
 }

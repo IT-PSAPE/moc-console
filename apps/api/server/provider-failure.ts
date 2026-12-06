@@ -1,3 +1,4 @@
+import { AuthError, AuthServiceUnavailableError } from "./auth-guard.js"
 import { IntegrationNotConnectedError } from "./integration-access.js"
 import { IntegrationStoreError } from "./integration-oauth-store.js"
 import { ProviderConfigError, ProviderRequestTimeoutError } from "./provider-config.js"
@@ -5,6 +6,7 @@ import { ProviderRouteError } from "./provider-route-policy.js"
 import { WorkspaceAccessError } from "./workspace-access.js"
 import { YouTubeReauthRequiredError } from "./youtube-oauth.js"
 import { ZoomReauthRequiredError, ZoomRedirectUriError } from "./zoom-oauth.js"
+import { IntegrationConnectionChangedError } from '@moc/backend/integrations/connection-generation'
 
 export type ProviderFailure = {
   status: number
@@ -22,12 +24,14 @@ export type ProviderFailureCode =
   | "misconfigured"
   | "provider_forbidden"
   | "provider_not_found"
+  | "conflict"
+  | "stale_connection"
   | "rate_limited"
   | "service_unavailable"
   | "upstream_timed_out"
   | "upstream_failed"
 
-export type ProviderUpstreamFailureKind = "unauthorized" | "forbidden" | "not_found" | "rate_limited" | "failed"
+export type ProviderUpstreamFailureKind = "unauthorized" | "forbidden" | "not_found" | "conflict" | "rate_limited" | "failed"
 
 /** A sanitised third-party failure that is safe to map onto the public API. */
 export class ProviderUpstreamError extends Error {
@@ -38,6 +42,20 @@ export class ProviderUpstreamError extends Error {
     this.name = "ProviderUpstreamError"
     this.kind = kind
   }
+}
+
+/** A canonical read could not verify the data required for a local write. */
+export class ProviderDataIncompleteError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "ProviderDataIncompleteError"
+  }
+}
+
+export function providerAuthFailure(error: unknown): { status: number; body: { error: string } } {
+  if (error instanceof AuthServiceUnavailableError) return { status: error.status, body: { error: error.message } }
+  if (error instanceof AuthError) return { status: 401, body: { error: "Unauthorized" } }
+  return { status: 500, body: { error: "Authentication check failed" } }
 }
 
 /**
@@ -51,6 +69,9 @@ export class ProviderUpstreamError extends Error {
  * member and carries no secret, token or credential.
  */
 export function providerFailure(providerLabel: string, error: unknown): ProviderFailure {
+  if (error instanceof IntegrationConnectionChangedError) {
+    return { status: 409, body: { error: error.message, code: 'stale_connection' } }
+  }
   if (error instanceof ProviderRouteError) {
     return { status: 400, body: { error: error.message, code: "invalid_request" } }
   }
@@ -80,6 +101,9 @@ export function providerFailure(providerLabel: string, error: unknown): Provider
   }
 
   if (error instanceof ProviderUpstreamError) {
+    if (error.kind === "conflict") {
+      return { status: 409, body: { error: `${providerLabel} changed while you were saving. Reopen the editor to review the latest settings.`, code: "conflict" } }
+    }
     if (error.kind === "unauthorized") {
       return { status: 401, body: { error: `${providerLabel} authorization was rejected; reconnect required`, code: "reauth_required" } }
     }

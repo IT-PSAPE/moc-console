@@ -1,6 +1,7 @@
 import { processPendingOutboxForEntityAcrossEventTypes } from "../../../notifications/outbox.js"
-import { getSupabaseAdmin } from "../../../supabase-admin.js"
-import { requireAuthenticatedUser } from "../../../auth-guard.js"
+import { queryRows } from "@moc/backend/database"
+import type { QueryResultRow } from "pg"
+import { requireAuthenticatedUser, writeAuthServiceUnavailable } from "../../../auth-guard.js"
 import { applyCors } from "../../../cors.js"
 import { normaliseHeaders } from "../../../http.js"
 import type { ApiRequest, ApiResponse } from "../../../http.js"
@@ -38,7 +39,8 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   let userId: string
   try {
     userId = (await requireAuthenticatedUser(normaliseHeaders(request.headers))).userId
-  } catch {
+  } catch (error) {
+    if (writeAuthServiceUnavailable(response, error)) return
     response.status(401).json({ error: "Unauthorized" })
     return
   }
@@ -50,13 +52,13 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   }
   const { entityType, entityId } = body as { entityType: EntityType; entityId: string }
 
-  const admin = getSupabaseAdmin()
-  const { data, error } = await admin
-    .from(TABLE_BY_ENTITY_TYPE[entityType])
-    .select("workspace_id")
-    .eq("id", entityId)
-    .maybeSingle()
-  if (error) {
+  let data: (QueryResultRow & { workspace_id: string }) | undefined
+  try {
+    ;[data] = await queryRows<QueryResultRow & { workspace_id: string }>(
+      `SELECT workspace_id FROM public.${TABLE_BY_ENTITY_TYPE[entityType]} WHERE id = $1 LIMIT 1`,
+      [entityId],
+    )
+  } catch (error) {
     console.error("Entity-changed workspace lookup failed:", error)
     response.status(503).json({ error: "Lookup is temporarily unavailable" })
     return

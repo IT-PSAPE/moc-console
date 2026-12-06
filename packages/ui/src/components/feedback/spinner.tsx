@@ -1,9 +1,10 @@
 import { cn } from '@moc/utils/cn'
 import { cv } from '@moc/utils/cv'
-import type { HTMLAttributes } from 'react'
+import type { CSSProperties, HTMLAttributes } from 'react'
+import './spinner.css'
 
 const spinnerVariants = cv({
-    base: ['animate-spin text-quaternary motion-reduce:animate-none'],
+    base: ['inline-flex shrink-0 text-quaternary'],
     variants: {
         size: {
             sm: ['size-4'],
@@ -18,24 +19,33 @@ const spinnerVariants = cv({
 
 type SpinnerProps = HTMLAttributes<HTMLSpanElement> & {
     size?: 'sm' | 'md' | 'lg'
+    duration?: number
 }
 
-export function Spinner({ size, className, ...props }: SpinnerProps) {
+type SpinnerStyle = CSSProperties & {
+    '--gather-duration': string
+}
+
+export function Spinner({ size, duration = 1600, className, style, ...props }: SpinnerProps) {
+    const spinnerStyle: SpinnerStyle = { ...style, '--gather-duration': `${duration}ms` }
+
     return (
-        <span role="status" aria-label="Loading" className={cn(spinnerVariants({ size }), className)} {...props}>
-            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-            </svg>
+        <span role="status" aria-label="Loading" className={cn(spinnerVariants({ size }), 'gather-spinner', className)} style={spinnerStyle} {...props}>
+            <span className="gather-spinner__cluster" aria-hidden="true">
+                <span className="gather-spinner__block gather-spinner__block--top-left" />
+                <span className="gather-spinner__block gather-spinner__block--top-right" />
+                <span className="gather-spinner__block gather-spinner__block--bottom-left" />
+                <span className="gather-spinner__block gather-spinner__block--bottom-right" />
+            </span>
         </span>
     )
 }
 
 
-export function LoadingSpinner({ size, className, ...props }: SpinnerProps) {
+export function LoadingSpinner({ size, duration, className, ...props }: SpinnerProps) {
     return (
-        <div className={cn('flex items-center justify-center', className)} {...props}>
-            <Spinner size={size} />
+        <div className={cn('flex items-center justify-center text-quaternary', className)} {...props}>
+            <Spinner size={size} duration={duration} className="text-inherit" />
         </div>
     )
 }

@@ -1,7 +1,7 @@
-import type { ComponentPropsWithoutRef } from "react"
+import type { ComponentPropsWithRef, ComponentPropsWithoutRef } from "react"
 import { cn } from "@moc/utils/cn"
 
-type TitleH1Props = ComponentPropsWithoutRef<"h1">
+type TitleH1Props = ComponentPropsWithRef<"h1">
 type TitleH2Props = ComponentPropsWithoutRef<"h2">
 type TitleH3Props = ComponentPropsWithoutRef<"h3">
 type TitleH4Props = ComponentPropsWithoutRef<"h4">

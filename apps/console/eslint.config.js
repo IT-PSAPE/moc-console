@@ -23,7 +23,12 @@ export default defineConfig([
       },
     },
     rules: {
+      'no-restricted-imports': ['error', { paths: [{ name: '@phosphor-icons/react', message: 'Import icons from @moc/ui/icons so single-stroke glyphs use the regular weight.' }] }],
       'react-refresh/only-export-components': 'off',
     },
+  },
+  {
+    files: ['**/icons.ts'],
+    rules: { 'no-restricted-imports': 'off' },
   },
 ])

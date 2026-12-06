@@ -3,21 +3,11 @@ import { Indicator } from "@moc/ui/components/display/indicator";
 import { Label } from "@moc/ui/components/display/text";
 import { equipmentStatusGroup } from "@moc/types/equipment/constants";
 import type { Equipment } from "@moc/types/equipment";
-import { EquipmentItemContent } from "./equipment-item-content";
-import { ResponsiveDetailAction } from "@/features/responsive-detail-action";
-import { routes } from "@/screens/console-routes";
+import { InventoryListRow } from "./inventory-list-row";
 
 export function InventoryListView({ equipment, onSelect }: { equipment: Equipment[]; onSelect: (equipment: Equipment) => void }) {
     function renderEquipment(item: Equipment) {
-        function handleSelect() {
-            onSelect(item)
-        }
-
-        return (
-            <ResponsiveDetailAction.Card key={item.id} mobileHref={`/${routes.equipment}/${item.id}`} onActivate={handleSelect}>
-                <EquipmentItemContent equipment={item} />
-            </ResponsiveDetailAction.Card>
-        )
+        return <InventoryListRow key={item.id} equipment={item} onSelect={onSelect} />
     }
 
     return (
@@ -28,8 +18,8 @@ export function InventoryListView({ equipment, onSelect }: { equipment: Equipmen
                 return (
                     <GroupedList.Group key={group.key}>
                         <GroupedList.Header>
-                            <Indicator color={group.color} className="size-6" />
-                            <Label.sm>{group.label}</Label.sm>
+                            <Indicator.Dot color={group.color} className="size-2" />
+                            <Label.xs className="text-quaternary">{group.label}</Label.xs>
                         </GroupedList.Header>
                         <GroupedList.Content>
                             {items.map(renderEquipment)}

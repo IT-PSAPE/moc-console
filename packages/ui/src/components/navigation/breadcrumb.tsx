@@ -1,8 +1,8 @@
 import { Button as BaseButton } from '@base-ui/react/button'
-import { ChevronRight } from 'lucide-react'
+import { CaretRight as NavArrowRight } from '../../icons'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '@moc/utils/cn'
-import { useIsMobile } from '../../hooks/use-is-mobile'
+import { useIsLandscape } from '../../hooks/use-is-landscape'
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 
 // ─── Label overrides context ────────────────────────────
@@ -106,7 +106,7 @@ function BreadcrumbItem({ label, isLast, onClick, icon }: BreadcrumbItemProps) {
     }
 
     return (
-        <BaseButton type="button" onClick={onClick} className="paragraph-sm text-tertiary hover:text-secondary cursor-pointer flex items-center gap-1" >
+        <BaseButton type="button" onClick={onClick} className="paragraph-sm text-tertiary hover:text-secondary cursor-pointer flex items-center gap-1 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand" >
             {icon} {label}
         </BaseButton>
     )
@@ -114,7 +114,7 @@ function BreadcrumbItem({ label, isLast, onClick, icon }: BreadcrumbItemProps) {
 
 function BreadcrumbSeparator() {
     return (
-        <ChevronRight className="size-4 text-quaternary" aria-hidden="true" />
+        <NavArrowRight className="size-4 text-quaternary" aria-hidden="true" />
     )
 }
 
@@ -122,19 +122,19 @@ function BreadcrumbRoot({ className }: { className?: string }) {
     const { pathname } = useLocation()
     const navigate = useNavigate()
     const { overrides } = useContext(BreadcrumbOverridesContext)
-    const isMobile = useIsMobile()
+    const isLandscape = useIsLandscape()
 
-    if (isMobile) return null
+    if (isLandscape) return null
 
     const crumbs = deriveBreadcrumbs(pathname, overrides)
 
     return (
-        <nav aria-label="Breadcrumb" className={cn("flex items-center", className)}>
-            <ol className="flex items-center gap-1">
+        <nav aria-label="Breadcrumb" className={cn("flex h-control items-center", className)}>
+            <ol className="flex items-center gap-1.5">
                 {crumbs.map((crumb, index) => {
                     const isLast = index === crumbs.length - 1
                     return (
-                        <li key={crumb.path} className="flex items-center gap-1">
+                        <li key={crumb.path} className="flex items-center gap-1.5">
                             {index > 0 && <BreadcrumbSeparator />}
                             <BreadcrumbItem label={crumb.label} isLast={isLast} onClick={() => navigate(crumb.path)} />
                         </li>

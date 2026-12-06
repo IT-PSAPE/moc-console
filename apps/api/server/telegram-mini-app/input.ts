@@ -63,13 +63,14 @@ function parseChecklistToggle(body: Record<string, unknown>, initData: string): 
 }
 
 function parseScanComplete(body: Record<string, unknown>, initData: string): MiniAppRequest | string {
-  const { bookingId, mode, scannedItemIds } = body
+  const { bookingId, mode, scannedItemIds, idempotencyKey } = body
   if (!isUuid(bookingId)) return "Invalid booking id"
   if (!isOneOf(mode, SCAN_MODES)) return "Invalid scan mode"
   if (!Array.isArray(scannedItemIds) || scannedItemIds.length > MAX_SCANNED_ITEMS || !scannedItemIds.every(isUuid)) {
     return "Invalid scanned item ids"
   }
-  return { op: "booking.scan_complete", initData, bookingId, mode, scannedItemIds }
+  if (idempotencyKey !== undefined && !isUuid(idempotencyKey)) return "Invalid scan submission id"
+  return { op: "booking.scan_complete", initData, bookingId, mode, scannedItemIds, ...(idempotencyKey ? { idempotencyKey: idempotencyKey.toLowerCase() } : {}) }
 }
 
 export function parseMiniAppRequest(body: unknown): MiniAppRequest | string {

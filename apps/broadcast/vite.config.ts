@@ -1,11 +1,17 @@
 import { fileURLToPath } from "node:url"
-import { defineConfig } from "vite"
+import { defineConfig, loadEnv } from "vite"
 import react, { reactCompilerPreset } from "@vitejs/plugin-react"
 import babel from "@rolldown/plugin-babel"
 import tailwindcss from "@tailwindcss/vite"
 import { tailscaleDevServer } from "../../scripts/vite-tailscale"
+import { createApiProxy } from "../../scripts/vite-api-proxy"
+import { namedBreakpointOrder } from "../../scripts/named-breakpoint-order"
 
 const aliasEntries = [
+  {
+    find: '@moc/sdk',
+    replacement: fileURLToPath(new URL('../../packages/sdk/src', import.meta.url)),
+  },
   {
     find: "@moc/ui/styles.css",
     replacement: fileURLToPath(new URL("../../packages/ui/src/index.css", import.meta.url)),
@@ -13,10 +19,6 @@ const aliasEntries = [
   {
     find: "@moc/ui",
     replacement: fileURLToPath(new URL("../../packages/ui/src", import.meta.url)),
-  },
-  {
-    find: "@moc/data",
-    replacement: fileURLToPath(new URL("../../packages/data/src", import.meta.url)),
   },
   {
     find: "@moc/types",
@@ -32,15 +34,23 @@ const aliasEntries = [
   },
 ]
 
-export default defineConfig({
-  plugins: [
-    react(),
-    babel({ presets: [reactCompilerPreset()] }),
-    tailwindcss(),
-    tailscaleDevServer(5174),
-  ],
-  resolve: {
-    alias: aliasEntries,
-    dedupe: ["react", "react-dom"],
-  },
+export default defineConfig(({ mode }) => {
+  const environment = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), '')
+
+  return {
+    plugins: [
+      react(),
+      babel({ presets: [reactCompilerPreset()] }),
+      tailwindcss(),
+      tailscaleDevServer(5174),
+    ],
+    css: { postcss: { plugins: [namedBreakpointOrder()] } },
+    resolve: {
+      alias: aliasEntries,
+      dedupe: ["react", "react-dom"],
+    },
+    server: {
+      proxy: createApiProxy(environment),
+    },
+  }
 })

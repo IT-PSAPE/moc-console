@@ -9,13 +9,17 @@ export type ApiRequest = {
   url?: string
   query?: Record<string, string | string[] | undefined>
   headers?: Record<string, string | string[] | undefined>
+  [Symbol.asyncIterator]?: () => AsyncIterator<Uint8Array | string>
 }
 
 export type ApiResponse = {
   status: (code: number) => ApiResponse
   json: (body: unknown) => void
-  setHeader: (name: string, value: string) => void
+  setHeader: (name: string, value: string | string[]) => void
   end?: (body?: unknown) => void
+  write?: (chunk: Uint8Array | string) => boolean
+  once?: (event: "drain" | "close", listener: () => void) => unknown
+  statusCode?: number
 }
 
 export function headerValue(
@@ -39,4 +43,15 @@ export function normaliseHeaders(
     out[name] = Array.isArray(value) ? value[0] : value
   }
   return out
+}
+
+/** Bounds both declared wire length and the decoded JSON's actual UTF8 size. */
+export function hasBoundedJsonBody(request: ApiRequest, maximum: number, body: unknown = request.body): boolean {
+  const contentLength = headerValue(request.headers, "content-length")
+  if (contentLength !== null && (!/^\d+$/.test(contentLength) || Number(contentLength) > maximum)) return false
+  try {
+    return Buffer.byteLength(JSON.stringify(body ?? null), "utf8") <= maximum
+  } catch {
+    return false
+  }
 }

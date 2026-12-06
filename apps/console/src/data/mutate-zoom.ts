@@ -1,19 +1,26 @@
-import type { ZoomMeeting, ZoomRecurrenceType } from "@moc/types/streams/zoom"
-import { supabase } from "@moc/data/supabase"
-import { getCurrentWorkspaceId } from "./current-workspace"
-import { zoomApiFetch, revokeZoomToken } from "@/lib/zoom-client"
-import { fetchZoomConnectionId, fetchZoomMeetingById } from "./fetch-zoom"
-import { formatUtcIsoForZoomApi } from "@moc/utils/zoned-date-time"
-import { randomId } from "@moc/utils/random-id"
-import { notifyMeetingCreated, notifyMeetingUpdated } from "./notify-event"
-import type { NotifyDestination } from "@moc/types/streams"
-import { providerRequestError } from "@/lib/provider-request-error"
-import { syncZoomMeetingsWithinOperation } from "./zoom-meeting-sync"
-import { queueZoomMeetingOperation } from "./zoom-meeting-operation-queue"
+import type { ZoomConnection, ZoomMeeting, ZoomProviderMeeting, ZoomRecurrenceType } from '@moc/types/streams/zoom'
+import { canonicalZoomRecurrence } from '@moc/utils/zoom-recurrence'
+import { assertZoomMeetingDetail, hasCompleteZoomCreateDetails, zoomMeetingFields, zoomMeetingPersistenceFields, zoomMeetingReconciliationWarning } from '@moc/utils/zoom-meeting-fields'
+import { getCurrentWorkspaceId } from './current-workspace'
+import { moc } from '@/lib/moc-client'
+import { zoomApiFetch, revokeZoomToken } from '@/lib/zoom-client'
+import { fetchZoomConnection, fetchZoomMeetingById } from './fetch-zoom'
+import { formatUtcIsoForZoomApi } from '@moc/utils/zoned-date-time'
+import type { ProviderCreateAttempt } from '@moc/types/streams/provider-create-attempt'
+import { acknowledgeProviderCreateAttempt, createProviderCreateAttempt, prepareProviderCreateAttempt, checkpointProviderCreateAttempt, providerCreateFingerprint, ProviderCreateOutcomeError } from './provider-create-attempt'
+import { notifyMeetingCreated, notifyMeetingUpdated } from './notify-event'
+import type { NotifyDestination } from '@moc/types/streams'
+import { providerRequestError, ProviderRequestError } from '@/lib/provider-request-error'
+import { MocApiError } from '@moc/sdk'
+import { queueZoomMeetingOperation } from './zoom-meeting-operation-queue'
+import { assertEditableChanges, getEditableChanges } from '@/utils/editable-changes'
 
-export { syncZoomMeetings } from "./zoom-meeting-sync"
-
+export { syncZoomMeetings } from './zoom-meeting-sync'
 export type CreateMeetingParams = {
+  requestId?: string
+  createAttempt?: ProviderCreateAttempt
+  signal?: AbortSignal
+  originalMeeting?: ZoomMeeting
   topic: string
   description: string
   startTime: string
@@ -25,291 +32,190 @@ export type CreateMeetingParams = {
   waitingRoom: boolean
   muteOnEntry: boolean
   continuousChat: boolean
-  // Optional per-meeting override of the Telegram notification destination.
   notifyDestinations?: NotifyDestination[]
 }
+export type ZoomMeetingMutationResult = { meeting: ZoomMeeting; reconciliationWarning: string | null }
+const MEETING_EDIT_FIELDS = ['topic', 'description', 'startTime', 'duration', 'timezone', 'recurrenceType', 'recurrenceInterval', 'recurrenceDays', 'waitingRoom', 'muteOnEntry', 'continuousChat'] as const satisfies readonly (keyof ZoomMeeting)[]
 
-export type ZoomMeetingMutationResult = {
-  meeting: ZoomMeeting
-  reconciliationWarning: string | null
+async function connectionForMutation(workspaceId: string): Promise<ZoomConnection> {
+  const connection = await fetchZoomConnection(workspaceId)
+  if (!connection) throw new Error('Zoom is not connected for this workspace')
+  return connection
+}
+async function readCanonicalMeeting(id: number, workspaceId: string, generation: string): Promise<ZoomProviderMeeting> {
+  const response = await zoomApiFetch(`/meetings/${id}`, { workspaceId, generation })
+  if (!response.ok) throw await providerRequestError(response, 'Failed to load the Zoom meeting details')
+  const meeting = await response.json() as ZoomProviderMeeting
+  assertZoomMeetingDetail(meeting, id)
+  return meeting
+}
+function persistenceUpdate(meeting: ZoomMeeting): Record<string, unknown> {
+  const { zoom_meeting_id: providerId, ...values } = zoomMeetingPersistenceFields(meeting)
+  void providerId
+  return values
+}
+function withVerificationWarning(meeting: ZoomMeeting): ZoomMeeting {
+  return { ...meeting, reconciliationWarning: zoomMeetingReconciliationWarning(meeting.providerDetailsVerified) }
 }
 
-type LocalZoomMeetingInsertPayload = {
-  id?: string
-  workspace_id: string
-  zoom_connection_id: string
-  zoom_meeting_id: number
-  topic: string
-  description: string
-  meeting_type: ZoomMeeting["meetingType"]
-  start_time: string | null
-  duration: number
-  timezone: string
-  join_url: string | null
-  password?: string | null
-  recurrence_type: ZoomRecurrenceType
-  recurrence_interval: number | null
-  recurrence_days: string | null
-  waiting_room: boolean
-  mute_on_entry: boolean
-  continuous_chat: boolean
-  created_by: string
+async function meetingForCapturedConnection(meeting: ZoomMeeting, generation: string): Promise<ZoomMeeting> {
+  if ((await fetchZoomConnection(meeting.workspaceId))?.generation !== generation) throw new ProviderRequestError('The Zoom connection changed. Refresh meetings and try again.', 'stale_connection', 409)
+  return withVerificationWarning(meeting)
 }
 
-async function insertLocalZoomMeeting(payload: LocalZoomMeetingInsertPayload): Promise<void> {
-  const { error } = await supabase.from("zoom_meetings").insert(payload)
-
-  if (error) {
-    throw new Error(error.message)
-  }
-}
-
-function mapLocalZoomMeetingPayload(payload: LocalZoomMeetingInsertPayload): ZoomMeeting {
-  const timestamp = new Date().toISOString()
-
-  return {
-    id: payload.id ?? randomId(),
-    workspaceId: payload.workspace_id,
-    zoomMeetingId: payload.zoom_meeting_id,
-    topic: payload.topic,
-    description: payload.description,
-    meetingType: payload.meeting_type,
-    startTime: payload.start_time,
-    duration: payload.duration,
-    timezone: payload.timezone,
-    joinUrl: payload.join_url,
-    password: payload.password ?? null,
-    recurrenceType: payload.recurrence_type,
-    recurrenceInterval: payload.recurrence_interval,
-    recurrenceDays: payload.recurrence_days,
-    waitingRoom: payload.waiting_room,
-    muteOnEntry: payload.mute_on_entry,
-    continuousChat: payload.continuous_chat,
-    createdBy: payload.created_by,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  }
-}
-
-function getLocalZoomMeetingUpdate(meeting: ZoomMeeting) {
-  return {
-    topic: meeting.topic,
-    description: meeting.description,
-    start_time: meeting.startTime,
-    duration: meeting.duration,
-    timezone: meeting.timezone,
-    recurrence_type: meeting.recurrenceType,
-    recurrence_interval: meeting.recurrenceInterval,
-    recurrence_days: meeting.recurrenceDays,
-    waiting_room: meeting.waitingRoom,
-    mute_on_entry: meeting.muteOnEntry,
-    continuous_chat: meeting.continuousChat,
-  }
-}
-
-async function persistLocalZoomMeetingUpdate(meetingId: string, values: ReturnType<typeof getLocalZoomMeetingUpdate>): Promise<void> {
-  const { error } = await supabase.from("zoom_meetings").update(values).eq("id", meetingId)
-
-  if (error) {
-    throw new Error(error.message)
-  }
-}
-
-function mapRecurrenceToZoomApi(params: CreateMeetingParams) {
-  if (params.recurrenceType === "none") return undefined
-
-  const typeMap = { daily: 1, weekly: 2, monthly: 3 } as const
-  const recurrence: Record<string, unknown> = {
-    type: typeMap[params.recurrenceType as keyof typeof typeMap],
-    repeat_interval: params.recurrenceInterval ?? 1,
-  }
-
-  if (params.recurrenceType === "weekly" && params.recurrenceDays) {
-    recurrence.weekly_days = params.recurrenceDays
-  }
-
-  if (params.recurrenceType === "monthly" && params.recurrenceDays) {
-    recurrence.monthly_day = parseInt(params.recurrenceDays, 10)
-  }
-
-  return recurrence
-}
-
-function getMeetingType(recurrenceType: ZoomRecurrenceType): number {
-  if (recurrenceType === "none") return 2 // scheduled
-  return 8 // recurring with fixed time
-}
-
-export async function createZoomMeeting(params: CreateMeetingParams): Promise<ZoomMeeting> {
-  const workspaceId = await getCurrentWorkspaceId()
+export async function createZoomMeeting(params: CreateMeetingParams, requestedWorkspaceId?: string): Promise<ZoomMeeting> {
+  const workspaceId = requestedWorkspaceId ?? await getCurrentWorkspaceId()
   return queueZoomMeetingOperation(workspaceId, () => createZoomMeetingWithinOperation(params, workspaceId))
 }
-
 async function createZoomMeetingWithinOperation(params: CreateMeetingParams, workspaceId: string): Promise<ZoomMeeting> {
-  const zoomConnectionId = await fetchZoomConnectionId(workspaceId)
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) {
-    throw new Error("Not authenticated")
-  }
-
-  const meetingType = getMeetingType(params.recurrenceType)
-  const recurrence = mapRecurrenceToZoomApi(params)
-
-  const body: Record<string, unknown> = {
-    topic: params.topic,
-    type: meetingType,
-    start_time: formatUtcIsoForZoomApi(params.startTime, params.timezone),
-    duration: params.duration,
-    timezone: params.timezone,
-    agenda: params.description,
-    settings: {
-      waiting_room: params.waitingRoom,
-      mute_upon_entry: params.muteOnEntry,
-      continuous_meeting_chat: { enable: params.continuousChat },
-      join_before_host: false,
-    },
-  }
-
-  if (recurrence) {
-    body.recurrence = recurrence
-  }
-
-  const response = await zoomApiFetch("/users/me/meetings", {
-    method: "POST",
-    body: JSON.stringify(body),
-  })
-
-  if (!response.ok) {
-    throw await providerRequestError(response, "Failed to create Zoom meeting")
-  }
-
-  const meeting = await response.json()
-
-  // Store in local database
-  const localMeetingId = randomId()
-  const payload: LocalZoomMeetingInsertPayload = {
-    id: localMeetingId,
-    workspace_id: workspaceId,
-    zoom_connection_id: zoomConnectionId,
-    zoom_meeting_id: meeting.id,
-    topic: params.topic,
-    description: params.description,
-    meeting_type: params.recurrenceType === "none" ? "scheduled" : "recurring_fixed",
-    start_time: params.startTime,
-    duration: params.duration,
-    timezone: params.timezone,
-    join_url: meeting.join_url ?? null,
-    password: meeting.password ?? null,
-    recurrence_type: params.recurrenceType,
-    recurrence_interval: params.recurrenceInterval,
-    recurrence_days: params.recurrenceDays,
-    waiting_room: params.waitingRoom,
-    mute_on_entry: params.muteOnEntry,
-    continuous_chat: params.continuousChat,
-    created_by: user.id,
-  }
-  try {
-    await insertLocalZoomMeeting(payload)
-  } catch (error) {
-    // The browser can lose the response after Supabase has committed the row.
-    // Treat an already-persisted client-generated ID as success rather than
-    // deleting the provider meeting and encouraging a duplicate retry.
-    const persisted = await fetchZoomMeetingById(localMeetingId).catch(() => undefined)
-    if (persisted) {
-      await notifyMeetingCreated(persisted.id, params.notifyDestinations).catch(() => undefined)
-      return persisted
+  const session = await moc.auth.getSession()
+  if (!session?.user) throw new Error('Not authenticated')
+  const { generation } = await connectionForMutation(workspaceId)
+  const recurrence = canonicalZoomRecurrence(params.recurrenceType, params.recurrenceInterval, params.recurrenceDays, params.startTime, params.timezone)
+  const body = { topic: params.topic, type: recurrence.rule ? 8 : 2, start_time: formatUtcIsoForZoomApi(params.startTime, params.timezone), duration: params.duration, timezone: params.timezone, agenda: params.description,
+    settings: { waiting_room: params.waitingRoom, mute_upon_entry: params.muteOnEntry, continuous_meeting_chat: { enable: params.continuousChat }, join_before_host: false }, ...(recurrence.rule ? { recurrence: recurrence.rule } : {}) }
+  const attempt = params.createAttempt ?? createProviderCreateAttempt()
+  const intent = { body, requestId: params.requestId }
+  const fingerprint = await providerCreateFingerprint(intent)
+  const legacyFingerprint = params.notifyDestinations === undefined ? fingerprint : await providerCreateFingerprint({ ...intent, notifyDestinations: params.notifyDestinations })
+  await prepareProviderCreateAttempt(attempt, 'zoom', workspaceId, generation, fingerprint, params.notifyDestinations, legacyFingerprint)
+  const legacyDestinations = attempt.notifyDestinations == null ? params.notifyDestinations : undefined
+  if (attempt.remoteIds.meetingId && ['persisting', 'complete'].includes(attempt.stage)) {
+    let saved: ZoomMeeting | undefined
+    try { saved = await fetchZoomMeetingById(attempt.localId, workspaceId) }
+    catch { throw new ProviderCreateOutcomeError('The known Zoom meeting could not be confirmed locally. Retry confirmation; do not create another meeting.', attempt, true) }
+    if (saved) {
+      if (String(saved.zoomMeetingId) !== attempt.remoteIds.meetingId) throw new ProviderCreateOutcomeError('The saved meeting identity differs from this creation. Review it before continuing.', attempt, false)
+      await checkpointProviderCreateAttempt(attempt, { stage: 'complete', operation: null, message: null })
+      await notifyMeetingCreated(saved.id, legacyDestinations).catch(() => undefined)
+      return meetingForCapturedConnection(saved, generation)
     }
-
-    const rollbackResponse = await zoomApiFetch(`/meetings/${meeting.id}`, {
-      method: "DELETE",
-    })
-
-    if (!rollbackResponse.ok && rollbackResponse.status !== 204 && rollbackResponse.status !== 404) {
-      const rollbackError = await providerRequestError(rollbackResponse, "Zoom meeting was created, but the local record could not be saved and cleanup failed")
-      throw rollbackError
-    }
-
-    throw error
   }
-
-  // A successful insert is the durable create boundary. Do not turn a
-  // follow-up read problem into a failed-create message that causes retries.
-  const saved = await fetchZoomMeetingById(localMeetingId).catch(() => undefined) ?? mapLocalZoomMeetingPayload(payload)
-
-  await notifyMeetingCreated(saved.id, params.notifyDestinations).catch(() => undefined)
-
-  return saved
-}
-
-export async function updateZoomMeeting(meeting: ZoomMeeting): Promise<ZoomMeetingMutationResult> {
-  return queueZoomMeetingOperation(meeting.workspaceId, () => updateZoomMeetingWithinOperation(meeting))
-}
-
-async function updateZoomMeetingWithinOperation(meeting: ZoomMeeting): Promise<ZoomMeetingMutationResult> {
-  const recurrence = mapRecurrenceToZoomApi({
-    topic: meeting.topic,
-    description: meeting.description,
-    startTime: meeting.startTime ?? new Date().toISOString(),
-    duration: meeting.duration,
-    timezone: meeting.timezone,
-    recurrenceType: meeting.recurrenceType,
-    recurrenceInterval: meeting.recurrenceInterval,
-    recurrenceDays: meeting.recurrenceDays,
-    waitingRoom: meeting.waitingRoom,
-    muteOnEntry: meeting.muteOnEntry,
-    continuousChat: meeting.continuousChat,
-  })
-
-  const body: Record<string, unknown> = {
-    topic: meeting.topic,
-    start_time: meeting.startTime ? formatUtcIsoForZoomApi(meeting.startTime, meeting.timezone) : null,
-    duration: meeting.duration,
-    timezone: meeting.timezone,
-    agenda: meeting.description,
-    settings: {
-      waiting_room: meeting.waitingRoom,
-      mute_upon_entry: meeting.muteOnEntry,
-      continuous_meeting_chat: { enable: meeting.continuousChat },
-    },
-  }
-
-  if (recurrence) {
-    body.recurrence = recurrence
-  }
-
-  const response = await zoomApiFetch(`/meetings/${meeting.zoomMeetingId}`, {
-    method: "PATCH",
-    body: JSON.stringify(body),
-  })
-
-  if (!response.ok) {
-    throw await providerRequestError(response, "Failed to update Zoom meeting")
-  }
-
-  const localValues = getLocalZoomMeetingUpdate(meeting)
-
-  try {
-    await persistLocalZoomMeetingUpdate(meeting.id, localValues)
-  } catch {
-    // Zoom has already accepted the update. Re-sync its canonical meeting and
-    // retry local persistence once before asking the user to reconcile later.
+  if (attempt.remoteIds.meetingId && !Number.isSafeInteger(Number(attempt.remoteIds.meetingId))) throw new ProviderCreateOutcomeError('This creation has an invalid stored Zoom identity. Review it before creating another meeting.', attempt, false)
+  let provider: ZoomProviderMeeting = { id: Number(attempt.remoteIds.meetingId) }
+  if (!attempt.remoteIds.meetingId) {
+    await checkpointProviderCreateAttempt(attempt, { stage: 'creating', operation: 'meeting', message: null })
     try {
-      await syncZoomMeetingsWithinOperation(meeting.workspaceId)
-      await persistLocalZoomMeetingUpdate(meeting.id, localValues)
-    } catch {
-      return {
-        meeting,
-        reconciliationWarning: "Zoom was updated, but the local record could not be saved. Refresh meetings later to reconcile the change.",
+      const response = await zoomApiFetch('/users/me/meetings', { workspaceId, generation, method: 'POST', body: JSON.stringify(body) })
+      if (!response.ok) throw await providerRequestError(response, 'Failed to create Zoom meeting')
+      provider = await response.json() as ZoomProviderMeeting
+      if (!Number.isSafeInteger(provider.id)) throw new Error('Zoom did not return the created meeting identity')
+    } catch (error) {
+      if (error instanceof ProviderRequestError && ['invalid_request', 'forbidden', 'provider_forbidden', 'not_connected', 'reauth_required', 'misconfigured'].includes(error.code ?? '') && error.status !== 200) {
+        try {
+          await checkpointProviderCreateAttempt(attempt, { stage: 'unconfirmed', operation: 'meeting', message: error.message })
+          await acknowledgeProviderCreateAttempt(attempt)
+          Object.assign(attempt, createProviderCreateAttempt())
+        } catch { /* The receipt still prevents replay if its rejection could not be recorded. */ }
+        throw error
+      }
+      const message = 'Zoom may have accepted this request, but no meeting identity was confirmed. Review Zoom and refresh meetings before explicitly starting a new creation.'
+      await checkpointProviderCreateAttempt(attempt, { stage: 'unconfirmed', operation: 'meeting', message }).catch(() => undefined)
+      throw new ProviderCreateOutcomeError(message, attempt, false)
+    }
+    attempt.remoteIds.meetingId = String(provider.id)
+    try { await checkpointProviderCreateAttempt(attempt, { stage: 'remote', operation: null, remoteIds: { ...attempt.remoteIds }, message: null }) }
+    catch { throw new ProviderCreateOutcomeError('Zoom created the known meeting, but its receipt could not be confirmed. Retry confirmation to reuse that meeting.', attempt, true) }
+  }
+  let verified = hasCompleteZoomCreateDetails(provider)
+  if (!verified) {
+    try { provider = await readCanonicalMeeting(provider.id, workspaceId, generation); verified = hasCompleteZoomCreateDetails(provider) }
+    catch (error) {
+      if (error instanceof ProviderRequestError && (error.isMissingUpstream || error.code === 'stale_connection')) throw new ProviderCreateOutcomeError('The known Zoom meeting is no longer available under this connection. Review the provider before starting another creation.', attempt, false)
+    }
+  }
+  const timestamp = new Date().toISOString()
+  const fallback: ZoomMeeting = { id: attempt.localId, workspaceId, requestId: params.requestId ?? null, zoomMeetingId: provider.id, topic: params.topic, description: params.description, meetingType: recurrence.rule ? 'recurring_fixed' : 'scheduled', startTime: params.startTime, duration: params.duration, timezone: params.timezone, joinUrl: null, password: null,
+    recurrenceType: recurrence.recurrenceType, recurrenceInterval: recurrence.recurrenceInterval, recurrenceDays: recurrence.recurrenceDays, recurrenceRule: recurrence.rule, providerOccurrences: null, waitingRoom: params.waitingRoom, muteOnEntry: params.muteOnEntry, continuousChat: params.continuousChat, createdBy: session.user.id, createdAt: timestamp, updatedAt: timestamp, providerDetailsVerified: verified }
+  const meeting = withVerificationWarning({ ...fallback, ...zoomMeetingFields(provider, fallback), providerDetailsVerified: verified })
+  const record = { id: attempt.localId, workspace_id: workspaceId, request_id: meeting.requestId, ...zoomMeetingPersistenceFields(meeting) }
+  await checkpointProviderCreateAttempt(attempt, { stage: 'persisting', operation: null })
+  try { await moc.streams.insertZoomMeeting(record, workspaceId, generation) }
+  catch (error) {
+    let persisted: ZoomMeeting | undefined
+    let readConfirmed = false
+    try { persisted = await fetchZoomMeetingById(attempt.localId, workspaceId); readConfirmed = true } catch { /* Absence is not established by a failed read. */ }
+    if (persisted) {
+      await checkpointProviderCreateAttempt(attempt, { stage: 'complete', operation: null, message: null })
+      await notifyMeetingCreated(persisted.id, legacyDestinations).catch(() => undefined)
+      return meetingForCapturedConnection(persisted, generation)
+    }
+    const rejected = error instanceof MocApiError && error.status >= 400 && error.status < 500 && ![408, 409, 429].includes(error.status)
+    if (readConfirmed && rejected) {
+      const cleanup = await zoomApiFetch(`/meetings/${provider.id}`, { workspaceId, generation, method: 'DELETE' })
+      const removed = cleanup.ok || cleanup.status === 204 || (await providerRequestError(cleanup, 'Could not confirm Zoom cleanup')).isMissingUpstream
+      if (removed) {
+        await checkpointProviderCreateAttempt(attempt, { stage: 'ready', operation: null, remoteIds: {}, message: null })
+        throw error
       }
     }
+    throw new ProviderCreateOutcomeError('Zoom created this meeting, but the local save is unconfirmed. Retry confirmation to reuse its known identity; do not create another meeting.', attempt, true)
   }
+  const saved = await fetchZoomMeetingById(attempt.localId, workspaceId).catch(() => undefined) ?? meeting
+  await checkpointProviderCreateAttempt(attempt, { stage: 'complete', operation: null, message: null }).catch(() => undefined)
+  await notifyMeetingCreated(saved.id, legacyDestinations).catch(() => undefined)
+  return meetingForCapturedConnection(saved, generation)
+}
 
-  const saved = await fetchZoomMeetingById(meeting.id).catch(() => undefined) ?? meeting
-
+export async function updateZoomMeeting(original: ZoomMeeting, values: Partial<CreateMeetingParams>): Promise<ZoomMeetingMutationResult> {
+  return queueZoomMeetingOperation(original.workspaceId, () => updateZoomMeetingWithinOperation(original, values))
+}
+async function updateZoomMeetingWithinOperation(original: ZoomMeeting, values: Partial<CreateMeetingParams>): Promise<ZoomMeetingMutationResult> {
+  const submitted = { ...values }
+  if (submitted.startTime && original.startTime && Date.parse(submitted.startTime) === Date.parse(original.startTime)) submitted.startTime = original.startTime
+  const changes = getEditableChanges<ZoomMeeting>(original, submitted, MEETING_EDIT_FIELDS)
+  const latest = await fetchZoomMeetingById(original.id, original.workspaceId)
+  if (!latest) throw new Error('This meeting is no longer available. Refresh meetings before updating.')
+  assertEditableChanges(original, changes, latest)
+  const connection = await connectionForMutation(original.workspaceId)
+  const generation = connection.generation
+  const provider = await readCanonicalMeeting(latest.zoomMeetingId, latest.workspaceId, generation)
+  const current = { ...latest, ...zoomMeetingFields(provider, latest) }
+  assertEditableChanges(original, changes, current)
+  let meeting = { ...current, ...changes }
+  const body: Record<string, unknown> = {}
+  if ('topic' in changes) body.topic = meeting.topic
+  if ('description' in changes) body.agenda = meeting.description
+  if ('duration' in changes) body.duration = meeting.duration
+  if ('startTime' in changes || 'timezone' in changes) {
+    body.start_time = meeting.startTime ? formatUtcIsoForZoomApi(meeting.startTime, meeting.timezone) : null
+    body.timezone = meeting.timezone
+  }
+  const settings: Record<string, unknown> = {}
+  if ('waitingRoom' in changes) settings.waiting_room = meeting.waitingRoom
+  if ('muteOnEntry' in changes) settings.mute_upon_entry = meeting.muteOnEntry
+  if ('continuousChat' in changes) settings.continuous_meeting_chat = { enable: meeting.continuousChat }
+  if (Object.keys(settings).length) body.settings = settings
+  if ('recurrenceType' in changes || 'recurrenceInterval' in changes || 'recurrenceDays' in changes) {
+    const typeChanged = changes.recurrenceType !== undefined && changes.recurrenceType !== latest.recurrenceType
+    const days = typeChanged && !Object.hasOwn(changes, 'recurrenceDays') ? null : meeting.recurrenceDays
+    const normalized = canonicalZoomRecurrence(meeting.recurrenceType, meeting.recurrenceInterval, days, meeting.startTime ?? '', meeting.timezone, provider.recurrence)
+    meeting = { ...meeting, recurrenceType: normalized.recurrenceType, recurrenceInterval: normalized.recurrenceInterval, recurrenceDays: normalized.recurrenceDays, recurrenceRule: normalized.rule, providerOccurrences: null, meetingType: normalized.rule ? 'recurring_fixed' : 'scheduled' }
+    body.type = normalized.rule ? 8 : 2
+    if (normalized.rule) body.recurrence = normalized.rule
+  }
+  if (!Object.keys(body).length) return { meeting: await meetingForCapturedConnection(latest, generation), reconciliationWarning: zoomMeetingReconciliationWarning(latest.providerDetailsVerified) }
+  const response = await zoomApiFetch(`/meetings/${meeting.zoomMeetingId}`, { workspaceId: meeting.workspaceId, generation, method: 'PATCH', body: JSON.stringify(body) })
+  if (!response.ok) throw await providerRequestError(response, 'Failed to update Zoom meeting')
+  try {
+    const detail = await readCanonicalMeeting(meeting.zoomMeetingId, meeting.workspaceId, generation)
+    meeting = { ...meeting, ...zoomMeetingFields(detail, meeting), providerDetailsVerified: hasCompleteZoomCreateDetails(detail) }
+  } catch (error) {
+    if (error instanceof ProviderRequestError && error.code === 'stale_connection') throw error
+    meeting = { ...meeting, providerDetailsVerified: false }
+  }
+  const localValues = persistenceUpdate(meeting)
+  try { await moc.streams.updateZoomMeeting(meeting.id, localValues, meeting.workspaceId, latest.updatedAt, generation) }
+  catch (error) {
+    if (error instanceof MocApiError && error.code === 'stale_connection') throw error
+    try {
+      if (error instanceof MocApiError && error.status === 409) throw error
+      await moc.streams.updateZoomMeeting(meeting.id, localValues, meeting.workspaceId, latest.updatedAt, generation)
+    } catch { return { meeting: await meetingForCapturedConnection(meeting, generation), reconciliationWarning: 'Zoom was updated, but the local record could not be saved. Refresh meetings later to reconcile the change.' } }
+  }
+  const saved = await fetchZoomMeetingById(meeting.id, meeting.workspaceId).catch(() => undefined) ?? meeting
   await notifyMeetingUpdated(saved.id)
-
-  return { meeting: saved, reconciliationWarning: null }
+  return { meeting: await meetingForCapturedConnection(saved, generation), reconciliationWarning: zoomMeetingReconciliationWarning(saved.providerDetailsVerified) }
 }
 
 export async function deleteZoomMeeting(meeting: ZoomMeeting): Promise<void> {
@@ -320,7 +226,9 @@ async function deleteZoomMeetingWithinOperation(meeting: ZoomMeeting): Promise<v
   // Delete remote first: a failure here just throws, leaving the local row
   // intact. If we deleted locally first and the remote call failed, a rollback
   // could itself fail and leave the two systems permanently out of sync.
+  const connection = await connectionForMutation(meeting.workspaceId)
   const response = await zoomApiFetch(`/meetings/${meeting.zoomMeetingId}`, {
+    workspaceId: meeting.workspaceId, generation: connection.generation,
     method: "DELETE",
   })
 
@@ -328,28 +236,17 @@ async function deleteZoomMeetingWithinOperation(meeting: ZoomMeeting): Promise<v
     throw await providerRequestError(response, "Failed to delete Zoom meeting")
   }
 
-  const { error } = await supabase
-    .from("zoom_meetings")
-    .delete()
-    .eq("id", meeting.id)
-
-  if (error) {
-    throw new Error(error.message)
-  }
+  await moc.streams.deleteZoomMeeting(meeting.id, meeting.workspaceId, connection.generation)
 }
 
 export async function deleteLocalZoomMeetingRecord(id: string): Promise<void> {
   const workspaceId = await getCurrentWorkspaceId()
-  return queueZoomMeetingOperation(workspaceId, () => deleteLocalZoomMeetingRecordWithinOperation(id))
+  return queueZoomMeetingOperation(workspaceId, () => deleteLocalZoomMeetingRecordWithinOperation(id, workspaceId))
 }
 
-async function deleteLocalZoomMeetingRecordWithinOperation(id: string): Promise<void> {
-  const { error } = await supabase
-    .from("zoom_meetings")
-    .delete()
-    .eq("id", id)
-
-  if (error) throw new Error(error.message)
+async function deleteLocalZoomMeetingRecordWithinOperation(id: string, workspaceId: string): Promise<void> {
+  const connection = await fetchZoomConnection(workspaceId)
+  await moc.streams.deleteZoomMeeting(id, workspaceId, connection?.generation)
 }
 
 export async function disconnectZoom(): Promise<void> {

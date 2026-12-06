@@ -1,8 +1,8 @@
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox'
 import { cn } from '@moc/utils/cn'
-import { ChevronDown, Search, X } from 'lucide-react'
-import { createContext, Fragment, useContext, useState, type ReactNode } from 'react'
-import { useIsMobile } from '../../hooks/use-is-mobile'
+import { CaretDown as NavArrowDown, MagnifyingGlass as Search, X as Xmark } from '../../icons'
+import { createContext, Fragment, useContext, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useIsLandscape } from '../../hooks/use-is-landscape'
 import { Drawer } from '../overlays/drawer'
 import { mobileSheetPositionerClassName } from '../overlays/mobile-sheet'
 import { useOverlayStack } from '../overlays/overlay-provider'
@@ -39,14 +39,17 @@ type ComboboxRootProps<Value> = {
     itemToStringLabel?: (item: Value) => string
     /** Identity for object options that aren't referentially stable. */
     isItemEqualToValue?: (item: Value, value: Value) => boolean
+    inputValue?: string
+    onInputValueChange?: (value: string) => void
     open?: boolean
     defaultOpen?: boolean
     onOpenChange?: (open: boolean, eventDetails?: BaseCombobox.Root.ChangeEventDetails) => void
+    onItemHighlighted?: (value: Value | undefined, eventDetails: BaseCombobox.Root.HighlightEventDetails) => void
 }
 
 type ComboboxContextValue = {
     itemToStringLabel?: (item: unknown) => string
-    isMobile: boolean
+    isLandscape: boolean
     multiple: boolean
 }
 
@@ -63,11 +66,13 @@ function useComboboxContext(): ComboboxContextValue {
 }
 
 function ComboboxRoot<Value>({ children, defaultOpen, itemToStringLabel, modal, multiple = false, onOpenChange, open, ...props }: ComboboxRootProps<Value>) {
-    const isMobile = useIsMobile()
+    const isLandscape = useIsLandscape()
+    const triggerRef = useRef<HTMLElement | null>(null)
     const isControlled = open !== undefined
     const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen ?? false)
     const isOpen = isControlled ? open : uncontrolledOpen
     function handleOpenChange(nextOpen: boolean, eventDetails?: BaseCombobox.Root.ChangeEventDetails) {
+        if (nextOpen) triggerRef.current = eventDetails?.trigger instanceof HTMLElement ? eventDetails.trigger : null
         if (!isControlled) {
             setUncontrolledOpen(nextOpen)
         }
@@ -89,14 +94,14 @@ function ComboboxRoot<Value>({ children, defaultOpen, itemToStringLabel, modal, 
         p: ComboboxRootProps<Value>,
     ) => React.JSX.Element
     const combobox = (
-        <ComboboxContext.Provider value={{ isMobile, itemToStringLabel: itemToStringLabel as ((item: unknown) => string) | undefined, multiple }}>
-            <Root {...props} itemToStringLabel={itemToStringLabel} modal={isMobile ? false : modal} multiple={multiple} open={isOpen} onOpenChange={handleOpenChange}>{children}</Root>
+        <ComboboxContext.Provider value={{ isLandscape, itemToStringLabel: itemToStringLabel as ((item: unknown) => string) | undefined, multiple }}>
+            <Root {...props} itemToStringLabel={itemToStringLabel} modal={isLandscape ? false : modal} multiple={multiple} open={isOpen} onOpenChange={handleOpenChange}>{children}</Root>
         </ComboboxContext.Provider>
     )
 
-    if (!isMobile) return combobox
+    if (!isLandscape) return combobox
 
-    return <Drawer mobileSide="bottom" open={isOpen} onOpenChange={handleDrawerOpenChange}>{combobox}</Drawer>
+    return <Drawer mobileSide="bottom" open={isOpen} onOpenChange={handleDrawerOpenChange} triggerRef={triggerRef}>{combobox}</Drawer>
 }
 
 // Base UI allows `className` to be a function of component state. None of
@@ -104,21 +109,53 @@ function ComboboxRoot<Value>({ children, defaultOpen, itemToStringLabel, modal, 
 // the prop to a plain string.
 type Styled<P> = Omit<P, 'className'> & { className?: string }
 
-const fieldShell = cn(
-    'flex min-h-11 w-full flex-wrap items-center gap-1 rounded-lg border border-secondary bg-secondary px-3 py-2 md:min-h-0',
-    'focus-within:border-brand focus-within:ring-3 focus-within:ring-border-brand/10',
-    'has-[:disabled]:cursor-not-allowed has-[:disabled]:bg-tertiary has-[:disabled]:border-primary',
+// `min-h-control` (not the fixed `h-control` every other control uses, see
+// docs/design-system.md §2) because the chips variant wraps selected values
+// onto a second line — a fixed height would clip them. The single-value
+// variant only ever renders one line, so it reads as the same 36px control.
+type FieldStyle = 'outline' | 'ghost'
+type FieldSize = 'md' | 'sm'
+
+const fieldShellBase = cn(
+    'flex w-full flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5',
+    'transition-colors focus-within:border-brand focus-within:ring-3 focus-within:ring-border-brand/20',
+    'has-aria-invalid:border-error has-aria-invalid:focus-within:ring-border-error/20',
+    'has-[:disabled]:cursor-not-allowed has-[:disabled]:text-quaternary',
 )
+
+const fieldShellStyle: Record<FieldStyle, string> = {
+    outline: 'border-primary bg-primary shadow-xs has-[:disabled]:bg-tertiary has-[:disabled]:border-primary',
+    // Transparent until hovered/focused — for detail-page meta rows (spec §7).
+    ghost: 'border-transparent bg-transparent shadow-none hover:bg-secondary focus-within:bg-primary focus-within:border-brand',
+}
+
+const fieldShellSize: Record<FieldSize, string> = {
+    md: 'min-h-control landscape:min-h-control-lg [--ui-property-control-inset:13px]',
+    sm: 'min-h-control-sm px-2.5 py-1 landscape:min-h-control-lg [--ui-property-control-inset:11px]',
+}
+
+function fieldShellClass(style: FieldStyle = 'outline', size: FieldSize = 'md') {
+    return cn(fieldShellBase, fieldShellStyle[style], fieldShellSize[size])
+}
+
+const fieldShell = fieldShellClass()
+
+type FieldAppearance = { style?: FieldStyle; size?: FieldSize }
 
 // ─── Single-value field ──────────────────────────────────────────────
 
-function ComboboxField({ className, ...props }: Styled<React.ComponentProps<typeof BaseCombobox.Input>>) {
-    const { isMobile, itemToStringLabel } = useComboboxContext()
+function ComboboxField({ className, size, style, ...props }: Styled<Omit<React.ComponentProps<typeof BaseCombobox.Input>, 'size' | 'style'>> & FieldAppearance) {
+    const { isLandscape, itemToStringLabel } = useComboboxContext()
+    const shell = fieldShellClass(style, size)
+    function handleLandscapeKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+        const inputEvent = event as unknown as Parameters<NonNullable<typeof props.onKeyDown>>[0]
+        props.onKeyDown?.(inputEvent)
+    }
 
-    if (isMobile) {
+    if (isLandscape) {
         return (
-            <BaseCombobox.Trigger className={cn(fieldShell, 'flex-nowrap text-left', className)} disabled={props.disabled} aria-label={props['aria-label'] ?? props.placeholder}>
-                <span className="min-w-0 flex-1 truncate paragraph-sm text-primary">
+            <BaseCombobox.Trigger id={props.id} data-ui-property-control={style === 'ghost' ? 'choice' : undefined} className={cn(shell, 'flex-nowrap text-left', className)} disabled={props.disabled} aria-label={props['aria-label'] ?? props.placeholder} {...(props['aria-label'] ? { 'aria-labelledby': props['aria-labelledby'] } : {})} aria-keyshortcuts={props['aria-keyshortcuts']} onKeyDown={handleLandscapeKeyDown}>
+                <span className="min-w-0 flex-1 truncate field-text text-primary">
                     <BaseCombobox.Value>
                         {(selected: unknown) => {
                             if (selected === null || selected === undefined) return props.placeholder
@@ -129,20 +166,21 @@ function ComboboxField({ className, ...props }: Styled<React.ComponentProps<type
                     </BaseCombobox.Value>
                 </span>
                 <BaseCombobox.Icon className="shrink-0 text-quaternary">
-                    <ChevronDown className="size-4" />
+                    <NavArrowDown className="size-4" />
                 </BaseCombobox.Icon>
             </BaseCombobox.Trigger>
         )
     }
 
     return (
-        <BaseCombobox.InputGroup className={cn(fieldShell, 'flex-nowrap', className)}>
+        <BaseCombobox.InputGroup data-ui-property-control={style === 'ghost' ? 'choice' : undefined} className={cn(shell, 'flex-nowrap', className)}>
             <BaseCombobox.Input
-                className="w-full min-w-0 flex-1 bg-transparent paragraph-sm !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary disabled:cursor-not-allowed"
+                className="w-full min-w-0 flex-1 bg-transparent field-text !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary disabled:cursor-not-allowed"
                 {...props}
+                {...(props['aria-label'] ? { 'aria-labelledby': props['aria-labelledby'] } : {})}
             />
             <BaseCombobox.Icon className="shrink-0 text-quaternary">
-                <ChevronDown className="size-4" />
+                <NavArrowDown className="size-4" />
             </BaseCombobox.Icon>
         </BaseCombobox.InputGroup>
     )
@@ -150,7 +188,7 @@ function ComboboxField({ className, ...props }: Styled<React.ComponentProps<type
 
 // ─── Multi-value field ───────────────────────────────────────────────
 
-type ChipsFieldProps<Value> = {
+type ChipsFieldProps<Value> = FieldAppearance & {
     /** Chip text for one selected value. */
     chipLabel: (value: Value) => string
     /** Stable React key for one selected value. */
@@ -159,13 +197,14 @@ type ChipsFieldProps<Value> = {
     className?: string
 }
 
-function ComboboxChipsField<Value>({ chipLabel, chipKey, placeholder, className }: ChipsFieldProps<Value>) {
-    const { isMobile } = useComboboxContext()
+function ComboboxChipsField<Value>({ chipLabel, chipKey, placeholder, className, size, style }: ChipsFieldProps<Value>) {
+    const { isLandscape } = useComboboxContext()
+    const shell = fieldShellClass(style, size)
 
-    if (isMobile) {
+    if (isLandscape) {
         return (
-            <BaseCombobox.Trigger className={cn(fieldShell, 'flex-nowrap text-left', className)} aria-label={placeholder}>
-                <span className="min-w-0 flex-1 truncate paragraph-sm text-primary">
+            <BaseCombobox.Trigger data-ui-property-control={style === 'ghost' ? '' : undefined} className={cn(shell, 'flex-nowrap text-left', className)} aria-label={placeholder}>
+                <span className="min-w-0 flex-1 truncate field-text text-primary">
                     <BaseCombobox.Value placeholder={placeholder}>
                         {(selected: Value[]) => {
                             if (selected.length === 1) return chipLabel(selected[0])
@@ -174,14 +213,14 @@ function ComboboxChipsField<Value>({ chipLabel, chipKey, placeholder, className 
                     </BaseCombobox.Value>
                 </span>
                 <BaseCombobox.Icon className="shrink-0 text-quaternary">
-                    <ChevronDown className="size-4" />
+                    <NavArrowDown className="size-4" />
                 </BaseCombobox.Icon>
             </BaseCombobox.Trigger>
         )
     }
 
     return (
-        <BaseCombobox.InputGroup className={cn(fieldShell, className)}>
+        <BaseCombobox.InputGroup data-ui-property-control={style === 'ghost' ? '' : undefined} className={cn(shell, className)}>
             <BaseCombobox.Chips className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
                 <BaseCombobox.Value>
                     {(selected: Value[]) => (
@@ -197,20 +236,20 @@ function ComboboxChipsField<Value>({ chipLabel, chipKey, placeholder, className 
                                         className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0 text-quaternary hover:text-primary"
                                         aria-label={`Remove ${chipLabel(item)}`}
                                     >
-                                        <X className="size-3" />
+                                        <Xmark className="size-3" />
                                     </BaseCombobox.ChipRemove>
                                 </BaseCombobox.Chip>
                             ))}
                             <BaseCombobox.Input
                                 placeholder={selected.length > 0 ? '' : placeholder}
-                                className="h-5 min-w-24 flex-1 border-0 bg-transparent p-0 paragraph-sm !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary disabled:cursor-not-allowed"
+                                className="h-5 min-w-24 flex-1 border-0 bg-transparent p-0 field-text !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary disabled:cursor-not-allowed"
                             />
                         </Fragment>
                     )}
                 </BaseCombobox.Value>
             </BaseCombobox.Chips>
             <BaseCombobox.Icon className="shrink-0 text-quaternary">
-                <ChevronDown className="size-4" />
+                <NavArrowDown className="size-4" />
             </BaseCombobox.Icon>
         </BaseCombobox.InputGroup>
     )
@@ -225,42 +264,44 @@ type ComboboxContentProps = {
     empty?: ReactNode
     searchPlaceholder?: string
     title?: string
+    footer?: ReactNode
 }
 
-function ComboboxContent({ children, className, empty = 'No matches', searchPlaceholder = 'Search options', title = 'Choose an option' }: ComboboxContentProps) {
-    const { isMobile, multiple } = useComboboxContext()
+function ComboboxContent({ children, className, empty = 'No matches', footer, searchPlaceholder = 'Search options', title = 'Choose an option' }: ComboboxContentProps) {
+    const { isLandscape, multiple } = useComboboxContext()
     const { state: overlayState } = useOverlayStack()
 
-    if (isMobile) {
+    if (isLandscape) {
         return (
             <Drawer.Portal>
                 <Drawer.Backdrop />
                 <BaseCombobox.Portal container={overlayState.rootElement ?? undefined}>
                     <BaseCombobox.Positioner className={mobileSheetPositionerClassName}>
-                        <Drawer.Panel>
+                        <Drawer.Panel aria-label={multiple ? 'Select options' : title} className="[--combobox-visible-content-height:calc(94dvh_-_var(--drawer-snap-point-offset,0px)_-_3rem)]">
                             <Drawer.Content className="overflow-hidden !pb-0">
-                                <BaseCombobox.Popup className="flex min-h-0 flex-1 flex-col outline-none">
+                                <BaseCombobox.Popup className="flex min-h-0 max-h-[var(--combobox-visible-content-height)] flex-1 flex-col outline-none">
                                     <div className="flex shrink-0 flex-col gap-3 border-b border-secondary px-4 pb-3">
                                         <span className="label-md text-primary">{multiple ? 'Select options' : title}</span>
                                         <BaseCombobox.InputGroup className={cn(fieldShell, 'flex-nowrap')}>
                                             <BaseCombobox.Input
                                                 placeholder={searchPlaceholder}
-                                                className="w-full min-w-0 flex-1 bg-transparent paragraph-sm !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary"
+                                                className="w-full min-w-0 flex-1 bg-transparent field-text !leading-none focus:!outline-none focus-visible:!outline-0 placeholder:text-quaternary"
                                             />
                                             <BaseCombobox.Icon className="shrink-0 text-quaternary">
                                                 <Search className="size-4" />
                                             </BaseCombobox.Icon>
                                         </BaseCombobox.InputGroup>
                                     </div>
-                                    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+                                    <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-2">
                                         <BaseCombobox.Empty className="px-2 py-6 text-center paragraph-sm text-quaternary empty:p-0">
                                             {empty}
                                         </BaseCombobox.Empty>
                                         <BaseCombobox.List>{children as never}</BaseCombobox.List>
                                     </div>
+                                    {footer}
                                     {multiple ? (
                                         <div className="shrink-0 border-t border-secondary p-3">
-                                            <BaseCombobox.Trigger className="flex min-h-11 w-full items-center justify-center rounded-md bg-brand_solid px-3 label-sm text-on-brand">
+                                            <BaseCombobox.Trigger className="flex h-control-lg w-full items-center justify-center rounded-lg bg-brand_solid px-3 label-sm text-on-brand hover:bg-brand_solid/90">
                                                 Done
                                             </BaseCombobox.Trigger>
                                         </div>
@@ -283,7 +324,7 @@ function ComboboxContent({ children, className, empty = 'No matches', searchPlac
                         // `pointer-events: none` so a portalled layer never blocks the
                         // page behind it, and each popup surface opts back in. Without
                         // it the list renders but no item can be clicked or hovered.
-                        'pointer-events-auto max-h-[min(var(--available-height),16rem)] w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-y-auto overscroll-contain rounded-md border border-secondary bg-primary p-1 shadow-lg outline-none',
+                        'pointer-events-auto max-h-[min(var(--available-height),16rem)] w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border border-secondary bg-primary p-1 shadow-lg outline-none',
                         'origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 motion-reduce:transition-none',
                         'data-[starting-style]:scale-95 data-[starting-style]:opacity-0',
                         'data-[ending-style]:scale-95 data-[ending-style]:opacity-0',
@@ -300,6 +341,7 @@ function ComboboxContent({ children, className, empty = 'No matches', searchPlac
                         {empty}
                     </BaseCombobox.Empty>
                     <BaseCombobox.List>{children as never}</BaseCombobox.List>
+                    {footer}
                 </BaseCombobox.Popup>
             </BaseCombobox.Positioner>
         </BaseCombobox.Portal>
@@ -310,13 +352,13 @@ function ComboboxItem({ children, className, ...props }: Styled<React.ComponentP
     return (
         <BaseCombobox.Item
             className={cn(
-                'min-h-11 cursor-pointer items-center gap-2 rounded-lg px-4 py-2 paragraph-sm text-secondary outline-none select-none md:min-h-0 md:rounded-sm md:px-2 md:py-1.5',
-                'data-[highlighted]:bg-secondary data-[highlighted]:text-primary',
+                'h-control landscape:h-control-lg cursor-pointer items-center gap-2 rounded-md px-2.5 label-sm font-medium text-secondary outline-none select-none',
+                'data-[highlighted]:bg-secondary data-[highlighted]:text-primary data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
                 className,
             )}
             {...props}
         >
-            <span className="col-start-2 min-w-0 truncate">{children}</span>
+            <span className="col-start-2 flex min-w-0 items-center gap-2 overflow-hidden">{children}</span>
         </BaseCombobox.Item>
     )
 }

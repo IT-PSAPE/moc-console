@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
-import { describe, it } from "node:test"
+import { describe, it } from "vitest"
 
 import { ProviderUpstreamError } from "../../../../apps/api/server/provider-failure.js"
-import { isZoomNotFoundBody, sanitizeZoomProxyResponseBody } from "../../../../apps/api/server/zoom-api.js"
+import { isZoomMissingScopeBody, isZoomNotFoundBody, sanitizeZoomProxyResponseBody } from "../../../../apps/api/server/zoom-api.js"
 
 function sanitizedJson(value: unknown): unknown {
   return JSON.parse(sanitizeZoomProxyResponseBody(Buffer.from(JSON.stringify(value))).toString("utf8"))
@@ -48,5 +48,16 @@ describe("isZoomNotFoundBody", () => {
     assert.equal(isZoomNotFoundBody(404, ""), false)
     assert.equal(isZoomNotFoundBody(400, JSON.stringify({ code: 300, message: "Invalid request" })), false)
     assert.equal(isZoomNotFoundBody(500, missing), false)
+  })
+})
+
+describe("missing Zoom scopes", () => {
+  it("recognizes only a provider-confirmed missing-scope error and never mistakes it for absence", () => {
+    const body = JSON.stringify({ code: 4711, message: "Invalid access token, does not contain scopes:[meeting:read:meeting]." })
+    assert.equal(isZoomMissingScopeBody(400, body), true)
+    assert.equal(isZoomMissingScopeBody(403, body), true)
+    assert.equal(isZoomNotFoundBody(400, body), false)
+    assert.equal(isZoomMissingScopeBody(403, JSON.stringify({ code: 3001, message: "Access denied" })), false)
+    assert.equal(isZoomMissingScopeBody(500, body), false)
   })
 })

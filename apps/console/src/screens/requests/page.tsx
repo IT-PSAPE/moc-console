@@ -4,37 +4,37 @@ import { RequestListView } from "@/features/requests/request-list";
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control";
 import { Page } from "@moc/ui/components/layout/page";
 import { Input } from "@moc/ui/components/form/input";
-import {
-  CalendarDays,
-  Columns3,
-  Inbox,
-  List,
-  Search,
-  Settings2,
-} from "lucide-react";
+import { Calendar, Columns as ViewColumns3, Archive as DrawerIcon, List, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@moc/ui/icons';
 import type { ChangeEvent } from "react";
+import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
 import { LoadingSpinner } from "@moc/ui/components/feedback/spinner";
-import { EmptyState } from "@moc/ui/components/feedback/empty-state";
 import { Drawer } from "@moc/ui/components/overlays/drawer";
 import { RequestFilterDrawer } from "@/features/requests/request-filter-drawer";
-import { Decision } from "@moc/ui/components/display/decision";
+import { RequestAssigneeIndexContext } from "@/features/requests/request-assignee-index-context";
+import { requestWorkViewOptions } from "@/features/requests/request-work-view";
 import { useRequestsScreen } from "./use-requests-screen";
 import { SplitPanel } from "@moc/ui/components/layout/split-panel";
 import { RequestPanelContent } from "@/features/requests/request-drawer";
 import { CollectionToolbar } from "@moc/ui/components/layout/collection-toolbar";
+import { ResourceLoadError } from "@/components/feedback/resource-load-error";
+import { RetryNotification } from "@moc/ui/components/feedback/retry-notification";
 
 export function RequestsScreen() {
   const { state, actions, meta } = useRequestsScreen();
-  const { filters, activeView, isMobile, requestCategories } = meta;
+  const { filters, activeView, isLandscape } = meta;
   const CollectionContent = activeView === "kanban" ? Page.CollectionContent : Page.Content;
-  const visibleRequests = activeView === "calendar" ? filters.calendarFiltered : filters.filtered;
-  const collectionState = activeView === "list" ? visibleRequests : activeView;
+  const visibleRequests = meta.workViewRequests;
 
   function handleSearch(event: ChangeEvent<HTMLInputElement>) {
     filters.setSearch(event.target.value)
   }
 
+  function renderScope(option: (typeof requestWorkViewOptions)[number]) {
+    return <SegmentedControl.Item key={option.value} value={option.value}>{option.label}</SegmentedControl.Item>
+  }
+
   return (
+    <RequestAssigneeIndexContext.Provider value={meta.assigneeIndex}>
     <SplitPanel open={state.detailOpen} onOpenChange={actions.closeDetail} detailLabel="Request details">
       <SplitPanel.Primary>
       <Page>
@@ -42,52 +42,57 @@ export function RequestsScreen() {
         <Page.Heading>
           <Page.Title>Requests</Page.Title>
         </Page.Heading>
+        <Page.Controls>
+          <Input aria-label="Search requests" name="request-search" autoComplete="off" icon={<Search />} placeholder="Search requests…" value={filters.filters.search} onChange={handleSearch} />
+          <Drawer mobileSide="bottom" defaultSnapPoint={1}>
+            <Drawer.Trigger>
+              <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter requests">Filter</CollectionToolbar.FilterButton>
+            </Drawer.Trigger>
+            <RequestFilterDrawer filters={filters} workView={meta.workView} onReset={actions.resetFilters} />
+          </Drawer>
+        </Page.Controls>
       </Page.Header>
 
-      <CollectionToolbar>
+      <CollectionToolbar className="flex-wrap">
         <CollectionToolbar.Views>
-          <SegmentedControl value={activeView} onValueChange={actions.changeView} fill={isMobile} >
+          <SegmentedControl value={activeView} onValueChange={actions.changeView} fill={isLandscape} >
             <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
-            <CollectionToolbar.ViewItem value="kanban" icon={<Columns3 />} hide={isMobile}>Kanban</CollectionToolbar.ViewItem>
-            <CollectionToolbar.ViewItem value="calendar" icon={<CalendarDays />}>Calendar</CollectionToolbar.ViewItem>
+            <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={isLandscape}>Board</CollectionToolbar.ViewItem>
+            <CollectionToolbar.ViewItem value="calendar" icon={<Calendar />}>Calendar</CollectionToolbar.ViewItem>
           </SegmentedControl>
         </CollectionToolbar.Views>
-        <CollectionToolbar.Actions>
-          <Input aria-label="Search requests" name="request-search" autoComplete="off" icon={<Search />} placeholder="Search requests…" className="w-full max-w-md" value={filters.filters.search} onChange={handleSearch} />
-          <Drawer mobileSide="bottom">
-            <Drawer.Trigger>
-              <CollectionToolbar.ActionButton icon={<Settings2 />} variant="secondary" aria-label="Filter requests">Filter</CollectionToolbar.ActionButton>
-            </Drawer.Trigger>
-            <RequestFilterDrawer filters={filters} categories={requestCategories} />
-          </Drawer>
-        </CollectionToolbar.Actions>
+        <CollectionToolbar.Views className="ml-auto">
+          <SegmentedControl aria-label="Request scope" value={meta.workView} onValueChange={actions.changeWorkView} fill={isLandscape} className="portrait:[&>button]:px-2">
+            {requestWorkViewOptions.map(renderScope)}
+          </SegmentedControl>
+        </CollectionToolbar.Views>
       </CollectionToolbar>
 
+      {meta.categoriesError && !meta.collectionError && <RetryNotification title="Couldn't load request types" description={meta.categoriesError.message} onRetry={actions.retryCategories} />}
+
       <CollectionContent>
-      <Decision value={collectionState} loading={meta.isLoading}>
-        <Decision.Loading>
-          <LoadingSpinner className="py-6" />
-        </Decision.Loading>
-        <Decision.Empty>
-          <EmptyState
-            icon={<Inbox />}
-            title="No requests found"
-            description="No requests match your current filters, or none have been created yet."
-          />
-        </Decision.Empty>
-        <Decision.Data>
-          {activeView === "list" && <RequestListView requests={visibleRequests} onSelect={actions.selectRequest} />}
-          {activeView === "kanban" && <RequestKanbanView requests={visibleRequests} />}
-          {activeView === "calendar" && <RequestCalendarView requests={visibleRequests} />}
-        </Decision.Data>
-      </Decision>
+      {meta.isInitialLoading ? <Page.ContentLoading /> : meta.collectionError ? <ResourceLoadError title={meta.collectionErrorTitle} error={meta.collectionError} onRetry={actions.retryCollection} /> : <>
+        {meta.isLoadingArchived && <LoadingSpinner className="py-8" />}
+        {!meta.isLoadingArchived && visibleRequests.length === 0 && <CollectionEmptyState
+          icon={<DrawerIcon />}
+          title="No requests found"
+          filteredTitle="No requests match your filters"
+          isFiltered={meta.isFiltered}
+          onReset={meta.canResetResultFilters ? actions.resetFilters : undefined}
+          hidden={meta.emptyHidden}
+        />}
+        {activeView === "list" && visibleRequests.length > 0 && <RequestListView requests={visibleRequests} onSelect={actions.selectRequest} />}
+        {activeView === "kanban" && <RequestKanbanView requests={visibleRequests} />}
+        {activeView === "calendar" && <RequestCalendarView requests={visibleRequests} />}
+      </>}
       </CollectionContent>
       </Page>
       </SplitPanel.Primary>
       <SplitPanel.ResizeHandle />
       <SplitPanel.Detail>
-        {state.selectedRequest && <RequestPanelContent request={state.selectedRequest} open={state.detailOpen} onClose={actions.closeDetail} />}
+        {state.selectedRequest ? <RequestPanelContent request={state.selectedRequest} open={state.detailOpen} onClose={actions.closeDetail} /> : <SplitPanel.Pending aria-label="Close request" />}
       </SplitPanel.Detail>
     </SplitPanel>
+    </RequestAssigneeIndexContext.Provider>
   );
 }

@@ -9,6 +9,7 @@ export type RateLimitPolicyName =
   | "telegram_webhook"
   | "telegram_mini_app"
   | "authenticated_notification_mutation"
+  | "public_broadcast_read"
   | "public_submission_lookup"
   | "public_submission_mutation"
 
@@ -71,6 +72,12 @@ export const RATE_LIMIT_POLICIES = {
   publicSubmissionLookup: {
     name: "public_submission_lookup",
     limit: 20,
+    windowSeconds: 60,
+    failureMode: "closed",
+  },
+  publicBroadcastRead: {
+    name: "public_broadcast_read",
+    limit: 600,
     windowSeconds: 60,
     failureMode: "closed",
   },

@@ -1,12 +1,14 @@
 import assert from "node:assert/strict"
-import { describe, it } from "node:test"
+import { describe, it } from "vitest"
 
 import { IntegrationNotConnectedError } from "../../../../../apps/api/server/integration-access.js"
 import { IntegrationStoreError } from "../../../../../apps/api/server/integration-oauth-store.js"
 import { ProviderRequestTimeoutError } from "../../../../../apps/api/server/provider-config.js"
 import { ProviderUpstreamError } from "../../../../../apps/api/server/provider-failure.js"
-import type { ZoomMeetingSyncRow, ZoomMeetingUpsertRow } from "../../../../../apps/api/server/streams/meeting-row.js"
+import { toZoomMeetingUpsertRow, type ZoomMeetingSyncRow, type ZoomMeetingUpsertRow } from "../../../../../apps/api/server/streams/meeting-row.js"
 import type { ZoomSyncConnection } from "../../../../../apps/api/server/streams/provider-connections.js"
+import { sweepProvider } from "../../../../../apps/api/server/streams/sweep-provider.js"
+import type { SyncFailure } from "../../../../../apps/api/server/streams/sync-summary.js"
 import { syncWorkspaceZoomMeetings } from "../../../../../apps/api/server/streams/zoom-meeting-sync.js"
 import type { AdoptedMeetingRow, TrackedMeetingRow, ZoomSyncDependencies } from "../../../../../apps/api/server/streams/zoom-sync-store.js"
 
@@ -31,6 +33,7 @@ function createDependencies(
   overrides: Partial<ZoomSyncDependencies>,
   recorded: Recorded = { announced: [], deleted: [], upserted: [] },
 ): { dependencies: ZoomSyncDependencies; recorded: Recorded } {
+  let upcoming: ZoomMeetingSyncRow[] = []
   const dependencies: ZoomSyncDependencies = {
     announceMeeting: async (_workspaceId, row) => {
       recorded.announced.push(row.zoom_meeting_id)
@@ -39,7 +42,11 @@ function createDependencies(
       recorded.deleted.push(meetingRowIds)
     },
     fetchUpcomingMeetings: async () => [],
-    lookUpMeeting: async () => { throw new ProviderUpstreamError("failed") },
+    lookUpMeeting: async (_workspace,id) => {
+      const row=upcoming.find(meeting=>meeting.id===id)
+      if(!row) throw new ProviderUpstreamError("failed")
+      return row
+    },
     now: () => now,
     readAdoptedMeetings: async (_workspaceId, zoomMeetingIds) => recorded.upserted
       .filter((row) => zoomMeetingIds.includes(row.zoom_meeting_id))
@@ -56,18 +63,39 @@ function createDependencies(
       recorded.upserted.push(...rows)
     },
     ...overrides,
+    fetchUpcomingMeetings: async (workspace,generation) => {
+      upcoming=await (overrides.fetchUpcomingMeetings?.(workspace,generation) ?? Promise.resolve([]))
+      return upcoming
+    },
   }
   return { dependencies, recorded }
 }
 
 describe("syncWorkspaceZoomMeetings", () => {
-  it("stamps the connection and writes only the columns the console does not own", async () => {
+  it("maps every supported provider meeting type without losing no-fixed-time recurrence", () => {
+    for (const [type, expected] of [[1, "instant"], [2, "scheduled"], [3, "recurring_no_fixed"], [8, "recurring_fixed"]] as const) {
+      assert.equal(toZoomMeetingUpsertRow({ id: 101, type }, "workspace", "connection", "user").meeting_type, expected)
+    }
+  })
+
+  it("anchors reconciliation to the local version before contacting the provider", async () => {
+    const order: string[] = []
     const { dependencies, recorded } = createDependencies({
-      // Zoom returns a host-only start URL and the meeting password from its
-      // list endpoints; neither may reach the database.
+      readTrackedMeetings: async () => { order.push("local"); return [{ ...tracked(101, "user"), updated_at: "2026-11-18T00:00:00.123456Z" }] },
+      fetchUpcomingMeetings: async () => { order.push("provider"); return [meeting(101, "2099-01-01T12:00:00Z")] },
+    })
+    await syncWorkspaceZoomMeetings(connection, dependencies)
+    assert.deepEqual(order, ["local", "provider"])
+    assert.equal(recorded.upserted[0].expected_updated_at, "2026-11-18T00:00:00.123456Z")
+  })
+
+  it("stamps the connection and hydrates canonical detail fields without host-only URLs", async () => {
+    const { dependencies, recorded } = createDependencies({
+      // The canonical mapper preserves a participant passcode but excludes host start URLs.
       fetchUpcomingMeetings: async () => [{
         ...meeting(1, "2026-08-05T13:00:00.000Z", { join_url: "https://zoom.us/j/1" }),
         start_url: "https://zoom.us/s/host-secret",
+        type:2,agenda:"Canonical full agenda",settings:{waiting_room:false,mute_upon_entry:false,continuous_meeting_chat:{enable:true}},
         password: "secret",
       } as ZoomMeetingSyncRow],
     })
@@ -76,10 +104,12 @@ describe("syncWorkspaceZoomMeetings", () => {
 
     assert.equal(result.adopted, 1)
     assert.deepEqual(Object.keys(recorded.upserted[0]).sort(), [
-      "created_by", "description", "duration", "join_url", "meeting_type",
-      "start_time", "timezone", "topic", "workspace_id", "zoom_connection_id", "zoom_meeting_id",
+      "continuous_chat", "created_by", "description", "duration", "expected_updated_at", "generation", "join_url", "meeting_type", "mute_on_entry", "password", "provider_details_verified", "provider_occurrences", "recurrence_days", "recurrence_interval", "recurrence_rule", "recurrence_type",
+      "start_time", "timezone", "topic", "waiting_room", "workspace_id", "zoom_connection_id", "zoom_meeting_id",
     ])
+    assert.equal(recorded.upserted[0].password, "secret")
     assert.equal(recorded.upserted[0].zoom_connection_id, "zoom-connection-1")
+    assert.equal(recorded.upserted[0].expected_updated_at, null)
     assert.equal(recorded.upserted[0].created_by, "connecting-user")
   })
 
@@ -114,6 +144,25 @@ describe("syncWorkspaceZoomMeetings", () => {
     assert.equal(result.deleted, 1)
     // An inconclusive answer changes nothing: those rows are neither deleted nor rewritten.
     assert.equal(result.reconciled, 0)
+    assert.deepEqual(result.detailFailures, [{ reason: "forbidden", count: 1 }, { reason: "upstream_failed", count: 1 }])
+  })
+
+  it.each([false, true])("reports an incomplete workspace with confirmed detail updates = %s", async (hasConfirmedRow) => {
+    const { dependencies, recorded } = createDependencies({
+      readTrackedMeetings: async () => hasConfirmedRow ? [tracked(1, "author"), tracked(2, "author")] : [tracked(1, "author")],
+      lookUpMeeting: async (_workspaceId, id) => {
+        if (id === 1) throw new ProviderUpstreamError("forbidden")
+        return meeting(id, "2026-08-05T14:00:00.000Z")
+      },
+    })
+    const failures: SyncFailure[] = []
+    const summary = await sweepProvider("zoom", { connections: [connection], skipped: [], failures: [] }, (workspace) => syncWorkspaceZoomMeetings(workspace, dependencies), 1, () => 0, failures)
+
+    assert.deepEqual(failures, [{ provider: "zoom", reason: "forbidden", workspaceId: connection.workspaceId }])
+    assert.equal(summary.failed, 1)
+    assert.equal(summary.synced, 0)
+    assert.equal(summary.reconciled, hasConfirmedRow ? 1 : 0)
+    assert.deepEqual(recorded.upserted.map((row) => row.zoom_meeting_id), hasConfirmedRow ? [2] : [])
   })
 
   it("stops this workspace's Zoom sync instead of spending the invocation on doomed lookups", async () => {

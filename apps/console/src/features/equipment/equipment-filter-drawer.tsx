@@ -1,6 +1,5 @@
 import { Label } from "@moc/ui/components/display/text";
 import { Checkbox } from "@moc/ui/components/form/checkbox";
-import { FormLabel } from "@moc/ui/components/form/form-label";
 import { Radio, RadioGroup } from "@moc/ui/components/form/radio";
 import { Tabs } from "@moc/ui/components/layout/tabs";
 import { FilterDrawer } from "@moc/ui/components/overlays/filter-drawer";
@@ -56,7 +55,7 @@ export function EquipmentFilterDrawer({ filters }: EquipmentFilterDrawerProps) {
                         value={key}
                         onChange={handleCategoryChange}
                       >
-                        <FormLabel label={label} />
+                        {label}
                       </Checkbox>
                     ))}
                   </FilterDrawer.Options>
@@ -70,7 +69,7 @@ export function EquipmentFilterDrawer({ filters }: EquipmentFilterDrawerProps) {
                         value={key}
                         onChange={handleStatusChange}
                       >
-                        <FormLabel label={label} />
+                        {label}
                       </Checkbox>
                     ))}
                   </FilterDrawer.Options>
@@ -86,30 +85,30 @@ export function EquipmentFilterDrawer({ filters }: EquipmentFilterDrawerProps) {
                 <FilterDrawer.Group label="Name">
                   <FilterDrawer.Options>
                     <Radio value="name-asc">
-                      <FormLabel label="A-Z" />
+                      A-Z
                     </Radio>
                     <Radio value="name-desc">
-                      <FormLabel label="Z-A" />
+                      Z-A
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
-                <FilterDrawer.Group label="Last Active">
+                <FilterDrawer.Group label="Last active">
                   <FilterDrawer.Options>
                     <Radio value="lastActiveDate-asc">
-                      <FormLabel label="Oldest first" />
+                      Oldest first
                     </Radio>
                     <Radio value="lastActiveDate-desc">
-                      <FormLabel label="Newest first" />
+                      Newest first
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>
                 <FilterDrawer.Group label="Category">
                   <FilterDrawer.Options>
                     <Radio value="category-asc">
-                      <FormLabel label="A-Z" />
+                      A-Z
                     </Radio>
                     <Radio value="category-desc">
-                      <FormLabel label="Z-A" />
+                      Z-A
                     </Radio>
                   </FilterDrawer.Options>
                 </FilterDrawer.Group>

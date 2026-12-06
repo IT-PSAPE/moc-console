@@ -1,5 +1,7 @@
 import { cn } from '@moc/utils/cn'
-import type { HTMLAttributes } from 'react'
+import type { HTMLAttributes, Ref } from 'react'
+import { DelayedVisibility } from '../feedback/delayed-visibility'
+import { Spinner } from '../feedback/spinner'
 
 type PageWidth = 'wide' | 'standard' | 'readable'
 
@@ -12,6 +14,8 @@ const widthClassName: Record<PageWidth, string> = {
 type PageContainerProps = HTMLAttributes<HTMLDivElement> & {
     width?: PageWidth
 }
+
+type PageMainProps = Omit<HTMLAttributes<HTMLElement>, 'width'> & { width?: PageWidth | 'full'; ref?: Ref<HTMLElement> }
 
 function PageRoot({ children, className, ...props }: HTMLAttributes<HTMLElement>) {
     return (
@@ -29,9 +33,14 @@ function PageContainer({ children, className, width = 'wide', ...props }: PageCo
     )
 }
 
-function PageHeader({ children, className, ...props }: HTMLAttributes<HTMLElement>) {
+type PageHeaderProps = HTMLAttributes<HTMLElement> & {
+    /** Match the width passed to `Page.Content` so title and content share a left edge. */
+    width?: PageWidth
+}
+
+function PageHeader({ children, className, width = 'wide', ...props }: PageHeaderProps) {
     return (
-        <header className={cn('mx-auto flex w-full max-w-content items-start gap-4 pt-6 pr-[max(var(--spacing-page-gutter),env(safe-area-inset-right))] pb-4 pl-[max(var(--spacing-page-gutter),env(safe-area-inset-left))] md:pt-page-top', className)} {...props}>
+        <header className={cn('@container/collection-toolbar mx-auto flex w-full min-h-control flex-wrap items-center gap-3 pt-page-top pr-[max(var(--spacing-page-gutter),env(safe-area-inset-right))] pb-4 pl-[max(var(--spacing-page-gutter),env(safe-area-inset-left))]', widthClassName[width], className)} {...props}>
             {children}
         </header>
     )
@@ -39,7 +48,7 @@ function PageHeader({ children, className, ...props }: HTMLAttributes<HTMLElemen
 
 function PageHeading({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
     return (
-        <div className={cn('flex min-w-0 flex-1 flex-col gap-1.5', className)} {...props}>
+        <div className={cn('flex min-w-0 max-w-full flex-[1_0_auto] flex-col gap-1', className)} {...props}>
             {children}
         </div>
     )
@@ -47,7 +56,7 @@ function PageHeading({ children, className, ...props }: HTMLAttributes<HTMLDivEl
 
 function PageTitle({ children, className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
     return (
-        <h1 className={cn('title-h5 text-pretty', className)} {...props}>
+        <h1 tabIndex={-1} className={cn('title-h6 text-pretty outline-none', className)} {...props}>
             {children}
         </h1>
     )
@@ -69,9 +78,17 @@ function PageActions({ children, className, ...props }: HTMLAttributes<HTMLDivEl
     )
 }
 
+function PageControls({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
+    return (
+        <div className={cn('flex min-w-0 flex-wrap items-center justify-end gap-2 landscape:w-full [&>[data-ui-control]]:w-64 [&>[data-ui-control]]:max-w-full landscape:[&>[data-ui-control]]:w-auto landscape:[&>[data-ui-control]]:min-w-0 landscape:[&>[data-ui-control]]:flex-1', className)} {...props}>
+            {children}
+        </div>
+    )
+}
+
 function PageToolbar({ children, className, ...props }: PageContainerProps) {
     return (
-        <PageContainer className={cn('flex flex-col gap-2 pb-4 md:flex-row md:items-center', className)} {...props}>
+        <PageContainer className={cn('flex items-center gap-2 pb-4', className)} {...props}>
             {children}
         </PageContainer>
     )
@@ -83,6 +100,20 @@ function PageContent({ children, className, ...props }: PageContainerProps) {
             {children}
         </PageContainer>
     )
+}
+
+function PageMain({ children, className, width = 'full', ref, ...props }: PageMainProps) {
+    const widthClass = width === 'full' ? 'max-w-none' : widthClassName[width]
+    return <main ref={ref} className={cn('min-w-0', widthClass, className)} {...props}>{children}</main>
+}
+
+function PageLoading({ className, ...props }: HTMLAttributes<HTMLElement>) {
+    return <section className={cn('flex min-h-[calc(100dvh-var(--spacing-header)-1rem)] items-center justify-center landscape:min-h-[calc(100dvh-var(--spacing-header))]', className)} {...props}><DelayedVisibility><Spinner size="lg" /></DelayedVisibility></section>
+}
+
+/** Inline loader for the content region, so the header and toolbar stay visible while data arrives. */
+function PageContentLoading({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+    return <div className={cn('flex min-h-[40dvh] items-center justify-center', className)} {...props}><DelayedVisibility><Spinner size="lg" /></DelayedVisibility></div>
 }
 
 function PageCollectionContent({ children, className, ...props }: Omit<PageContainerProps, 'width'>) {
@@ -98,8 +129,12 @@ export const Page = Object.assign(PageRoot, {
     Container: PageContainer,
     CollectionContent: PageCollectionContent,
     Content: PageContent,
+    ContentLoading: PageContentLoading,
+    Controls: PageControls,
     Description: PageDescription,
     Header: PageHeader,
+    Loading: PageLoading,
+    Main: PageMain,
     Heading: PageHeading,
     Title: PageTitle,
     Toolbar: PageToolbar,

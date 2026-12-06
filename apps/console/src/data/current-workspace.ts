@@ -1,111 +1,72 @@
-import { supabase } from "@moc/data/supabase";
+import { moc } from "@/lib/moc-client"
+import { clearWorkspaceResources } from "./workspace-resource-cache"
+import { hasWorkspaceCacheReadAccess, notifyWorkspaceCacheLifecycle } from './workspace-cache-scope'
 
-const fallbackWorkspaceSlug = "default-workspace";
+let cachedUserId: string | null = null
+let cachedWorkspaceId: string | null = null
+let pendingWorkspaceIdPromise: Promise<string> | null = null
+let currentWorkspaceIdMirror: string | null = null
+let currentWorkspaceGeneration = 0
 
-type WorkspaceMembershipRow = {
-  workspace_id: string;
-};
-
-type WorkspaceRow = {
-  id: string;
-};
-
-let cachedUserId: string | null = null;
-let cachedWorkspaceId: string | null = null;
-let pendingWorkspaceIdPromise: Promise<string> | null = null;
-let currentWorkspaceIdMirror: string | null = null;
-let currentWorkspaceGeneration = 0;
-
-async function resolveFallbackWorkspaceId(): Promise<string> {
-  const { data, error } = await supabase
-    .from("workspaces")
-    .select("id")
-    .eq("slug", fallbackWorkspaceSlug)
-    .maybeSingle();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  const workspace = data as WorkspaceRow | null;
-
-  if (!workspace?.id) {
-    throw new Error("Default workspace not found");
-  }
-
-  return workspace.id;
+function requireWorkspaceGeneration(generation: number): void {
+  if (generation !== currentWorkspaceGeneration) throw new Error("Workspace changed. Please try again.")
 }
 
 export async function getCurrentWorkspaceId(): Promise<string> {
-  if (currentWorkspaceIdMirror) {
-    return currentWorkspaceIdMirror;
+  if (currentWorkspaceIdMirror && hasWorkspaceCacheReadAccess(currentWorkspaceIdMirror)) return currentWorkspaceIdMirror
+  const generation = currentWorkspaceGeneration
+
+  let user: Awaited<ReturnType<typeof moc.users.getProfile>>
+  try {
+    user = await moc.users.getProfile()
+  } catch (error) {
+    requireWorkspaceGeneration(generation)
+    throw error
   }
 
-  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  requireWorkspaceGeneration(generation)
+  if (!user) throw new Error("No authenticated profile was found")
+  if (cachedUserId === user.id && cachedWorkspaceId && hasWorkspaceCacheReadAccess(cachedWorkspaceId)) return cachedWorkspaceId
+  if (pendingWorkspaceIdPromise) return pendingWorkspaceIdPromise
 
-  if (userError) {
-    throw new Error(userError.message);
-  }
-
-  if (!user) {
-    return resolveFallbackWorkspaceId();
-  }
-
-  if (cachedUserId === user.id && cachedWorkspaceId) {
-    return cachedWorkspaceId;
-  }
-
-  if (pendingWorkspaceIdPromise) {
-    return pendingWorkspaceIdPromise;
-  }
-
-  pendingWorkspaceIdPromise = (async () => {
+  const pending = (async () => {
     try {
-      const { data, error } = await supabase
-        .from("workspace_users")
-        .select("workspace_id")
-        .eq("user_id", user.id)
-        .limit(1)
-        .maybeSingle();
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
-      const membership = data as WorkspaceMembershipRow | null;
-      if (!membership?.workspace_id) {
-        throw new Error("Workspace access is pending approval");
-      }
-      const workspaceId = membership.workspace_id;
-      cachedUserId = user.id;
-      cachedWorkspaceId = workspaceId;
-      return workspaceId;
+      const { memberships } = await moc.workspaces.directory()
+      requireWorkspaceGeneration(generation)
+      const membership = memberships.find((candidate) => candidate.userId === user.id && candidate.role?.can_read === true && hasWorkspaceCacheReadAccess(candidate.workspaceId))
+      if (!membership?.workspaceId) throw new Error("No workspace membership was found")
+      cachedUserId = user.id
+      cachedWorkspaceId = membership.workspaceId
+      return membership.workspaceId
     } finally {
-      pendingWorkspaceIdPromise = null;
+      if (generation === currentWorkspaceGeneration) pendingWorkspaceIdPromise = null
     }
-  })();
+  })()
+  pendingWorkspaceIdPromise = pending
 
-  return pendingWorkspaceIdPromise;
+  return pending
 }
 
 export function setCurrentWorkspaceIdMirror(id: string | null) {
   if (currentWorkspaceIdMirror !== id) {
-    currentWorkspaceGeneration += 1;
+    currentWorkspaceGeneration += 1
+    pendingWorkspaceIdPromise = null
+    notifyWorkspaceCacheLifecycle()
   }
-
-  currentWorkspaceIdMirror = id;
-  if (id) {
-    cachedWorkspaceId = id;
-  }
+  currentWorkspaceIdMirror = id
+  cachedWorkspaceId = id
 }
 
 export function getCurrentWorkspaceGeneration() {
-  return currentWorkspaceGeneration;
+  return currentWorkspaceGeneration
 }
 
 export function clearCurrentWorkspaceCache() {
-  cachedUserId = null;
-  cachedWorkspaceId = null;
-  pendingWorkspaceIdPromise = null;
-  setCurrentWorkspaceIdMirror(null);
+  currentWorkspaceGeneration += 1
+  notifyWorkspaceCacheLifecycle()
+  cachedUserId = null
+  cachedWorkspaceId = null
+  pendingWorkspaceIdPromise = null
+  setCurrentWorkspaceIdMirror(null)
+  clearWorkspaceResources()
 }

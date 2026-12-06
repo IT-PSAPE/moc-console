@@ -1,30 +1,17 @@
-import { supabase } from "@moc/data/supabase"
-import { randomId } from "@moc/utils/random-id"
+import { moc } from "../lib/moc-client"
 import { getCurrentWorkspaceId } from "./current-workspace"
 
 export type ThumbnailSource =
   | { blob: Blob; origin: "file" | "url"; sourceUrl: string | null }
   | null
 
-export async function uploadStreamThumbnail(blob: Blob): Promise<string> {
-  const workspaceId = await getCurrentWorkspaceId()
-  const ext = blob.type === "image/png" ? "png" : "jpg"
-  const path = `${workspaceId}/stream-thumbnails/${randomId()}.${ext}`
-
-  const { error: uploadError } = await supabase.storage
-    .from("media")
-    .upload(path, blob, {
-      cacheControl: "3600",
-      upsert: false,
-      contentType: blob.type || "image/jpeg",
-    })
-
-  if (uploadError) {
-    throw new Error(uploadError.message)
-  }
-
-  const { data } = supabase.storage.from("media").getPublicUrl(path)
-  return data.publicUrl
+export async function uploadStreamThumbnail(blob: Blob, options: { workspaceId?: string; signal?: AbortSignal } = {}): Promise<string> {
+  options.signal?.throwIfAborted()
+  const workspaceId = options.workspaceId ?? await getCurrentWorkspaceId()
+  options.signal?.throwIfAborted()
+  const result = await moc.storage.upload({ purpose: "stream-thumbnail", workspaceId, file: blob, signal: options.signal })
+  options.signal?.throwIfAborted()
+  return result.url
 }
 
 export function describeThumbnailFailure(error: unknown): string {

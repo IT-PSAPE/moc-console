@@ -1,9 +1,5 @@
 import { createContext, useCallback, useContext, useState, type HTMLAttributes, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useSidebar } from '@moc/ui/components/navigation/sidebar'
-import { useIsMobile } from '@moc/ui/hooks/use-is-mobile'
-import { Button } from '@moc/ui/components/controls/button'
-import { PanelLeft } from 'lucide-react'
 
 // ─── TopBar action slot (portal-based) ─────────────────
 
@@ -27,23 +23,22 @@ export function TopBarActions({ children }: { children: ReactNode }) {
 
 // ─── TopBar ────────────────────────────────────────────
 
-export function TopBar({ children }: HTMLAttributes<HTMLDivElement>) {
+type TopBarProps = HTMLAttributes<HTMLDivElement> & {
+    /** Shown after the page's action slot, at the end of the bar. */
+    trailing?: ReactNode
+}
+
+export function TopBar({ children, trailing }: TopBarProps) {
     const { setNode } = useContext(TopBarSlotContext)
     const slotRef = useCallback((el: HTMLDivElement | null) => setNode(el), [setNode])
-    const { actions } = useSidebar()
-    const isMobile = useIsMobile()
 
     return (
         <header
-            className="flex shrink-0 items-center gap-2 md:[&:not(:has([data-topbar-actions]:not(:empty)))]:hidden border-b border-secondary pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.5rem,env(safe-area-inset-left))]"
+            className="flex min-h-header shrink-0 items-center gap-2 border-b border-secondary py-1.5 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] landscape:pt-[calc(0.375rem+env(safe-area-inset-top))] [&:not(:has([data-topbar-actions]:not(:empty)))]:hidden landscape:[&:not(:has([data-topbar-actions]:not(:empty)))]:flex"
         >
-            <div className="flex items-center gap-2 w-full h-header">
-                {isMobile && (
-                    <Button.Icon variant="ghost" onClick={actions.openMobile} className="size-11" aria-label="Open sidebar" icon={<PanelLeft className="size-5" />} />
-                )}
-                {children}
-                <div data-topbar-actions ref={slotRef} className="ml-auto flex items-center gap-2 max-mobile:[&_button]:min-w-11 max-mobile:[&_button]:px-2 max-mobile:[&_.label-sm]:sr-only" />
-            </div>
+            {children}
+            <div data-topbar-actions ref={slotRef} className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 landscape:[&_button:has(svg)]:min-w-control-lg landscape:[&_button:has(svg)>.label-sm]:sr-only" />
+            {trailing}
         </header>
     )
 }

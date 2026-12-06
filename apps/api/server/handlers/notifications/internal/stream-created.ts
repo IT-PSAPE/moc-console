@@ -1,9 +1,11 @@
+import { resumeReviewedEventDestinations } from "../../../notifications/destination-review.js"
 import { announceStreamCreated, NotificationStateError } from "../../../notifications/created-announcement.js"
 import { requireWorkspaceCreateOrEntityOwnership } from "../../../notifications/authorization.js"
 import { DestinationInputError, parseNotificationDestinations } from "../../../notifications/destination-input.js"
 import { allowAuthenticatedNotificationMutation } from "../../../notifications/mutation-rate-limit.js"
-import { getSupabaseAdmin } from "../../../supabase-admin.js"
-import { requireAuthenticatedUser } from "../../../auth-guard.js"
+import { queryRows } from "@moc/backend/database"
+import type { QueryResultRow } from "pg"
+import { requireAuthenticatedUser, writeAuthServiceUnavailable } from "../../../auth-guard.js"
 import { applyCors } from "../../../cors.js"
 import { normaliseHeaders } from "../../../http.js"
 import type { ApiRequest, ApiResponse } from "../../../http.js"
@@ -22,7 +24,8 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   let userId: string
   try {
     userId = (await requireAuthenticatedUser(normaliseHeaders(request.headers))).userId
-  } catch {
+  } catch (error) {
+    if (writeAuthServiceUnavailable(response, error)) return
     response.status(401).json({ error: "Unauthorized" })
     return
   }
@@ -33,13 +36,17 @@ export default async function handler(request: ApiRequest, response: ApiResponse
     return
   }
 
-  const admin = getSupabaseAdmin()
-  const { data, error } = await admin
-    .from("streams")
-    .select("id, workspace_id, title, scheduled_start_time, stream_url, created_by")
-    .eq("id", body.streamId)
-    .maybeSingle()
-  if (error) {
+  let data: (QueryResultRow & { id: string; workspace_id: string; title: string; scheduled_start_time: string | null; stream_url: string | null; created_by: string; creator_name: string | null }) | undefined
+  try {
+    ;[data] = await queryRows<QueryResultRow & { id: string; workspace_id: string; title: string; scheduled_start_time: string | null; stream_url: string | null; created_by: string; creator_name: string | null }>(
+      `SELECT stream.id, stream.workspace_id, stream.title, stream.scheduled_start_time, stream.stream_url, stream.created_by,
+         nullif(btrim(concat_ws(' ', creator.name, creator.surname)), '') AS creator_name
+       FROM public.streams AS stream
+       LEFT JOIN public.users AS creator ON creator.id = stream.created_by
+       WHERE stream.id = $1 LIMIT 1`,
+      [body.streamId],
+    )
+  } catch (error) {
     console.error("Stream notification lookup failed:", error)
     response.status(503).json({ error: "Stream lookup is temporarily unavailable" })
     return
@@ -63,7 +70,7 @@ export default async function handler(request: ApiRequest, response: ApiResponse
 
   if (!await allowAuthenticatedNotificationMutation(response, userId, data.workspace_id)) return
 
-  let destinations
+  let destinations: ReturnType<typeof parseNotificationDestinations> = undefined
   try {
     destinations = parseNotificationDestinations(body.destinations)
   } catch (error) {
@@ -73,12 +80,14 @@ export default async function handler(request: ApiRequest, response: ApiResponse
 
   let result
   try {
+    if (destinations?.length) await resumeReviewedEventDestinations(userId, data.workspace_id, "stream", data.id, destinations)
     result = await announceStreamCreated({
       workspaceId: data.workspace_id,
       streamId: data.id,
       title: data.title,
       scheduledStartTime: data.scheduled_start_time,
       streamUrl: data.stream_url,
+      telegramActor: { source: "member", name: data.creator_name },
       destinations,
     })
   } catch (error) {

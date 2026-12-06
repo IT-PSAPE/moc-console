@@ -1,10 +1,16 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { VenueBooking, VenueBookingPhase } from "@moc/types/venues";
-import { deriveVenueBookingSeriesPhase } from "@moc/types/venues";
+import { deriveVenueBookingPhase, deriveVenueBookingSeriesPhase, venueBookingPhaseColor, venueBookingPhaseGroups } from "@moc/types/venues";
+import type { CalendarEvent } from "@moc/ui/components/display/calendar";
 import { areSetsEqual } from "@/utils/sets";
-import { useQueryText } from "@/hooks/use-query-text";
+import { attentionScopeKey, readAttentionScope, writeAttentionScope, type AttentionScope } from "@/features/schedule/attention-scope";
+import { getVenueApprovalAttention } from "@/features/schedule/work-attention";
+import { readFilterDateRange, readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 import { useVenueBookings } from "./venue-bookings-provider";
-import { venueBookingOverlapsDateRange } from "./venue-booking-date-range";
+import { venueBookingOverlapsDateRange, venueBookingWindowOverlapsDateRange } from "./venue-booking-date-range";
+import { useWorkspace } from "@/lib/workspace-context";
+import { useManagedVenueEventOptions, useManagedVenueOptions } from "./use-managed-venue-option-resource";
+import { matchesVenueBookingOptions } from "./venue-booking-option-filter";
 
 // ─── Filter / Sort state ───────────────────────────────
 
@@ -13,7 +19,10 @@ export type SortDirection = "asc" | "desc";
 
 export type VenueBookingFilters = {
     search: string;
+    venueId: string | null;
+    eventId: string | null;
     phases: Set<VenueBookingPhase>;
+    scope: AttentionScope;
     dateRange: { start: string; end: string };
     sortField: SortField;
     sortDirection: SortDirection;
@@ -21,19 +30,53 @@ export type VenueBookingFilters = {
 
 const defaultFilters: VenueBookingFilters = {
     search: "",
-    phases: new Set<VenueBookingPhase>(["booked", "in_progress"]),
+    venueId: null,
+    eventId: null,
+    phases: new Set<VenueBookingPhase>(["booked", "approved", "in_progress"]),
+    scope: "all",
     dateRange: { start: "", end: "" },
     sortField: "startsAt",
     sortDirection: "asc",
 };
+const phases = venueBookingPhaseGroups.map(({ key }) => key);
+const sortFields: SortField[] = ["startsAt", "createdAt", "title", "venueName"];
+const filterKeys = ["venue", "event", "phase", attentionScopeKey, "start", "end", "sort"];
+
+function toFilteredCalendarEvents(bookings: VenueBooking[], filters: VenueBookingFilters, at: Date): CalendarEvent<VenueBooking>[] {
+    return bookings.flatMap((booking) => {
+        const occurrences = booking.occurrences.length > 0 ? booking.occurrences : [booking];
+        return occurrences.flatMap((occurrence, index) => {
+            const phase = deriveVenueBookingPhase(booking.status, occurrence.startsAt, occurrence.endsAt, at);
+            if (!filters.phases.has(phase) || !venueBookingWindowOverlapsDateRange(occurrence, filters.dateRange)) return [];
+            return [{
+                id: `${booking.id}:${index}`,
+                date: new Date(occurrence.startsAt),
+                label: booking.title,
+                color: venueBookingPhaseColor[phase],
+                data: booking,
+            }];
+        });
+    });
+}
 
 // ─── Hook ──────────────────────────────────────────────
 
 export function useVenueBookingFilters(bookings: VenueBooking[]) {
     const { state: { at } } = useVenueBookings();
-    const [filterState, setFilters] = useState<VenueBookingFilters>(defaultFilters);
-    const [search, setSearchQuery] = useQueryText();
-    const filters = useMemo(() => ({ ...filterState, search }), [filterState, search]);
+    const { role, currentWorkspaceId } = useWorkspace();
+    const canManageOptions = role?.can_manage_roles === true;
+    const venues = useManagedVenueOptions();
+    const events = useManagedVenueEventOptions();
+    const { filterParams, search, setSearch, update } = useCollectionFilterQuery(filterKeys, currentWorkspaceId ?? "none");
+    const filters = useMemo(() => ({
+        search,
+        venueId: filterParams.get("venue") || null,
+        eventId: filterParams.get("event") || null,
+        phases: readFilterSet(filterParams.get("phase"), phases, defaultFilters.phases),
+        scope: readAttentionScope(filterParams.get(attentionScopeKey)),
+        dateRange: readFilterDateRange(filterParams),
+        ...readFilterSort(filterParams.get("sort"), sortFields, defaultFilters),
+    }), [filterParams, search]);
 
     const results = useMemo(() => {
         let result = bookings;
@@ -55,6 +98,10 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         // parent booking window.
         result = result.filter((booking) => venueBookingOverlapsDateRange(booking, filters.dateRange));
 
+        result = result.filter((booking) => matchesVenueBookingOptions(booking, filters.venueId, filters.eventId));
+
+        if (filters.scope === "attention") result = result.filter((booking) => getVenueApprovalAttention(booking, at) !== null);
+
         // Sort
         const dir = filters.sortDirection === "asc" ? 1 : -1;
         result = [...result].sort((a, b) => {
@@ -71,53 +118,84 @@ export function useVenueBookingFilters(bookings: VenueBooking[]) {
         });
 
         return {
-            calendarFiltered: result,
+            calendarEvents: toFilteredCalendarEvents(result, filters, at),
             filtered: result.filter((booking) => filters.phases.has(deriveVenueBookingSeriesPhase(booking.status, booking.occurrences, at, booking))),
         };
     }, [at, bookings, filters]);
 
     // ─── Actions ───────────────────────────────────────
 
-    function setSearch(search: string) {
-        setSearchQuery(search);
-    }
-
     function togglePhase(phase: VenueBookingPhase) {
-        setFilters((f) => {
-            const next = new Set(f.phases);
-            if (next.has(phase)) next.delete(phase);
-            else next.add(phase);
-            return { ...f, phases: next };
-        });
+        update(toggleFilterChange("phase", phases, phase, defaultFilters.phases));
     }
 
-    function setDateRange(start: string, end: string) {
-        setFilters((f) => ({ ...f, dateRange: { start, end } }));
+    function setScope(value: string) {
+        update({ [attentionScopeKey]: writeAttentionScope(value) });
+    }
+
+    /** Clears the default phase filter so completed, rejected and cancelled bookings show too. */
+    function showAll() {
+        update({ phase: phases.join(",") });
+    }
+
+    function setDateStart(start: string) {
+        update({ start: start || null });
+    }
+
+    function setDateEnd(end: string) {
+        update({ end: end || null });
+    }
+
+    function setVenueId(venueId: string | null) {
+        update({ venue: venueId });
+    }
+
+    function setEventId(eventId: string | null) {
+        update({ event: eventId });
     }
 
     function setSort(field: SortField, direction: SortDirection) {
-        setFilters((f) => ({ ...f, sortField: field, sortDirection: direction }));
+        update({ sort: writeFilterSort(field, direction, defaultFilters) });
     }
 
     function reset() {
-        setFilters(defaultFilters);
-        setSearchQuery("");
+        update({ q: null, venue: null, event: null, phase: null, [attentionScopeKey]: null, start: null, end: null, sort: null });
     }
 
-    const hasActiveFilters =
-        !areSetsEqual(filters.phases, defaultFilters.phases) ||
-        filters.dateRange.start !== "" ||
-        filters.dateRange.end !== "";
+    // Each filter group counts once; search and sort have their own controls.
+    const activeFilterCount = [
+        !areSetsEqual(filters.phases, defaultFilters.phases),
+        filters.venueId !== null,
+        filters.eventId !== null,
+        filters.dateRange.start !== "" || filters.dateRange.end !== "",
+    ].filter(Boolean).length;
+    const hasResultFilters = Boolean(filters.search.trim()) || activeFilterCount > 0 || filters.scope !== defaultFilters.scope;
+    // Only the default phase filter can be hiding bookings: nothing else is narrowing the list.
+    const hidesByDefault = bookings.length > 0 && !hasResultFilters;
+    const hasActiveFilters = hasResultFilters || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection;
 
     return {
         filters,
         filtered: results.filtered,
-        calendarFiltered: results.calendarFiltered,
+        calendarEvents: results.calendarEvents,
         hasActiveFilters,
+        activeFilterCount,
+        hasResultFilters,
+        hidesByDefault,
         setSearch,
         togglePhase,
-        setDateRange,
+        setScope,
+        showAll,
+        setDateStart,
+        setDateEnd,
+        setVenueId,
+        setEventId,
         setSort,
         reset,
+        options: {
+            workspaceId: currentWorkspaceId,
+            venues: { ...venues, canManage: canManageOptions },
+            events: { ...events, canManage: canManageOptions },
+        },
     };
 }

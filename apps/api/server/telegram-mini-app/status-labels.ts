@@ -11,8 +11,8 @@ export type RequestStatusValue = "not_started" | "in_progress" | "completed" | "
 export type BookingStatusValue = "booked" | "checked_out" | "returned" | "archived"
 
 const REQUEST_STATUS_LABEL: Record<RequestStatusValue, string> = {
-  not_started: "Not Started",
-  in_progress: "In Progress",
+  not_started: "Not started",
+  in_progress: "In progress",
   completed: "Completed",
   archived: "Archived",
 }
@@ -26,7 +26,7 @@ const REQUEST_STATUS_COLOR: Record<RequestStatusValue, MiniAppStatusColor> = {
 
 const BOOKING_STATUS_LABEL: Record<BookingStatusValue, string> = {
   booked: "Booked",
-  checked_out: "Checked Out",
+  checked_out: "Checked out",
   returned: "Returned",
   archived: "Archived",
 }

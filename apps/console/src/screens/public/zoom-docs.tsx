@@ -12,7 +12,7 @@ import { PublicDocumentTroubleshoot as Troubleshoot } from "./public-document-tr
 export function ZoomDocsScreen() {
   return (
     <PublicLayout>
-      <Title.h1 className="mb-2 title-h3">Zoom integration guide</Title.h1>
+      <Title.h1 className="mb-2 title-h5">Zoom integration guide</Title.h1>
       <Paragraph.sm className="text-tertiary mb-8">
         How to add, use, and remove the MOC Console Zoom app. Applies to all MOC Console workspaces.
       </Paragraph.sm>
@@ -32,7 +32,7 @@ export function ZoomDocsScreen() {
       </Section>
 
       <Section title="Adding the app (connecting Zoom)">
-        <Step number={1} title="Open Settings">
+        <Step number={1} title="Open settings">
           <Paragraph.md>Sign in to MOC Console and navigate to <em>Settings → Streaming connections</em>.</Paragraph.md>
         </Step>
         <Step number={2} title="Click Connect Zoom">
@@ -40,13 +40,14 @@ export function ZoomDocsScreen() {
         </Step>
         <Step number={3} title="Review and approve the requested scopes">
           <Paragraph.md className="mb-3">Zoom will display the scopes MOC Console is requesting. Approve to continue. The requested scopes and why we need each one:</Paragraph.md>
-          <Card.Content className="bg-secondary">
+          <Card>
             <ScopeRow scope="user:read:user" reason="Identify the Zoom host (user ID, email, display name) after you authorize the app." />
             <ScopeRow scope="meeting:read:list_meetings" reason="List your scheduled meetings after connection and when you refresh the Streams screen." />
+            <ScopeRow scope="meeting:read:meeting" reason="Read each scheduled meeting's details during sync and verify meetings missing from the list." />
             <ScopeRow scope="meeting:write:meeting" reason="Create a new meeting when you schedule it in MOC Console." />
             <ScopeRow scope="meeting:update:meeting" reason="Update an existing meeting when you edit it in MOC Console." />
-            <ScopeRow scope="meeting:delete:meeting" reason="Delete a meeting when you remove it from the MOC Console schedule." last />
-          </Card.Content>
+            <ScopeRow scope="meeting:delete:meeting" reason="Delete a meeting when you remove it from the MOC Console schedule." />
+          </Card>
         </Step>
         <Step number={4} title="You're connected">
           <Paragraph.md>Zoom redirects you to <em>Settings → Streaming connections</em>, where the Zoom card shows your connected account.</Paragraph.md>
@@ -95,7 +96,7 @@ export function ZoomDocsScreen() {
         <Paragraph.md className="mb-4">There are two ways to revoke MOC Console's access to your Zoom account. The resulting meeting-metadata retention differs as described below.</Paragraph.md>
 
         <SubSection title="Option 1: Disconnect from MOC Console">
-          <Step number={1} title="Open Settings">
+          <Step number={1} title="Open settings">
             <Paragraph.md>Navigate to <em>Settings → Streaming connections</em>.</Paragraph.md>
           </Step>
           <Step number={2} title="Click Disconnect">
@@ -126,8 +127,8 @@ export function ZoomDocsScreen() {
         <ul className="list-disc pl-6 space-y-2">
           <li><Paragraph.md><strong>Stored:</strong> Zoom user profile (ID, email, display name), meeting metadata (topic, description, schedule, host settings, join URL, passcode), and OAuth tokens.</Paragraph.md></li>
           <li><Paragraph.md><strong>Not stored or accessed:</strong> recordings, transcripts, cloud recording files, chat messages, participant lists, account or admin-level data.</Paragraph.md></li>
-          <li><Paragraph.md><strong>At rest:</strong> all Zoom data is stored in a managed PostgreSQL database on Supabase, encrypted with AES-256 and protected by Row-Level Security policies scoped to your workspace.</Paragraph.md></li>
-          <li><Paragraph.md><strong>In transit:</strong> all traffic is TLS 1.2+.</Paragraph.md></li>
+          <li><Paragraph.md><strong>At rest:</strong> Zoom data is stored in Neon PostgreSQL. The MOC API controls access based on your account and workspace permissions.</Paragraph.md></li>
+          <li><Paragraph.md><strong>In transit:</strong> your browser connects to MOC Console over HTTPS, and the MOC API handles access to service data.</Paragraph.md></li>
           <li><Paragraph.md><strong>Retention:</strong> An in-app disconnect or verified Marketplace removal deletes OAuth tokens, connection data, synced Zoom meeting metadata, and pending meeting notifications. Account data is deleted within 30 days of account deletion.</Paragraph.md></li>
         </ul>
         <Paragraph.md className="mt-4">

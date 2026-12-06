@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react"
 import type { Stream, StreamStatus, StreamPrivacy } from "@moc/types/streams/stream"
+import { isWithinCalendarDateRange } from "@moc/utils/calendar-date-range"
 
 export type StreamSortField = "title" | "scheduledStartTime" | "createdAt" | "status"
 export type SortDirection = "asc" | "desc"
@@ -43,19 +44,7 @@ export function useStreamFilters(streams: Stream[]) {
       )
     }
 
-    if (filters.scheduledDateRange.start) {
-      const start = new Date(filters.scheduledDateRange.start)
-      result = result.filter(
-        (s) => s.scheduledStartTime && new Date(s.scheduledStartTime) >= start,
-      )
-    }
-
-    if (filters.scheduledDateRange.end) {
-      const end = new Date(filters.scheduledDateRange.end)
-      result = result.filter(
-        (s) => s.scheduledStartTime && new Date(s.scheduledStartTime) <= end,
-      )
-    }
+    result = result.filter((stream) => isWithinCalendarDateRange(stream.scheduledStartTime, filters.scheduledDateRange))
 
     const dir = filters.sortDirection === "asc" ? 1 : -1
     result = [...result].sort((a, b) => {
@@ -74,13 +63,12 @@ export function useStreamFilters(streams: Stream[]) {
       }
     })
 
-    const calendarFiltered = result
-    const visibleStatuses = calendarFiltered.filter((stream) => {
+    const filtered = result.filter((stream) => {
       if (!filters.showCompleted && stream.streamStatus === "complete") return false
       return filters.statuses.size === 0 || filters.statuses.has(stream.streamStatus)
     })
 
-    return { calendarFiltered, filtered: visibleStatuses }
+    return filtered
   }, [streams, filters])
 
   const setSearch = useCallback((search: string) => {
@@ -121,18 +109,15 @@ export function useStreamFilters(streams: Stream[]) {
     setFilters(defaultFilters)
   }, [])
 
-  const hasActiveFilters =
-    filters.statuses.size > 0 ||
-    filters.privacies.size > 0 ||
-    filters.scheduledDateRange.start !== "" ||
-    filters.scheduledDateRange.end !== "" ||
-    filters.showCompleted !== false
+  const hasDateRange = filters.scheduledDateRange.start !== "" || filters.scheduledDateRange.end !== ""
+  const activeFilterCount = filters.statuses.size + filters.privacies.size + (hasDateRange ? 1 : 0) + (filters.showCompleted ? 1 : 0)
+  const hasActiveFilters = activeFilterCount > 0
 
   return {
     filters,
-    filtered: results.filtered,
-    calendarFiltered: results.calendarFiltered,
+    filtered: results,
     hasActiveFilters,
+    activeFilterCount,
     setSearch,
     toggleStatus,
     togglePrivacy,

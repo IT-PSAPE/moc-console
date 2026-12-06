@@ -20,6 +20,11 @@ export const venueRecurrencePresetItems: Array<{ label: string; value: VenueRecu
   { label: 'Custom…', value: 'custom' },
 ]
 
+export const venueRecurrenceWeekdays = [
+  { label: 'Mon', value: 1 }, { label: 'Tue', value: 2 }, { label: 'Wed', value: 3 },
+  { label: 'Thu', value: 4 }, { label: 'Fri', value: 5 }, { label: 'Sat', value: 6 }, { label: 'Sun', value: 7 },
+]
+
 function isoWeekday(dateKey: string): number {
   const date = new Date(`${dateKey}T12:00:00`)
   const day = date.getDay()

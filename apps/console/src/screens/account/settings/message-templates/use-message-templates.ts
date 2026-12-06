@@ -1,30 +1,31 @@
-import { useEffect, useState } from 'react'
-import { useFeedback } from '@moc/ui/components/feedback/feedback-provider'
+import { useCallback, useState } from 'react'
 import { useWorkspace } from '@/lib/workspace-context'
-import { fetchNotificationTemplates } from '@/data/notification-templates'
+import { fetchNotificationTemplates, type NotificationTemplate } from '@/data/notification-templates'
 import type { MessageType } from '@moc/notifications'
+import { useWorkspaceResource } from '@/hooks/use-workspace-resource'
+import { useSettingsResourceLoading } from '../settings-loading-context'
+
+const emptyTemplates: NotificationTemplate[] = []
 
 export function useMessageTemplates() {
-    const { toast } = useFeedback()
-    const { currentWorkspaceId } = useWorkspace()
-    const [loadedWorkspaceId, setLoadedWorkspaceId] = useState<string | null>(null)
-    const [customised, setCustomised] = useState<Set<MessageType>>(new Set())
+  const { currentWorkspaceId } = useWorkspace()
+  const resource = useWorkspaceResource({ emptyValue: emptyTemplates, fetcher: fetchNotificationTemplates, resource: 'notification-templates', workspaceId: currentWorkspaceId })
+  const loadResource = resource.load
+  const [isRetrying, setIsRetrying] = useState(false)
+  const isLoading = resource.isInitialLoading
+  useSettingsResourceLoading('message-templates', isLoading)
 
-    useEffect(() => {
-        if (!currentWorkspaceId) return
-        let cancelled = false
-        fetchNotificationTemplates(currentWorkspaceId)
-            .then((rows) => {
-                if (!cancelled) setCustomised(new Set(rows.map((row) => row.messageType)))
-            })
-            .catch((error: unknown) => {
-                if (!cancelled) toast({ title: "Couldn't load message templates", description: error instanceof Error ? error.message : 'Unknown error', variant: 'error' })
-            })
-            .finally(() => {
-                if (!cancelled) setLoadedWorkspaceId(currentWorkspaceId)
-            })
-        return () => { cancelled = true }
-    }, [currentWorkspaceId, toast])
+  const retryLoad = useCallback(async () => {
+    setIsRetrying(true)
+    try {
+      await loadResource(true)
+    } finally {
+      setIsRetrying(false)
+    }
+  }, [loadResource])
+  const customised = new Set<MessageType>(resource.data.map((row) => row.messageType))
 
-    return { state: { isLoading: currentWorkspaceId !== null && loadedWorkspaceId !== currentWorkspaceId, customised, hasWorkspace: currentWorkspaceId !== null } }
+  const loadError = resource.hasData ? null : resource.error
+
+  return { state: { isLoading, customised, hasWorkspace: currentWorkspaceId !== null, loadError, isRetrying }, actions: { retryLoad } }
 }

@@ -1,0 +1,37 @@
+-- Ordered additive upgrades shared by fresh installs and legacy rehearsals.
+-- The caller owns the transaction.
+\ir item-discussion.sql
+\ir booking-equipment.sql
+\ir booking-lifecycle.sql
+\ir equipment-versions.sql
+\ir verify-item-discussion.sql
+\ir public-submission-receipts.sql
+\ir scheduled-messages-v2.sql
+\ir notification-outbox-attribution.sql
+\ir scheduled-attribution.sql
+\ir workspace-manager-integrity.sql
+\ir request-assignee-integrity.sql
+\ir public-submission-integrity.sql
+\ir entity-creation-receipts.sql
+\ir scheduled-message-integrity.sql
+\ir notification-integrity.sql
+\ir scheduled-telegram-integrity.sql
+\ir zoom-meeting-recurrence.sql
+\ir broadcast-integrity.sql
+\ir notification-destination-integrity.sql
+\ir integration-oauth-lifecycle.sql
+\ir youtube-metadata-recovery.sql
+\ir provider-create-attempts.sql
+\ir provider-creation-notification-destinations.sql
+\ir monotonic-entity-versions.sql
+\ir storage-upload-permissions.sql
+\ir broadcast-captions.sql
+\ir broadcast-playlist-reconciliation.sql
+\ir broadcast-delivery.sql
+\ir venue-slot-integrity.sql
+\ir venue-schedule-validation.sql
+\ir public-booking-intent.sql
+\ir booking-equipment-quantities.sql
+\ir request-category-management.sql
+\ir workspace-invitation-roles.sql
+\ir verify-final-state.sql

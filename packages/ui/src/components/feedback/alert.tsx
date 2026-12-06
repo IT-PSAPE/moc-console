@@ -1,8 +1,8 @@
-import { Button as BaseButton } from '@base-ui/react/button'
 import { cn } from '@moc/utils/cn'
 import { cv } from '@moc/utils/cv'
+import { Button } from '../controls/button'
 import { Label, Paragraph } from '../display/text'
-import { AlertCircle, CheckCircle2, Info, Lightbulb, TriangleAlert, X } from 'lucide-react'
+import { WarningCircle, CheckCircle, Info as InfoCircle, Lightbulb as LightBulb, Warning as WarningTriangle, X as Xmark } from '../../icons'
 import type { HTMLAttributes, ReactNode } from 'react'
 
 // ─── Types ──────────────────────────────────────────────────────────
@@ -13,17 +13,17 @@ export type FeedbackStyle = 'filled' | 'outline'
 // ─── Variant Icons ──────────────────────────────────────────────────
 
 const variantIcons: Record<FeedbackVariant, ReactNode> = {
-    error: <AlertCircle className="size-4" />,
-    warning: <TriangleAlert className="size-4" />,
-    success: <CheckCircle2 className="size-4" />,
-    info: <Info className="size-4" />,
-    feature: <Lightbulb className="size-4" />,
+    error: <WarningCircle className="size-4" />,
+    warning: <WarningTriangle className="size-4" />,
+    success: <CheckCircle className="size-4" />,
+    info: <InfoCircle className="size-4" />,
+    feature: <LightBulb className="size-4" />,
 }
 
 // ─── Variants ───────────────────────────────────────────────────────
 
 const alertVariants = cv({
-    base: ['flex items-start gap-3 rounded-lg p-3'],
+    base: ['flex flex-wrap items-start gap-3 rounded-lg p-3'],
     variants: {
         variant: {
             error: [''],
@@ -82,27 +82,27 @@ type AlertProps = Omit<HTMLAttributes<HTMLDivElement>, 'style'> & {
 export function Alert({ title, description, action, variant = 'info', style = 'filled', dismissible = false, onDismiss, icon, className, ...props}: AlertProps) {
     return (
         <div
-            role="alert"
+            role={variant === 'error' ? 'alert' : 'status'}
+            aria-live={variant === 'error' ? 'assertive' : 'polite'}
             className={cn(alertVariants({ variant, style }), colorMap[variant][style], className)}
             {...props}
         >
             <span className="shrink-0 mt-0.5">{icon ?? variantIcons[variant]}</span>
-            <div className="flex-1 min-w-0">
+            <div className="min-w-40 max-w-full flex-1 break-words [overflow-wrap:anywhere]">
                 <Label.sm className="text-inherit">{title}</Label.sm>
                 {description && (
                     <Paragraph.sm className="text-inherit/80 mt-0.5">{description}</Paragraph.sm>
                 )}
             </div>
-            {action && <span className="shrink-0">{action}</span>}
+            {action && <span className="max-w-full shrink-0">{action}</span>}
             {dismissible && onDismiss && (
-                <BaseButton
-                    type="button"
-                    onClick={onDismiss}
-                    className="shrink-0 mt-0.5 cursor-pointer opacity-70 hover:opacity-100 transition-opacity"
+                <Button.Icon
                     aria-label="Dismiss"
-                >
-                    <X className="size-4" />
-                </BaseButton>
+                    icon={<Xmark />}
+                    variant="ghost"
+                    size="sm"
+                    onClick={onDismiss}
+                />
             )}
         </div>
     )

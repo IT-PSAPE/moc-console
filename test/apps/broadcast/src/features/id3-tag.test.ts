@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { parseId3Tag, readId3TagLength } from "../../../../../apps/broadcast/src/features/id3-tag"
 
 function toSynchsafe(size: number): number[] {
@@ -18,8 +18,8 @@ function latin1(value: string): number[] {
   return [...value].map((character) => character.charCodeAt(0))
 }
 
-function pictureFrame(mimeType: string, pixels: number[]): number[] {
-  const payload = [0, ...latin1(mimeType), 0, 3, 0, ...pixels]
+function pictureFrame(mimeType: string, pixels: number[], encoding = 0, description: number[] = [0]): number[] {
+  const payload = [encoding, ...latin1(mimeType), 0, 3, ...description, ...pixels]
   return [...latin1("APIC"), ...toUint32(payload.length), 0, 0, ...payload]
 }
 
@@ -62,6 +62,25 @@ describe("parseId3Tag", () => {
     const parsed = parseId3Tag(buildTag([textFrame("TIT2", 1, utf16)]))
 
     expect(parsed.title).toBe("Baby")
+  })
+
+  test.each([
+    [1, [0xff, 0xfe, 0, 0]],
+    [1, [0xff, 0xfe, 0x41, 0, 0x42, 0, 0, 0]],
+    [1, [0xfe, 0xff, 0, 0x41, 0, 0x42, 0, 0]],
+    [2, [0, 0x41, 0, 0x42, 0, 0]],
+    [3, [0x41, 0x42, 0]],
+  ])("finds the aligned description terminator for encoding %s and description %j", (encoding, description) => {
+    const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+    const parsed = parseId3Tag(buildTag([pictureFrame("image/png", png, encoding, description)]))
+
+    expect(parsed.picture?.data).toEqual(new Uint8Array(png))
+  })
+
+  test("ignores UTF-16 artwork without a complete aligned description terminator", () => {
+    const parsed = parseId3Tag(buildTag([pictureFrame("image/png", [], 1, [0xff, 0xfe, 0x41, 0, 0])]))
+
+    expect(parsed.picture).toBeNull()
   })
 
   test("reads v2.4 frame sizes as synchsafe integers", () => {

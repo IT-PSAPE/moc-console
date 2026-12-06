@@ -1,4 +1,4 @@
-import { useCallback } from "react"
+import { fetchBookingById } from "@/data/fetch-equipment"
 import { updateBookingStatus } from "@/data/mutate-booking"
 import { useKanbanStatusChange } from "@/hooks/use-kanban-status-change"
 import type { Booking, BookingStatus } from "@moc/types/equipment"
@@ -10,14 +10,7 @@ function getBookingStatus(booking: Booking) {
 }
 
 function setBookingStatus(booking: Booking, status: BookingStatus): Booking {
-  const now = new Date().toISOString()
-
-  return {
-    ...booking,
-    status,
-    checkedOutDate: status === "checked_out" && booking.status !== "checked_out" ? now : booking.checkedOutDate,
-    returnedDate: status === "returned" && !booking.returnedDate ? now : booking.returnedDate,
-  }
+  return { ...booking, status }
 }
 
 function getBookingStatusLabel(status: BookingStatus) {
@@ -25,19 +18,19 @@ function getBookingStatusLabel(status: BookingStatus) {
 }
 
 export function useBookingKanbanStatusChange() {
-  const { actions: { refreshEquipment, syncBooking } } = useEquipment()
-
-  const persist = useCallback(async (id: string, status: BookingStatus) => {
-    await updateBookingStatus(id, status)
-    await refreshEquipment()
-  }, [refreshEquipment])
+  const { actions: { refreshEquipment, syncBooking, removeBooking } } = useEquipment()
 
   return useKanbanStatusChange<Booking, BookingStatus>({
     dataKey: "booking",
+    resources: ["bookings", "equipment"],
     getStatus: getBookingStatus,
     setStatus: setBookingStatus,
     sync: syncBooking,
-    persist,
+    requiresVersion: true,
+    persist: updateBookingStatus,
+    read: fetchBookingById,
+    remove: removeBooking,
+    onPersist: refreshEquipment,
     statusLabel: getBookingStatusLabel,
     errorMessage: "The booking status could not be updated.",
   })

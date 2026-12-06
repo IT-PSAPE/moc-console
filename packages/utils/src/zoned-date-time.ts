@@ -114,6 +114,14 @@ export function parseDateTimeInputToUtcIso(value: string, timezone: string): str
   return new Date(utcMs).toISOString()
 }
 
+export function validatedDateTimeInputToUtcIso(value: string, timezone: string): string | null {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: timezone })
+    const iso = parseDateTimeInputToUtcIso(value, timezone)
+    return formatUtcIsoForDateTimeInput(iso, timezone) === value ? iso : null
+  } catch { return null }
+}
+
 type DateTimeFormatOptions = Intl.DateTimeFormatOptions & {
   fallback?: string
 }

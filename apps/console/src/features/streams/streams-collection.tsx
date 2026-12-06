@@ -1,32 +1,28 @@
 import type { ChangeEvent } from "react"
 import { Button } from "@moc/ui/components/controls/button"
-import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
 import { Decision } from "@moc/ui/components/display/decision"
 import { Alert } from "@moc/ui/components/feedback/alert"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
-import { LoadingSpinner } from "@moc/ui/components/feedback/spinner"
 import { Input } from "@moc/ui/components/form/input"
 import { CollectionToolbar } from "@moc/ui/components/layout/collection-toolbar"
+import { CollapsingActionButton } from "@moc/ui/components/layout/collapsing-action-button"
 import { Page } from "@moc/ui/components/layout/page"
 import { Drawer } from "@moc/ui/components/overlays/drawer"
-import { CalendarDays, List, Plus, RadioTower, RefreshCw, Search } from "lucide-react"
+import { FunnelSimple as FilterList, Plus, Radio as Antenna, ArrowsClockwise as RefreshDouble, MagnifyingGlass as Search } from '@moc/ui/icons'
 import { CreateStreamModal } from "./create-stream-modal"
 import { MeetingModal } from "./meeting-modal"
-import { StreamFilterDrawer } from "./stream-filter-drawer"
+import { StreamsFilterDrawer } from "./streams-filter-drawer"
 import { StreamListDetail } from "./stream-list-detail"
 import { StreamModal } from "./stream-modal"
-import { StreamProviderIcon } from "./stream-provider-icon"
-import { StreamsCalendar } from "./streams-calendar"
 import { StreamsList } from "./streams-list"
 import { useStreamsCollection } from "./use-streams-collection"
-import { ZoomMeetingFilterDrawer } from "./zoom-meeting-filter-drawer"
 import { providerFailureTitle } from "@/lib/provider-request-error"
 
 export function StreamsCollection() {
   const { state, actions, meta } = useStreamsCollection()
   const { youtube, zoom } = meta
   const filtered = state.searchQuery.trim().length > 0 || meta.hasActiveFilters
-  const collectionState = meta.isConnected && state.activeView === "calendar" ? state.activeView : meta.listEntries
+  const collectionState = meta.isConnected ? meta.listEntries : null
 
   function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
     actions.setSearchQuery(event.target.value)
@@ -44,6 +40,11 @@ export function StreamsCollection() {
     void zoom.actions.retryLoad()
   }
 
+  function handleRetryLoadErrors() {
+    if (youtube.state.loadError) handleRetryYouTubeLoad()
+    if (zoom.state.loadError) handleRetryZoomLoad()
+  }
+
   function handleRetryYouTubeSync() {
     void youtube.actions.sync()
   }
@@ -58,44 +59,27 @@ export function StreamsCollection() {
         <Page.Heading>
           <Page.Title>Streams</Page.Title>
         </Page.Heading>
-      </Page.Header>
-
-      <CollectionToolbar>
-        <CollectionToolbar.Views>
-          <SegmentedControl value={state.activeView} onValueChange={actions.changeView} fill={meta.isMobile}>
-            <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
-            <CollectionToolbar.ViewItem value="calendar" icon={<CalendarDays />}>Calendar</CollectionToolbar.ViewItem>
-          </SegmentedControl>
-        </CollectionToolbar.Views>
-        <CollectionToolbar.Actions>
+        <Page.Controls>
           <Input
             aria-label="Search streams and meetings"
             name="stream-search"
             autoComplete="off"
             icon={<Search />}
             placeholder="Search streams and meetings…"
-            className="w-full max-w-md max-mobile:flex-[1_1_100%]"
             value={state.searchQuery}
             onChange={handleSearchChange}
           />
-          {youtube.meta.isConnected ? (
-            <CollectionToolbar.ActionButton icon={<StreamProviderIcon provider="youtube" decorative />} variant="secondary" aria-label="Filter YouTube streams" onClick={youtube.actions.openFilters}>
-              YouTube filters
-            </CollectionToolbar.ActionButton>
-          ) : null}
-          {zoom.meta.isConnected ? (
-            <CollectionToolbar.ActionButton icon={<StreamProviderIcon provider="zoom" decorative />} variant="secondary" aria-label="Filter Zoom meetings" onClick={zoom.actions.openFilters}>
-              Zoom filters
-            </CollectionToolbar.ActionButton>
+          {meta.isConnected ? (
+            <CollectionToolbar.FilterButton icon={<FilterList />} count={meta.activeFilterCount} aria-label="Filter streams" onClick={actions.openFilters}>Filter</CollectionToolbar.FilterButton>
           ) : null}
           {meta.isConnected ? (
-            <Button.Icon aria-label="Sync streams" variant="secondary" icon={<RefreshCw />} onClick={handleSync} disabled={meta.isSyncing || !meta.canSync} />
+            <Button.Icon aria-label="Sync streams" variant="secondary" icon={<RefreshDouble />} onClick={handleSync} disabled={meta.isSyncing || !meta.canSync} />
           ) : null}
           {meta.canCreate ? (
-            <Button.Icon aria-label="Create stream" variant="secondary" icon={<Plus />} onClick={actions.openCreate} />
+            <CollapsingActionButton label="New stream" icon={<Plus />} onClick={actions.openCreate} />
           ) : null}
-        </CollectionToolbar.Actions>
-      </CollectionToolbar>
+        </Page.Controls>
+      </Page.Header>
 
       <Page.Content className="flex flex-col gap-4">
         {youtube.meta.isConnected && youtube.meta.needsReauth ? (
@@ -114,57 +98,54 @@ export function StreamsCollection() {
             action={<Button variant="secondary" onClick={zoom.actions.openSettings}>Open settings</Button>}
           />
         ) : null}
-        {youtube.state.loadError ? (
-          <Alert variant="error" title="Could not load YouTube streams" description={youtube.state.loadError} action={<Button variant="secondary" onClick={handleRetryYouTubeLoad}>Retry</Button>} />
+        {youtube.state.loadError && meta.listEntries.length > 0 ? (
+          <Alert variant="error" title="Couldn't load YouTube streams" description={youtube.state.loadError} action={<Button variant="secondary" disabled={youtube.meta.isLoading} onClick={handleRetryYouTubeLoad}>Retry</Button>} />
         ) : null}
-        {zoom.state.loadError ? (
-          <Alert variant="error" title="Could not load Zoom meetings" description={zoom.state.loadError} action={<Button variant="secondary" onClick={handleRetryZoomLoad}>Retry</Button>} />
+        {zoom.state.loadError && meta.listEntries.length > 0 ? (
+          <Alert variant="error" title="Couldn't load Zoom meetings" description={zoom.state.loadError} action={<Button variant="secondary" disabled={zoom.meta.isLoading} onClick={handleRetryZoomLoad}>Retry</Button>} />
         ) : null}
         {youtube.state.syncError && !youtube.meta.needsReauth ? (
-          <Alert variant="error" title={providerFailureTitle("YouTube", youtube.meta.providerFailure, "YouTube sync failed")} description={youtube.state.syncError} action={<Button variant="secondary" onClick={handleRetryYouTubeSync}>Retry sync</Button>} />
+          <Alert variant="error" title={providerFailureTitle("YouTube", youtube.meta.providerFailure, "YouTube sync failed")} description={youtube.state.syncError} action={<Button variant="secondary" disabled={youtube.state.isSyncing} onClick={handleRetryYouTubeSync}>Retry sync</Button>} />
         ) : null}
         {zoom.state.syncError && !zoom.meta.needsReauth ? (
-          <Alert variant="error" title={providerFailureTitle("Zoom", zoom.meta.providerFailure, "Zoom sync failed")} description={zoom.state.syncError} action={<Button variant="secondary" onClick={handleRetryZoomSync}>Retry sync</Button>} />
+          <Alert variant="error" title={providerFailureTitle("Zoom", zoom.meta.providerFailure, "Zoom sync failed")} description={zoom.state.syncError} action={<Button variant="secondary" disabled={zoom.state.isSyncing} onClick={handleRetryZoomSync}>Retry sync</Button>} />
         ) : null}
-        <Decision value={meta.isConnected ? collectionState : null} loading={meta.isLoading}>
-          <Decision.Loading>
-            <LoadingSpinner className="py-6" />
-          </Decision.Loading>
+        {meta.isInitialLoading ? <Page.ContentLoading /> : <Decision value={meta.isConnected ? collectionState : null}>
           <Decision.Empty>
             {meta.isConnected ? (
-              <EmptyState
-                icon={<RadioTower />}
-                title={filtered ? "No streams match your filters" : "No streams scheduled"}
-                description={filtered ? "Try a different search term or clear the provider filters." : "Create a YouTube stream or Zoom meeting to get started."}
-              />
+              youtube.state.loadError || zoom.state.loadError ? (
+                <EmptyState
+                  icon={<Antenna />}
+                  title="Couldn't load streams"
+                  action={<Button variant="secondary" onClick={handleRetryLoadErrors}>Retry</Button>}
+                />
+              ) : (
+                <EmptyState
+                  icon={<Antenna />}
+                  title={filtered ? "No streams match your filters" : "No streams scheduled"}
+                />
+              )
             ) : (
               <EmptyState
-                icon={<RadioTower />}
+                icon={<Antenna />}
                 title="Connect a streaming service"
-                description="Connect YouTube or Zoom in Settings to view and schedule streams."
                 action={<Button variant="secondary" onClick={youtube.actions.openSettings}>Open settings</Button>}
               />
             )}
           </Decision.Empty>
           <Decision.Data>
-            {state.activeView === "list" ? (
-              <StreamsList entries={meta.listEntries} onSelectStream={actions.selectStream} onSelectMeeting={actions.selectMeeting} />
-            ) : (
-              <StreamsCalendar events={meta.calendarEvents} month={state.calendarMonth} onMonthChange={actions.changeCalendarMonth} onSelectStream={actions.selectStream} onSelectMeeting={actions.selectMeeting} />
-            )}
+            <StreamsList entries={meta.listEntries} onSelectStream={actions.selectStream} onSelectMeeting={actions.selectMeeting} />
           </Decision.Data>
-        </Decision>
+        </Decision>}
       </Page.Content>
 
-      <Drawer mobileSide="bottom" open={youtube.state.filterOpen} onOpenChange={youtube.actions.setFilterOpen}>
-        <StreamFilterDrawer filters={youtube.meta.filters} />
-      </Drawer>
-      <Drawer mobileSide="bottom" open={zoom.state.filterOpen} onOpenChange={zoom.actions.setFilterOpen}>
-        <ZoomMeetingFilterDrawer filters={zoom.meta.filters} />
+      <Drawer mobileSide="bottom" defaultSnapPoint={1} open={state.filterOpen} onOpenChange={actions.setFilterOpen}>
+        <StreamsFilterDrawer youtubeFilters={youtube.meta.isConnected ? youtube.meta.filters : null} zoomFilters={zoom.meta.isConnected ? zoom.meta.filters : null} />
       </Drawer>
 
       <CreateStreamModal
         open={state.createOpen}
+        initialTab={state.createTab}
         onOpenChange={actions.setCreateOpen}
         youtubeAvailable={meta.youtubeAvailable}
         zoomAvailable={meta.zoomAvailable}

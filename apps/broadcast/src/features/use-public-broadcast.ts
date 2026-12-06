@@ -1,164 +1,152 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import type { BroadcastChange } from "@moc/sdk/broadcasts"
+import type { PublicBroadcast } from "@moc/types/broadcast/broadcast"
 import { fetchBroadcastById, fetchPublicBroadcast } from "@/data/fetch-public-broadcast"
-import { supabase } from "@moc/data/supabase"
-import type { Broadcast } from "@moc/types/broadcast/broadcast"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { moc } from "@/lib/moc-client"
+import { useEffect, useLayoutEffect, useRef, type FocusEvent, type MouseEvent } from "react"
 
 const DEBOUNCE_MS = 500
 const FALLBACK_REFRESH_MS = 60_000
+export const publicBroadcastQueryKey = (slug: string | undefined) => ["public-broadcast", slug ?? null] as const
+export const publicBroadcastByIdQueryKey = (id: string) => ["public-broadcast-by-id", id] as const
 
 export function usePublicBroadcast(slug: string | undefined) {
-  const [broadcast, setBroadcast] = useState<Broadcast | null>(null)
-  const [broadcastId, setBroadcastId] = useState<string | null>(null)
-  const [loadedSlug, setLoadedSlug] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const refreshActions = useRef<{ schedule: () => void; refresh: () => void } | null>(null)
+  const retryFocusSlug = useRef<string | null>(null)
+  const query = useQuery({
+    queryKey: publicBroadcastQueryKey(slug),
+    queryFn: () => fetchPublicBroadcast(slug as string),
+    enabled: Boolean(slug),
+    staleTime: FALLBACK_REFRESH_MS,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
+  const broadcast = slug ? query.data ?? null : null
+  const broadcastId = broadcast?.id
+  const { refetch } = query
 
-  const broadcastIdRef = useRef<string | null>(null)
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const refreshGenerationRef = useRef(0)
+  useEffect(() => {
+    if (!slug) return
+    const key = publicBroadcastQueryKey(slug)
+    let active = true
+    let inFlight = false
+    let refreshQueued = false
+    let debounceTimer: ReturnType<typeof setTimeout> | undefined
 
-  async function refreshBroadcast(requestedId: string, generation: number) {
-    try {
-      const next = await fetchBroadcastById(requestedId)
-      if (broadcastIdRef.current !== requestedId || refreshGenerationRef.current !== generation) {
+    async function refreshBroadcast(): Promise<void> {
+      if (inFlight) {
+        refreshQueued = true
         return
       }
-
-      setBroadcast(next)
-    } catch {
-      // background refresh failure is non-destructive
-    }
-  }
-
-  const scheduleRefetch = useCallback(() => {
-    const requestedId = broadcastIdRef.current
-    const generation = refreshGenerationRef.current
-    if (!requestedId) {
-      return
-    }
-
-    if (debounceTimerRef.current !== null) {
-      clearTimeout(debounceTimerRef.current)
-    }
-
-    debounceTimerRef.current = setTimeout(async () => {
-      debounceTimerRef.current = null
-      await refreshBroadcast(requestedId, generation)
-    }, DEBOUNCE_MS)
-  }, [])
-
-  // Initial fetch by slug
-  useEffect(() => {
-    if (!slug) {
-      setBroadcast(null)
-      setBroadcastId(null)
-      setLoadedSlug(null)
-      broadcastIdRef.current = null
-      setIsLoading(false)
-      return
-    }
-
-    const broadcastSlug = slug
-    let cancelled = false
-    const generation = refreshGenerationRef.current + 1
-    refreshGenerationRef.current = generation
-
-    async function load() {
-      setIsLoading(true)
-      setError(null)
-
+      inFlight = true
       try {
-        const next = await fetchPublicBroadcast(broadcastSlug)
-
-        if (cancelled || refreshGenerationRef.current !== generation) {
+        const current = queryClient.getQueryData<PublicBroadcast | null>(key)
+        if (!current) {
+          // The initial slug query can already be in flight when visibility changes.
+          if (queryClient.getQueryState(key)?.fetchStatus === "fetching") refreshQueued = true
+          await refetch({ cancelRefetch: false })
           return
         }
-
-        setBroadcast(next)
-        setBroadcastId(next?.id ?? null)
-        setLoadedSlug(broadcastSlug)
-        broadcastIdRef.current = next?.id ?? null
-      } catch (err) {
-        if (!cancelled && refreshGenerationRef.current === generation) {
-          setBroadcast(null)
-          setLoadedSlug(broadcastSlug)
-          setError(err instanceof Error ? err.message : "The broadcast could not be loaded.")
-        }
+        const next = await queryClient.fetchQuery({
+          queryKey: publicBroadcastByIdQueryKey(current.id),
+          queryFn: () => fetchBroadcastById(current.id),
+          staleTime: 0,
+        })
+        if (active) queryClient.setQueryData(key, next)
+      } catch {
+        // Keep the last successful public broadcast visible during background errors.
       } finally {
-        if (!cancelled && refreshGenerationRef.current === generation) {
-          setIsLoading(false)
+        inFlight = false
+        if (active && refreshQueued) {
+          refreshQueued = false
+          if (debounceTimer === undefined) void refreshBroadcast()
         }
       }
     }
 
-    void load()
-
-    return () => {
-      cancelled = true
-      refreshGenerationRef.current += 1
-      setBroadcastId(null)
-      broadcastIdRef.current = null
-    }
-  }, [slug])
-
-  // Subscribe to realtime changes on broadcasts and broadcast_items
-  useEffect(() => {
-    if (!broadcastId) return
-
-    const channel = supabase
-      .channel(`public-broadcast:${broadcastId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "broadcasts", filter: `id=eq.${broadcastId}` },
-        scheduleRefetch,
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "broadcast_items", filter: `broadcast_id=eq.${broadcastId}` },
-        scheduleRefetch,
-      )
-      .subscribe()
-
-    return () => {
-      void supabase.removeChannel(channel)
-    }
-  }, [broadcastId, scheduleRefetch])
-
-  // Periodic fallback refresh
-  useEffect(() => {
-    if (!broadcastId) return
-    const requestedId = broadcastId
-    const generation = refreshGenerationRef.current
-
-    const interval = setInterval(async () => {
-      await refreshBroadcast(requestedId, generation)
-    }, FALLBACK_REFRESH_MS)
-
-    return () => {
-      clearInterval(interval)
-    }
-  }, [broadcastId])
-
-  // Refresh when the tab becomes visible
-  useEffect(() => {
-    function handleVisibilityChange() {
-      if (document.visibilityState === "visible") {
-        scheduleRefetch()
-      }
+    function refreshWhenIdle(): void {
+      if (debounceTimer === undefined) void refreshBroadcast()
     }
 
+    function runScheduledRefresh(): void {
+      debounceTimer = undefined
+      void refreshBroadcast()
+    }
+
+    function scheduleRefetch(): void {
+      clearTimeout(debounceTimer)
+      debounceTimer = setTimeout(runScheduledRefresh, DEBOUNCE_MS)
+    }
+
+    function handleVisibilityChange(): void {
+      if (document.visibilityState === "visible") scheduleRefetch()
+    }
+
+    refreshActions.current = { schedule: scheduleRefetch, refresh: refreshWhenIdle }
     document.addEventListener("visibilitychange", handleVisibilityChange)
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange)
-    }
-  }, [scheduleRefetch])
+    // The browser does not refetch on reconnect for us (refetchOnReconnect is off), so the queue is refreshed here.
+    window.addEventListener("online", scheduleRefetch)
 
-  const normalizedSlug = slug ?? null
-  const hasCurrentResult = loadedSlug === normalizedSlug
+    return () => {
+      active = false
+      refreshActions.current = null
+      clearTimeout(debounceTimer)
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+      window.removeEventListener("online", scheduleRefetch)
+    }
+  }, [queryClient, refetch, slug])
+
+  useEffect(() => {
+    if (!slug || !broadcastId) return
+    const key = publicBroadcastQueryKey(slug)
+
+    function handleChange(change: BroadcastChange): void {
+      const revision = queryClient.getQueryData<PublicBroadcast | null>(key)?.revision
+      if (change.type === "changed" && revision && BigInt(change.revision) <= BigInt(revision)) return
+      refreshActions.current?.schedule()
+    }
+
+    function poll(): void {
+      refreshActions.current?.refresh()
+    }
+
+    const revision = queryClient.getQueryData<PublicBroadcast | null>(key)?.revision
+    const unsubscribe = moc.broadcasts.subscribe(broadcastId, handleChange, revision)
+    const interval = setInterval(poll, FALLBACK_REFRESH_MS)
+    return () => { clearInterval(interval); unsubscribe() }
+  }, [broadcastId, queryClient, slug])
+
+  const hasLoadError = !broadcast && (query.isError || (query.isPending && query.errorUpdatedAt > 0))
+  const isLoading = Boolean(slug) && query.isPending && !hasLoadError
+  const isRetrying = !broadcast && !isLoading && query.isFetching
+
+  useLayoutEffect(() => {
+    const focusSlug = retryFocusSlug.current
+    if (focusSlug === null || (focusSlug === slug && isRetrying)) return
+
+    retryFocusSlug.current = null
+    if (focusSlug === slug && broadcast && document.activeElement === document.body) {
+      document.getElementById("main-content")?.focus({ preventScroll: true })
+    }
+  }, [broadcast, isRetrying, slug])
+
+  function retry(event: MouseEvent<HTMLButtonElement>): void {
+    retryFocusSlug.current = event.currentTarget === document.activeElement ? slug ?? null : null
+    if (refreshActions.current) refreshActions.current.refresh()
+    else void refetch({ cancelRefetch: false })
+  }
+
+  function releaseRetryFocus(event: FocusEvent<HTMLButtonElement>): void {
+    if (event.relatedTarget) retryFocusSlug.current = null
+  }
 
   return {
-    broadcast: hasCurrentResult ? broadcast : null,
-    isLoading: isLoading || !hasCurrentResult,
-    error: hasCurrentResult ? error : null,
+    broadcast,
+    isLoading,
+    isRetrying,
+    error: hasLoadError ? query.error instanceof Error ? query.error.message : "Check your connection and try again." : null,
+    retry,
+    releaseRetryFocus,
   }
 }

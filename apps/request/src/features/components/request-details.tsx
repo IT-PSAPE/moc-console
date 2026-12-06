@@ -1,5 +1,5 @@
 import { TextArea } from '@moc/ui/components/form/text-area'
-import { FormField } from '@moc/ui/components/form/form-label'
+import { FormField } from '@moc/ui/components/form/form-field'
 import { FieldError } from '@/features/components/field-error'
 import type { StepValidationErrors } from '@/features/hooks/use-step-validation'
 import type { RequestFormData } from '@/types/request'
@@ -17,7 +17,7 @@ export function RequestDetails({ data, onChange, errors }: RequestDetailsProps) 
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <FormField label="Who" htmlFor="who" required>
         <TextArea id="who" aria-label="Who" aria-invalid={Boolean(errors.who) || undefined} aria-describedby={errors.who ? 'who-error' : undefined} name="who" placeholder="Who is involved or responsible?" value={data.who} onChange={handleChange} rows={2} required />
         <FieldError id="who-error" message={errors.who} />
@@ -46,10 +46,6 @@ export function RequestDetails({ data, onChange, errors }: RequestDetailsProps) 
       <FormField label="How" htmlFor="how" required>
         <TextArea id="how" aria-label="How" aria-invalid={Boolean(errors.how) || undefined} aria-describedby={errors.how ? 'how-error' : undefined} name="how" placeholder="How should this be executed?" value={data.how} onChange={handleChange} rows={2} required />
         <FieldError id="how-error" message={errors.how} />
-      </FormField>
-
-      <FormField label="Notes" optional>
-        <TextArea aria-label="Notes" name="notes" placeholder="Any additional notes or context…" value={data.notes} onChange={handleChange} rows={3} />
       </FormField>
     </div>
   )

@@ -1,22 +1,32 @@
-import { CalendarClock, Ticket, User } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Calendar, Hash as Hashtag, User } from '@moc/ui/icons'
+import { Badge } from '@moc/ui/components/display/badge'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import type { VenueBooking } from '@moc/types/venues'
-import { formatUtcIsoInBrowserTimeZone } from '@moc/utils/browser-date-time'
+import { formatDateTimeRange } from '@moc/utils/date-format-range'
+import { useVenueBookingStatus } from './use-venue-booking-status'
 
-export function VenueBookingItemContent({ booking }: { booking: VenueBooking }) {
+/** Children render first in the trailing badges, for status the surrounding view does not already show. */
+export function VenueBookingItemContent({ booking, children }: { booking: VenueBooking; children?: ReactNode }) {
+    const { attention } = useVenueBookingStatus(booking)
+
     return (
         <ListItemCard.Root>
             <ListItemCard.Content>
                 <ListItemCard.Title>{booking.title}</ListItemCard.Title>
                 <ListItemCard.Subtitle>{booking.venueDescription ? `${booking.venueName} · ${booking.venueDescription}` : booking.venueName}</ListItemCard.Subtitle>
+            </ListItemCard.Content>
+            <ListItemCard.Trailing>
+                {children}
+                {attention && <Badge color="red" label={attention.label} />}
                 <ListItemCard.Meta>
-                    <ListItemCard.MetaItem icon={<CalendarClock />}>
-                        {formatUtcIsoInBrowserTimeZone(booking.startsAt, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    <ListItemCard.MetaItem icon={<Calendar />}>
+                        {formatDateTimeRange(booking.startsAt, booking.endsAt)}
                     </ListItemCard.MetaItem>
                     <ListItemCard.MetaItem icon={<User />}>{booking.requestedBy}</ListItemCard.MetaItem>
-                    <ListItemCard.MetaItem icon={<Ticket />}>{booking.trackingCode}</ListItemCard.MetaItem>
+                    <ListItemCard.MetaItem icon={<Hashtag />}>{booking.trackingCode}</ListItemCard.MetaItem>
                 </ListItemCard.Meta>
-            </ListItemCard.Content>
+            </ListItemCard.Trailing>
         </ListItemCard.Root>
     )
 }

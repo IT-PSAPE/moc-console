@@ -66,3 +66,22 @@ export function insertItemAt(checklist: Checklist, containerId: string, item: Ch
         }),
     }
 }
+
+export function findItemPosition(checklist: Checklist, itemId: string): { containerId: string; index: number } | null {
+    const topIndex = checklist.items.findIndex((i) => i.id === itemId)
+    if (topIndex >= 0) return { containerId: 'top', index: topIndex }
+    for (const s of checklist.sections) {
+        const index = s.items.findIndex((i) => i.id === itemId)
+        if (index >= 0) return { containerId: s.id, index }
+    }
+    return null
+}
+
+/** Puts a deleted item back where it was; falls back to the top when its section is gone and never duplicates it. */
+export function restoreItemAt(checklist: Checklist, containerId: string, item: ChecklistItem, index: number): Checklist {
+    if (findItem(checklist, item.id)) return checklist
+    const section = checklist.sections.find((s) => s.id === containerId)
+    const target = section ? containerId : 'top'
+    const size = section ? section.items.length : checklist.items.length
+    return insertItemAt(checklist, target, item, Math.min(Math.max(index, 0), size))
+}

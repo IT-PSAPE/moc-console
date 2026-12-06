@@ -8,5 +8,5 @@ type FieldErrorProps = {
 export function FieldError({ id, message }: FieldErrorProps) {
   if (!message) return null
 
-  return <Paragraph.xs id={id} role="alert" aria-live="polite" className="text-error">{message}</Paragraph.xs>
+  return <Paragraph.xs id={id} className="text-error">{message}</Paragraph.xs>
 }

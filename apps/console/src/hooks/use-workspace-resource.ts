@@ -1,109 +1,89 @@
-import { getCurrentWorkspaceGeneration } from "@/data/current-workspace";
-import { getWorkspaceResourceState, getWorkspaceResourceVersion, loadWorkspaceResource, setWorkspaceResourceData, updateWorkspaceResourceData } from "@/data/workspace-resource-cache";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getCurrentWorkspaceGeneration } from "@/data/current-workspace"
+import { getWorkspaceResourceState, invalidateWorkspaceResource, loadWorkspaceResource, setWorkspaceDetailData, setWorkspaceResourceData, updateWorkspaceResourceData, workspaceResourceKey } from "@/data/workspace-resource-cache"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { reconcileWorkspaceCollection } from '@/data/workspace-entity-authority'
+import { isCurrentWorkspaceCacheScope } from '@/data/workspace-cache-scope'
+import { invalidateWorkspaceScope, publishWorkspaceEntity, removeWorkspaceEntity } from '@/data/workspace-entity-cache'
+import { consoleQueryPolicy } from "@/lib/console-query-policy"
+import { useCallback } from "react"
+import { useWorkspaceCacheLifecycle, useWorkspaceCacheScope } from './use-workspace-cache-lifecycle'
 
 type WorkspaceResourceOptions<T> = {
-  emptyValue: T;
-  fetcher: (workspaceId: string) => Promise<T>;
-  resource: string;
-  workspaceId: string | null;
-};
-
-type WorkspaceSnapshot = {
-  generation: number;
-  id: string | null;
-};
-
-function isSameWorkspace(left: WorkspaceSnapshot, right: WorkspaceSnapshot) {
-  return left.id === right.id && left.generation === right.generation;
+  emptyValue: T
+  fetcher: (workspaceId: string) => Promise<T>
+  resource: string
+  workspaceId: string | null
+  enabled?: boolean
+  deferInitialLoad?: boolean
+  refreshWhileVisible?: boolean
 }
 
-function getSnapshotKey({ generation, id }: WorkspaceSnapshot, resource: string) {
-  return `${resource}:${id ?? "none"}:${generation}`;
-}
+export function useWorkspaceResource<T>({ emptyValue, fetcher, resource, workspaceId, enabled = true, deferInitialLoad = false, refreshWhileVisible }: WorkspaceResourceOptions<T>) {
+  const { generation } = useWorkspaceCacheLifecycle()
+  const client = useQueryClient()
+  const cacheScope = useWorkspaceCacheScope(workspaceId)
+  const policy = consoleQueryPolicy(resource)
+  const query = useQuery({
+    ...policy,
+    refetchInterval: refreshWhileVisible ? 30_000 : policy.refetchInterval,
+    queryKey: workspaceResourceKey(workspaceId, resource),
+    queryFn: async () => {
+      if (!workspaceId) throw new Error("Select a workspace")
+      const observed = client.getQueryData<T>(workspaceResourceKey(workspaceId, resource))
+      return reconcileWorkspaceCollection(client, workspaceId, resource, await fetcher(workspaceId), observed)
+    },
+    enabled: (current) => Boolean(cacheScope) && enabled && (!deferInitialLoad || current.state.data !== undefined),
+    retryOnMount: false,
+  })
 
-export function useWorkspaceResource<T>({ emptyValue, fetcher, resource, workspaceId }: WorkspaceResourceOptions<T>) {
-  const generation = getCurrentWorkspaceGeneration();
-  const snapshot = { id: workspaceId, generation };
-  const snapshotKey = getSnapshotKey(snapshot, resource);
-  const initial = getWorkspaceResourceState<T>(workspaceId, resource);
-  const [data, setDataState] = useState<T>(initial.data ?? emptyValue);
-  const [error, setError] = useState<Error | null>(initial.error);
-  const [isLoading, setIsLoading] = useState(initial.isLoading);
-  const [stateSnapshotKey, setStateSnapshotKey] = useState(snapshotKey);
-  const currentSnapshotRef = useRef(snapshot);
-  const emptyValueRef = useRef(emptyValue);
-  currentSnapshotRef.current = snapshot;
-  emptyValueRef.current = emptyValue;
-
-  useEffect(() => {
-    const cached = getWorkspaceResourceState<T>(workspaceId, resource);
-    setDataState(cached.data ?? emptyValueRef.current);
-    setError(cached.error);
-    setIsLoading(cached.isLoading);
-    setStateSnapshotKey(snapshotKey);
-  }, [generation, resource, snapshotKey, workspaceId]);
-
-  const load = useCallback(async (force: boolean | "background" = false) => {
-    if (!workspaceId) return;
-
-    const requestedSnapshot = { id: workspaceId, generation };
-    const cached = getWorkspaceResourceState<T>(workspaceId, resource);
-    const requestedVersion = getWorkspaceResourceVersion(workspaceId, resource);
-    const background = force === "background" && cached.isLoaded;
-    if (!background) {
-      setIsLoading(cached.isLoading || !cached.isLoaded || force === true);
-      setError(null);
-    }
-
+  const load = useCallback(async (force = false): Promise<void> => {
+    if (!workspaceId || !cacheScope || !isCurrentWorkspaceCacheScope(cacheScope) || getCurrentWorkspaceGeneration() !== generation) return
     try {
-      const next = await loadWorkspaceResource(workspaceId, resource, fetcher, Boolean(force));
-      if (isSameWorkspace(currentSnapshotRef.current, requestedSnapshot) && getWorkspaceResourceVersion(workspaceId, resource) === requestedVersion) {
-        setDataState(next);
-        setError(null);
-        setStateSnapshotKey(getSnapshotKey(requestedSnapshot, resource));
-      }
-    } catch (reason: unknown) {
-      const nextError = reason instanceof Error ? reason : new Error("Failed to load workspace data");
-      if (!background && isSameWorkspace(currentSnapshotRef.current, requestedSnapshot) && getWorkspaceResourceVersion(workspaceId, resource) === requestedVersion) {
-        setError(nextError);
-        setStateSnapshotKey(getSnapshotKey(requestedSnapshot, resource));
-      }
-    } finally {
-      if (!background && isSameWorkspace(currentSnapshotRef.current, requestedSnapshot) && getWorkspaceResourceVersion(workspaceId, resource) === requestedVersion) {
-        setIsLoading(false);
-      }
+      await loadWorkspaceResource(workspaceId, resource, fetcher, force)
+    } catch {
+      // The observed query owns the error and keeps any previously loaded data visible.
     }
-  }, [fetcher, generation, resource, workspaceId]);
+  }, [cacheScope, fetcher, generation, resource, workspaceId])
 
-  const setData = useCallback((next: T) => {
-    if (!workspaceId) return;
+  const setData = useCallback((next: T): void => {
+    if (!workspaceId || !cacheScope || !isCurrentWorkspaceCacheScope(cacheScope)) return
+    setWorkspaceResourceData(workspaceId, resource, next, query.data)
+  }, [cacheScope, resource, workspaceId, query.data])
 
-    setWorkspaceResourceData(workspaceId, resource, next);
-    setDataState(next);
-    setError(null);
-    setIsLoading(false);
-    setStateSnapshotKey(snapshotKey);
-  }, [resource, snapshotKey, workspaceId]);
+  const updateData = useCallback((updater: (current: T) => T): void => {
+    if (!workspaceId || !cacheScope || !isCurrentWorkspaceCacheScope(cacheScope)) return
+    if (getWorkspaceResourceState<T>(workspaceId, resource).data === undefined) {
+      invalidateWorkspaceResource(workspaceId, resource)
+      return
+    }
+    updateWorkspaceResourceData<T>(workspaceId, resource, (current) => current === undefined ? undefined : updater(current))
+  }, [cacheScope, resource, workspaceId])
 
-  const updateData = useCallback((updater: (current: T) => T) => {
-    if (!workspaceId) return;
+  const setDetailData = useCallback(<Detail,>(id: string, data: Detail | null): void => {
+    if (!workspaceId || !cacheScope || !isCurrentWorkspaceCacheScope(cacheScope)) return
+    setWorkspaceDetailData(workspaceId, resource, id, data)
+  }, [cacheScope, resource, workspaceId])
 
-    let next = emptyValueRef.current;
-    updateWorkspaceResourceData<T>(workspaceId, resource, (current) => {
-      next = updater(current ?? emptyValueRef.current);
-      return next;
-    });
-    setDataState(next);
-    setError(null);
-    setIsLoading(false);
-    setStateSnapshotKey(snapshotKey);
-  }, [resource, snapshotKey, workspaceId]);
+  const publishEntity = useCallback(<Entity extends { id: string },>(entity: Entity): Entity | null | undefined => cacheScope ? publishWorkspaceEntity(cacheScope, resource, entity) : undefined, [cacheScope, resource])
+  const removeEntity = useCallback((id: string): void => { if (cacheScope) removeWorkspaceEntity(cacheScope, resource, id) }, [cacheScope, resource])
+  const invalidate = useCallback((): void => { if (cacheScope) invalidateWorkspaceScope(cacheScope, resource) }, [cacheScope, resource])
 
-  const stateIsCurrent = stateSnapshotKey === snapshotKey;
-  const visibleData = stateIsCurrent ? data : initial.data ?? emptyValue;
-  const visibleError = stateIsCurrent ? error : initial.error;
-  const visibleLoading = stateIsCurrent ? isLoading : initial.isLoading;
-
-  return useMemo(() => ({ data: visibleData, error: visibleError, isLoading: visibleLoading, load, setData, updateData }), [load, setData, updateData, visibleData, visibleError, visibleLoading]);
+  const data = cacheScope ? query.data : undefined
+  return {
+    data: data ?? emptyValue,
+    error: cacheScope && data === undefined ? query.error : null,
+    refreshError: data !== undefined ? query.error : null,
+    hasData: data !== undefined,
+    isLoading: Boolean(cacheScope) && enabled && query.isPending,
+    isInitialLoading: Boolean(cacheScope) && enabled && query.isPending,
+    isFetching: Boolean(cacheScope) && query.isFetching,
+    load,
+    setData,
+    updateData,
+    setDetailData,
+    publishEntity,
+    removeEntity,
+    invalidate,
+    cacheScope,
+  }
 }

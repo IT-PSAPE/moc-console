@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from "react"
+import { useCurrentTime } from "@moc/ui/hooks/use-current-time"
 import type { ZoomMeeting, ZoomRecurrenceType } from "@moc/types/streams/zoom"
+import { isWithinCalendarDateRange } from "@moc/utils/calendar-date-range"
 
 export type ZoomMeetingSortField = "topic" | "startTime" | "createdAt" | "duration"
 export type SortDirection = "asc" | "desc"
@@ -22,14 +24,15 @@ const defaultFilters: ZoomMeetingFilters = {
   sortDirection: "asc",
 }
 
-function isMeetingPast(meeting: ZoomMeeting): boolean {
+function isMeetingPast(meeting: ZoomMeeting, now: Date): boolean {
   // Recurring meetings with no fixed end are never considered "past"
   if (meeting.recurrenceType !== "none") return false
   if (!meeting.startTime) return false
-  return new Date(meeting.startTime) < new Date()
+  return new Date(meeting.startTime) < now
 }
 
 export function useZoomMeetingFilters(meetings: ZoomMeeting[]) {
+  const now = useCurrentTime()
   const [filters, setFilters] = useState<ZoomMeetingFilters>(defaultFilters)
 
   const results = useMemo(() => {
@@ -48,19 +51,7 @@ export function useZoomMeetingFilters(meetings: ZoomMeeting[]) {
       )
     }
 
-    if (filters.dateRange.start) {
-      const start = new Date(filters.dateRange.start)
-      result = result.filter(
-        (m) => m.startTime && new Date(m.startTime) >= start,
-      )
-    }
-
-    if (filters.dateRange.end) {
-      const end = new Date(filters.dateRange.end)
-      result = result.filter(
-        (m) => m.startTime && new Date(m.startTime) <= end,
-      )
-    }
+    result = result.filter((meeting) => isWithinCalendarDateRange(meeting.startTime, filters.dateRange))
 
     const dir = filters.sortDirection === "asc" ? 1 : -1
     result = [...result].sort((a, b) => {
@@ -79,11 +70,8 @@ export function useZoomMeetingFilters(meetings: ZoomMeeting[]) {
       }
     })
 
-    return {
-      calendarFiltered: result,
-      filtered: filters.showPast ? result : result.filter((meeting) => !isMeetingPast(meeting)),
-    }
-  }, [meetings, filters])
+    return filters.showPast ? result : result.filter((meeting) => !isMeetingPast(meeting, now))
+  }, [meetings, filters, now])
 
   const setSearch = useCallback((search: string) => {
     setFilters((f) => ({ ...f, search }))
@@ -114,17 +102,15 @@ export function useZoomMeetingFilters(meetings: ZoomMeeting[]) {
     setFilters(defaultFilters)
   }, [])
 
-  const hasActiveFilters =
-    filters.recurrenceTypes.size > 0 ||
-    filters.dateRange.start !== "" ||
-    filters.dateRange.end !== "" ||
-    filters.showPast !== false
+  const hasDateRange = filters.dateRange.start !== "" || filters.dateRange.end !== ""
+  const activeFilterCount = filters.recurrenceTypes.size + (hasDateRange ? 1 : 0) + (filters.showPast ? 1 : 0)
+  const hasActiveFilters = activeFilterCount > 0
 
   return {
     filters,
-    filtered: results.filtered,
-    calendarFiltered: results.calendarFiltered,
+    filtered: results,
     hasActiveFilters,
+    activeFilterCount,
     setSearch,
     toggleRecurrenceType,
     setDateRange,

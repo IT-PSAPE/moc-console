@@ -1,11 +1,9 @@
-import type { Priority } from "./priority";
-import type { Status } from "./status";
-import type { Category } from "./category";
+import type { Status } from "./status.js";
+import type { Category } from "./category.js";
 
 export type Request = {
   id: string;
   title: string;
-  priority: Priority;
   status: Status;
   category: Category;
   categoryName?: string;
@@ -19,7 +17,5 @@ export type Request = {
   where: string;
   why: string;
   how: string;
-  notes?: string;
   flow?: string;
-  content?: string;
 };

@@ -1,5 +1,6 @@
 import type { BookingStatus, TrackingBookingItem } from "./booking"
-import type { RequestPriority, RequestStatus } from "./request"
+import type { RequestStatus } from "./request"
+import type { RequestedEquipmentQuantities } from "@moc/types/equipment"
 import type { VenueBookingOccurrence, VenueBookingPhase, VenueRecurrence } from "@moc/types/venues"
 
 type TrackingBase = {
@@ -13,7 +14,6 @@ type TrackingBase = {
 export type TrackingRequestResult = TrackingBase & {
   type: "request"
   status: RequestStatus
-  priority: RequestPriority
   category: string
   categoryName: string
   requestedBy: string
@@ -24,7 +24,6 @@ export type TrackingRequestResult = TrackingBase & {
   whereText: string
   why: string
   how: string
-  notes: string | null
   flow: string | null
 }
 
@@ -35,8 +34,8 @@ export type TrackingBookingResult = TrackingBase & {
   checkedOutAt: string
   expectedReturnAt: string
   returnedAt: string | null
-  notes: string | null
   requestedEquipment: string[]
+  requestedEquipmentQuantities: RequestedEquipmentQuantities
   otherEquipment: string
   items: TrackingBookingItem[]
 }
@@ -57,7 +56,6 @@ export type TrackingVenueBookingResult = TrackingBase & {
   slotStarts: string[]
   recurrence: VenueRecurrence | null
   occurrences: VenueBookingOccurrence[]
-  notes: string | null
 }
 
 export type TrackingResult = TrackingRequestResult | TrackingBookingResult | TrackingVenueBookingResult

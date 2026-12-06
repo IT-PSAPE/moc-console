@@ -1,19 +1,9 @@
-// import { Card } from "@moc/ui/components/display/card";
 import { Button } from "@moc/ui/components/controls/button";
 import { Input } from "@moc/ui/components/form/input";
 import { Page } from "@moc/ui/components/layout/page";
 import { Drawer } from "@moc/ui/components/overlays/drawer";
-import {
-  Columns3,
-  List,
-  Package,
-  Plus,
-  Search,
-  Settings2,
-} from "lucide-react";
-import { LoadingSpinner } from "@moc/ui/components/feedback/spinner";
-import { Decision } from "@moc/ui/components/display/decision";
-import { EmptyState } from "@moc/ui/components/feedback/empty-state";
+import { Columns as ViewColumns3, List, Cube as Box, Plus, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@moc/ui/icons';
+import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
 import { EquipmentFilterDrawer } from "@/features/equipment/equipment-filter-drawer";
 import { CreateEquipmentModal } from "@/features/equipment/create-equipment-modal";
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control";
@@ -24,14 +14,15 @@ import type { ChangeEvent } from "react";
 import { SplitPanel } from "@moc/ui/components/layout/split-panel";
 import { EquipmentPanelContent } from "@/features/equipment/equipment-drawer";
 import { CollectionToolbar } from "@moc/ui/components/layout/collection-toolbar";
+import { ResourceLoadError } from "@/components/feedback/resource-load-error";
 
 export function EquipmentScreen() {
   const { state, actions, meta } = useEquipmentScreen();
+  const { filters } = meta;
   const CollectionContent = state.activeView === "kanban" ? Page.CollectionContent : Page.Content;
-  const collectionState = state.activeView === "kanban" ? state.activeView : state.filtered;
 
   function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
-    actions.setSearch(event.target.value);
+    filters.setSearch(event.target.value);
   }
 
   return (
@@ -42,58 +33,52 @@ export function EquipmentScreen() {
         <Page.Heading>
           <Page.Title>Equipment</Page.Title>
         </Page.Heading>
-      </Page.Header>
-
-      <CollectionToolbar>
-        <CollectionToolbar.Views className="max-mobile:hidden">
-          <SegmentedControl value={state.activeView} onValueChange={actions.changeView} fill={state.isMobile} >
-            <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
-            <CollectionToolbar.ViewItem value="kanban" icon={<Columns3 />} hide={state.isMobile}>Kanban</CollectionToolbar.ViewItem>
-          </SegmentedControl>
-        </CollectionToolbar.Views>
-        <CollectionToolbar.Actions>
+        <Page.Controls>
           <Input
             aria-label="Search equipment"
             name="equipment-search"
             autoComplete="off"
             icon={<Search />}
             placeholder="Search equipment…"
-            className="w-full max-w-md max-mobile:flex-[1_1_100%]"
-            value={state.filterState.search}
+            value={filters.filters.search}
             onChange={handleSearchChange}
           />
-          <Drawer mobileSide="bottom">
+          <Drawer mobileSide="bottom" defaultSnapPoint={1}>
             <Drawer.Trigger>
-              <CollectionToolbar.ActionButton icon={<Settings2 />} variant="secondary" aria-label="Filter equipment">Filter</CollectionToolbar.ActionButton>
+              <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter equipment">Filter</CollectionToolbar.FilterButton>
             </Drawer.Trigger>
-            <EquipmentFilterDrawer filters={meta.filters} />
+            <EquipmentFilterDrawer filters={filters} />
           </Drawer>
-          <Button.Icon
+          {meta.canCreate && <Button.Icon
             aria-label="Add equipment"
             variant="secondary"
             icon={<Plus />}
             onClick={actions.openCreate}
-          />
-        </CollectionToolbar.Actions>
+          />}
+        </Page.Controls>
+      </Page.Header>
+
+      <CollectionToolbar className="landscape:hidden">
+        <CollectionToolbar.Views>
+          <SegmentedControl value={state.activeView} onValueChange={actions.changeView} fill={state.isLandscape} >
+            <CollectionToolbar.ViewItem value="list" icon={<List />}>List</CollectionToolbar.ViewItem>
+            <CollectionToolbar.ViewItem value="kanban" icon={<ViewColumns3 />} hide={state.isLandscape}>Board</CollectionToolbar.ViewItem>
+          </SegmentedControl>
+        </CollectionToolbar.Views>
       </CollectionToolbar>
 
       <CollectionContent>
-      <Decision value={collectionState} loading={state.isLoading}>
-        <Decision.Loading>
-          <LoadingSpinner className="py-6" />
-        </Decision.Loading>
-        <Decision.Empty>
-          <EmptyState
-            icon={<Package />}
-            title={state.filterState.search.trim() ? "No equipment matches your search" : "No equipment yet"}
-            description={state.filterState.search.trim() ? "Try a different search term or clear filters." : "Add equipment to start tracking inventory."}
-          />
-        </Decision.Empty>
-        <Decision.Data>
-          {state.activeView === "list" && <InventoryListView equipment={state.filtered} onSelect={actions.selectEquipment} />}
-          {state.activeView === "kanban" && <InventoryKanbanView equipment={state.filtered} />}
-        </Decision.Data>
-      </Decision>
+      {state.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load equipment" error={meta.error} onRetry={actions.retry} /> : <>
+        {filters.filtered.length === 0 && <CollectionEmptyState
+          icon={<Box />}
+          title="No equipment yet"
+          filteredTitle="No equipment matches your filters"
+          isFiltered={meta.isFiltered}
+          onReset={filters.hasResultFilters ? filters.reset : undefined}
+        />}
+        {state.activeView === "list" && filters.filtered.length > 0 && <InventoryListView equipment={filters.filtered} onSelect={actions.selectEquipment} />}
+        {state.activeView === "kanban" && <InventoryKanbanView equipment={filters.filtered} />}
+      </>}
       </CollectionContent>
 
       <CreateEquipmentModal
@@ -105,7 +90,7 @@ export function EquipmentScreen() {
       </SplitPanel.Primary>
       <SplitPanel.ResizeHandle />
       <SplitPanel.Detail>
-        {state.selectedEquipment && <EquipmentPanelContent equipment={state.selectedEquipment} open={state.detailOpen} onClose={actions.closeDetail} />}
+        {state.selectedEquipment ? <EquipmentPanelContent equipment={state.selectedEquipment} open={state.detailOpen} onClose={actions.closeDetail} /> : <SplitPanel.Pending aria-label="Close equipment" />}
       </SplitPanel.Detail>
     </SplitPanel>
   );

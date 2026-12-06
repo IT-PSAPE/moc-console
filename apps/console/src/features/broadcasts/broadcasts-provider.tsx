@@ -1,4 +1,4 @@
-import { fetchBroadcasts } from "@/data/fetch-broadcasts"
+import { fetchBroadcastById, fetchBroadcasts } from "@/data/fetch-broadcasts"
 import { createBroadcast as createBroadcastRecord, deleteBroadcast as deleteBroadcastRecord, updateBroadcast as updateBroadcastRecord, type CreateBroadcastParams, type DeleteBroadcastParams, type DeleteBroadcastResult, type UpdateBroadcastParams } from "@/data/mutate-broadcasts"
 import { useWorkspaceResource } from "@/hooks/use-workspace-resource"
 import { useWorkspace } from "@/lib/workspace-context"
@@ -9,12 +9,13 @@ type BroadcastsContextValue = {
   state: {
     broadcasts: Broadcast[]
     broadcastsError: Error | null
-    isLoadingBroadcasts: boolean
+    isInitialLoadingBroadcasts: boolean
   }
   actions: {
     createBroadcast: (params: Omit<CreateBroadcastParams, "workspaceId">) => Promise<Broadcast>
     deleteBroadcast: (params: Omit<DeleteBroadcastParams, "workspaceId">) => Promise<DeleteBroadcastResult>
     loadBroadcasts: () => Promise<void>
+    refreshBroadcast: (id: string, signal: AbortSignal) => Promise<boolean>
     retryBroadcasts: () => Promise<void>
     updateBroadcast: (params: Omit<UpdateBroadcastParams, "workspaceId">) => Promise<Broadcast>
   }
@@ -31,7 +32,7 @@ const emptyBroadcasts: Broadcast[] = []
 
 export function BroadcastsProvider({ children }: { children: ReactNode }) {
   const { currentWorkspaceId, role } = useWorkspace()
-  const { data: broadcasts, error: broadcastsError, isLoading: isLoadingBroadcasts, load, updateData } = useWorkspaceResource({ emptyValue: emptyBroadcasts, fetcher: fetchBroadcasts, resource: "broadcasts", workspaceId: currentWorkspaceId })
+  const { data: broadcasts, error: broadcastsError, isInitialLoading: isInitialLoadingBroadcasts, load, publishEntity, removeEntity } = useWorkspaceResource({ emptyValue: emptyBroadcasts, fetcher: fetchBroadcasts, resource: "broadcasts", workspaceId: currentWorkspaceId })
 
   const loadBroadcasts = useCallback(async () => {
     await load()
@@ -44,29 +45,40 @@ export function BroadcastsProvider({ children }: { children: ReactNode }) {
   const createBroadcast = useCallback(async (params: Omit<CreateBroadcastParams, "workspaceId">) => {
     if (!currentWorkspaceId) throw new Error("Select a workspace before creating a broadcast")
     const broadcast = await createBroadcastRecord({ ...params, workspaceId: currentWorkspaceId })
-    updateData((current) => [broadcast, ...current])
-    return broadcast
-  }, [currentWorkspaceId, updateData])
+    const canonical = publishEntity(broadcast)
+    params.signal?.throwIfAborted()
+    return canonical ?? broadcast
+  }, [currentWorkspaceId, publishEntity])
 
   const deleteBroadcast = useCallback(async (params: Omit<DeleteBroadcastParams, "workspaceId">) => {
     if (!currentWorkspaceId) throw new Error("Select a workspace before deleting a broadcast")
     const result = await deleteBroadcastRecord({ ...params, workspaceId: currentWorkspaceId })
-    updateData((current) => current.filter((entry) => entry.id !== params.id))
+    removeEntity(params.id)
     return result
-  }, [currentWorkspaceId, updateData])
+  }, [currentWorkspaceId, removeEntity])
+
+  const refreshBroadcast = useCallback(async (id: string, signal: AbortSignal): Promise<boolean> => {
+    if (!currentWorkspaceId) throw new Error("Select a workspace")
+    const latest = await fetchBroadcastById(id, currentWorkspaceId)
+    signal.throwIfAborted()
+    if (latest) publishEntity(latest)
+    else removeEntity(id)
+    return Boolean(latest)
+  }, [currentWorkspaceId, publishEntity, removeEntity])
 
   const updateBroadcast = useCallback(async (params: Omit<UpdateBroadcastParams, "workspaceId">) => {
     if (!currentWorkspaceId) throw new Error("Select a workspace before editing a broadcast")
     const broadcast = await updateBroadcastRecord({ ...params, workspaceId: currentWorkspaceId })
-    updateData((current) => current.map((entry) => entry.id === broadcast.id ? broadcast : entry))
-    return broadcast
-  }, [currentWorkspaceId, updateData])
+    const canonical = publishEntity(broadcast)
+    params.signal?.throwIfAborted()
+    return canonical ?? broadcast
+  }, [currentWorkspaceId, publishEntity])
 
   const value = useMemo<BroadcastsContextValue>(() => ({
-    state: { broadcasts, broadcastsError, isLoadingBroadcasts },
-    actions: { createBroadcast, deleteBroadcast, loadBroadcasts, retryBroadcasts, updateBroadcast },
+    state: { broadcasts, broadcastsError, isInitialLoadingBroadcasts },
+    actions: { createBroadcast, deleteBroadcast, loadBroadcasts, refreshBroadcast, retryBroadcasts, updateBroadcast },
     meta: { canCreate: role?.can_create ?? false, canDelete: role?.can_delete ?? false, canUpdate: role?.can_update ?? false, workspaceId: currentWorkspaceId },
-  }), [broadcasts, broadcastsError, createBroadcast, currentWorkspaceId, deleteBroadcast, isLoadingBroadcasts, loadBroadcasts, retryBroadcasts, role?.can_create, role?.can_delete, role?.can_update, updateBroadcast])
+  }), [broadcasts, broadcastsError, createBroadcast, isInitialLoadingBroadcasts, currentWorkspaceId, deleteBroadcast, loadBroadcasts, refreshBroadcast, retryBroadcasts, role?.can_create, role?.can_delete, role?.can_update, updateBroadcast])
 
   return <BroadcastsContext.Provider value={value}>{children}</BroadcastsContext.Provider>
 }

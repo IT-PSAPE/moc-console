@@ -1,33 +1,77 @@
-import { Link } from 'react-router-dom'
-import { MessageSquare } from 'lucide-react'
+import { Pulse as Activity, Copy, DotsThreeVertical as MoreVert, ArrowCounterClockwise as Undo, PaperPlaneRight as SendDiagonal, Trash } from '@moc/ui/icons'
 import { Button } from '@moc/ui/components/controls/button'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import { DividedList } from '@moc/ui/components/display/divided-list'
 import { Decision } from '@moc/ui/components/display/decision'
-import { EmptyState } from '@moc/ui/components/feedback/empty-state'
+import { Badge } from '@moc/ui/components/display/badge'
+import { RetryNotification } from '@moc/ui/components/feedback/retry-notification'
 import { LoadingSpinner } from '@moc/ui/components/feedback/spinner'
+import { EmptyState } from '@moc/ui/components/feedback/empty-state'
+import { Dropdown } from '@moc/ui/components/overlays/dropdown'
 import type { ScheduledOccurrence } from '@moc/notifications'
 import { routes } from '@/screens/console-routes'
+import { Link } from 'react-router-dom'
 import { useScheduledMessagesContext } from '../scheduled-messages-context'
+
+const occurrenceStatus: Record<ScheduledOccurrence['state'], { label: string; color: 'blue' | 'yellow' | 'green' | 'gray' }> = {
+    scheduled: { label: 'Scheduled', color: 'blue' },
+    sending: { label: 'Sending', color: 'yellow' },
+    sent: { label: 'Sent', color: 'green' },
+    cancelled: { label: 'Cancelled', color: 'gray' },
+    unknown: { label: 'Delivery unknown', color: 'gray' },
+}
 
 export function ScheduledOccurrenceList() {
     const { state, actions, meta } = useScheduledMessagesContext()
-    function select(event: React.MouseEvent<HTMLButtonElement>): void { actions.selectOccurrence(event.currentTarget.value) }
-    function send(event: React.MouseEvent<HTMLButtonElement>): void { actions.requestSend(event.currentTarget.value) }
-    function remove(event: React.MouseEvent<HTMLButtonElement>): void { actions.requestDelete(event.currentTarget.value) }
-    function renderOccurrence(o: ScheduledOccurrence & { summary: string }) {
-        return <ListItemCard.Root key={o.id} className="flex-wrap">
-            <ListItemCard.Content className="w-full flex-none sm:w-auto sm:flex-1"><ListItemCard.Title className="whitespace-normal">{o.fields.title}</ListItemCard.Title><ListItemCard.Subtitle className="whitespace-normal">{o.summary}</ListItemCard.Subtitle></ListItemCard.Content>
-            <ListItemCard.Trailing className="ml-auto">
-                <Button variant="secondary" value={o.id} onClick={select} disabled={state.busy || !['scheduled', 'sent'].includes(o.state)}>Manage</Button>
-                {['scheduled', 'sent'].includes(o.state) ? <Button value={o.id} onClick={send} disabled={state.busy}>{o.state === 'sent' ? 'Resend' : 'Send now'}</Button> : null}
-                <Button variant="danger" value={o.id} onClick={remove} disabled={state.busy || o.state === 'sending'}>Delete</Button>
+
+    function renderOccurrence(occurrence: (typeof meta.occurrences)[number]) {
+        const status = occurrenceStatus[occurrence.state]
+        const statusLabel = occurrence.legacy_closed ? `${status.label} · legacy closed` : status.label
+        const typeLabel = occurrence.post_role === 'follow_up' ? 'Attendance follow-up' : occurrence.message_type === 'attendance' ? 'Attendance' : 'Announcement'
+
+        function openMessage() {
+            if (occurrence.canManage) actions.selectOccurrence(occurrence.id)
+            else actions.viewHistory(occurrence.id)
+        }
+        function openActivity() { actions.viewHistory(occurrence.id) }
+        function sendMessage() { actions.requestSend(occurrence.id) }
+        function resendMessage() { actions.requestResend(occurrence.id) }
+        function duplicateMessage() { actions.duplicateMessage(occurrence.id) }
+        function deleteMessage() { actions.requestDelete(occurrence.id) }
+
+        return <ListItemCard.Root key={occurrence.id} className="flex-wrap">
+            <ListItemCard.Content className="w-auto flex-1 portrait:w-full portrait:flex-none">
+                <Button.Unstyled aria-label={`${occurrence.canManage ? 'Manage' : 'View'} ${occurrence.label}`} onClick={openMessage} className="flex w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand">
+                    <ListItemCard.Title className="max-w-full whitespace-normal text-left">{occurrence.label}</ListItemCard.Title>
+                    <ListItemCard.Subtitle className="max-w-full whitespace-normal text-left">{typeLabel} · {occurrence.summary}</ListItemCard.Subtitle>
+                </Button.Unstyled>
+            </ListItemCard.Content>
+            <ListItemCard.Trailing className="ml-auto gap-2">
+                <Badge dot label={statusLabel} color={status.color} />
+                <Dropdown placement="bottom-end">
+                    <Dropdown.Trigger><Button.Icon aria-label={`More actions for ${occurrence.label}`} variant="ghost" size="sm" icon={<MoreVert />} disabled={state.busy} /></Dropdown.Trigger>
+                    <Dropdown.Panel>
+                        <Dropdown.Item onSelect={openActivity}><Activity className="size-4" aria-hidden="true" />Activity</Dropdown.Item>
+                        {occurrence.canSend ? <Dropdown.Item onSelect={sendMessage}><SendDiagonal className="size-4" aria-hidden="true" />Send now</Dropdown.Item> : null}
+                        {occurrence.canResend ? <Dropdown.Item onSelect={resendMessage}><Undo className="size-4" aria-hidden="true" />Resend</Dropdown.Item> : null}
+                        {occurrence.canDuplicate ? <Dropdown.Item onSelect={duplicateMessage}><Copy className="size-4" aria-hidden="true" />Duplicate</Dropdown.Item> : null}
+                        <Dropdown.Separator />
+                        <Dropdown.Item onSelect={deleteMessage} disabled={state.busy || !occurrence.canDelete}><Trash className="size-4 text-error" aria-hidden="true" /><span className="text-error">Delete</span></Dropdown.Item>
+                    </Dropdown.Panel>
+                </Dropdown>
             </ListItemCard.Trailing>
         </ListItemCard.Root>
     }
-    return <Decision value={meta.occurrences} loading={state.loading}>
-        <Decision.Loading><LoadingSpinner className="py-16" /></Decision.Loading>
-        <Decision.Empty><EmptyState icon={<MessageSquare />} title="No active messages" description="Schedule a message once or on a recurring basis. Sent messages stay here until they expire." action={<Button.Link render={<Link to={`/${routes.scheduledMessageNew}`} />}>Schedule a message</Button.Link>} /></Decision.Empty>
-        <Decision.Data><DividedList>{meta.occurrences.map(renderOccurrence)}</DividedList></Decision.Data>
+
+    if (meta.occurrenceLoading) return <LoadingSpinner />
+    const isHistory = state.tab === 'history'
+    const title = isHistory ? 'No message history' : 'No upcoming messages'
+    return <Decision value={meta.occurrences}>
+        <Decision.Empty><EmptyState icon={<Activity />} title={title} action={isHistory ? undefined : <Button.Link render={<Link to={`/${routes.scheduledMessageNew}`} />}>New message</Button.Link>} /></Decision.Empty>
+        <Decision.Data>
+            <DividedList>{meta.occurrences.map(renderOccurrence)}</DividedList>
+            {state.historyPageError ? <RetryNotification title="Couldn't load older messages" description={state.historyPageError} onRetry={actions.loadMoreHistory} isRetrying={state.historyLoadingMore} /> : null}
+            {meta.hasMoreHistory ? <Button variant="secondary" onClick={actions.loadMoreHistory} disabled={state.historyLoadingMore}>{state.historyLoadingMore ? 'Loading…' : 'Load more'}</Button> : null}
+        </Decision.Data>
     </Decision>
 }

@@ -4,8 +4,8 @@ import { Label } from "@moc/ui/components/display/text";
 export function PublicDocumentStep({ number, title, children }: { number: number; title: string; children: ReactNode }) {
   return (
     <div className="mb-5 flex gap-4">
-      <span className="label-sm flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-brand">{number}</span>
-      <div className="flex-1">
+      <Label.xs className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">{number}</Label.xs>
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <Label.md className="mb-1 block">{title}</Label.md>
         {children}
       </div>

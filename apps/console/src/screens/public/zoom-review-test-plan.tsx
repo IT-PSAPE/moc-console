@@ -8,7 +8,7 @@ import { PublicDocumentScopeRow as ScopeRow } from "./public-document-scope-row"
 export function ZoomReviewTestPlanScreen() {
   return (
     <PublicLayout>
-      <Title.h1 className="mb-2 title-h3">Zoom reviewer test plan</Title.h1>
+      <Title.h1 className="mb-2 title-h5">Zoom reviewer test plan</Title.h1>
       <Paragraph.sm className="text-tertiary mb-8">
         A production-app verification plan for Zoom Marketplace reviewers.
       </Paragraph.sm>
@@ -19,13 +19,14 @@ export function ZoomReviewTestPlanScreen() {
       </Paragraph.md>
 
       <Section title="Requested scopes and test coverage">
-        <Card.Content className="bg-secondary">
+        <Card>
           <ScopeRow scope="user:read:user" reason="Verify the authorized host's identity after connection." />
           <ScopeRow scope="meeting:read:list_meetings" reason="Verify the host's scheduled-meeting list after connection and during a manual refresh." />
+          <ScopeRow scope="meeting:read:meeting" reason="Read each scheduled meeting's details during sync and verify meetings missing from the list." />
           <ScopeRow scope="meeting:write:meeting" reason="Create a scheduled meeting from MOC Console." />
           <ScopeRow scope="meeting:update:meeting" reason="Edit a scheduled meeting from MOC Console." />
-          <ScopeRow scope="meeting:delete:meeting" reason="Delete the reviewer-created test meeting from MOC Console." last />
-        </Card.Content>
+          <ScopeRow scope="meeting:delete:meeting" reason="Delete the reviewer-created test meeting from MOC Console." />
+        </Card>
       </Section>
 
       <Section title="Reviewer workflow">

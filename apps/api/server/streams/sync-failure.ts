@@ -1,7 +1,7 @@
 import { IntegrationNotConnectedError, YouTubeReauthRequiredError, ZoomReauthRequiredError } from "../integration-access.js"
 import { IntegrationStoreError } from "../integration-oauth-store.js"
 import { ProviderConfigError, ProviderRequestTimeoutError } from "../provider-config.js"
-import { ProviderUpstreamError } from "../provider-failure.js"
+import { ProviderDataIncompleteError, ProviderUpstreamError } from "../provider-failure.js"
 
 export type SyncSkipReason = "not_connected" | "reauth_required" | "credentials_missing"
 
@@ -50,6 +50,7 @@ export function classifySyncFailure(error: unknown): SyncOutcome {
   if (error instanceof ProviderConfigError) return { quiet: false, reason: "misconfigured", terminalForProvider: true }
   if (error instanceof IntegrationStoreError) return workspaceOutcome(false, "credentials_unavailable")
   if (error instanceof ProviderRequestTimeoutError) return workspaceOutcome(false, "upstream_timed_out")
+  if (error instanceof ProviderDataIncompleteError) return workspaceOutcome(false, "upstream_failed")
   if (error instanceof ProviderUpstreamError) {
     if (error.kind === "unauthorized") return workspaceOutcome(true, "reauth_required")
     // YouTube's quota is one bucket for the whole Google project, and Zoom

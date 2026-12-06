@@ -14,11 +14,11 @@ type StreamModalProps = {
 
 export function StreamModal({ open, onOpenChange, onSubmit, stream, preset }: StreamModalProps) {
   return (
-    <Modal open={open} onOpenChange={onOpenChange} closeOnBackdropClick={false} closeOnEscape={false}>
+    <Modal open={open} onOpenChange={onOpenChange} closeOnBackdropClick={false}>
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>
-          <Modal.FullScreenPanel className="md:max-w-lg">
+          <Modal.FullScreenPanel className="max-w-lg landscape:!max-w-none">
             <Modal.Header>
               <Label.md>{stream ? "Edit stream" : "Create stream"}</Label.md>
             </Modal.Header>

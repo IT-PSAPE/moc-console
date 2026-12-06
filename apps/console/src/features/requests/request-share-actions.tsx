@@ -1,6 +1,7 @@
 import { Button } from '@moc/ui/components/controls/button'
+import { Spinner } from '@moc/ui/components/feedback/spinner'
 import type { Request } from '@moc/types/requests'
-import { Check, Copy, ImageUp, Loader, Share2 } from 'lucide-react'
+import { Check, Copy, ImageSquare as MediaImagePlus, ShareNetwork as ShareAndroid } from '@moc/ui/icons'
 import {
   createContext,
   useContext,
@@ -18,6 +19,7 @@ type RequestShareActionsRootProps = {
 
 type RequestShareActionsContextValue = ReturnType<typeof useRequestShare>
 type IconVariant = ComponentProps<typeof Button.Icon>['variant']
+type IconSize = ComponentProps<typeof Button.Icon>['size']
 
 const RequestShareActionsContext = createContext<RequestShareActionsContextValue | null>(null)
 
@@ -26,13 +28,14 @@ function Root({ children, request, targetRef }: RequestShareActionsRootProps) {
   return <RequestShareActionsContext value={value}>{children}</RequestShareActionsContext>
 }
 
-function LinkButton({ variant = 'ghost' }: { variant?: IconVariant }) {
+function LinkButton({ variant = 'secondary', size }: { variant?: IconVariant; size?: IconSize }) {
   const { actions, state } = useRequestShareActionsContext()
 
   return (
     <Button.Icon
       variant={variant}
-      icon={state.isSharingLink ? <Loader className="animate-spin motion-reduce:animate-none" /> : <Share2 />}
+      size={size}
+      icon={state.isSharingLink ? <Spinner size="sm" /> : <ShareAndroid />}
       onClick={actions.shareLink}
       disabled={state.isSharingLink || state.isSharingScreenshot}
       aria-label="Share request link"
@@ -40,13 +43,14 @@ function LinkButton({ variant = 'ghost' }: { variant?: IconVariant }) {
   )
 }
 
-function ScreenshotButton({ variant = 'ghost' }: { variant?: IconVariant }) {
+function ScreenshotButton({ variant = 'secondary', size }: { variant?: IconVariant; size?: IconSize }) {
   const { actions, state } = useRequestShareActionsContext()
 
   return (
     <Button.Icon
       variant={variant}
-      icon={state.isSharingScreenshot ? <Loader className="animate-spin motion-reduce:animate-none" /> : <ImageUp />}
+      size={size}
+      icon={state.isSharingScreenshot ? <Spinner size="sm" /> : <MediaImagePlus />}
       onClick={actions.shareScreenshot}
       disabled={state.isSharingLink || state.isSharingScreenshot}
       aria-label="Share request screenshot"
@@ -54,15 +58,16 @@ function ScreenshotButton({ variant = 'ghost' }: { variant?: IconVariant }) {
   )
 }
 
-function CopyButton({ variant = 'ghost' }: { variant?: IconVariant }) {
+function CopyButton({ variant = 'secondary', size }: { variant?: IconVariant; size?: IconSize }) {
   const { actions, state } = useRequestShareActionsContext()
 
   return (
     <Button.Icon
       variant={variant}
+      size={size}
       icon={
         state.isCopyingScreenshot
-          ? <Loader className="animate-spin" />
+          ? <Spinner size="sm" />
           : state.hasCopiedScreenshot
             ? <Check className="text-success" />
             : <Copy />

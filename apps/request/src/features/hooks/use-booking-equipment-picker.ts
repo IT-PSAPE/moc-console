@@ -1,27 +1,35 @@
 import { useState, type ChangeEvent } from "react";
 
 type UseBookingEquipmentPickerOptions = {
+  options: readonly string[];
+  selected: readonly string[];
   otherEquipment: string;
   onOtherChange: (text: string) => void;
-  onToggle: (label: string) => void;
+  onQuantityChange: (label: string, quantity: number) => void;
 };
 
-export function useBookingEquipmentPicker({ otherEquipment, onOtherChange, onToggle }: UseBookingEquipmentPickerOptions) {
-  const [isOtherOpen, setOtherOpen] = useState(otherEquipment.trim().length > 0);
+export function useBookingEquipmentPicker({ options, selected, otherEquipment, onOtherChange, onQuantityChange }: UseBookingEquipmentPickerOptions) {
+  const [otherOpened, setOtherOpened] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+  const isOtherOpen = otherOpened || otherEquipment.trim().length > 0;
+  const equipmentOptions = [...new Set([...options, ...selected])];
 
   function toggleOther() {
     const nextOpen = !isOtherOpen;
-    setOtherOpen(nextOpen);
+    setOtherOpened(nextOpen);
     if (!nextOpen) onOtherChange("");
   }
 
-  function changeEquipment(event: ChangeEvent<HTMLInputElement>) {
-    onToggle(event.target.value);
-  }
-
   function changeOther(event: ChangeEvent<HTMLTextAreaElement>) {
+    setOtherOpened(true);
     onOtherChange(event.target.value);
   }
 
-  return { state: { isOtherOpen }, actions: { changeEquipment, changeOther, toggleOther } };
+  // One shared live region speaks only the row that changed, instead of every row announcing itself.
+  function changeQuantity(label: string, quantity: number) {
+    setAnnouncement(`${label}: ${quantity}`);
+    onQuantityChange(label, quantity);
+  }
+
+  return { state: { announcement, isOtherOpen, equipmentOptions }, actions: { changeOther, changeQuantity, toggleOther } };
 }

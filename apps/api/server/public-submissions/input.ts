@@ -1,6 +1,10 @@
+import { parseEquipmentQuantities } from "../platform/equipment-quantities.js"
+
+// Up to 34,440 code points, each using at most 12 escaped wire bytes.
+export const MAX_PUBLIC_SUBMISSION_BODY_BYTES = 512 * 1024
+
 const TRACKING_CODE_PATTERN = /^(REQ|BKG|VEN)-(?:[A-F0-9]{6}|[A-F0-9]{12})$/
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const PRIORITIES = new Set(["low", "medium", "high", "urgent"])
 
 export type SubmissionType = "request" | "booking" | "venue_booking"
 
@@ -29,7 +33,7 @@ function hasExactKeys(record: Record<string, unknown>, keys: readonly string[]):
 }
 
 function isText(value: unknown, maximum: number, required = true): value is string {
-  return typeof value === "string" && value.length <= maximum && (!required || value.trim().length > 0)
+  return typeof value === "string" && [...value].length <= maximum && (!required || value.trim().length > 0)
 }
 
 function isNullableText(value: unknown, maximum: number): boolean {
@@ -45,11 +49,11 @@ function isUuid(value: unknown): value is string {
 }
 
 function isTextArray(value: unknown, maximumItems: number, maximumLength: number): value is string[] {
-  return Array.isArray(value) && value.length <= maximumItems && value.every((entry) => isText(entry, maximumLength))
+  return Array.isArray(value) && [...value].length <= maximumItems && value.every((entry) => isText(entry, maximumLength))
 }
 
 function isDateArray(value: unknown, maximumItems: number): value is string[] {
-  return Array.isArray(value) && value.length > 0 && value.length <= maximumItems && value.every(isIsoDate)
+  return Array.isArray(value) && value.length > 0 && [...value].length <= maximumItems && value.every(isIsoDate)
 }
 
 function isSubmissionType(value: unknown): value is SubmissionType {
@@ -62,21 +66,23 @@ function prefixMatches(type: SubmissionType, trackingCode: string): boolean {
 }
 
 function validRequestData(data: Record<string, unknown>): boolean {
-  const keys = ["title", "requestedBy", "priority", "dueDate", "category", "who", "what", "whenText", "whereText", "why", "how", "notes", "flow"]
+  const keys = ["title", "requestedBy", "dueDate", "category", "who", "what", "whenText", "whereText", "why", "how", "flow"]
   return hasExactKeys(data, keys)
-    && isText(data.title, 120) && isText(data.requestedBy, 200) && typeof data.priority === "string" && PRIORITIES.has(data.priority)
+    && isText(data.title, 120) && isText(data.requestedBy, 200)
     && isIsoDate(data.dueDate) && isText(data.category, 120) && isText(data.who, 4000) && isText(data.what, 4000)
     && isText(data.whenText, 4000) && isText(data.whereText, 4000) && isText(data.why, 4000) && isText(data.how, 4000)
-    && isText(data.notes, 10000, false) && isText(data.flow, 10000, false)
+    && isText(data.flow, 10000, false)
 }
 
 function validBookingData(data: Record<string, unknown>): boolean {
-  const keys = ["title", "bookedBy", "checkedOutAt", "expectedReturnAt", "notes", "requestedEquipment", "otherEquipment"]
+  const keys = ["title", "bookedBy", "checkedOutAt", "expectedReturnAt", "requestedEquipment", "otherEquipment"]
+  const hasQuantities = "requestedEquipmentQuantities" in data
+  if (hasQuantities) keys.push("requestedEquipmentQuantities")
   return hasExactKeys(data, keys)
     && isText(data.title, 120) && isText(data.bookedBy, 200) && isIsoDate(data.checkedOutAt) && isIsoDate(data.expectedReturnAt)
-    && Date.parse(data.checkedOutAt) > Date.now() && Date.parse(data.expectedReturnAt) > Date.parse(data.checkedOutAt) && isText(data.notes, 10000, false)
+    && Date.parse(data.checkedOutAt) > Date.now() && Date.parse(data.expectedReturnAt) > Date.parse(data.checkedOutAt)
     && isTextArray(data.requestedEquipment, 50, 120) && isText(data.otherEquipment, 1000, false)
-    && (data.requestedEquipment.length > 0 || data.otherEquipment.trim().length > 0)
+    && (!hasQuantities || parseEquipmentQuantities(data.requestedEquipmentQuantities, data.requestedEquipment as string[]) !== null)
 }
 
 function validVenueData(data: Record<string, unknown>): boolean {

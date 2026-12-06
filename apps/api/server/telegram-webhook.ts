@@ -98,9 +98,9 @@ export async function handleTelegramWebhook(request: ApiRequest, response: ApiRe
 
   // Only an update this request claimed may be marked failed: a claim error
   // or a duplicate must never fail the invocation that is still processing it.
-  let claimed = false
+  let claimToken: string | null = null
   try {
-    const claim = await claimTelegramWebhookUpdate(updateId, request.body)
+    const { decision: claim, token } = await claimTelegramWebhookUpdate(updateId, request.body)
     if (claim === "processed") {
       response.status(200).json({ ok: true })
       return
@@ -113,13 +113,13 @@ export async function handleTelegramWebhook(request: ApiRequest, response: ApiRe
       return
     }
 
-    claimed = true
+    claimToken = token
     await processTelegramUpdate(request.body as TelegramUpdate)
-    await completeTelegramWebhookUpdate(updateId)
+    if (!await completeTelegramWebhookUpdate(updateId, token)) throw new Error('Telegram webhook claim was superseded')
     response.status(200).json({ ok: true })
   } catch (error) {
     console.error("Telegram webhook error:", error)
-    if (claimed) await failTelegramWebhookUpdate(updateId, error)
+    if (claimToken) await failTelegramWebhookUpdate(updateId, claimToken, error)
     // Do not acknowledge a durable processing failure. Telegram retries
     // non-2xx updates, and the inbox claim makes those retries idempotent.
     response.status(500).json({ error: "Telegram webhook processing failed" })

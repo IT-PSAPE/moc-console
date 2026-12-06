@@ -73,7 +73,6 @@ export type MiniAppEntityDetail = {
   trackingCode: string | null;
   status: MiniAppStatus;
   fields: MiniAppField[];
-  notes: string | null;
   /** Only actions the viewer may take right now; empty for read-only viewers. */
   actions: MiniAppAction[];
   /** Equipment bookings only. */
@@ -98,7 +97,7 @@ export type MiniAppChecklistDetail = {
   id: string;
   name: string;
   description: string;
-  scheduledAt: string;
+  scheduledAt?: string;
   sections: MiniAppChecklistSection[];
 };
 
@@ -112,7 +111,7 @@ export type MiniAppRequest =
   | { op: "view"; initData: string; target: MiniAppTarget }
   | { op: "action"; initData: string; entityType: TelegramActionEntityType; entityId: string; action: TelegramAction }
   | { op: "checklist.toggle"; initData: string; checklistId: string; itemId: string; checked: boolean }
-  | { op: "booking.scan_complete"; initData: string; bookingId: string; mode: MiniAppScanMode; scannedItemIds: string[] };
+  | { op: "booking.scan_complete"; initData: string; bookingId: string; mode: MiniAppScanMode; scannedItemIds: string[]; idempotencyKey?: string };
 
 export type MiniAppErrorCode =
   | "unauthorized"

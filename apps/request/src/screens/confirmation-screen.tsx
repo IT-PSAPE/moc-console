@@ -3,14 +3,14 @@ import { PublicLayout } from '@/features/components/public-layout'
 import { routes } from '@/screens/console-routes'
 import { Label, Paragraph, Title } from '@moc/ui/components/display/text'
 import { Button } from '@moc/ui/components/controls/button'
-import { Check, Copy, Share2 } from 'lucide-react'
+import { Copy, ShareNetwork as ShareAndroid } from '@moc/ui/icons'
 import { useConfirmation } from './use-confirmation'
 import { PublicFlow } from '@/features/components/public-flow'
-import { Alert } from '@moc/ui/components/feedback/alert'
 import { ColorSchemeImage } from '@moc/ui/components/display/color-scheme-image'
+import { Alert } from '@moc/ui/components/feedback/alert'
 
 export function ConfirmationScreen() {
-  const { state, actions, meta } = useConfirmation()
+  const { state, actions, meta, headingRef } = useConfirmation()
   const confirmationState = state.confirmation
 
   if (!confirmationState?.trackingCode) {
@@ -20,33 +20,41 @@ export function ConfirmationScreen() {
   const { trackingCode, title } = confirmationState
 
   return (
-    <PublicLayout className="py-8 sm:py-12">
+    <PublicLayout className="py-8 portrait:py-6">
       <ColorSchemeImage lightSrc="/assets/light/icon_check.avif" darkSrc="/assets/dark/icon_check.avif" alt="" width="240" height="240" className="mx-auto mb-8 size-60" />
-      <Title.h1 className="title-h3 text-center">Submission received</Title.h1>
+      <Title.h1 ref={headingRef} tabIndex={-1} className="title-h5 scroll-mt-20 text-center outline-none">Submission received</Title.h1>
+      {confirmationState.detailsChanged && <Alert className="mx-auto mt-6 max-w-sm" title="Your earlier submission was received" description={state.canStartAnother ? 'Your revised details are saved as a draft.' : undefined} />}
 
       {title && (
-        <div className="mt-6 flex w-full flex-col items-center gap-1 text-center">
+        <div className="mt-6 flex min-w-0 w-full flex-col items-center gap-1 text-center">
           <Label.xs className="text-tertiary uppercase tracking-wider">{meta.typeLabel}</Label.xs>
-          <Title.h5>{title}</Title.h5>
+          <Title.h5 className="min-w-0 max-w-full [overflow-wrap:anywhere]">{title}</Title.h5>
         </div>
       )}
 
+      <Paragraph.sm className="mx-auto mt-3 max-w-sm text-center text-secondary">{meta.nextStep}</Paragraph.sm>
+
       <div className="mt-8 flex w-full flex-col items-center gap-3">
         <Paragraph.md className="text-secondary">Save this tracking code</Paragraph.md>
-        <Button.Surface aria-label="Copy tracking code" className="flex w-full max-w-sm items-center justify-center gap-3 rounded-xl border border-secondary bg-secondary/50 px-5 py-3" onClick={actions.copy}>
-          <Title.h6 className="font-mono tracking-widest">{trackingCode}</Title.h6>
-          {state.copied ? <Check className="size-4 text-success" /> : <Copy className="size-4 text-tertiary" />}
+        <Button.Surface aria-label="Copy tracking code" className="flex w-full max-w-sm items-center justify-center gap-3 rounded-xl border border-secondary bg-secondary/50 px-5 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand" onClick={actions.copy}>
+          <Title.h6 className="select-all font-mono tracking-widest">{trackingCode}</Title.h6>
+          <Copy aria-hidden="true" className="size-4 text-tertiary" />
         </Button.Surface>
         <Paragraph.sm className="max-w-sm text-center text-tertiary">Keep this code private. Anyone who has it can view, update, or delete this submission.</Paragraph.sm>
       </div>
 
-      {state.shareError && <Alert className="mx-auto mt-6 max-w-sm" title="Could not copy or share" description={state.shareError} variant="error" style="filled" />}
+      <Paragraph.sm role="status" aria-atomic="true" data-outcome={state.shareFeedback?.outcome} className="mx-auto mt-3 min-h-lh max-w-sm text-center text-success data-[outcome=error]:text-error">
+        {state.shareFeedback && <span key={state.shareFeedback.attempt}>{state.shareFeedback.message}</span>}
+      </Paragraph.sm>
 
-      <PublicFlow.Actions className="mx-auto mt-12 max-w-sm">
-        <Button variant="secondary" icon={state.shared ? <Check /> : <Share2 />} onClick={actions.share} className="rounded-full px-6 py-3">
-          {state.shared ? 'Shared' : 'Share tracking details'}
+      <PublicFlow.Actions className="mx-auto mt-5 max-w-sm">
+        {confirmationState.detailsChanged && <Button onClick={actions.viewSubmittedRecord}>View submitted record</Button>}
+        {state.canStartAnother && <Button variant="secondary" onClick={actions.startAnother} disabled={state.startingAnother}>Start another with these changes</Button>}
+        {state.draftError && <Alert variant="error" title={state.draftError} />}
+        <Button variant="secondary" icon={<ShareAndroid />} onClick={actions.share}>
+          Share tracking details
         </Button>
-        <Button variant="secondary" onClick={actions.backToHome} className="rounded-full px-6 py-3">
+        <Button variant="secondary" onClick={actions.backToHome}>
           Back to home
         </Button>
       </PublicFlow.Actions>

@@ -1,3 +1,4 @@
+import type { TrackingEditGuard } from "@/features/hooks/use-tracking-editor"
 import type { FormEvent } from "react"
 import { BookingDetails } from "@/features/components/booking-details"
 import { BookingEquipmentPicker } from "@/features/components/booking-equipment-picker"
@@ -10,10 +11,12 @@ type TrackingBookingEditorProps = {
   result: TrackingBookingResult
   onSaved: (submission: TrackingResult) => void
   onCancel: () => void
+  registerEditorGuard: (guard: TrackingEditGuard | null) => void
+  onRefreshed: (submission: TrackingResult) => void
 }
 
-export function TrackingBookingEditor({ result, onSaved, onCancel }: TrackingBookingEditorProps) {
-  const editor = useTrackingBookingEditor(result, onSaved)
+export function TrackingBookingEditor({ result, onSaved, onCancel, onRefreshed, registerEditorGuard }: TrackingBookingEditorProps) {
+  const editor = useTrackingBookingEditor(result, onSaved, onRefreshed)
 
   function handleOtherEquipmentChange(value: string) {
     editor.actions.setField("otherEquipment", value)
@@ -25,11 +28,11 @@ export function TrackingBookingEditor({ result, onSaved, onCancel }: TrackingBoo
   }
 
   return (
-    <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
+    <form className="flex flex-col gap-6" noValidate onSubmit={handleSubmit}>
       <StepErrorSummary errors={editor.state.validationErrors} />
-      <BookingDetails data={editor.state.data} onChange={editor.actions.setField} errors={editor.state.validationErrors} />
-      <BookingEquipmentPicker selected={editor.state.data.requestedEquipment} onToggle={editor.actions.toggleRequestedEquipment} otherEquipment={editor.state.data.otherEquipment} onOtherChange={handleOtherEquipmentChange} errors={editor.state.validationErrors} />
-      <TrackingEditorActions saving={editor.state.saving} error={editor.state.error} onCancel={onCancel} />
+      <BookingDetails data={editor.state.data} onChange={editor.actions.setField} onCheckedOutAtPartsChange={editor.actions.setCheckedOutAtParts} onExpectedReturnAtPartsChange={editor.actions.setExpectedReturnAtParts} errors={editor.state.validationErrors} orderError={editor.state.orderError} />
+      <BookingEquipmentPicker selected={editor.state.data.requestedEquipment} quantities={editor.state.data.requestedEquipmentQuantities} onQuantityChange={editor.actions.changeEquipmentQuantity} otherEquipment={editor.state.data.otherEquipment} onOtherChange={handleOtherEquipmentChange} errors={editor.state.validationErrors} required={editor.state.equipmentRequired} />
+      <TrackingEditorActions {...editor.state} onCancel={onCancel} onSave={editor.actions.save} onRefresh={editor.actions.refresh} registerEditorGuard={registerEditorGuard} />
     </form>
   )
 }

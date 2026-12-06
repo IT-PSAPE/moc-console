@@ -20,15 +20,19 @@ export function getPlaybackItemIndex(items: BroadcastItem[], activeItemId: strin
   return items.findIndex((item) => item.id === activeItemId)
 }
 
-export function getNextPlaybackItem(items: BroadcastItem[], activeItemId: string): BroadcastItem | null {
-  if (items.length === 0) {
-    return null
+export function getNextPlaybackItem(items: BroadcastItem[], activeItemId: string, failedSources?: ReadonlySet<string>): BroadcastItem | null {
+  const activeIndex = getPlaybackItemIndex(items, activeItemId)
+  let candidateIndex = activeIndex
+  for (let checked = 0; checked < items.length; checked += 1) {
+    const nextIndex = getNextPlaybackIndex(items.length, candidateIndex)
+    if (nextIndex === null) break
+
+    const candidate = items[nextIndex]
+    if (candidate && !failedSources?.has(getMediaSourceKey(candidate))) return candidate
+    candidateIndex = nextIndex
   }
 
-  const activeIndex = getPlaybackItemIndex(items, activeItemId)
-  const nextIndex = activeIndex < 0 ? 0 : getNextPlaybackIndex(items.length, activeIndex)
-
-  return nextIndex === null ? null : (items[nextIndex] ?? null)
+  return null
 }
 
 export function getPreviousPlaybackItem(items: BroadcastItem[], activeItemId: string): BroadcastItem | null {

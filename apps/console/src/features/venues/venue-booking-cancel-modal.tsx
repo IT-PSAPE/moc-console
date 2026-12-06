@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from "react";
+import { Alert } from "@moc/ui/components/feedback/alert";
 import { Button } from "@moc/ui/components/controls/button";
 import { Label } from "@moc/ui/components/display/text";
 import { TextArea } from "@moc/ui/components/form/text-area";
@@ -9,9 +10,11 @@ type VenueBookingCancelModalProps = {
     onCancel: () => void;
     onConfirm: (reason: string) => void;
     isCancelling?: boolean;
+    needsRefresh: boolean;
+    error?: { title: string; description: string } | null;
 };
 
-export function VenueBookingCancelModal({ open, onCancel, onConfirm, isCancelling = false }: VenueBookingCancelModalProps) {
+export function VenueBookingCancelModal({ open, onCancel, onConfirm, isCancelling = false, needsRefresh, error }: VenueBookingCancelModalProps) {
     const [reason, setReason] = useState("");
     const [wasOpen, setWasOpen] = useState(open);
 
@@ -23,18 +26,20 @@ export function VenueBookingCancelModal({ open, onCancel, onConfirm, isCancellin
     }
 
     function handleOpenChange(nextOpen: boolean) {
-        if (!nextOpen) onCancel();
+        if (!nextOpen && !isCancelling) onCancel();
     }
 
     function handleReasonChange(event: ChangeEvent<HTMLTextAreaElement>) {
-        setReason(event.target.value);
+        if (!isCancelling) setReason(event.target.value);
     }
 
     function handleConfirm() {
         onConfirm(reason.trim());
     }
 
-    const canSubmit = reason.trim().length > 0 && !isCancelling;
+    const canSubmit = (needsRefresh || reason.trim().length > 0) && !isCancelling;
+    const confirmLabel = needsRefresh ? "Refresh details" : "Cancel booking";
+    const pendingLabel = needsRefresh ? "Refreshing…" : "Cancelling…";
 
     return (
         <Modal open={open} onOpenChange={handleOpenChange}>
@@ -43,20 +48,21 @@ export function VenueBookingCancelModal({ open, onCancel, onConfirm, isCancellin
                 <Modal.Positioner>
                     <Modal.Panel>
                         <Modal.Header><Label.md>Cancel booking?</Label.md></Modal.Header>
-                        <Modal.Content className="p-4">
+                        <Modal.Content>
                             <TextArea
                                 aria-label="Cancellation reason"
                                 autoComplete="off"
                                 name="cancel-reason"
                                 rows={4}
                                 placeholder="Why is this booking being cancelled?"
+                                disabled={isCancelling || needsRefresh}
                                 value={reason}
                                 onChange={handleReasonChange}
                             />
                         </Modal.Content>
-                        <Modal.Footer className="justify-end">
+                        <Modal.Footer feedback={error && <Alert {...error} variant="error" />}>
                             <Button variant="secondary" onClick={onCancel} disabled={isCancelling}>Keep booking</Button>
-                            <Button variant="danger" onClick={handleConfirm} disabled={!canSubmit}>{isCancelling ? "Cancelling…" : "Cancel booking"}</Button>
+                            <Button variant={needsRefresh ? "secondary" : "danger"} onClick={handleConfirm} disabled={!canSubmit}>{isCancelling ? pendingLabel : confirmLabel}</Button>
                         </Modal.Footer>
                     </Modal.Panel>
                 </Modal.Positioner>

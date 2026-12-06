@@ -1,11 +1,11 @@
 import { Button } from "@moc/ui/components/controls/button";
 import { EmptyState } from "@moc/ui/components/feedback/empty-state";
-import { Paragraph, Title } from "@moc/ui/components/display/text";
+import { Label, Paragraph } from "@moc/ui/components/display/text";
 import { Badge } from "@moc/ui/components/display/badge";
-import { Alert } from "@moc/ui/components/feedback/alert";
+import { Notification } from "@moc/ui/components/feedback/notification";
 import { Input } from "@moc/ui/components/form/input";
 import { Modal } from "@moc/ui/components/overlays/modal";
-import { Camera, Keyboard, ScanLine, Smartphone } from "lucide-react";
+import { Camera, Textbox as InputField, QrCode as ScanQrCode, DeviceMobile as SmartphoneDevice } from '@moc/ui/icons';
 import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
 
 type BookingScanModalProps = {
@@ -16,6 +16,8 @@ type BookingScanModalProps = {
   scannedCount: number;
   totalCount: number;
   manualCode: string;
+  /** Offered in the footer once every item is scanned. */
+  checkOut?: { label: string; onClick: () => void; disabled: boolean };
   onClose: () => void;
   onManualCodeChange: (value: string) => void;
   onManualCodeSubmit: () => void;
@@ -30,6 +32,7 @@ export function BookingScanModal({
   scannedCount,
   totalCount,
   manualCode,
+  checkOut,
   onClose,
   onManualCodeChange,
   onManualCodeSubmit,
@@ -56,14 +59,12 @@ export function BookingScanModal({
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>
-          <Modal.FullScreenPanel className="overflow-hidden md:max-w-lg">
-            <Modal.Header className="items-start">
-              <div>
-                <Title.h6>Scan booking items</Title.h6>
-              </div>
+          <Modal.FullScreenPanel className="overflow-hidden max-w-lg landscape:max-w-none">
+            <Modal.Header>
+              <Label.md>Scan booking items</Label.md>
             </Modal.Header>
 
-            <Modal.Content className="flex-col gap-4 p-4">
+            <Modal.Content>
               <Badge label={`${scannedCount} of ${totalCount} scanned`} color="blue" />
 
               {isSupported ? (
@@ -77,7 +78,7 @@ export function BookingScanModal({
               ) : (
                 <EmptyState
                   className="rounded-lg border border-dashed border-secondary py-10"
-                  icon={<Smartphone />}
+                  icon={<SmartphoneDevice />}
                   title="QR scanning is unavailable here"
                   description="Enter the equipment code below or use a supported camera scanner."
                 />
@@ -91,13 +92,13 @@ export function BookingScanModal({
                 </Paragraph.sm>
               )}
 
-              {error ? <Alert title="Scanner error" description={error} variant="error" /> : null}
+              {open && error ? <Notification title="Scanner error" description={error} variant="error" /> : null}
 
               <div className="flex items-center gap-2">
                 <Input
                   aria-label="Equipment code"
                   autoComplete="off"
-                  icon={<Keyboard />}
+                  icon={<InputField />}
                   name="equipment-code"
                   placeholder="Enter equipment code…"
                   value={manualCode}
@@ -110,8 +111,9 @@ export function BookingScanModal({
               </div>
             </Modal.Content>
 
-            <Modal.Footer className="justify-end">
-              <Button variant="secondary" onClick={onClose} icon={isSupported ? <ScanLine /> : <Camera />}>
+            <Modal.Footer>
+              {checkOut && <Button onClick={checkOut.onClick} disabled={checkOut.disabled}>{checkOut.label}</Button>}
+              <Button variant="secondary" onClick={onClose} icon={isSupported ? <ScanQrCode /> : <Camera />}>
                 Close
               </Button>
             </Modal.Footer>

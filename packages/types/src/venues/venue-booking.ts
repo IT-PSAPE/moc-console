@@ -1,5 +1,5 @@
-import type { VenueBookingStatus } from "./status";
-import type { VenueBookingOccurrence, VenueRecurrence } from "./recurrence";
+import type { VenueBookingStatus } from "./status.js";
+import type { VenueBookingOccurrence, VenueRecurrence } from "./recurrence.js";
 
 /** One booked 30-minute slot. A booking always holds a continuous run of them. */
 export type VenueBookingSlot = {
@@ -9,6 +9,8 @@ export type VenueBookingSlot = {
 };
 
 export type VenueBooking = {
+  /** Explicit origin request; records may also exist independently. */
+  requestId?: string | null;
   id: string;
   workspaceId: string;
   venueId: string;
@@ -25,7 +27,6 @@ export type VenueBooking = {
   trackingCode: string;
   title: string;
   requestedBy: string;
-  notes: string | null;
   /**
    * The stored state: 'auto', 'approved', 'rejected' or 'cancelled'. For the
    * status a reader should see, call deriveVenueBookingPhase — do not branch

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { before, describe, it } from "node:test"
+import { beforeAll, describe, it } from "vitest"
 
 import type { NotificationEventKey } from "@moc/notifications"
 import publicNotificationRoute from "../../../../../apps/api/api/notify/[kind].js"
@@ -26,7 +26,6 @@ const requestSubmission: PublicSubmission = {
   status: "not_started",
   createdAt: "2026-09-18T10:00:00.000Z",
   updatedAt,
-  priority: "medium",
   category: "event",
   categoryName: "Event",
   requestedBy: "Craig",
@@ -37,11 +36,10 @@ const requestSubmission: PublicSubmission = {
   whereText: "Auditorium",
   why: "Archive",
   how: "Cameras",
-  notes: null,
   flow: null,
 }
 
-before(() => {
+beforeAll(() => {
   process.env.ALLOWED_ORIGINS = "https://request.psape.co.za"
 })
 
@@ -89,7 +87,6 @@ function requestUpdateData(): Record<string, unknown> {
   return {
     title: "Updated request",
     requestedBy: "Craig",
-    priority: "high",
     dueDate: "2026-09-25T10:00:00.000Z",
     category: "event",
     who: "Team",
@@ -98,7 +95,6 @@ function requestUpdateData(): Record<string, unknown> {
     whereText: "Auditorium",
     why: "Archive",
     how: "Cameras",
-    notes: "Bring batteries",
     flow: "Setup first",
   }
 }
@@ -109,7 +105,6 @@ function bookingUpdateData(): Record<string, unknown> {
     bookedBy: "Craig",
     checkedOutAt: "2030-09-25T10:00:00.000Z",
     expectedReturnAt: "2030-09-25T12:00:00.000Z",
-    notes: "",
     requestedEquipment: ["Camera"],
     otherEquipment: "",
   }
@@ -141,8 +136,10 @@ describe("public submission input", () => {
   it("validates the complete type-specific update payload", () => {
     const parsed = parseUpdateBody({ trackingCode: "REQ-ABC123", type: "request", updatedAt, data: requestUpdateData() })
     assert.notEqual(typeof parsed, "string")
+    assert.equal(typeof parseUpdateBody({ trackingCode: "REQ-ABC123", type: "request", updatedAt, data: { ...requestUpdateData(), notes: "Old field" } }), "string")
     const booking = parseUpdateBody({ trackingCode: "BKG-ABC123", type: "booking", updatedAt, data: bookingUpdateData() })
     assert.notEqual(typeof booking, "string")
+    assert.equal(typeof parseUpdateBody({ trackingCode: "BKG-ABC123", type: "booking", updatedAt, data: { ...bookingUpdateData(), notes: "Old field" } }), "string")
     const venue = parseUpdateBody({ trackingCode: "VEN-ABC123", type: "venue_booking", updatedAt, data: venueUpdateData() })
     assert.notEqual(typeof venue, "string")
     const customVenue = parseUpdateBody({
@@ -173,6 +170,26 @@ describe("public submission input", () => {
     assert.equal(typeof parseUpdateBody({ trackingCode: "VEN-ABC123", type: "venue_booking", updatedAt, data: { ...venueUpdateData(), eventId: null, eventOther: null } }), "string")
     assert.equal(typeof parseUpdateBody({ trackingCode: "VEN-ABC123", type: "venue_booking", updatedAt, data: { ...venueUpdateData(), eventOther: "Also custom" } }), "string")
     assert.equal(typeof parseUpdateBody({ trackingCode: "VEN-ABC123", type: "venue_booking", updatedAt, data: { ...venueUpdateData(), recurrence: { custom: true, frequency: "week", interval: 1, weekdays: [], end: { type: "count", count: 1 } } } }), "string")
+  })
+
+  it("defers blank equipment intent to stored booking validation", () => {
+    const data = { ...bookingUpdateData(), requestedEquipment: [] }
+    const input = { trackingCode: "BKG-ABC123", type: "booking", updatedAt, data }
+    assert.deepEqual(parseUpdateBody(input), input)
+  })
+
+  it("accepts optional quantities only for requested equipment", () => {
+    const withQuantities = (requestedEquipmentQuantities: unknown) => ({ trackingCode: "BKG-ABC123", type: "booking", updatedAt, data: { ...bookingUpdateData(), requestedEquipmentQuantities } })
+    assert.deepEqual(parseUpdateBody(withQuantities({ Camera: 3 })), withQuantities({ Camera: 3 }))
+    for (const invalid of [{ Mixer: 1 }, { Camera: 0 }, { Camera: 100 }, { Camera: 1.5 }, { Camera: "2" }, [3], null]) {
+      assert.equal(typeof parseUpdateBody(withQuantities(invalid)), "string")
+    }
+  })
+
+  it("counts Unicode code points for every text limit", () => {
+    const data = { ...requestUpdateData(), title: "😀".repeat(120), requestedBy: "😀".repeat(200), who: "😀".repeat(4000), flow: "😀".repeat(10000) }
+    assert.notEqual(typeof parseUpdateBody({ trackingCode: "REQ-ABC123", type: "request", updatedAt, data }), "string")
+    assert.equal(typeof parseUpdateBody({ trackingCode: "REQ-ABC123", type: "request", updatedAt, data: { ...data, title: "😀".repeat(121) } }), "string")
   })
 
   it("requires exact delete fields", () => {
@@ -264,17 +281,18 @@ describe("public submission handler", () => {
   })
 
   it("maps stale, locked, invalid, conflicting, and missing mutations", async () => {
-    for (const [error, status] of [
-      [new SubmissionStaleError(), 409],
-      [new SubmissionLockedError(), 409],
+    for (const [error, status, code] of [
+      [new SubmissionStaleError(), 409, "stale"],
+      [new SubmissionLockedError(), 409, "locked"],
       [new SubmissionInvalidError(), 400],
-      [new SubmissionConflictError(), 409],
+      [new SubmissionConflictError(), 409, "venue_slot_conflict"],
       [new SubmissionNotFoundError(), 404],
     ] as const) {
       const result = createResponse()
       const deps = createDeps({ update: async () => { throw error } })
       await handlePublicSubmission(createRequest("PATCH", { trackingCode: "REQ-ABC123", type: "request", updatedAt, data: requestUpdateData() }), result.response, deps)
       assert.equal(result.status, status)
+      assert.equal((result.body as { code?: string }).code, code)
     }
   })
 
@@ -292,6 +310,30 @@ describe("public submission handler", () => {
     assert.equal(result.status, 200)
     assert.deepEqual(result.body, { ok: true })
     assert.deepEqual(calls, [{ entityType: "request", entityId: requestId, eventType: "request.requester_deleted" }])
+  })
+
+  it("accepts complete maximum-sized tracking updates in UTF8 and escaped JSON", async () => {
+    for (const character of ["x", "😀", "\u0001"]) {
+      const data = { ...requestUpdateData(), title: character.repeat(120), requestedBy: character.repeat(200), category: character.repeat(120), flow: character.repeat(10000) }
+      for (const field of ["who", "what", "whenText", "whereText", "why", "how"]) data[field] = character.repeat(4000)
+      const body = { trackingCode: "REQ-ABC123", type: "request", updatedAt, data }
+      const request = createRequest("PATCH", body)
+      // A sender may escape both surrogate halves of every supplementary character.
+      request.headers["content-length"] = String(character === "😀" ? JSON.stringify(body).replace(/[\uD800-\uDFFF]/g, "\\u0000").length : Buffer.byteLength(JSON.stringify(body)))
+      const result = createResponse()
+      await handlePublicSubmission(request, result.response, createDeps())
+      assert.equal(result.status, 200)
+    }
+  })
+
+  it("bounds actual UTF8 bytes even when a caller supplies a misleading content length", async () => {
+    for (const contentLength of [undefined, "1", String(512 * 1024 + 1)]) {
+      const request = createRequest("PATCH", { payload: "😀".repeat(140000) })
+      if (contentLength) request.headers["content-length"] = contentLength
+      const result = createResponse()
+      await handlePublicSubmission(request, result.response, createDeps())
+      assert.equal(result.status, 413)
+    }
   })
 
   it("sets Allow for unsupported methods", async () => {

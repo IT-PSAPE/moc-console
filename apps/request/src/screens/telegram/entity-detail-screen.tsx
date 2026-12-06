@@ -3,7 +3,6 @@ import { EntityStatusHeader } from "@/features/telegram/components/entity-status
 import { EntityFieldsList } from "@/features/telegram/components/entity-fields-list"
 import { EntityActions } from "@/features/telegram/components/entity-actions"
 import { EquipmentScanSection } from "@/features/telegram/components/equipment-scan-section"
-import { useMiniAppContext } from "@/features/telegram/mini-app-context"
 import type { MiniAppEntityDetail } from "@moc/notifications"
 
 type EntityDetailScreenProps = {
@@ -12,7 +11,6 @@ type EntityDetailScreenProps = {
 }
 
 export function EntityDetailScreen({ detail, autoStartScan }: EntityDetailScreenProps) {
-  const { state, actions } = useMiniAppContext()
   const hasEquipment = detail.kind === "booking" && detail.equipment.length > 0
 
   return (
@@ -20,7 +18,7 @@ export function EntityDetailScreen({ detail, autoStartScan }: EntityDetailScreen
       <EntityStatusHeader title={detail.title} status={detail.status} trackingCode={detail.trackingCode} />
 
       <Divider />
-      <EntityFieldsList fields={detail.fields} notes={detail.notes} />
+      <EntityFieldsList fields={detail.fields} />
 
       {hasEquipment && (
         <>
@@ -30,13 +28,7 @@ export function EntityDetailScreen({ detail, autoStartScan }: EntityDetailScreen
       )}
 
       {detail.actions.length > 0 && <Divider />}
-      <EntityActions
-        entityType={detail.kind}
-        entityId={detail.id}
-        actions={detail.actions}
-        actionPending={state.actionPending}
-        onRunAction={actions.runAction}
-      />
+      <EntityActions entityType={detail.kind} entityId={detail.id} actions={detail.actions} />
     </div>
   )
 }

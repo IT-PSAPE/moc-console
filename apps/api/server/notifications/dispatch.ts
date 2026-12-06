@@ -1,7 +1,6 @@
-import { getSupabaseAdmin } from "../supabase-admin.js"
-import { getTelegramBotUsername } from "../telegram.js"
+import { queryRows } from "@moc/backend/database"
 import {
-  buildNotificationKeyboard,
+  appendAttributionFooter,
   eventEntityType,
   isAnnouncementEvent,
   isLoudFollowUp,
@@ -9,13 +8,15 @@ import {
   renderFollowUpNote,
   type AnnouncementEventKey,
   type FollowUpEventKey,
-  type InlineKeyboardMarkup,
   type NotificationEventKey,
+  type TelegramActor,
+  type TelegramAttribution,
 } from "@moc/notifications"
+import { notificationEntityExists } from "./delivery-eligibility.js"
 import { enqueueDelivery, processDeliveriesForEvent } from "./delivery-store.js"
 import { buildTokens, renderEventText, toNoteTokens } from "./dispatch-tokens.js"
-import { fetchEntityStoredStatus } from "./entity-tokens.js"
 import { deleteEntityOriginals, publishEntityFollowUp } from "./follow-ups.js"
+import { loadNotificationKeyboard } from "./notification-keyboard.js"
 import {
   resolveDmRouteTarget,
   resolveOverrideTargets,
@@ -51,8 +52,6 @@ export type {
   VenueBookingRequesterMutationPayload,
 } from "./dispatch-payloads.js"
 
-const KEYBOARD_ENTITY_TYPES = new Set(["request", "booking", "venue_booking"])
-
 async function logDeliveryFailure(args: {
   workspaceId: string
   eventType: NotificationEventKey
@@ -82,6 +81,8 @@ async function logDeliveryFailure(args: {
 }
 
 export type DispatchOptions = {
+  /** The actor snapshot from the original event, preserved across retries. */
+  actor?: TelegramActor
   /**
    * Overrides the workspace's configured routing for this one event.
    *
@@ -138,15 +139,28 @@ async function resolveAnnouncementTargets<K extends NotificationEventKey>(
     return targets
   }
 
-  const admin = getSupabaseAdmin()
-  const { data, error } = await admin
-    .from("notification_routes")
-    .select("id, group_chat_id, thread_id, user_id, telegram_groups(active, removed_at), users(telegram_chat_id)")
-    .eq("workspace_id", workspaceId)
-    .eq("event_type", eventType)
-    .eq("enabled", true)
-
-  if (error) {
+  let data: RouteRow[]
+  try {
+    data = await queryRows<RouteRow>(
+      `SELECT route.id, route.group_chat_id, route.thread_id, route.user_id,
+         CASE WHEN groups.chat_id IS NULL THEN NULL
+           ELSE jsonb_build_object('active', groups.active, 'removed_at', groups.removed_at) END AS telegram_groups,
+         CASE WHEN target_user.id IS NULL THEN NULL
+           ELSE jsonb_build_object('telegram_chat_id', target_user.telegram_chat_id) END AS users
+       FROM public.notification_routes AS route
+       LEFT JOIN public.telegram_groups AS groups
+         ON groups.workspace_id = route.workspace_id AND groups.chat_id = route.group_chat_id
+       LEFT JOIN public.workspace_users AS target_membership
+         ON target_membership.workspace_id = route.workspace_id AND target_membership.user_id = route.user_id
+       LEFT JOIN public.roles AS target_role ON target_role.id = target_membership.role_id AND target_role.can_read
+       LEFT JOIN public.users AS target_user ON target_user.id = target_membership.user_id AND target_role.id IS NOT NULL
+       WHERE route.workspace_id = $1 AND route.event_type = $2 AND route.enabled = true
+         AND (route.group_chat_id IS NULL OR moc_private.notification_destination_is_current(
+           route.workspace_id,'group',NULL,route.group_chat_id,route.thread_id,route.id))`,
+      [workspaceId, eventType],
+    )
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
     await logDeliveryFailure({
       workspaceId,
       eventType,
@@ -154,14 +168,14 @@ async function resolveAnnouncementTargets<K extends NotificationEventKey>(
       groupChatId: "",
       threadId: null,
       errorCode: null,
-      description: `Route lookup failed: ${error.message}`,
+      description: `Route lookup failed: ${message}`,
       payload,
     })
-    throw new Error(`Route lookup failed: ${error.message}`)
+    throw new Error(`Route lookup failed: ${message}`)
   }
 
   const targets: Target[] = []
-  for (const r of (data ?? []) as unknown as RouteRow[]) {
+  for (const r of data) {
     if (r.group_chat_id !== null) {
       const group = Array.isArray(r.telegram_groups) ? r.telegram_groups[0] : r.telegram_groups
       if (group?.active === true && !group.removed_at) {
@@ -203,6 +217,10 @@ async function dispatchAnnouncement<K extends NotificationEventKey>(
   payload: EventPayloadMap[K],
   options: DispatchOptions,
 ): Promise<{ attempted: number; succeeded: number; failed: number }> {
+  const entityType = options.entityType ?? eventEntityType(eventType)
+  const record = payload as Record<string, unknown>
+  const entityId = options.entityId ?? [record.requestId, record.streamId, record.meetingId, record.venueBookingId].find((value): value is string => typeof value === 'string')
+  if (!await notificationEntityExists(workspaceId, entityType, entityId ?? null)) return { attempted: 0, succeeded: 0, failed: 0 }
   const targets = await resolveAnnouncementTargets(workspaceId, eventType, payload, options.destinations)
   if (!targets || targets.length === 0) return { attempted: 0, succeeded: 0, failed: 0 }
 
@@ -211,17 +229,18 @@ async function dispatchAnnouncement<K extends NotificationEventKey>(
   // override changes where a notification goes, never what it says.
   // Safe cast: dispatchEvent only reaches here after isAnnouncementEvent
   // has confirmed eventType is one of the five *.created keys.
-  const text = await renderEventText(
+  const message = await renderEventText(
     workspaceId,
     "group",
     eventType as AnnouncementEventKey,
     payload as EventPayloadMap[AnnouncementEventKey],
   )
+  const actor = options.actor ?? { source: "unknown" }
+  const text = appendAttributionFooter(message, { ...actor, action: "created" })
+  const deliveryPayload = { ...payload, telegramActor: actor }
   const eventKey = options.eventKey ?? fallbackEventKey(eventType, payload)
 
-  const entityType = options.entityType ?? eventEntityType(eventType)
-  const entityId = options.entityId
-  const keyboard = await buildAnnouncementKeyboard(entityType, entityId)
+  const keyboard = entityId ? await loadNotificationKeyboard(entityType, entityId) : null
 
   for (const target of targets) {
     if (target.kind === "group") {
@@ -234,7 +253,7 @@ async function dispatchAnnouncement<K extends NotificationEventKey>(
         chatId: target.groupChatId,
         threadId: target.threadId,
         text,
-        payload,
+        payload: deliveryPayload,
         entityType,
         entityId,
         replyMarkup: keyboard,
@@ -257,7 +276,7 @@ async function dispatchAnnouncement<K extends NotificationEventKey>(
       chatId: target.chatId,
       threadId: null,
       text,
-      payload,
+      payload: deliveryPayload,
       entityType,
       entityId,
       replyMarkup: keyboard,
@@ -266,16 +285,6 @@ async function dispatchAnnouncement<K extends NotificationEventKey>(
 
   const result = await processDeliveriesForEvent(eventKey)
   return { attempted: result.attempted, succeeded: result.sent, failed: result.failed }
-}
-
-async function buildAnnouncementKeyboard(entityType: string, entityId: string | undefined): Promise<InlineKeyboardMarkup | null> {
-  if (!entityId || !KEYBOARD_ENTITY_TYPES.has(entityType)) return null
-  const status = await fetchEntityStoredStatus(entityType as "request" | "booking" | "venue_booking", entityId)
-  if (status === null) return null
-  return buildNotificationKeyboard(
-    { entityType: entityType as "request" | "booking" | "venue_booking", entityId, status },
-    { botUsername: getTelegramBotUsername() },
-  )
 }
 
 async function dispatchFollowUp<K extends NotificationEventKey>(
@@ -298,16 +307,18 @@ async function dispatchFollowUp<K extends NotificationEventKey>(
   }
 
   const ref = { entityType: entityType as never, entityId }
+  const actor = options.actor ?? { source: "unknown" }
 
   if (eventType.endsWith(".requester_deleted")) {
-    await deleteEntityOriginals({ ...ref, eventKey })
+    await deleteEntityOriginals({ ...ref, eventKey, attribution: { ...actor, action: "deleted" } })
     return { attempted: 1, succeeded: 1, failed: 0 }
   }
 
   const tokens = await buildTokens(workspaceId, eventType, payload)
   const note = renderFollowUpNote(eventType as FollowUpEventKey, toNoteTokens(tokens))
   const loud = isLoudFollowUp(eventType as FollowUpEventKey)
-  await publishEntityFollowUp({ ...ref, eventKey, note, loud })
+  const attribution: TelegramAttribution = { ...actor, action: eventType === "request.archived" ? "archived" : "updated" }
+  await publishEntityFollowUp({ ...ref, eventKey, note, loud, attribution })
   return { attempted: 1, succeeded: 1, failed: 0 }
 }
 
@@ -325,9 +336,5 @@ export async function dispatchEvent<K extends NotificationEventKey>(
     return dispatchAnnouncement(workspaceId, eventType, payload, options)
   }
 
-  // A follow-up for a deleted entity must not crash enrichment: buildTokens
-  // and every enrich* function it calls are best-effort and return {} for a
-  // missing row, and publishEntityFollowUp/deleteEntityOriginals never
-  // throw — they log and return.
   return dispatchFollowUp(workspaceId, eventType, payload, options)
 }

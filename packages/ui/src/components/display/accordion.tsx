@@ -7,13 +7,15 @@ import type { HTMLAttributes } from "react";
 type AccordionRootProps = HTMLAttributes<HTMLDivElement> & {
     type?: "single" | "multiple";
     defaultValue?: string | string[];
+    value?: string[];
+    onValueChange?: (value: string[]) => void;
 };
 
-function AccordionRoot({ type = "single", defaultValue, children, className, ...props }: AccordionRootProps) {
+function AccordionRoot({ type = "single", defaultValue, value, onValueChange, children, className, ...props }: AccordionRootProps) {
     const defaultArray = defaultValue === undefined ? undefined : Array.isArray(defaultValue) ? defaultValue : [defaultValue];
 
     return (
-        <BaseAccordion.Root multiple={type === "multiple"} defaultValue={defaultArray} className={cn(className)} {...props}>
+        <BaseAccordion.Root multiple={type === "multiple"} defaultValue={defaultArray} value={value} onValueChange={onValueChange} className={cn(className)} {...props}>
             {children}
         </BaseAccordion.Root>
     );
@@ -44,7 +46,7 @@ type AccordionTriggerProps = HTMLAttributes<HTMLButtonElement>;
 function AccordionTrigger({ children, className, ...props }: AccordionTriggerProps) {
     return (
         <BaseAccordion.Header className="m-0">
-            <BaseAccordion.Trigger className={cn("group w-full cursor-pointer", className)} {...props}>
+            <BaseAccordion.Trigger className={cn("group w-full cursor-pointer label-sm text-left", className)} {...props}>
                 {children}
             </BaseAccordion.Trigger>
         </BaseAccordion.Header>

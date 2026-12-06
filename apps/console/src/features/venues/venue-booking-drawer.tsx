@@ -1,22 +1,25 @@
-import { Ban, Check, EllipsisVertical, Maximize2, RotateCcw, X } from "lucide-react";
+import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
+import { useDetailLinkState } from "@/hooks/use-detail-return"
+import { RequestLinkField } from "@/features/request-links/request-link-field"
+import { Prohibit as Prohibition, DotsThreeVertical as MoreVert, ArrowsOut as Expand, ArrowCounterClockwise as Undo, X as Xmark } from '@moc/ui/icons';
 import { Link } from "react-router-dom";
-import { Drawer } from "@moc/ui/components/overlays/drawer";
+import { Drawer, useDrawer } from "@moc/ui/components/overlays/drawer";
 import { Dropdown } from "@moc/ui/components/overlays/dropdown";
 import { Divider } from "@moc/ui/components/display/divider";
 import { Button } from "@moc/ui/components/controls/button";
-import { Title } from "@moc/ui/components/display/text";
+import { Label } from "@moc/ui/components/display/text";
 import { SplitPanel } from "@moc/ui/components/layout/split-panel";
 import type { VenueBooking } from "@moc/types/venues";
 import { routes } from "@/screens/console-routes";
 import { useDrawerClose } from "@/hooks/use-drawer-close";
 import { VenueBookingMetaFields } from "./venue-booking-meta-fields";
-import { VenueBookingNotes } from "./venue-booking-notes";
+import { VenueBookingDecisionButtons } from "./venue-booking-decision-buttons";
 import { VenueBookingCancellationAudit } from "./venue-booking-cancellation-audit";
 import { VenueBookingCancelModal } from "./venue-booking-cancel-modal";
 import { VenueBookingRejectModal } from "./venue-booking-reject-modal";
 import { useVenueBookingCancel } from "./use-venue-booking-cancel";
 import { useVenueBookingDecision } from "./use-venue-booking-decision";
-import { getVenueBookingStatusFlags } from "./venue-booking-status-flags";
+import { useVenueBookingStatusFlags } from "./use-venue-booking-permissions";
 import { useVenueBookings } from "./venue-bookings-provider";
 
 export type VenueBookingDrawerProps = {
@@ -25,13 +28,14 @@ export type VenueBookingDrawerProps = {
 };
 
 export function VenueBookingDrawer({ booking, onClose }: VenueBookingDrawerProps) {
+  const { state: drawerState } = useDrawer();
   const closeDrawer = useDrawerClose(onClose);
 
   return (
     <Drawer.Portal>
       <Drawer.Backdrop />
       <Drawer.Panel aria-label={booking.title} className="max-w-lg">
-        <VenueBookingPanelContent booking={booking} onClose={closeDrawer} />
+        <VenueBookingPanelContent booking={booking} open={drawerState.isOpen} onClose={closeDrawer} />
       </Drawer.Panel>
     </Drawer.Portal>
   );
@@ -40,14 +44,16 @@ export function VenueBookingDrawer({ booking, onClose }: VenueBookingDrawerProps
 type VenueBookingPanelContentProps = {
   booking: VenueBooking;
   onClose: () => void;
+  open: boolean;
 };
 
-export function VenueBookingPanelContent({ booking, onClose }: VenueBookingPanelContentProps) {
+export function VenueBookingPanelContent({ booking, open, onClose }: VenueBookingPanelContentProps) {
+  const linkState = useDetailLinkState()
   const { state: { at } } = useVenueBookings();
-  const cancel = useVenueBookingCancel();
-  const decision = useVenueBookingDecision();
+  const cancel = useVenueBookingCancel(open ? booking.id : "");
+  const decision = useVenueBookingDecision(open ? booking.id : "");
   const isCancelled = booking.status === "cancelled";
-  const { canApprove, canReject, canRestore } = getVenueBookingStatusFlags(booking);
+  const { canApprove, canReject, canRestore, canCancel, canManageBooking } = useVenueBookingStatusFlags(booking);
 
   function handleOpenCancel() {
     cancel.actions.openCancelModal(booking);
@@ -80,65 +86,53 @@ export function VenueBookingPanelContent({ booking, onClose }: VenueBookingPanel
   return (
     <>
       <SplitPanel.Header className="flex items-center gap-1">
-        <Button.Icon aria-label="Close booking" variant="ghost" icon={<X />} onClick={onClose} />
-        <Button.IconLink aria-label="Open full page" variant="ghost" icon={<Maximize2 />} render={<Link to={`/${routes.venues}/${booking.id}`} />} />
+        <Button.Icon aria-label="Close booking" variant="ghost" size="sm" icon={<Xmark />} onClick={onClose} />
+        <Button.IconLink aria-label="Open full page" variant="ghost" size="sm" icon={<Expand />} render={<Link state={linkState} to={`/${routes.venues}/${booking.id}`} />} />
         <div className="flex-1" />
-        <Dropdown placement="bottom">
+        {canApprove && <VenueBookingDecisionButtons size="sm" onApprove={handleApprove} onReject={handleOpenReject} disabled={decision.state.isSubmitting} />}
+        {canManageBooking && <Dropdown placement="bottom">
           <Dropdown.Trigger>
-            <Button.Icon aria-label="More booking actions" variant="ghost" icon={<EllipsisVertical />} />
+            <Button.Icon aria-label="More booking actions" variant="secondary" size="sm" icon={<MoreVert />} />
           </Dropdown.Trigger>
           <Dropdown.Panel>
             {canRestore ? (
               <Dropdown.Item onSelect={handleRestore}>
-                <RotateCcw className="size-4" />
+                <Undo className="size-4" />
                 Restore booking
               </Dropdown.Item>
             ) : (
               <>
-                {canApprove && (
-                  <Dropdown.Item onSelect={handleApprove}>
-                    <Check className="size-4 text-success" />
-                    <span className="text-success">Approve booking</span>
-                  </Dropdown.Item>
-                )}
-                {canReject && (
+                {canReject && !canApprove && (
                   <Dropdown.Item onSelect={handleOpenReject}>
-                    <X className="size-4 text-error" />
+                    <Xmark className="size-4 text-error" />
                     <span className="text-error">Reject booking</span>
                   </Dropdown.Item>
                 )}
-                <Dropdown.Item onSelect={handleOpenCancel}>
-                  <Ban className="size-4 text-error" />
+                {canCancel && <Dropdown.Item onSelect={handleOpenCancel}>
+                  <Prohibition className="size-4 text-error" />
                   <span className="text-error">Cancel booking</span>
-                </Dropdown.Item>
+                </Dropdown.Item>}
               </>
             )}
           </Dropdown.Panel>
-        </Dropdown>
+        </Dropdown>}
       </SplitPanel.Header>
 
-      <SplitPanel.Content className="py-4">
-        <div className="px-4 pb-4">
-          <Title.h6>{booking.title}</Title.h6>
-        </div>
+      <SplitPanel.Content>
+        <Label.md className="[overflow-wrap:anywhere]">{booking.title}</Label.md>
 
-        <div className="px-4">
-          <VenueBookingMetaFields booking={booking} at={at} />
-        </div>
+        <VenueBookingMetaFields booking={booking} at={at} />
 
-        {booking.notes && (
-          <>
-            <Divider className="my-6" />
-            <VenueBookingNotes booking={booking} className="px-4" />
-          </>
-        )}
+        <RequestLinkField kind="venue-booking" id={booking.id} />
 
         {isCancelled && (
           <>
-            <Divider className="my-6" />
-            <VenueBookingCancellationAudit booking={booking} className="px-4" />
+            <Divider className="my-0" />
+            <VenueBookingCancellationAudit booking={booking} />
           </>
         )}
+        <Divider className="my-0" />
+        <ItemDiscussionPanel kind="venue-booking" itemId={booking.id} enabled={open} />
       </SplitPanel.Content>
 
       <VenueBookingCancelModal
@@ -146,10 +140,14 @@ export function VenueBookingPanelContent({ booking, onClose }: VenueBookingPanel
         onCancel={cancel.actions.closeCancelModal}
         onConfirm={handleCancelConfirm}
         isCancelling={cancel.state.isSubmitting}
+        needsRefresh={cancel.state.needsRefresh}
+        error={cancel.state.error}
       />
       <VenueBookingRejectModal
         open={decision.state.rejectTarget !== null}
         isRejecting={decision.state.isSubmitting}
+        needsRefresh={decision.state.needsRefresh}
+        error={decision.state.error}
         onOpenChange={handleRejectOpenChange}
         onConfirm={handleRejectConfirm}
       />

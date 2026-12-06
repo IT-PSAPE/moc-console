@@ -1,25 +1,23 @@
 import type { Broadcast } from "@moc/types/broadcast/broadcast"
-import { Button } from "@moc/ui/components/controls/button"
 import { Decision } from "@moc/ui/components/display/decision"
 import { GroupedList } from "@moc/ui/components/display/grouped-list"
-import { Alert } from "@moc/ui/components/feedback/alert"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
-import { LoadingSpinner } from "@moc/ui/components/feedback/spinner"
 import { Input } from "@moc/ui/components/form/input"
-import { CollectionToolbar } from "@moc/ui/components/layout/collection-toolbar"
+import { CollapsingActionButton } from "@moc/ui/components/layout/collapsing-action-button"
 import { Page } from "@moc/ui/components/layout/page"
 import { SplitPanel } from "@moc/ui/components/layout/split-panel"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
-import { Plus, RadioTower, Search } from "lucide-react"
+import { Plus, Radio as Antenna, MagnifyingGlass as Search } from '@moc/ui/icons'
 import type { ChangeEvent } from "react"
 import { BroadcastDetailPanel } from "./broadcast-detail-panel"
 import { BroadcastItem } from "./broadcast-item"
 import { BroadcastModal } from "./broadcast-modal"
 import { BroadcastsProvider } from "./broadcasts-provider"
 import { useBroadcastsCollection } from "./use-broadcasts-collection"
+import { ResourceLoadError } from "@/components/feedback/resource-load-error"
 
 function BroadcastsCollection() {
-  const { state, actions, meta } = useBroadcastsCollection()
+  const { state, actions, meta, deleteDialog } = useBroadcastsCollection()
 
   function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
     actions.setSearchQuery(event.target.value)
@@ -27,10 +25,6 @@ function BroadcastsCollection() {
 
   function handleDetailOpenChange(open: boolean) {
     if (!open) actions.closeDetail()
-  }
-
-  function handleDeleteOpenChange(open: boolean) {
-    actions.setDeleteOpen(open)
   }
 
   function renderBroadcast(broadcast: Broadcast) {
@@ -43,47 +37,32 @@ function BroadcastsCollection() {
         <Page>
           <Page.Header>
             <Page.Heading>
-              <Page.Title>Broadcast</Page.Title>
-              <Page.Description>Public audio and video playlists. Players pick up edits as you save them.</Page.Description>
+              <Page.Title>Broadcasts</Page.Title>
             </Page.Heading>
-          </Page.Header>
-
-          <CollectionToolbar>
-            <CollectionToolbar.Actions>
+            <Page.Controls>
               <Input
                 aria-label="Search broadcasts"
                 name="broadcast-search"
                 autoComplete="off"
                 icon={<Search />}
                 placeholder="Search broadcasts…"
-                className="w-full max-w-md"
                 value={state.searchQuery}
                 onChange={handleSearchChange}
               />
               {meta.canCreate ? (
-                <Button.Icon aria-label="Create broadcast" variant="secondary" icon={<Plus />} onClick={actions.openCreate} />
+                <CollapsingActionButton label="New broadcast" icon={<Plus />} onClick={actions.openCreate} />
               ) : null}
-            </CollectionToolbar.Actions>
-          </CollectionToolbar>
+            </Page.Controls>
+          </Page.Header>
 
           <Page.Content className="flex flex-col gap-4">
-            {state.loadError ? (
-              <Alert
-                variant="error"
-                title="Could not load broadcasts"
-                description={state.loadError.message}
-                action={<Button variant="secondary" onClick={actions.retry}>Retry</Button>}
-              />
-            ) : null}
-            <Decision value={meta.filtered} loading={state.isLoading}>
-              <Decision.Loading>
-                <LoadingSpinner className="py-6" />
-              </Decision.Loading>
+            {state.isInitialLoadingBroadcasts ? <Page.ContentLoading /> : state.loadError ? (
+              <ResourceLoadError icon={<Antenna />} title="Couldn't load broadcasts" error={state.loadError} onRetry={actions.retry} />
+            ) : <Decision value={meta.filtered}>
               <Decision.Empty>
                 <EmptyState
-                  icon={<RadioTower />}
+                  icon={<Antenna />}
                   title={meta.isFiltered ? "No broadcasts match your search" : "No broadcasts yet"}
-                  description={meta.isFiltered ? "Try a different title or file name." : "Create a playlist to give listeners a public player link."}
                 />
               </Decision.Empty>
               <Decision.Data>
@@ -93,31 +72,22 @@ function BroadcastsCollection() {
                   </GroupedList.Group>
                 </GroupedList>
               </Decision.Data>
-            </Decision>
+            </Decision>}
           </Page.Content>
 
           <BroadcastModal
-            broadcast={state.editingBroadcast}
             open={state.editorOpen}
             onOpenChange={actions.setEditorOpen}
             onSubmit={actions.submitEditor}
           />
-          <ConfirmationDialog
-            open={state.deleteTarget !== null}
-            onOpenChange={handleDeleteOpenChange}
-            title="Delete broadcast?"
-            description="This permanently deletes the playlist and all of its uploaded files. This can't be undone."
-            confirmLabel="Delete broadcast"
-            isConfirming={state.isDeleting}
-            onConfirm={actions.confirmDelete}
-          />
+          <ConfirmationDialog {...deleteDialog} />
         </Page>
       </SplitPanel.Primary>
       <SplitPanel.ResizeHandle />
       <SplitPanel.Detail>
         {state.selectedBroadcast ? (
-          <BroadcastDetailPanel broadcast={state.selectedBroadcast} canDelete={meta.canDelete} canEdit={meta.canEdit} onDelete={actions.openDelete} onEdit={actions.openEdit} />
-        ) : null}
+          <BroadcastDetailPanel key={state.selectedBroadcast.id} broadcast={state.selectedBroadcast} canDelete={meta.canDelete} onDelete={actions.openDelete} />
+        ) : <SplitPanel.Pending aria-label="Close broadcast" />}
       </SplitPanel.Detail>
     </SplitPanel>
   )

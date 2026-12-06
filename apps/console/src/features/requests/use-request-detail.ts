@@ -1,13 +1,22 @@
 import { useFeedback } from '@moc/ui/components/feedback/feedback-provider'
-import { archiveRequest, deleteRequest, unarchiveRequest } from '@/data/mutate-requests'
+import { archiveRequest, deleteRequest, unarchiveRequest, updateRequestStatus } from '@/data/mutate-requests'
+import { fetchRequestById } from '@/data/fetch-requests'
+import { MocApiError } from '@moc/sdk/error'
 import type { Request } from '@moc/types/requests'
-import { useCallback, useEffect, useState } from 'react'
-import { useBlocker, useNavigate } from 'react-router-dom'
+import { useCallback } from 'react'
+import { useSaveFeedback } from '@/hooks/use-save-feedback'
+import { useNavigate } from 'react-router-dom'
 import { useRequestStore } from './use-request-store'
 import { useRequests } from './request-provider'
 import { getErrorMessage } from '@moc/utils/get-error-message'
+import { useWorkspace } from '@/lib/workspace-context'
+import { useExclusiveTask } from '@/hooks/use-exclusive-task'
+import { dismissUndoFor, useUndoNotification } from '@/hooks/use-undo-notification'
+import { useObservedDelete } from '@/hooks/use-observed-delete'
 import { useRequestAssignees } from './use-request-assignees'
-import { useRequestRelatedChecklists } from './use-request-related-checklists'
+import { useCivilDateTimeDraft } from '@/hooks/use-civil-date-time-draft'
+import { useEditConflictFeedback } from '@/hooks/use-edit-conflict-feedback'
+import { getRequestConflictFields } from './request-conflict-fields'
 
 type UseRequestDetailOptions = {
     request: Request
@@ -19,125 +28,139 @@ type UseRequestDetailOptions = {
 
 export function useRequestDetail({ request, syncRequest, assigneesEnabled = true, onArchiveChanged, onDeleted }: UseRequestDetailOptions) {
     const navigate = useNavigate()
+    const { currentWorkspaceId, role } = useWorkspace()
+    const scope = `${currentWorkspaceId ?? ''}:${request.id}`
+    const operation = useExclusiveTask(scope)
+    const canUpdate = role?.can_update === true
+    const canEdit = canUpdate && !operation.state.isPending
     const { toast } = useFeedback()
-    const { actions: { removeRequest } } = useRequests()
-    const store = useRequestStore(request, { syncRequest })
-    const { discard, save, updateField } = store.actions
-    const [showDeleteModal, setShowDeleteModal] = useState(false)
-    const [isDeleting, setIsDeleting] = useState(false)
-    const blocker = useBlocker(store.state.isDirty)
-    const assigneeStore = useRequestAssignees(request.id, assigneesEnabled)
-    const relatedChecklists = useRequestRelatedChecklists(request.id, assigneesEnabled)
+    const notifyUndo = useUndoNotification()
+    const { state: { requestCategories }, actions: { removeRequest } } = useRequests()
+    const store = useRequestStore(request, { syncRequest, scope })
+    const dueDate = useCivilDateTimeDraft({
+        scope, value: store.state.draft.dueDate, original: store.state.original.dueDate,
+        dateId: 'due-date', timeId: 'due-time', required: true, onChange: changeDueDate,
+    })
+    const isDirty = store.state.isDirty || dueDate.isInvalid
+    const canDelete = Boolean(currentWorkspaceId && role?.can_delete === true && !isDirty)
+    const assigneeStore = useRequestAssignees(request.id, { enabled: assigneesEnabled, isBusy: operation.state.isPending })
+    const saveFeedback = useSaveFeedback({ save: persist, discard: discardDraft, scope, successTitle: 'Request saved', errorTitle: "Couldn't save request", errorMessage: 'The request could not be saved.' })
+    const { discard } = saveFeedback.actions
+    const conflictFeedback = useEditConflictFeedback({ store, fields: getRequestConflictFields(requestCategories), canResolve: canEdit, clearError: saveFeedback.actions.clear, onUseLatest })
 
-    useEffect(() => {
-        if (!store.state.isDirty) return
+    function onUseLatest(field: string): void {
+        if (field === 'dueDate') dueDate.reset()
+    }
 
-        function handleBeforeUnload(event: BeforeUnloadEvent) {
-            event.preventDefault()
-        }
+    function changeDueDate(instant: string | null): void {
+        if (canEdit && instant) store.actions.updateField('dueDate', instant)
+    }
 
-        window.addEventListener('beforeunload', handleBeforeUnload)
-        return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-    }, [store.state.isDirty])
+    async function persist(): Promise<void> {
+        dueDate.validate()
+        await store.actions.save()
+    }
 
+    function discardDraft(): void {
+        dueDate.reset()
+        store.actions.discard()
+    }
     const handleSave = useCallback(async () => {
+        if (role?.can_update !== true || store.state.hasConflicts) return false
+        if (dueDate.isInvalid) return saveFeedback.actions.save()
+        return await operation.actions.run(saveFeedback.actions.save) ?? false
+    }, [dueDate.isInvalid, operation.actions, role, saveFeedback.actions, store.state.hasConflicts])
+
+    const updateField = useCallback(<K extends keyof Request>(field: K, value: Request[K]) => {
+        if (canEdit) store.actions.updateField(field, value)
+    }, [canEdit, store.actions])
+
+    /** Puts the request back in the status it had before archiving, failing if it changed since. */
+    const undoArchive = useCallback(async (archived: Request, previous: Request) => {
         try {
-            await save()
-            toast({ title: 'Request saved', variant: 'success' })
-            return true
+            syncRequest(await updateRequestStatus(archived.id, previous.status, archived.updatedAt))
         } catch (error) {
-            toast({ title: 'Failed to save request', description: getErrorMessage(error, 'The request could not be saved.'), variant: 'error' })
-            return false
+            toast({ title: "Couldn't undo", description: getErrorMessage(error, 'The request could not be restored.'), variant: 'error' })
         }
-    }, [save, toast])
-
-    const handleBlockerSave = useCallback(async () => {
-        try {
-            await save()
-            toast({ title: 'Request saved', variant: 'success' })
-            if (blocker.state === 'blocked') blocker.proceed()
-        } catch (error) {
-            toast({ title: 'Failed to save request', description: getErrorMessage(error, 'The request could not be saved.'), variant: 'error' })
-        }
-    }, [blocker, save, toast])
-
-    const handleBlockerDiscard = useCallback(() => {
-        discard()
-        if (blocker.state === 'blocked') blocker.proceed()
-    }, [blocker, discard])
-
-    const handleBlockerCancel = useCallback(() => {
-        if (blocker.state === 'blocked') blocker.reset()
-    }, [blocker])
+    }, [syncRequest, toast])
 
     const handleArchiveToggle = useCallback(async () => {
-        try {
-            const updatedAt = new Date().toISOString()
-            if (request.status === 'archived') {
-                await unarchiveRequest(request.id)
-                syncRequest({ ...request, status: 'not_started', updatedAt })
-                toast({ title: 'Request unarchived', variant: 'success' })
+        if (role?.can_update !== true || isDirty) return
+        await operation.actions.run(async (signal) => {
+            try {
+                const isArchived = request.status === 'archived'
+                const changeStatus = isArchived ? unarchiveRequest : archiveRequest
+                const saved = await changeStatus(request.id, request.updatedAt)
+                if (signal.aborted) return
+                store.actions.reset(saved)
+                syncRequest(saved)
+                if (isArchived) toast({ title: 'Request unarchived', variant: 'success' })
+                else notifyUndo('Request archived', function revert() { void undoArchive(saved, request) }, saved.title, `request:${saved.id}`)
                 onArchiveChanged?.()
-                return
+            } catch (error) {
+                if (signal.aborted) return
+                if (error instanceof MocApiError && (error.code === 'stale_request' || error.status === 404)) {
+                    try {
+                        const latest = await fetchRequestById(request.id, currentWorkspaceId ?? undefined)
+                        if (signal.aborted) return
+                        if (latest) {
+                            store.actions.reset(latest)
+                            syncRequest(latest)
+                        } else removeRequest(request.id)
+                    } catch {
+                        if (signal.aborted) return
+                    }
+                }
+                toast({ title: "Couldn't update request", description: getErrorMessage(error, 'The request status could not be updated.'), variant: 'error' })
             }
+        })
+    }, [currentWorkspaceId, isDirty, notifyUndo, onArchiveChanged, operation.actions, removeRequest, request, role, store.actions, syncRequest, toast, undoArchive])
 
-            await archiveRequest(request.id)
-            syncRequest({ ...request, status: 'archived', updatedAt })
-            toast({ title: 'Request archived', variant: 'success' })
-            onArchiveChanged?.()
-        } catch (error) {
-            toast({ title: 'Failed to update request', description: getErrorMessage(error, 'The request status could not be updated.'), variant: 'error' })
+    function closeDeletedRequest() {
+        if (onDeleted) onDeleted()
+        else navigate('/requests')
+    }
+
+    async function remove(target: Request, expectedUpdatedAt: string, signal: AbortSignal) {
+        if (!currentWorkspaceId) return
+        await deleteRequest(target.id, expectedUpdatedAt, currentWorkspaceId)
+        removeRequest(target.id)
+        // A deleted request can no longer be un-archived, so its pending Undo closes with it.
+        dismissUndoFor(`request:${target.id}`)
+        if (signal.aborted) return
+        store.actions.discard()
+        toast({ title: 'Request deleted', variant: 'success' })
+        closeDeletedRequest()
+    }
+
+    async function refresh(target: Request, signal: AbortSignal): Promise<boolean> {
+        if (!currentWorkspaceId) return false
+        const latest = await fetchRequestById(target.id, currentWorkspaceId)
+        if (signal.aborted) return false
+        if (latest) {
+            syncRequest(latest)
+        } else {
+            removeRequest(target.id)
+            closeDeletedRequest()
         }
-    }, [onArchiveChanged, request, syncRequest, toast])
+        return Boolean(latest)
+    }
 
-    const openDeleteModal = useCallback(() => {
-        setShowDeleteModal(true)
-    }, [])
+    const deletion = useObservedDelete({ scope, label: 'request', description: 'This permanently deletes the request and its associated data. This action cannot be undone.', canDelete, operation, remove, refresh })
 
-    const closeDeleteModal = useCallback(() => {
-        setShowDeleteModal(false)
-    }, [])
-
-    const handleDelete = useCallback(async () => {
-        setIsDeleting(true)
-
-        try {
-            await deleteRequest(request.id)
-            removeRequest(request.id)
-            toast({ title: 'Request deleted', variant: 'success' })
-            setShowDeleteModal(false)
-            if (onDeleted) onDeleted()
-            else navigate('/requests')
-        } catch (error) {
-            toast({ title: 'Failed to delete request', description: getErrorMessage(error, 'The request could not be deleted.'), variant: 'error' })
-        } finally {
-            setIsDeleting(false)
-        }
-    }, [navigate, onDeleted, removeRequest, request.id, toast])
-
-    const handleContentChange = useCallback((content: string) => {
-        updateField('content', content)
-    }, [updateField])
+    function openDeleteModal() { deletion.open(store.state.original) }
 
     return {
-        blockerState: blocker.state,
-        assignees: assigneeStore.state.assignees,
-        isLoadingAssignees: assigneeStore.state.isLoading,
-        relatedChecklists: relatedChecklists.state,
-        isDeleting,
-        showDeleteModal,
-        store,
+        meta: { canEdit, canUpdate, canDelete: canDelete && !operation.state.isPending, isBusy: operation.state.isPending },
+        assigneeList: { ...assigneeStore.state, onAddMember: assigneeStore.actions.addMember, onRemoveMember: assigneeStore.actions.removeMember },
+        deleteDialog: deletion.dialog,
+        saveError: store.state.hasConflicts ? null : saveFeedback.state.error,
+        conflictFeedback,
+        dueDate: dueDate.field,
+        store: { state: { ...store.state, isDirty }, actions: { ...store.actions, updateField } },
         actions: {
-            closeDeleteModal,
-            handleAddMember: assigneeStore.actions.addMember,
+            discard,
             handleArchiveToggle,
-            handleBlockerCancel,
-            handleBlockerDiscard,
-            handleBlockerSave,
-            handleContentChange,
-            handleDelete,
-            handleRemoveMember: assigneeStore.actions.removeMember,
-            refreshRelatedChecklists: relatedChecklists.actions.refresh,
             handleSave,
             openDeleteModal,
         },

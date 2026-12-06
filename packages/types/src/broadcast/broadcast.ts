@@ -11,6 +11,7 @@ export type BroadcastItem = {
   mimeType: string
   fileSizeBytes: number
   durationSeconds: number | null
+  captions?: { storagePath: string; publicUrl: string }
   createdAt: string
 }
 
@@ -26,3 +27,6 @@ export type Broadcast = {
   updatedAt: string
   items: BroadcastItem[]
 }
+
+// Older API responses may omit the cursor during a staged deployment.
+export type PublicBroadcast = Broadcast & { revision?: string }

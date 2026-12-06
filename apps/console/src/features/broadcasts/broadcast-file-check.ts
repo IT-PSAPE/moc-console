@@ -1,7 +1,7 @@
 import { probeMediaFile } from "@moc/utils/probe-media-file"
 import type { BroadcastKind } from "@moc/types/broadcast/broadcast"
 import { BROADCAST_FILE_ACCEPT, BROADCAST_KIND_LABELS, BROADCAST_MAX_FILE_BYTES, BROADCAST_MIN_FILE_BYTES } from "@moc/types/broadcast/broadcast-constants"
-import { APPLE_DOUBLE_REASON, formatFileSize, getFileRejectionReason, type FileRejection } from "@moc/utils/file-constraints"
+import { APPLE_DOUBLE_REASON, getFileRejectionReason, type FileRejection } from "@moc/utils/file-constraints"
 
 export type BroadcastFileCheck = {
   acceptedFiles: File[]
@@ -21,8 +21,10 @@ async function hasAppleDoubleMagic(file: File): Promise<boolean> {
   }
 }
 
+const formatDecimalMB = (bytes: number) => `${(bytes / 1_000_000).toFixed(2).replace(/\.?0+$/, "")} MB`
+
 export function getBroadcastFileHint(kind: BroadcastKind): string {
-  return `${BROADCAST_KIND_LABELS[kind]} files up to ${formatFileSize(BROADCAST_MAX_FILE_BYTES[kind])} each. Every file is checked before it is added.`
+  return `${BROADCAST_KIND_LABELS[kind]} files up to ${formatDecimalMB(BROADCAST_MAX_FILE_BYTES[kind])} each. Every file is checked before it is added.`
 }
 
 // Returns the reason this file cannot go into the playlist, or null if it can.
@@ -30,7 +32,6 @@ export function getBroadcastFileHint(kind: BroadcastKind): string {
 export async function getBroadcastFileRejectionReason(file: File, kind: BroadcastKind): Promise<string | null> {
   const constraintReason = getFileRejectionReason(file, {
     accept: BROADCAST_FILE_ACCEPT[kind],
-    maxSizeBytes: BROADCAST_MAX_FILE_BYTES[kind],
     minSizeBytes: BROADCAST_MIN_FILE_BYTES,
   })
 
@@ -40,6 +41,8 @@ export async function getBroadcastFileRejectionReason(file: File, kind: Broadcas
       ? APPLE_DOUBLE_REASON
       : constraintReason
   }
+
+  if (file.size > BROADCAST_MAX_FILE_BYTES[kind]) return `This file is over the ${formatDecimalMB(BROADCAST_MAX_FILE_BYTES[kind])} limit.`
 
   if (await hasAppleDoubleMagic(file)) return APPLE_DOUBLE_REASON
 

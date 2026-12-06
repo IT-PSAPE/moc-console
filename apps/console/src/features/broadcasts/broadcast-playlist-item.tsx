@@ -1,59 +1,57 @@
 import type { BroadcastKind } from "@moc/types/broadcast/broadcast"
 import { Button } from "@moc/ui/components/controls/button"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
-import { ArrowDown, ArrowUp, FileAudio, FileVideo, Trash2 } from "lucide-react"
+import { Input } from "@moc/ui/components/form/input"
+import { ClosedCaptioning, MusicNote, Trash, Video as MediaVideo, X as Xmark } from '@moc/ui/icons'
+import { useRef, type ChangeEvent } from "react"
 import type { BroadcastEditorItem } from "./broadcast-editor-types"
-import { formatFileSize } from "@moc/utils/file-constraints"
+import { getBroadcastPlaylistCaptions, getBroadcastPlaylistItemSize, getBroadcastPlaylistItemStatus, getBroadcastPlaylistItemTitle } from "./broadcast-playlist-item-data"
 
 type BroadcastPlaylistItemProps = {
-  isFirst: boolean
-  isLast: boolean
   isLocked: boolean
   item: BroadcastEditorItem
   kind: BroadcastKind
-  onMove: (key: string, direction: -1 | 1) => void
-  onRemove: (key: string) => void
+  canRemove?: boolean
+  onCaptionsChange?: (key: string, file: File | null) => void
+  onRemove?: (key: string) => void
 }
 
-const uploadStatusLabels = { complete: "Uploaded", error: "Upload failed", queued: "Ready to upload", uploading: "Uploading…" } as const
-
-function getItemTitle(item: BroadcastEditorItem): string {
-  return item.source === "existing" ? item.item.title : item.file.name
-}
-
-function getItemSize(item: BroadcastEditorItem): number {
-  return item.source === "existing" ? item.item.fileSizeBytes : item.file.size
-}
-
-function getItemStatus(item: BroadcastEditorItem): string | null {
-  if (item.source === "existing") return null
-  return item.error ?? uploadStatusLabels[item.status]
-}
-
-export function BroadcastPlaylistItem({ isFirst, isLast, isLocked, item, kind, onMove, onRemove }: BroadcastPlaylistItemProps) {
-  const title = getItemTitle(item)
-  const status = getItemStatus(item)
+export function BroadcastPlaylistItem({ isLocked, item, kind, canRemove = true, onCaptionsChange, onRemove }: BroadcastPlaylistItemProps) {
+  const captionInput = useRef<HTMLInputElement>(null)
+  const title = getBroadcastPlaylistItemTitle(item)
+  const status = getBroadcastPlaylistItemStatus(item)
+  const size = getBroadcastPlaylistItemSize(item)
   const hasFailed = item.source === "upload" && item.status === "error"
+  const captions = getBroadcastPlaylistCaptions(item)
+  const captionsLabel = `${captions ? "Replace" : "Add"} WebVTT captions for ${title}`
+  const canEditCaptions = kind === "video" && Boolean(onCaptionsChange)
 
-  function handleMoveUp() {
-    onMove(item.key, -1)
+  function openCaptionPicker(): void {
+    captionInput.current?.click()
   }
 
-  function handleMoveDown() {
-    onMove(item.key, 1)
+  function selectCaptions(event: ChangeEvent<HTMLInputElement>): void {
+    const file = event.currentTarget.files?.[0]
+    if (file) onCaptionsChange?.(item.key, file)
+    event.currentTarget.value = ""
+  }
+
+  function removeCaptions(): void {
+    onCaptionsChange?.(item.key, null)
   }
 
   function handleRemove() {
-    onRemove(item.key)
+    onRemove?.(item.key)
   }
 
   return (
-    <ListItemCard.Root className="px-2 py-2">
-      <ListItemCard.Leading className="size-9">{kind === "audio" ? <FileAudio /> : <FileVideo />}</ListItemCard.Leading>
+    <ListItemCard.Root className="group/playlist-item flex-nowrap px-2 py-2">
+      <ListItemCard.Leading>{kind === "audio" ? <MusicNote /> : <MediaVideo />}</ListItemCard.Leading>
       <ListItemCard.Content>
         <ListItemCard.Title>{title}</ListItemCard.Title>
         <ListItemCard.Meta>
-          <ListItemCard.MetaItem>{formatFileSize(getItemSize(item))}</ListItemCard.MetaItem>
+          <ListItemCard.MetaItem>{size}</ListItemCard.MetaItem>
+          {captions ? <ListItemCard.MetaItem icon={<ClosedCaptioning />}>{captions}</ListItemCard.MetaItem> : null}
           {status ? (
             <ListItemCard.MetaItem
               aria-live={hasFailed ? "assertive" : "polite"}
@@ -65,11 +63,16 @@ export function BroadcastPlaylistItem({ isFirst, isLast, isLocked, item, kind, o
           ) : null}
         </ListItemCard.Meta>
       </ListItemCard.Content>
-      <ListItemCard.Trailing>
-        <Button.Icon aria-label={`Move ${title} earlier`} variant="ghost" icon={<ArrowUp />} disabled={isLocked || isFirst} onClick={handleMoveUp} />
-        <Button.Icon aria-label={`Move ${title} later`} variant="ghost" icon={<ArrowDown />} disabled={isLocked || isLast} onClick={handleMoveDown} />
-        <Button.Icon aria-label={`Remove ${title}`} variant="ghost" icon={<Trash2 />} disabled={isLocked} onClick={handleRemove} />
-      </ListItemCard.Trailing>
+      {onRemove || canEditCaptions ? <ListItemCard.Trailing className="gap-0.5 @max-[36rem]/row:basis-auto @max-[36rem]/row:justify-end">
+        {canEditCaptions ? (
+          <>
+            <Input aria-label={`Caption file for ${title}`} ref={captionInput} type="file" accept=".vtt,text/vtt" className="hidden" disabled={isLocked} onChange={selectCaptions} />
+            <Button.Icon aria-label={captionsLabel} variant="ghost" icon={<ClosedCaptioning />} disabled={isLocked} onClick={openCaptionPicker} />
+            {captions ? <Button.Icon aria-label={`Remove captions for ${title}`} variant="ghost" icon={<Trash />} disabled={isLocked} onClick={removeCaptions} /> : null}
+          </>
+        ) : null}
+        {onRemove ? <Button.Icon aria-label={`Remove ${title}`} variant="ghost" icon={<Xmark />} disabled={isLocked || !canRemove} onClick={handleRemove} className="opacity-0 transition-opacity group-hover/playlist-item:opacity-100 group-focus-within/playlist-item:opacity-100 [@media(hover:none)]:opacity-100" /> : null}
+      </ListItemCard.Trailing> : null}
     </ListItemCard.Root>
   )
 }

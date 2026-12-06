@@ -13,11 +13,11 @@ type MeetingModalProps = {
 
 export function MeetingModal({ open, onOpenChange, onSubmit, meeting }: MeetingModalProps) {
   return (
-    <Modal open={open} onOpenChange={onOpenChange} closeOnBackdropClick={false} closeOnEscape={false}>
+    <Modal open={open} onOpenChange={onOpenChange} closeOnBackdropClick={false}>
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>
-          <Modal.FullScreenPanel className="w-full md:max-w-md">
+          <Modal.FullScreenPanel className="w-full max-w-lg landscape:!max-w-none">
             <Modal.Header>
               <Label.md>{meeting ? "Edit meeting" : "Schedule meeting"}</Label.md>
             </Modal.Header>

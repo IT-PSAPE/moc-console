@@ -1,345 +1,254 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
-import type { Session, User } from "@supabase/supabase-js"
+import type { MoCSession, MoCUser } from "@moc/sdk/auth"
+import { MocApiError } from "@moc/sdk/error"
 import type { User as Profile } from "@moc/types/requests/assignee"
-import { routes } from "@/screens/console-routes"
 import { clearCurrentWorkspaceCache } from "@/data/current-workspace"
-import { supabase } from "@moc/data/supabase"
+import { moc } from "@/lib/moc-client"
+import { disableWebPush, reconcileWebPushOwner } from "@/data/web-push"
+import { googleCallbackUrls, readLoginCallbackError } from "./auth-return"
+import { subscribePlatformSessionFailure } from "./platform-session-failure"
+
+type SignOutOutcome = "signed-out" | "active" | "unverified" | "superseded"
 
 type AuthState = {
-    session: Session | null
-    user: User | null
-    profile: Profile | null
-    isPasswordRecovery: boolean
-    loading: boolean
-    signUp: (email: string, password: string, name: string, surname: string, workspaceSlug?: string) => Promise<{ error: Error | null }>
-    signIn: (email: string, password: string) => Promise<{ error: Error | null }>
-    signOut: () => Promise<{ error: Error | null }>
-    resetPassword: (email: string) => Promise<{ error: Error | null }>
-    updatePassword: (password: string) => Promise<{ error: Error | null }>
-    refreshProfile: () => Promise<void>
+  session: MoCSession | null
+  user: MoCUser | null
+  profile: Profile | null
+  callbackError: string | null
+  loading: boolean
+  restoreError: Error | null
+  isRefreshingSession: boolean
+  retrySession: () => void
+  signInWithGoogle: () => Promise<{ error: Error | null }>
+  signInWithEmail: (email: string, password: string) => Promise<{ error: Error | null }>
+  signOut: () => Promise<SignOutOutcome>
+  refreshProfile: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
+const AUTH_CHANNEL = "moc-auth-session"
 
-function clearSupabaseAuthStorage() {
-    if (typeof window === "undefined") {
-        return
-    }
 
-    const localStorageKeys = Object.keys(window.localStorage).filter((key) => key.startsWith("sb-"))
-    const sessionStorageKeys = Object.keys(window.sessionStorage).filter((key) => key.startsWith("sb-"))
-
-    for (const key of localStorageKeys) {
-        window.localStorage.removeItem(key)
-    }
-
-    for (const key of sessionStorageKeys) {
-        window.sessionStorage.removeItem(key)
-    }
+function cleanAuthCallbackUrl(): void {
+  if (typeof window === "undefined") return
+  const url = new URL(window.location.href)
+  url.searchParams.delete("error")
+  url.searchParams.delete("error_description")
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`)
 }
 
-function hasPasswordRecoveryParams() {
-    if (typeof window === "undefined") {
-        return false
-    }
-
-    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""))
-    const searchParams = new URLSearchParams(window.location.search)
-
-    return hashParams.get("type") === "recovery" || searchParams.get("type") === "recovery"
+function sameSession(first: MoCSession | null, second: MoCSession | null): boolean {
+  return first?.id === second?.id && first?.user.id === second?.user.id
 }
 
-const VERIFIABLE_OTP_TYPES = ["signup", "recovery", "invite", "magiclink", "email_change", "email"] as const
-type VerifiableOtpType = typeof VERIFIABLE_OTP_TYPES[number]
-
-function isVerifiableOtpType(value: string): value is VerifiableOtpType {
-    return (VERIFIABLE_OTP_TYPES as readonly string[]).includes(value)
+async function readSession(): Promise<MoCSession | null> {
+  try {
+    return await moc.auth.getSession()
+  } catch (error) {
+    if (error instanceof MocApiError && (error.status === 401 || error.status === 403)) return null
+    throw error
+  }
 }
 
-async function verifyEmailOtpFromUrl(): Promise<{ wasRecovery: boolean }> {
-    if (typeof window === "undefined") {
-        return { wasRecovery: false }
-    }
-
-    const searchParams = new URLSearchParams(window.location.search)
-    const tokenHash = searchParams.get("token_hash")
-    const rawType = searchParams.get("type")
-
-    if (!tokenHash || !rawType || !isVerifiableOtpType(rawType)) {
-        return { wasRecovery: false }
-    }
-
-    const wasRecovery = rawType === "recovery"
-
-    const { error } = await supabase.auth.verifyOtp({
-        token_hash: tokenHash,
-        type: rawType,
-    })
-
-    searchParams.delete("token_hash")
-    searchParams.delete("type")
-    const nextSearch = searchParams.toString()
-    const basePath = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`
-
-    if (error) {
-        const errorHash = new URLSearchParams({
-            error: "access_denied",
-            error_code: "otp_expired",
-            error_description: error.message,
-        }).toString()
-        window.history.replaceState({}, "", `${basePath}#${errorHash}`)
-        return { wasRecovery }
-    }
-
-    window.history.replaceState({}, "", `${basePath}${window.location.hash}`)
-    return { wasRecovery }
+function sessionCheckError(error: unknown): Error {
+  return error instanceof Error ? error : new Error("Couldn't check your sign-in status. Please try again.")
 }
 
-function getResetPasswordRedirectUrl() {
-    if (typeof window === "undefined") {
-        return undefined
-    }
-
-    return new URL(`/${routes.passwordRecovery}`, window.location.origin).toString()
-}
-
-async function fetchProfileForUser(user: User): Promise<Profile | null> {
-    const metadataName = typeof user.user_metadata?.name === "string" ? user.user_metadata.name : ""
-    const metadataSurname = typeof user.user_metadata?.surname === "string" ? user.user_metadata.surname : ""
-
-    const { data, error } = await supabase
-        .from("users")
-        .select("id, name, surname, email, telegram_chat_id, avatar_url, current_duty, status_message")
-        .eq("id", user.id)
-        .maybeSingle()
-
-    if (error && import.meta.env.DEV) {
-        console.error("Failed to fetch user profile:", error.message)
-    }
-
-    if (data) {
-        return {
-            id: data.id,
-            email: data.email,
-            name: data.name,
-            surname: data.surname,
-            telegramChatId: data.telegram_chat_id,
-            avatarUrl: data.avatar_url,
-            currentDuty: data.current_duty,
-            statusMessage: data.status_message,
-        }
-    }
-
-    if (metadataName && metadataSurname && user.email) {
-        return {
-            id: user.id,
-            email: user.email,
-            name: metadataName,
-            surname: metadataSurname,
-            telegramChatId: null,
-            avatarUrl: null,
-            currentDuty: null,
-            statusMessage: null,
-        }
-    }
-
-    return null
-}
-
-async function exchangeAuthCodeFromUrl() {
-    if (typeof window === "undefined") {
-        return
-    }
-
-    const searchParams = new URLSearchParams(window.location.search)
-    const authCode = searchParams.get("code")
-
-    if (!authCode) {
-        return
-    }
-
-    const { error } = await supabase.auth.exchangeCodeForSession(authCode)
-
-    if (!error) {
-        searchParams.delete("code")
-        const nextSearch = searchParams.toString()
-        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`
-        window.history.replaceState({}, "", nextUrl)
-    }
+function notifyOtherTabs(): void {
+  if (typeof BroadcastChannel === "undefined") return
+  const channel = new BroadcastChannel(AUTH_CHANNEL)
+  channel.postMessage({ type: "session-changed" })
+  channel.close()
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-    const [session, setSession] = useState<Session | null>(null)
-    const [user, setUser] = useState<User | null>(null)
-    const [profile, setProfile] = useState<Profile | null>(null)
-    const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
-    const [loading, setLoading] = useState(true)
+  const [session, setSession] = useState<MoCSession | null>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [callbackError, setCallbackError] = useState<string | null>(() => typeof window === "undefined" ? null : readLoginCallbackError(new URL(window.location.href)))
+  const [loading, setLoading] = useState(true)
+  const [restoreError, setRestoreError] = useState<Error | null>(null)
+  const [isRefreshingSession, setIsRefreshingSession] = useState(false)
+  const sessionRef = useRef<MoCSession | null>(null)
+  const sessionRequestRef = useRef(0)
+  const unauthorizedCheckRef = useRef<number | null>(null)
+  const profileRequestRef = useRef(0)
+  const signingOutRef = useRef(false)
+  const user = session?.user ?? null
+  const userId = user?.id ?? null
+  const sessionId = session?.id ?? null
 
-    useEffect(() => {
-        let isActive = true
-
-        async function initializeAuth() {
-            await exchangeAuthCodeFromUrl()
-            const { wasRecovery } = await verifyEmailOtpFromUrl()
-
-            const { data: { session } } = await supabase.auth.getSession()
-
-            if (!isActive) {
-                return
-            }
-
-            setSession(session)
-            setUser(session?.user ?? null)
-            setIsPasswordRecovery(wasRecovery || hasPasswordRecoveryParams())
-            clearCurrentWorkspaceCache()
-
-            if (!session?.user) {
-                setProfile(null)
-            }
-
-            setLoading(false)
-        }
-
-        initializeAuth()
-
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
-            setSession(nextSession)
-            setUser(nextSession?.user ?? null)
-            clearCurrentWorkspaceCache()
-
-            if (!nextSession?.user) {
-                setProfile(null)
-                setIsPasswordRecovery(false)
-                return
-            }
-
-            if (event === "PASSWORD_RECOVERY") {
-                setIsPasswordRecovery(true)
-                return
-            }
-
-            if (event === "USER_UPDATED") {
-                setIsPasswordRecovery(false)
-                return
-            }
-
-            if (hasPasswordRecoveryParams()) {
-                setIsPasswordRecovery(true)
-            }
-        })
-
-        return () => {
-            isActive = false
-            subscription.unsubscribe()
-        }
-    }, [])
-
-    const refreshProfile = useCallback(async () => {
-        if (!user) return
-        const next = await fetchProfileForUser(user)
-        setProfile(next)
-    }, [user])
-
-    useEffect(() => {
-        if (!user) return
-
-        let isActive = true
-
-        fetchProfileForUser(user)
-            .then((next) => {
-                if (isActive) setProfile(next)
-            })
-            .catch((error) => {
-                if (import.meta.env.DEV) {
-                    console.error("Failed to fetch user profile:", error)
-                }
-            })
-
-        return () => {
-            isActive = false
-        }
-    }, [user])
-
-    async function signUp(email: string, password: string, name: string, surname: string, workspaceSlug?: string) {
-        const metadata: Record<string, string> = { name, surname }
-        if (workspaceSlug) {
-            metadata.workspace_slug = workspaceSlug
-        }
-
-        const { error } = await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-                data: metadata,
-            },
-        })
-
-        if (error) {
-            return { error: error as Error | null }
-        }
-
-        // if (data.session && data.user) {
-        //     const profileError = await upsertProfile(data.user.id, email, name, surname)
-        //     if (profileError) {
-        //         return { error: profileError }
-        //     }
-        // }
-
-        return { error: null }
+  const loadProfile = useCallback(async (owner: MoCSession): Promise<void> => {
+    const request = ++profileRequestRef.current
+    try {
+      const nextProfile = await moc.users.getProfile()
+      if (request === profileRequestRef.current && sameSession(sessionRef.current, owner)) setProfile(nextProfile)
+    } catch (error) {
+      if (import.meta.env.DEV) console.error("Failed to fetch user profile:", error)
     }
+  }, [])
 
-    async function signIn(email: string, password: string) {
-        const { error } = await supabase.auth.signInWithPassword({ email, password })
-        return { error: error as Error | null }
+  const refreshProfile = useCallback(async (): Promise<void> => {
+    const owner = sessionRef.current
+    if (owner && owner.id === sessionId && owner.user.id === userId) await loadProfile(owner)
+  }, [sessionId, userId, loadProfile])
+
+  const commitSession = useCallback((nextSession: MoCSession | null, reloadProfile = false): void => {
+    const changed = !sameSession(sessionRef.current, nextSession)
+    if (changed) {
+      profileRequestRef.current += 1
+      clearCurrentWorkspaceCache()
+      setProfile(null)
     }
+    sessionRef.current = nextSession
+    setSession(nextSession)
+    setRestoreError(null)
+    if (nextSession && (changed || reloadProfile)) void loadProfile(nextSession)
+  }, [loadProfile])
 
-    async function signOut() {
-        let error: Error | null = null
+  const refreshSession = useCallback(async (source?: "operation-unauthenticated") => {
+    if (signingOutRef.current) return
+    if (source === "operation-unauthenticated" && (!sessionRef.current || unauthorizedCheckRef.current === sessionRequestRef.current)) return
+    const request = ++sessionRequestRef.current
+    if (source === "operation-unauthenticated") unauthorizedCheckRef.current = request
+    setIsRefreshingSession(true)
+    try {
+      const nextSession = await readSession()
+      if (request !== sessionRequestRef.current) return
+      const nextUserId = nextSession?.user.id ?? null
+      if (nextUserId !== sessionRef.current?.user.id || nextUserId === null) {
+        void reconcileWebPushOwner(nextUserId).catch(() => undefined)
+      }
+      // An operation 401 can itself come from the profile endpoint.
+      commitSession(nextSession, source !== "operation-unauthenticated")
+    } catch (error) {
+      if (request !== sessionRequestRef.current) return
+      if (import.meta.env.DEV) console.error("Failed to restore authentication session:", error)
+      // Keep mounted drafts and cached data until a successful check confirms revocation.
+      setRestoreError(sessionCheckError(error))
+    } finally {
+      if (unauthorizedCheckRef.current === request) unauthorizedCheckRef.current = null
+      if (request === sessionRequestRef.current) {
+        setLoading(false)
+        setIsRefreshingSession(false)
+      }
+    }
+  }, [commitSession])
+
+  const retrySession = useCallback((): void => {
+    if (!sessionRef.current) setLoading(true)
+    void refreshSession()
+  }, [refreshSession])
+
+  useEffect(() => {
+    let active = true
+    const initialize = async () => {
+      const callbackFailure = readLoginCallbackError(new URL(window.location.href))
+      if (callbackFailure) {
+        setCallbackError(callbackFailure)
+        cleanAuthCallbackUrl()
+      }
+      await refreshSession()
+      if (!active) return
+    }
+    void initialize()
+
+    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(AUTH_CHANNEL)
+    if (channel) channel.onmessage = () => { void refreshSession() }
+    const refreshOnFocus = () => { void refreshSession() }
+    window.addEventListener("focus", refreshOnFocus)
+    const unsubscribePlatformFailure = subscribePlatformSessionFailure(() => { void refreshSession("operation-unauthenticated") })
+
+    return () => {
+      active = false
+      sessionRequestRef.current += 1
+      profileRequestRef.current += 1
+      channel?.close()
+      window.removeEventListener("focus", refreshOnFocus)
+      unsubscribePlatformFailure()
+    }
+  }, [refreshSession])
+
+  async function signInWithGoogle() {
+    const { origin, search } = window.location
+    const { callbackURL, errorCallbackURL } = googleCallbackUrls(search, origin)
+    const result = await moc.auth.signInWithGoogle(callbackURL, errorCallbackURL)
+    if (result.error) return { error: result.error }
+    if (!result.url) return { error: new Error("Google sign-in did not return an authorization URL") }
+    window.location.assign(result.url)
+    return { error: null }
+  }
+
+  async function signInWithEmail(email: string, password: string): Promise<{ error: Error | null }> {
+    const result = await moc.auth.signInWithEmail(email, password)
+    if (result.error) return { error: result.error }
+    try {
+      const request = ++sessionRequestRef.current
+      const nextSession = await readSession()
+      if (request !== sessionRequestRef.current) return { error: null }
+      if (!nextSession) return { error: new Error("Your sign-in could not be confirmed. Please try again.") }
+      commitSession(nextSession)
+      setLoading(false)
+      setIsRefreshingSession(false)
+      void reconcileWebPushOwner(nextSession.user.id).catch(() => undefined)
+      notifyOtherTabs()
+      return { error: null }
+    } catch (error) {
+      return { error: sessionCheckError(error) }
+    }
+  }
+
+  async function signOut(): Promise<SignOutOutcome> {
+    if (signingOutRef.current) return "superseded"
+    signingOutRef.current = true
+    const request = ++sessionRequestRef.current
+    const owner = sessionRef.current
+    const isCurrent = () => request === sessionRequestRef.current && sameSession(sessionRef.current, owner)
+    const cleanup = new AbortController()
+    void disableWebPush({ signingOut: true, signal: cleanup.signal }).catch((cause) => {
+      if (import.meta.env.DEV) console.error("Failed to clean up web push during sign-out:", cause)
+    })
+    try {
+      const result = await moc.auth.signOut().catch(() => null).finally(() => cleanup.abort())
+      if (!isCurrent()) return "superseded"
+      if (!result || result.error) {
+        let confirmed: MoCSession | null
         try {
-            const result = await supabase.auth.signOut({ scope: "local" })
-            error = result.error as Error | null
-        } catch (e) {
-            error = e instanceof Error ? e : new Error("Sign-out failed")
+          confirmed = await moc.auth.getSession()
+        } catch (error) {
+          if (!isCurrent()) return "superseded"
+          void reconcileWebPushOwner(owner?.user.id ?? null).catch(() => undefined)
+          setRestoreError(sessionCheckError(error))
+          return "unverified"
         }
-        clearSupabaseAuthStorage()
-        clearCurrentWorkspaceCache()
-        setSession(null)
-        setUser(null)
-        setProfile(null)
-        return { error }
-    }
-
-    async function resetPassword(email: string) {
-        const redirectTo = getResetPasswordRedirectUrl()
-        const { error } = await supabase.auth.resetPasswordForEmail(
-            email,
-            redirectTo ? { redirectTo } : undefined,
-        )
-        return { error: error as Error | null }
-    }
-
-    async function updatePassword(password: string) {
-        const { error } = await supabase.auth.updateUser({ password })
-
-        if (!error) {
-            setIsPasswordRecovery(false)
+        if (!isCurrent()) return "superseded"
+        if (confirmed) {
+          void reconcileWebPushOwner(confirmed.user.id).catch(() => undefined)
+          commitSession(confirmed)
+          return sameSession(confirmed, owner) ? "active" : "superseded"
         }
-
-        return { error: error as Error | null }
+      }
+      commitSession(null)
+      notifyOtherTabs()
+      return "signed-out"
+    } finally {
+      signingOutRef.current = false
+      if (request === sessionRequestRef.current) {
+        setLoading(false)
+        setIsRefreshingSession(false)
+      }
     }
+  }
 
-    return (
-        <AuthContext value={{ session, user, profile, isPasswordRecovery, loading, signUp, signIn, signOut, resetPassword, updatePassword, refreshProfile }}>
-            {children}
-        </AuthContext>
-    )
+  return (
+    <AuthContext value={{ session, user, profile, callbackError, loading, restoreError, isRefreshingSession, retrySession, signInWithGoogle, signInWithEmail, signOut, refreshProfile }}>
+      {children}
+    </AuthContext>
+  )
 }
 
 export function useAuth() {
-    const context = useContext(AuthContext)
-    if (!context) {
-        throw new Error("useAuth must be used within an AuthProvider")
-    }
-    return context
+  const context = useContext(AuthContext)
+  if (!context) throw new Error("useAuth must be used within an AuthProvider")
+  return context
 }

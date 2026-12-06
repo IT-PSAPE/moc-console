@@ -1,10 +1,14 @@
 export const routes = {
     login: 'login',
-    signup: 'signup',
-    resetPassword: 'reset-password',
-    passwordRecovery: 'password-recovery',
     broadcasts: 'broadcasts',
+    overview: 'overview',
+    work: 'work',
+    telegram: 'telegram',
+    venueCatalog: 'venue-catalog',
+    dailyQuotes: 'daily-quotes',
     requests: 'requests',
+    members: 'members',
+    schedule: 'schedule',
     requestsDetail: 'requests/:id',
     equipment: 'equipment',
     equipmentDetail: 'equipment/:id',
@@ -21,8 +25,6 @@ export const routes = {
     settings: 'account/settings',
     scheduledMessages: 'scheduled-messages',
     scheduledMessageNew: 'scheduled-messages/new',
-    scheduledTemplateNew: 'scheduled-messages/templates/new',
-    scheduledTemplateDetail: 'scheduled-messages/templates/:id',
     messageTemplateDetail: 'account/settings/message-templates/:messageType',
     privacy: 'legal/privacy',
     terms: 'legal/terms',
@@ -30,3 +32,5 @@ export const routes = {
     zoomDocs: 'docs/zoom',
     zoomReviewTestPlan: 'docs/zoom-review-test-plan',
 } as const
+
+export const workspaceLinkParam = 'workspace'

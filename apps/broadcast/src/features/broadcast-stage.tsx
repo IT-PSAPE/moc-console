@@ -1,6 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react"
 import { cn } from "@moc/utils/cn"
 import { useBroadcastPlaybackContext } from "./broadcast-playback-provider"
+import { Page } from "@moc/ui/components/layout/page"
 
 /**
  * The whole app runs on the dark end of the design tokens — `data-theme` is set
@@ -14,14 +15,16 @@ export function BroadcastStage({ children, className, ...props }: HTMLAttributes
   const { broadcast } = meta
 
   return (
-    <section
+    <Page.Main
       ref={setPlayerRoot}
+      id="main-content"
+      tabIndex={-1}
       aria-label={`${broadcast.title} player`}
-      className={cn("h-dvh w-full overflow-y-auto bg-primary text-primary lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-1 lg:overflow-hidden", className)}
+      className={cn("grid h-dvh w-full grid-cols-[minmax(0,1fr)_21rem] grid-rows-1 overflow-hidden bg-primary text-primary tablet:block tablet:overflow-y-auto", className)}
       {...props}
     >
       {children}
-    </section>
+    </Page.Main>
   )
 }
 
@@ -31,8 +34,17 @@ export function BroadcastStage({ children, className, ...props }: HTMLAttributes
  */
 export function BroadcastMain({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-0 min-w-0 items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-6 pl-[max(1rem,env(safe-area-inset-left))] lg:[container-type:size] lg:px-8 lg:pb-4">
-      <div className="flex w-full min-w-0 max-w-104 flex-col gap-5 lg:w-[min(26rem,max(12rem,100cqh_-_16rem))] lg:max-h-full lg:overflow-y-auto">
+    <div className={cn(
+      "flex min-h-0 min-w-0 items-center justify-center px-8 pt-[max(1rem,env(safe-area-inset-top))] pb-4 [container-type:size]",
+      "tablet:pr-[max(1rem,env(safe-area-inset-right))] tablet:pb-6 tablet:pl-[max(1rem,env(safe-area-inset-left))] tablet:[container-type:normal]",
+      "group-[:fullscreen]/video:flex-1 group-[:fullscreen]/video:items-stretch group-[:fullscreen]/video:p-0 group-[:fullscreen]/video:[container-type:normal]",
+    )}>
+      <div className={cn(
+        "flex max-h-full w-[calc(min(26rem,max(12rem,100cqh_-_16rem))+0.5rem)] min-w-0 max-w-106 flex-col gap-5 overflow-y-auto p-1",
+        "tablet:max-h-none tablet:w-full tablet:max-w-104 tablet:overflow-visible tablet:p-0",
+        "group-[:fullscreen]/video:max-h-none group-[:fullscreen]/video:w-full group-[:fullscreen]/video:max-w-none group-[:fullscreen]/video:gap-0 group-[:fullscreen]/video:overflow-y-auto group-[:fullscreen]/video:p-0",
+        "group-[:fullscreen]/video:short:flex-row",
+      )}>
         {children}
       </div>
     </div>
@@ -40,5 +52,5 @@ export function BroadcastMain({ children }: { children: ReactNode }) {
 }
 
 export function BroadcastScreen({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 justify-center">{children}</div>
+  return <div className="flex min-w-0 justify-center group-[:fullscreen]/video:min-h-[min(7rem,20dvh)] group-[:fullscreen]/video:flex-1">{children}</div>
 }

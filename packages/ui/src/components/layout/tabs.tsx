@@ -1,14 +1,15 @@
 import { Tabs as BaseTabs } from "@base-ui/react/tabs"
 import { cn } from "@moc/utils/cn"
 import { cv } from "@moc/utils/cv"
-import { createContext, useContext, type HTMLAttributes, type ReactNode } from "react"
+import { createContext, useContext, type ComponentProps, type HTMLAttributes } from "react"
 
 type TabsVariant = 'default' | 'pill'
 
 const VariantContext = createContext<TabsVariant>('default')
 
-type TabsRootProps = {
-    children: ReactNode
+type Styled<Props> = Omit<Props, 'className'> & { className?: string }
+
+type TabsRootProps = Omit<ComponentProps<typeof BaseTabs.Root>, 'className' | 'defaultValue' | 'value' | 'onValueChange'> & {
     className?: string
     defaultTab?: string
     value?: string
@@ -20,7 +21,7 @@ const tabsListVariants = cv({
     base: ['flex'],
     variants: {
         variant: {
-            default: ['gap-3 px-3 border-b border-secondary'],
+            default: ['gap-4 px-0 border-b border-secondary'],
             pill: ['gap-1 items-center'],
         },
     },
@@ -30,23 +31,23 @@ const tabsListVariants = cv({
 // Active styling keys off Base UI's `data-active` attribute rather than the
 // previous computed `${variant}-${active|inactive}` state string.
 const tabsTabVariants = cv({
-    base: ['flex min-h-11 cursor-pointer items-center transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-1 motion-reduce:transition-none md:min-h-0'],
+    base: ['flex h-control landscape:h-control-lg cursor-pointer items-center justify-center label-sm text-tertiary transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand motion-reduce:transition-none'],
     variants: {
         variant: {
-            default: ['py-1.5 border-b-2 paragraph-sm border-transparent data-[active]:border-brand'],
+            default: ['px-1 -mb-px border-b-2 border-transparent hover:text-primary data-[active]:border-brand data-[active]:text-primary'],
             pill: [
-                'px-3 py-1.5 rounded-md label-sm border border-transparent',
-                'text-tertiary hover:text-primary hover:bg-secondary',
-                'data-[active]:bg-primary data-[active]:text-primary data-[active]:border-secondary data-[active]:shadow-xs',
+                'px-3 rounded-lg',
+                'hover:bg-secondary',
+                'data-[active]:bg-secondary data-[active]:text-primary',
             ],
         },
     },
     defaultVariants: { variant: 'default' },
 })
 
-function TabsRoot({ children, className, defaultTab, value, onValueChange, variant = 'default' }: TabsRootProps) {
-    function handleValueChange(next: string | number) {
-        onValueChange?.(String(next))
+function TabsRoot({ children, className, defaultTab, value, onValueChange, variant = 'default', ...props }: TabsRootProps) {
+    function handleValueChange(next: string | number | null): void {
+        if (next !== null) onValueChange?.(String(next))
     }
 
     return (
@@ -56,6 +57,7 @@ function TabsRoot({ children, className, defaultTab, value, onValueChange, varia
                 defaultValue={defaultTab}
                 onValueChange={handleValueChange}
                 className={className}
+                {...props}
             >
                 {children}
             </BaseTabs.Root>
@@ -63,19 +65,19 @@ function TabsRoot({ children, className, defaultTab, value, onValueChange, varia
     )
 }
 
-function TabsList({ children, className }: HTMLAttributes<HTMLDivElement>) {
+function TabsList({ children, className, ...props }: Styled<ComponentProps<typeof BaseTabs.List>>) {
     const variant = useContext(VariantContext)
     return (
-        <BaseTabs.List className={cn(tabsListVariants({ variant }), className)}>
+        <BaseTabs.List className={cn(tabsListVariants({ variant }), className)} {...props}>
             {children}
         </BaseTabs.List>
     )
 }
 
-function TabsTab({ children, className, value }: HTMLAttributes<HTMLDivElement> & { value: string }) {
+function TabsTab({ children, className, value, ...props }: Styled<Omit<ComponentProps<typeof BaseTabs.Tab>, 'value'>> & { value: string }) {
     const variant = useContext(VariantContext)
     return (
-        <BaseTabs.Tab value={value} className={cn(tabsTabVariants({ variant }), className)}>
+        <BaseTabs.Tab value={value} className={cn(tabsTabVariants({ variant }), className)} {...props}>
             {children}
         </BaseTabs.Tab>
     )
@@ -83,13 +85,15 @@ function TabsTab({ children, className, value }: HTMLAttributes<HTMLDivElement> 
 
 // Base UI has no plural "Panels" wrapper — panels live directly under Root — so
 // this stays a layout-transparent passthrough for API compatibility.
-function TabsPanels({ children, className }: HTMLAttributes<HTMLDivElement>) {
-    return <div className={cn(className)}>{children}</div>
+// Puts the spec's 16px gap between the tab list and whatever the active panel
+// renders (docs/design-system.md §2) so consumers don't each add it.
+function TabsPanels({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
+    return <div className={cn('pt-4', className)} {...props}>{children}</div>
 }
 
-function TabsPanel({ children, className, value }: HTMLAttributes<HTMLDivElement> & { value: string }) {
+function TabsPanel({ children, className, value, ...props }: Styled<Omit<ComponentProps<typeof BaseTabs.Panel>, 'value'>> & { value: string }) {
     return (
-        <BaseTabs.Panel value={value} className={cn(className)}>
+        <BaseTabs.Panel value={value} className={cn(className)} {...props}>
             {children}
         </BaseTabs.Panel>
     )

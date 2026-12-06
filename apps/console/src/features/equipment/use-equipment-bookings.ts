@@ -1,29 +1,16 @@
-import { fetchBookingsByEquipmentId } from "@/data/fetch-equipment";
-import { useFeedback } from "@moc/ui/components/feedback/feedback-provider";
-import type { Booking } from "@moc/types/equipment";
-import { getErrorMessage } from "@moc/utils/get-error-message";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
+import { getEquipmentBookings } from "./equipment-bookings";
+import { useEquipment } from "./equipment-provider";
 
-export function useEquipmentBookings(equipmentId: string, enabled = true) {
-  const { toast } = useFeedback();
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const refresh = useCallback(async () => {
-    if (!equipmentId) return;
-    setIsLoading(true);
-    try {
-      setBookings(await fetchBookingsByEquipmentId(equipmentId));
-    } catch (error) {
-      toast({ title: "Failed to load booking history", description: getErrorMessage(error, "The booking history could not be loaded."), variant: "error" });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [equipmentId, toast]);
+/** Reads the cached bookings collection for the item; no per-item request. */
+export function useEquipmentBookings(equipmentId: string) {
+  const { state, actions: { loadBookings, retryBookings } } = useEquipment();
 
   useEffect(() => {
-    if (enabled) void refresh();
-  }, [enabled, refresh]);
+    void loadBookings();
+  }, [loadBookings]);
 
-  return { state: { bookings, isLoading }, actions: { refresh } };
+  const bookings = useMemo(() => getEquipmentBookings(state.bookings, equipmentId), [state.bookings, equipmentId]);
+
+  return { state: { bookings, isLoading: state.isInitialLoadingBookings, error: state.bookingsError }, actions: { retry: retryBookings } };
 }

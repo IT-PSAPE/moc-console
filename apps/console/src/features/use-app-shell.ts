@@ -1,48 +1,46 @@
-import { useCallback, useEffect, useState } from "react"
-import { useLocation } from "react-router-dom"
-import { useAuth } from "@/lib/auth-context"
-import { routes } from "@/screens/console-routes"
-import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
-import { useSidebar } from "@moc/ui/components/navigation/sidebar"
+import { useEffect, useRef, useState } from "react"
+import { createPath, useLocation, type Location } from "react-router-dom"
+import { useSignOut } from "@/hooks/use-sign-out"
+import { prefetchRoutesWhenIdle } from "@/lib/route-prefetch"
 import { useScheduledMessageAccess } from './scheduled-messages/use-scheduled-message-access'
+
+type NavigationFocusState = { focusMain?: boolean; returnTo?: string; returnFocus?: string } | null
 
 export function useAppShell() {
   const canManageScheduledMessages = useScheduledMessageAccess()
-  const { pathname } = useLocation()
-  const sidebar = useSidebar()
-  const { closeMobile, setMobileOpen } = sidebar.actions
-  const { signOut } = useAuth()
-  const { toast } = useFeedback()
-  const [isSigningOut, setIsSigningOut] = useState(false)
+  const location: Location<NavigationFocusState> = useLocation()
+  const previousLocation = useRef<Location<NavigationFocusState> | null>(null)
+  const signOut = useSignOut()
   const [profileOpen, setProfileOpen] = useState(false)
 
   useEffect(() => {
-    closeMobile()
-  }, [closeMobile, pathname])
+    const previous = previousLocation.current
+    previousLocation.current = location
+    if (previous?.pathname === location.pathname) return
+    const returnFocus = previous?.state?.returnTo === createPath(location) ? previous.state.returnFocus : undefined
+    if (!returnFocus && !location.state?.focusMain) return
 
-  const signOutUser = useCallback(async () => {
-    if (isSigningOut) return
-    setIsSigningOut(true)
-    try {
-      const result = await signOut()
-      closeMobile()
-      if (result.error) toast({ title: "Logged out locally", description: result.error.message, variant: "info" })
-    } finally {
-      window.location.replace(`/${routes.login}`)
-    }
-  }, [closeMobile, isSigningOut, signOut, toast])
+    const frame = requestAnimationFrame(() => {
+      const main = document.getElementById('main-content')
+      if (!main) return
+      if (returnFocus) {
+        const trigger = main.querySelector<HTMLElement>(`[data-detail-trigger="${CSS.escape(returnFocus)}"]`)
+        trigger?.focus()
+        if (trigger === document.activeElement) return
+      }
+      main.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [location])
 
-  function isRouteActive(route: string) {
-    return pathname === `/${route}` || pathname.startsWith(`/${route}/`)
-  }
+  useEffect(() => prefetchRoutesWhenIdle(), [])
 
   function openProfile() {
-    closeMobile()
     setProfileOpen(true)
   }
 
   return {
-    state: { isSigningOut, profileOpen, mobileSidebarOpen: sidebar.state.isMobileOpen, canManageScheduledMessages },
-    actions: { isRouteActive, signOut: signOutUser, openProfile, setProfileOpen, closeMobileSidebar: closeMobile, setMobileSidebarOpen: setMobileOpen },
+    state: { isSigningOut: signOut.state.isSigningOut, profileOpen, canManageScheduledMessages },
+    actions: { signOut: signOut.actions.signOut, openProfile, setProfileOpen },
   }
 }

@@ -70,6 +70,12 @@ export async function sweepProvider<Connection extends { workspaceId: string }>(
     try {
       const result = await sync(connection)
       addProviderSyncResult(summary, result)
+      if (result.detailFailures?.length) {
+        summary.failed += 1
+        for (const { reason } of result.detailFailures) failures.push({ provider, reason, workspaceId })
+        console.error(JSON.stringify({ ...result, event: "cron.stream_sync.provider_failed", provider, workspaceId }))
+        continue
+      }
       summary.synced += 1
       console.info(JSON.stringify({ ...result, event: "cron.stream_sync.provider", provider, workspaceId }))
     } catch (error) {

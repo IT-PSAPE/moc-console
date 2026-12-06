@@ -1,191 +1,253 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type MouseEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { SCHEDULED_FIELDS, scheduledOccurrenceSummary, validateScheduledAttendanceGroups, validateScheduledFields, type ScheduledAttendanceGroup, type ScheduledEditScope, type ScheduledOccurrence, type ScheduledSnapshot } from '@moc/notifications'
+import { useCallback, useEffect, useId, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { DEFAULT_TIMEZONE, type ScheduledEditScope, type ScheduledFrequency, type ScheduledOccurrence, type ScheduledSnapshot } from '@moc/notifications'
 import { useWorkspace } from '@/lib/workspace-context'
+import { useWorkspaceResource } from '@/hooks/use-workspace-resource'
 import { routes } from '@/screens/console-routes'
-import { formatUtcIsoInTimezone, formatUtcIsoForDateTimeInput } from '@moc/utils/zoned-date-time'
-import { fetchScheduledMessages, mutateScheduledMessage } from './services/scheduled-message-service'
-import { scheduleTimestamps, scheduledTimestamp, previewExpiry } from './scheduled-timestamps'
-import { scheduledMessagePreview } from './scheduled-message-preview'
-import { useScheduledAttendanceGroupEditor } from './use-scheduled-attendance-group-editor'
+import { fetchScheduledMessages } from './services/scheduled-message-service'
+import { useScheduledMessageHistory } from './use-scheduled-message-history'
+import { useScheduledOccurrenceLink } from './use-scheduled-occurrence-link'
+import { useScheduledMessageMutation } from './use-scheduled-message-mutation'
+import { useScheduledMessageComposer } from './use-scheduled-message-composer'
+import { useScheduledOccurrenceEditor } from './use-scheduled-occurrence-editor'
+import { useScheduledMessageDrafts } from './use-scheduled-message-drafts'
+import { scheduledSendTimezoneLabel } from './scheduled-timezone-label'
+import type { ScheduledConfirmation } from './scheduled-confirmation'
+import { canSendScheduledOccurrence, createScheduledMessageViewModel } from './scheduled-message-view-model'
 
-const empty: ScheduledSnapshot = { templates: [], schedules: [], occurrences: [], memberTypes: [], groups: [], members: [] }
-const frequencyItems = [{ value: 'once', label: 'Does not repeat' }, { value: 'daily', label: 'Daily' }, { value: 'weekdays', label: 'Weekdays' }, { value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }]
-const scopeItems = [{ value: 'occurrence', label: 'This occurrence' }, { value: 'future', label: 'This and future occurrences' }, { value: 'series', label: 'Entire series' }]
-type ScheduleDraft = { templateId: string; fields: Record<string, string>; groupChatId: string; threadId: string; startsOn: string; untilOn: string; frequency: string; timezone: string; expiresAt: string; autoSend: boolean }
-type EditDraft = { id: string; revision: number; field: string; value: string; scope: ScheduledEditScope }
-function defaultSchedule(): ScheduleDraft {
-    return { templateId: '', fields: {}, groupChatId: '', threadId: '', startsOn: formatUtcIsoForDateTimeInput(new Date(Date.now() + 3600_000).toISOString(), 'Africa/Johannesburg'), untilOn: '', frequency: 'once', timezone: 'Africa/Johannesburg', expiresAt: formatUtcIsoForDateTimeInput(new Date(Date.now() + 73 * 3600_000).toISOString(), 'Africa/Johannesburg'), autoSend: true }
-}
+const empty: ScheduledSnapshot = { workspaceTimezone: DEFAULT_TIMEZONE, schedules: [], occurrences: [], memberTypes: [], groups: [], members: [] }
+const frequencyItems: { value: Exclude<ScheduledFrequency, 'weekdays'>; label: string }[] = [
+    { value: 'once', label: 'Does not repeat' },
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
+]
+const typeItems = [{ value: 'announcement', label: 'Announcement' }, { value: 'attendance', label: 'Attendance' }]
+const scopeItems: { value: ScheduledEditScope; label: string }[] = [{ value: 'occurrence', label: 'This message' }, { value: 'future', label: 'This and future messages' }, { value: 'series', label: 'Entire series' }]
+const offsetUnitItems = [{ value: 'hours', label: 'Hours' }, { value: 'days', label: 'Days' }]
 
 export function useScheduledMessages() {
-    const { currentWorkspaceId } = useWorkspace()
-    const navigate = useNavigate()
-    const [snapshot, setSnapshot] = useState(empty)
-    const [loading, setLoading] = useState(true)
-    const [busy, setBusy] = useState(false)
-    const mutating = useRef(false)
+    const { currentWorkspaceId, role } = useWorkspace()
+    const composeOpen = useLocation().pathname === `/${routes.scheduledMessageNew}`
+    const destinationId = useId()
+    const messageDrafts = useScheduledMessageDrafts(currentWorkspaceId)
+    const { draft } = messageDrafts
+    const initializeDraft = messageDrafts.actions.initialize
+    const [tab, setTab] = useState<'upcoming' | 'history'>('upcoming')
+    const fetcher = useCallback((workspaceId: string) => fetchScheduledMessages(workspaceId), [])
+    const resource = useWorkspaceResource({ emptyValue: empty, fetcher, resource: 'scheduled-messages', workspaceId: currentWorkspaceId })
+    const history = useScheduledMessageHistory(tab === 'history')
+    const loadHistory = history.load
+    const { data: snapshot, isInitialLoading, hasData, setData, load: reloadUpcoming } = resource
+    const selectedResource = tab === 'history' ? history : resource
+    const { isLoading: loading, error: resourceError } = selectedResource
+    const [loadedWorkspaceId, setLoadedWorkspaceId] = useState<string | null>(null)
+    const [scopeWorkspaceId, setScopeWorkspaceId] = useState(currentWorkspaceId)
     const [error, setError] = useState('')
-    const [loadError, setLoadError] = useState('')
-    const [tab, setTab] = useState('active')
-    const [schedule, setSchedule] = useState<ScheduleDraft>(defaultSchedule)
-    const [deleting, setDeleting] = useState<ScheduledOccurrence | null>(null)
-    const [deleteScope, setDeleteScope] = useState<ScheduledEditScope>('occurrence')
-    const [editing, setEditing] = useState<ScheduledOccurrence | null>(null)
-    const [edit, setEdit] = useState<EditDraft>({ id: '', revision: 0, field: 'title', value: '', scope: 'occurrence' })
-    function parsedEditGroups(value: string): ScheduledAttendanceGroup[] {
-        try { return JSON.parse(value) as ScheduledAttendanceGroup[] }
-        catch { return [] }
-    }
-    function setEditGroups(groups: ScheduledAttendanceGroup[]): void { setEdit(current => ({ ...current, value: JSON.stringify(groups) })) }
-    const occurrenceGroupEditor = useScheduledAttendanceGroupEditor(parsedEditGroups(edit.value), setEditGroups)
-    const [confirmation, setConfirmation] = useState<{ op: string; data: unknown; title: string; label: string; description: string } | null>(null)
-    const reload = useCallback(async () => {
-        if (!currentWorkspaceId) return
-        setLoading(true)
-        try { setSnapshot(await fetchScheduledMessages(currentWorkspaceId)); setError(''); setLoadError('') }
-        catch (e) { setLoadError(e instanceof Error ? e.message : 'Loading failed') }
-        finally { setLoading(false) }
-    }, [currentWorkspaceId])
-    useEffect(() => { setSnapshot(empty); setEditing(null); setDeleting(null); setConfirmation(null); setSchedule(defaultSchedule()); void reload() }, [reload])
+    const [details, setDetails] = useState<ScheduledOccurrence | null>(null)
+    const [confirmation, setConfirmation] = useState<ScheduledConfirmation | null>(null)
+    const loadError = resourceError instanceof Error ? resourceError.message : resourceError ? 'Loading failed' : ''
+    const visibleSnapshot = loadedWorkspaceId === currentWorkspaceId ? snapshot : empty
+    const occurrenceLink = useScheduledOccurrenceLink({ occurrences: visibleSnapshot.occurrences, workspaceId: currentWorkspaceId, ready: hasData && loadedWorkspaceId === currentWorkspaceId, enabled: tab === 'upcoming' })
+    const selectedData = tab === 'history' ? history.data : visibleSnapshot
+    const workspaceTimezone = visibleSnapshot.workspaceTimezone
+    const applySnapshot = useCallback((next: ScheduledSnapshot): void => {
+        setData(next)
+        setLoadedWorkspaceId(currentWorkspaceId)
+        if (history.hasData || tab === 'history') void loadHistory()
+    }, [currentWorkspaceId, history.hasData, loadHistory, setData, tab])
+    const { busy, mutate } = useScheduledMessageMutation({ workspaceId: currentWorkspaceId, timezone: workspaceTimezone, apply: applySnapshot })
+    const editor = useScheduledOccurrenceEditor({ workspaceId: currentWorkspaceId, data: selectedData, busy, mutate, setError })
+    const { editing, deleting, edit, deleteScope } = editor.state
+    const view = createScheduledMessageViewModel(selectedData, draft, editing, occurrenceLink.occurrence ?? details, edit, deleting, frequencyItems, scopeItems, typeItems, offsetUnitItems, visibleSnapshot)
+    const sendTimeLabel = `Send date and time (${scheduledSendTimezoneLabel(draft.startsOn, workspaceTimezone)})`
+    const editSendTimeLabel = `Send date and time (${scheduledSendTimezoneLabel(edit.value, view.editTimezone)})`
+    const composerLoadError = Boolean(resource.error || resource.refreshError)
+    const destinationError = draft.groupChatId && !view.selectedDestination ? 'The saved Telegram group or topic is no longer available. Choose another destination.' : undefined
+    const canReviewDestination = Boolean(view.selectedDestination) && !composerLoadError && !resource.isFetching
+    const composer = useScheduledMessageComposer({ drafts: messageDrafts, composeOpen, workspaceTimezone, snapshot: visibleSnapshot, data: selectedData, destinationItems: view.destinationItems, destination: view.selectedDestination, canReviewDestination, busy, frequencyLabels: frequencyItems, setError, requestConfirmation: setConfirmation })
+    const refreshDestinations = useCallback(() => reloadUpcoming(true), [reloadUpcoming])
+    useEffect(() => { if (composeOpen) void refreshDestinations() }, [composeOpen, refreshDestinations])
     useEffect(() => {
-        const timer = window.setInterval(() => setSnapshot(current => ({ ...current, occurrences: current.occurrences.filter(o => Date.parse(o.expires_at) > Date.now()) })), 15_000)
-        return () => window.clearInterval(timer)
-    }, [])
-    async function mutate(op: string, data: unknown): Promise<boolean> {
-        if (!currentWorkspaceId || mutating.current) return false
-        mutating.current = true
-        setBusy(true); setError('')
-        try { setSnapshot(await mutateScheduledMessage(currentWorkspaceId, op, data)); return true }
-        catch (e) { setError(e instanceof Error ? e.message : 'Operation failed'); return false }
-        finally { mutating.current = false; setBusy(false) }
-    }
-    const startSchedule = useCallback((templateId: string) => {
-        const template = snapshot.templates.find(t => t.id === templateId)
-        setSchedule({ ...defaultSchedule(), templateId: template?.id ?? '', fields: { ...template?.fields } })
+        if (!composeOpen || composerLoadError || !destinationError || !messageDrafts.isInitialized || loadedWorkspaceId !== currentWorkspaceId) return
+        const frame = requestAnimationFrame(() => document.getElementById(destinationId)?.focus())
+        return () => cancelAnimationFrame(frame)
+    }, [composeOpen, composerLoadError, currentWorkspaceId, destinationError, destinationId, loadedWorkspaceId, messageDrafts.isInitialized])
+
+    if (scopeWorkspaceId !== currentWorkspaceId) {
+        setScopeWorkspaceId(currentWorkspaceId)
+        setLoadedWorkspaceId(null)
+        setDetails(null)
+        setConfirmation(null)
         setError('')
-    }, [snapshot.templates])
-    function changeSchedule(event: ChangeEvent<HTMLInputElement>): void {
-        const { name, value } = event.target
-        setSchedule(current => ({ ...current, [name]: value }))
     }
-    function setStartsOn(value: string): void { setSchedule(current => ({ ...current, startsOn: value })) }
-    function setExpiresAt(value: string): void { setSchedule(current => ({ ...current, expiresAt: value })) }
-    function setEditTimestamp(value: string): void { setEdit(current => ({ ...current, value })) }
-    function changeScheduleField(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void {
-        const { name, value } = event.target
-        setSchedule(current => ({ ...current, fields: { ...current.fields, [name]: value } }))
+    if (hasData && currentWorkspaceId && loadedWorkspaceId !== currentWorkspaceId) setLoadedWorkspaceId(currentWorkspaceId)
+
+    useEffect(() => {
+        if (hasData && currentWorkspaceId) initializeDraft(snapshot.workspaceTimezone)
+    }, [currentWorkspaceId, hasData, initializeDraft, snapshot.workspaceTimezone])
+
+    const reload = useCallback(async () => {
+        if (busy) return
+        if (tab === 'history') await loadHistory()
+        else await reloadUpcoming(true)
+    }, [busy, loadHistory, reloadUpcoming, tab])
+
+    function startMessage(): void {
+        setError('')
     }
-    function setTemplateId(value: string): void {
-        const template = snapshot.templates.find(t => t.id === value)
-        setSchedule(current => ({ ...current, templateId: value, fields: { ...template?.fields } }))
+
+    function changeTab(value: string): void { if (value === 'upcoming' || value === 'history') setTab(value) }
+
+    function viewHistory(id: string): void {
+        const occurrence = visibleSnapshot.occurrences.find(item => item.id === id) ?? history.data.occurrences.find(item => item.id === id)
+        if (occurrence) setDetails(occurrence)
     }
-    function setGroup(value: string): void { setSchedule(current => ({ ...current, groupChatId: value, threadId: '' })) }
-    function setTopic(value: string): void { setSchedule(current => ({ ...current, threadId: value === 'main' ? '' : value })) }
-    function setFrequency(value: string): void { setSchedule(current => ({ ...current, frequency: value, untilOn: value === 'once' ? '' : current.untilOn })) }
-    function changeAutoSend(event: ChangeEvent<HTMLInputElement>): void { setSchedule(current => ({ ...current, autoSend: event.target.checked })) }
-    function requestSchedule(): void {
-        const template = snapshot.templates.find(t => t.id === schedule.templateId)
-        if (!template) return
-        let timestamps: { startsOn: string; expiresAt: string }
-        try { validateScheduledFields(template.message_type, schedule.fields); timestamps = scheduleTimestamps(schedule.startsOn, schedule.expiresAt, schedule.timezone) }
-        catch (e) { setError(e instanceof Error ? e.message : 'Check message values'); return }
-        const group = snapshot.groups.find(g => g.chat_id === schedule.groupChatId)
-        const topic = group?.telegram_group_topics.find(t => String(t.thread_id) === schedule.threadId)
-        const destination = [group?.title, topic?.name].filter(Boolean).join(' / ')
-        const repeat = frequencyItems.find(item => item.value === schedule.frequency)?.label
-        const end = schedule.frequency !== 'once' && schedule.untilOn ? ` through ${schedule.untilOn}` : ''
-        setConfirmation({ op: 'schedule.create', title: 'Schedule this message?', label: 'Schedule message', data: { ...schedule, ...timestamps, threadId: schedule.threadId ? Number(schedule.threadId) : null, untilOn: schedule.untilOn || null }, description: `${schedule.fields.title} → ${destination}. ${schedule.startsOn} · ${repeat}${end}. ${schedule.autoSend ? 'Automatic delivery checks hourly and may be delayed on the free plan.' : 'You will send this manually with Send now.'}` })
+
+    function changeDetailsOpen(open: boolean): void {
+        if (open) return
+        setDetails(null)
+        occurrenceLink.close()
     }
-    function selectOccurrence(id: string): void {
-        const o = snapshot.occurrences.find(row => row.id === id)
-        if (!o || !['scheduled', 'sent'].includes(o.state)) return
-        setError(''); setEditing(o); setEdit({ id: o.id, revision: o.revision, field: 'title', value: o.fields.title, scope: 'occurrence' })
-    }
-    function changeEditField(field: string): void {
-        if (!editing) return
-        const s = snapshot.schedules.find(row => row.id === editing.schedule_id)
-        const value = field === 'attendanceGroups' ? JSON.stringify(editing.attendance_groups ?? []) : field === 'sendOn' ? formatUtcIsoForDateTimeInput(editing.send_on, s?.timezone ?? 'UTC') : field === 'expiresAt' ? formatUtcIsoForDateTimeInput(editing.expires_at, s?.timezone ?? 'UTC') : field === 'expiryHours' ? String(s?.expiry_hours ?? 72) : editing.fields[field] ?? ''
-        setEdit(current => ({ ...current, field, value, scope: 'occurrence' }))
-    }
-    function changeEditValue(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void { setEdit(current => ({ ...current, value: event.target.value })) }
-    function changeScope(scope: string): void { setEdit(current => ({ ...current, scope: scope as ScheduledEditScope })) }
-    function requestEdit(): void {
-        if (edit.field === 'attendanceGroups') {
-            try { validateScheduledAttendanceGroups('pre_attendance', parsedEditGroups(edit.value)) }
-            catch (e) { setError(e instanceof Error ? e.message : 'Check attendance groups'); return }
-        }
-        let payload = edit
-        if (['sendOn', 'expiresAt'].includes(edit.field)) {
-            try { payload = { ...edit, value: scheduledTimestamp(edit.value, snapshot.schedules.find(s => s.id === editing?.schedule_id)?.timezone ?? 'UTC') } }
-            catch (e) { setError(e instanceof Error ? e.message : 'Check date and time'); return }
-        }
-        const groups = parsedEditGroups(edit.value)
-        const value = edit.field === 'attendanceGroups' ? (groups.length ? groups.map(group => group.label).join(', ') : 'no group choices') : edit.value || '(empty)'
-        const target = edit.scope === 'occurrence' ? 'this occurrence' : edit.scope === 'future' ? 'this and future occurrences' : 'the entire series'
-        const description = edit.field === 'attendanceGroups' ? `Set attendance groups to ${value} for ${target}? Attendance responses will be retained.` : `Apply ${edit.field}: ${edit.value || '(empty)'} to ${target}? Attendance responses will be retained.`
-        setConfirmation({ op: 'occurrence.edit', title: 'Apply this change?', label: 'Apply change', data: payload, description })
-    }
+
     function requestSend(id: string): void {
-        const occurrence = snapshot.occurrences.find(row => row.id === id)
-        if (!occurrence || !['scheduled', 'sent'].includes(occurrence.state)) return
-        const resend = occurrence.state === 'sent'
+        const occurrence = selectedData.occurrences.find(item => item.id === id)
+        if (!occurrence || !canSendScheduledOccurrence(occurrence)) return
         setError('')
-        setConfirmation({ op: resend ? 'occurrence.resend' : 'occurrence.send', title: resend ? 'Resend this message?' : 'Send this message now?', label: resend ? 'Resend' : 'Send now', data: { id, revision: occurrence.revision }, description: resend ? 'This posts a new message with the current content and saved attendance responses. Future updates will use the new message. If the old message still exists, both will remain visible.' : 'This will post the occurrence to its Telegram group.' })
+        setConfirmation({ op: 'occurrence.send', title: 'Send this message now?', label: 'Send now', data: { id, revision: occurrence.revision }, description: 'This queues the scheduled message for Telegram delivery.' })
     }
-    function requestTemplateDelete(event: MouseEvent<HTMLButtonElement>): void {
-        const template = snapshot.templates.find(row => row.id === event.currentTarget.dataset.templateId)
-        if (!template || busy) return
+
+    function requestResend(id: string): void {
+        const occurrence = selectedData.occurrences.find(item => item.id === id)
+        if (!occurrence || occurrence.state !== 'sent' || occurrence.legacy_closed) return
         setError('')
-        setConfirmation({ op: 'template.delete', title: 'Delete template?', label: 'Delete template', data: { id: template.id }, description: `Delete “${template.name}” from your template library? Existing scheduled messages and attendance responses will be kept. This cannot be undone.` })
+        setConfirmation({ op: 'occurrence.resend', title: 'Resend this message?', label: 'Resend', data: { id, revision: occurrence.revision }, description: 'This posts a new Telegram message using the saved content and responses. Discussion remains with the existing message.' })
     }
-    function requestDelete(id: string): void {
-        const occurrence = snapshot.occurrences.find(row => row.id === id)
-        if (!occurrence || occurrence.state === 'sending' || busy) return
-        setError(''); setDeleteScope('occurrence')
-        if (snapshot.schedules.find(row => row.id === occurrence.schedule_id)?.frequency === 'once') confirmDeletion(occurrence, 'occurrence')
-        else setDeleting(occurrence)
+
+    function duplicateMessage(id: string): void {
+        const occurrence = selectedData.occurrences.find(item => item.id === id)
+        if (occurrence && occurrence.post_role === 'primary') composer.actions.duplicateOccurrence(occurrence)
     }
-    function changeDeleteScope(scope: string): void { setDeleteScope(scope as ScheduledEditScope) }
-    function changeDeleteOpen(open: boolean): void { if (!open && !busy) setDeleting(null) }
-    function confirmDeletion(occurrence: ScheduledOccurrence, scope: ScheduledEditScope): void {
-        const target = scope === 'occurrence' ? 'this occurrence' : scope === 'future' ? 'this and future occurrences' : 'the entire recurring schedule'
-        const recurring = snapshot.schedules.find(row => row.id === occurrence.schedule_id)?.frequency !== 'once'
-        const future = scope === 'occurrence' ? (recurring ? 'Other recurring occurrences will be kept.' : '') : 'Automatic sends in this scope will stop.'
-        setConfirmation({ op: 'occurrence.delete', title: 'Delete message?', label: 'Delete message', data: { id: occurrence.id, revision: occurrence.revision, scope }, description: `Delete “${occurrence.fields.title}” for ${target}? ${future} Sent messages will be removed from Telegram where possible, or marked deleted with their buttons removed. Saved attendance responses will be kept. This cannot be undone.` })
-    }
-    function reviewDelete(): void {
-        if (!deleting) return
-        confirmDeletion(deleting, deleteScope)
-        setDeleting(null)
-    }
-    function changeEditorOpen(open: boolean): void { if (!open && !busy) setEditing(null) }
+
     function changeConfirmationOpen(open: boolean): void { if (!open && !busy) setConfirmation(null) }
+
     async function confirm(): Promise<void> {
         if (!confirmation) return
-        const op = confirmation.op
-        if (await mutate(op, confirmation.data)) {
-            setConfirmation(null); setEditing(null); setDeleting(null)
-            if (op === 'schedule.create') { setSchedule(defaultSchedule()); setTab('active'); navigate(`/${routes.scheduledMessages}`) }
+        const { op } = confirmation
+        if (op === 'draft.replace') {
+            if (confirmation.draft) composer.actions.openDraft(confirmation.draft)
+            setConfirmation(null)
+            return
+        }
+        if (op === 'schedule.create') {
+            try { messageDrafts.actions.persist() }
+            catch (reason) { setConfirmation(null); setError(reason instanceof Error ? reason.message : "Couldn't preserve this send attempt"); return }
+        }
+        if (!await mutate(op, confirmation.data)) return
+        setConfirmation(null)
+        if (op === 'schedule.create') {
+            setTab('upcoming')
+            composer.actions.finishCreate()
         }
     }
+
     async function syncCommands(): Promise<void> { await mutate('commands.sync', {}) }
-    function ignorePreviewChange(): void { /* The message preview is read-only. */ }
-    function occurrenceRow(o: ScheduledOccurrence): ScheduledOccurrence & { summary: string } {
-        const timezone = snapshot.schedules.find(s => s.id === o.schedule_id)?.timezone ?? 'UTC'
-        const dates = { sendOn: formatUtcIsoInTimezone(o.send_on, timezone, { dateStyle: 'medium', timeStyle: 'short' }), expiresAt: formatUtcIsoInTimezone(o.expires_at, timezone, { timeZoneName: 'short' }) }
-        return { ...o, summary: scheduledOccurrenceSummary(o, dates) }
-    }
-    const selectedSchedule = snapshot.schedules.find(s => s.id === editing?.schedule_id)
-    const selectedTemplate = snapshot.templates.find(t => t.id === schedule.templateId)
-    const preview = selectedTemplate ? scheduledMessagePreview({ id: selectedTemplate.id, messageType: selectedTemplate.message_type, body: selectedTemplate.body, fields: schedule.fields, requireArrival: selectedTemplate.require_arrival, audience: selectedTemplate.audience, attendanceGroups: selectedTemplate.attendance_groups ?? [], expiresAt: previewExpiry(schedule.expiresAt, schedule.timezone), timezone: schedule.timezone }, snapshot.members) : { html: '', error: '', attendeeCount: 0 }
-    const templateRows = snapshot.templates.map(t => ({ ...t, label: t.message_type === 'pre_attendance' ? 'Pre-attendance' : 'Announcement', editPath: `/${routes.scheduledTemplateDetail.replace(':id', t.id)}`, usePath: `/${routes.scheduledMessageNew}?template=${encodeURIComponent(t.id)}` }))
-    const fieldItems = editing ? [...SCHEDULED_FIELDS[editing.message_type].map(f => ({ value: f.key, label: f.label })), ...(editing.message_type === 'pre_attendance' ? [{ value: 'attendanceGroups', label: 'Attendance groups' }] : []), ...(editing.state === 'scheduled' ? [{ value: 'sendOn', label: 'Send date and time' }] : []), { value: 'expiresAt', label: 'Message expiry date and time' }, { value: 'expiryHours', label: 'Expiry hours from scheduled send' }] : []
-    const topics = snapshot.groups.find(g => g.chat_id === schedule.groupChatId)?.telegram_group_topics ?? []
-    const topicItems = [{ value: 'main', label: 'General' }, ...topics.filter(t => !t.closed).map(t => ({ value: String(t.thread_id), label: t.name }))]
+
     return {
-        state: { snapshot, schedule, editing, deleting, deleteScope, edit, confirmation, error, loadError, loading, busy, tab },
-        actions: { reload, mutate, setTab, startSchedule, changeSchedule, setStartsOn, setExpiresAt, setEditTimestamp, changeScheduleField, setTemplateId, setGroup, setTopic, setFrequency, changeAutoSend, requestSchedule, selectOccurrence, changeEditField, changeEditValue, changeScope, changeAttendanceGroup: occurrenceGroupEditor.change, addAttendanceGroup: occurrenceGroupEditor.add, enableAttendanceGroups: occurrenceGroupEditor.enable, removeAttendanceGroup: occurrenceGroupEditor.remove, clearAttendanceGroups: occurrenceGroupEditor.clear, requestEdit, requestSend, requestTemplateDelete, requestDelete, changeDeleteScope, changeDeleteOpen, reviewDelete, changeEditorOpen, changeConfirmationOpen, confirm, syncCommands, ignorePreviewChange },
-        meta: { frequencyItems, scopeItems, fieldItems, topicItems, selectedTemplate, templateRows, previewHtml: preview.html, previewError: preview.error, editGroups: edit.field === 'attendanceGroups' ? parsedEditGroups(edit.value) : editing?.attendance_groups ?? [], isAttendance: selectedTemplate?.message_type === 'pre_attendance', scheduleFields: selectedTemplate ? SCHEDULED_FIELDS[selectedTemplate.message_type] : [], hasTopics: topicItems.length > 1, isRecurring: schedule.frequency !== 'once', occurrences: snapshot.occurrences.map(occurrenceRow), templateItems: snapshot.templates.map(t => ({ value: t.id, label: t.name })), groupItems: snapshot.groups.map(g => ({ value: g.chat_id, label: g.title })), showScope: selectedSchedule?.frequency !== 'once' && !['sendOn', 'expiresAt'].includes(edit.field) },
+        state: {
+            tab,
+            snapshot: visibleSnapshot,
+            draft,
+            editing: loadedWorkspaceId === currentWorkspaceId ? editing : null,
+            deleting: loadedWorkspaceId === currentWorkspaceId ? deleting : null,
+            details: loadedWorkspaceId === currentWorkspaceId ? view.details : null,
+            edit,
+            deleteScope,
+            confirmation: loadedWorkspaceId === currentWorkspaceId ? confirmation : null,
+            draftGuardOpen: composer.guard.state.isBlocked,
+            error,
+            loadError,
+            loading,
+            isInitialLoading: !loadError && (isInitialLoading || loadedWorkspaceId !== currentWorkspaceId || !messageDrafts.isInitialized),
+            busy,
+            historyLoadingMore: history.isLoadingMore,
+            historyPageError: tab === 'history' && history.pageError ? (history.pageError instanceof Error ? history.pageError.message : "Couldn't load older messages") : '',
+        },
+        actions: {
+            reload,
+            refreshDestinations,
+            setTab: changeTab,
+            startMessage,
+            ...composer.actions,
+            loadMoreHistory: history.loadMore,
+            selectOccurrence: editor.actions.selectOccurrence,
+            viewHistory,
+            changeDetailsOpen,
+            changeEditField: editor.actions.changeEditField,
+            changeEditValue: editor.actions.changeEditValue,
+            changeEditBody: editor.actions.changeEditBody,
+            setEditTimestamp: editor.actions.setEditTimestamp,
+            setEditGroup: editor.groupEditor.change,
+            addEditGroup: editor.groupEditor.add,
+            enableEditGroups: editor.groupEditor.enable,
+            clearEditGroups: editor.groupEditor.clear,
+            removeEditGroup: editor.groupEditor.remove,
+            changeScope: editor.actions.changeScope,
+            applyEdit: editor.actions.applyEdit,
+            requestSend,
+            requestResend,
+            duplicateMessage,
+            requestDelete: editor.actions.requestDelete,
+            changeDeleteScope: editor.actions.changeDeleteScope,
+            changeDeleteOpen: editor.actions.changeDeleteOpen,
+            deleteOccurrence: editor.actions.deleteOccurrence,
+            changeEditorOpen: editor.actions.changeEditorOpen,
+            changeConfirmationOpen,
+            confirm,
+            syncCommands,
+            keepDraftAndLeave: composer.guard.actions.saveAndContinue,
+            discardDraftAndLeave: composer.guard.actions.discardAndContinue,
+            stayOnDraft: composer.guard.actions.cancel,
+            changeScheduleGroup: composer.groupEditor.change,
+            addScheduleGroup: composer.groupEditor.add,
+            enableScheduleGroups: composer.groupEditor.enable,
+            removeScheduleGroup: composer.groupEditor.remove,
+            clearScheduleGroups: composer.groupEditor.clear,
+        },
+        meta: {
+            occurrences: view.occurrences,
+            occurrenceLoading: selectedResource.isInitialLoading,
+            hasMoreHistory: tab === 'history' && history.hasMore,
+            destinationItems: view.destinationItems,
+            canManageTelegram: role?.can_manage_roles === true,
+            destinationValue: view.selectedDestination?.value ?? '',
+            destinationId,
+            destinationError,
+            composerLoadError,
+            canReviewDestination,
+            frequencyItems,
+            typeItems,
+            offsetUnitItems,
+            scopeItems,
+            editFieldItems: view.editFieldItems,
+            workspaceTimezone,
+            sendTimeLabel,
+            editSendTimeLabel,
+            creationPreviewError: view.creationPreviewError,
+            followUpError: view.followUpError,
+            primaryPreview: view.primaryPreview,
+            followUpPreview: view.followUpPreview,
+            editPreview: view.editPreview,
+            editGroups: view.editGroups,
+            deletingLabel: view.deletingLabel,
+            editingLabel: view.editingLabel,
+            isAttendance: view.isAttendance,
+            isRecurring: view.isRecurring,
+            members: view.members,
+            selectedAttendeeCount: view.selectedAttendeeCount,
+            hasMatchingMembers: view.hasMatchingMembers,
+            showScope: view.showScope,
+            showDeleteScope: view.showDeleteScope,
+        },
     }
 }

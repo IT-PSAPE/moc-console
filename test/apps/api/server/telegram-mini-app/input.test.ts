@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { describe, it } from "node:test"
+import { describe, it } from "vitest"
 
 import { parseMiniAppRequest } from "../../../../../apps/api/server/telegram-mini-app/input.js"
 
@@ -52,6 +52,12 @@ describe("parseMiniAppRequest", () => {
   it("parses a valid booking.scan_complete request", () => {
     const parsed = parseMiniAppRequest({ op: "booking.scan_complete", initData, bookingId: uuid, mode: "return", scannedItemIds: [uuid] })
     assert.deepEqual(parsed, { op: "booking.scan_complete", initData, bookingId: uuid, mode: "return", scannedItemIds: [uuid] })
+  })
+
+  it("normalizes a scan submission ID and rejects malformed IDs", () => {
+    const body = { op: "booking.scan_complete", initData, bookingId: uuid, mode: "return", scannedItemIds: [uuid] }
+    assert.deepEqual(parseMiniAppRequest({ ...body, idempotencyKey: uuid.toUpperCase() }), { ...body, idempotencyKey: uuid })
+    assert.equal(parseMiniAppRequest({ ...body, idempotencyKey: "invalid" }), "Invalid scan submission id")
   })
 
   it("rejects a booking.scan_complete request with too many or invalid scanned ids", () => {

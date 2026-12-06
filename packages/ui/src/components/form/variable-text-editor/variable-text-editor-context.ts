@@ -2,6 +2,7 @@ import { createContext, useContext, type ChangeEvent, type MouseEvent, type Reac
 
 export type VariableTextEditorProps = {
     children: ReactNode
+    'aria-label'?: string
     source: string
     html: string
     variables: string[]

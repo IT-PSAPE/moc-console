@@ -1,8 +1,11 @@
-import { bookingTextFields, requestTextFields } from './submission-draft-values'
-import type { BookingFormData } from '../types/booking'
-import type { RequestFormData } from '../types/request'
-import type { VenueBookingFormData } from '../types/venue-booking'
+import { randomId } from '@moc/utils/random-id'
+import { canonicalJson } from '@moc/utils/json-value'
+import { withDraftLock } from './submission-draft-lock'
+import { isRecord } from './submission-draft-validation'
+import { parseSubmissionDraft, readSubmissionEnvelope } from './submission-draft-envelope'
+import type { StoredSubmissionDraft, SubmissionDraftKind, SubmissionReceipt } from './submission-draft-envelope'
 
+export type { StoredSubmissionDraft, SubmissionDraftKind } from './submission-draft-envelope'
 export {
   getEmptyBookingDraft,
   getEmptyRequestDraft,
@@ -12,23 +15,8 @@ export {
   hasMeaningfulVenueBookingDraft,
 } from './submission-draft-values'
 
-export type SubmissionDraftKind = 'request' | 'booking' | 'venue'
-
-type SubmissionDraftData = {
-  request: RequestFormData
-  booking: BookingFormData
-  venue: VenueBookingFormData
-}
-
-export type StoredSubmissionDraft<K extends SubmissionDraftKind> = {
-  step: number
-  data: SubmissionDraftData[K]
-}
-
-type AnyStoredSubmissionDraft =
-  | StoredSubmissionDraft<'request'>
-  | StoredSubmissionDraft<'booking'>
-  | StoredSubmissionDraft<'venue'>
+type DraftStore = 'sessionStorage' | 'localStorage'
+type DraftPersistence = { saved: boolean; submissionId?: string }
 
 const STORAGE_KEYS: Record<SubmissionDraftKind, string> = {
   request: 'moc-request-public-draft-request-v2',
@@ -36,103 +24,148 @@ const STORAGE_KEYS: Record<SubmissionDraftKind, string> = {
   venue: 'moc-request-public-draft-venue-v2',
 }
 
-const LEGACY_REQUEST_DRAFT_KEY = 'moc-request-public-draft-v1'
+const memoryDrafts = new Map<SubmissionDraftKind, string>()
+const localBaselines = new Map<SubmissionDraftKind, string | null>()
+const legacyDrafts = new Map<SubmissionDraftKind, StoredSubmissionDraft<SubmissionDraftKind>>()
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object'
+function read(store: DraftStore, key: string): string | null {
+  try { return window[store].getItem(key) } catch { return null }
 }
 
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+function write(store: DraftStore, key: string, raw: string): boolean {
+  try { window[store].setItem(key, raw); return true } catch { return false }
 }
 
-function isVenueRecurrence(value: unknown): boolean {
-  if (!isRecord(value)) return false
-  if (typeof value.custom !== 'boolean') return false
-  if (!['day', 'week', 'month'].includes(String(value.frequency))) return false
-  if (!Number.isInteger(value.interval) || Number(value.interval) < 1 || Number(value.interval) > 365) return false
-  if (!Array.isArray(value.weekdays) || value.weekdays.length > 7 || !value.weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7)) return false
-  if (new Set(value.weekdays).size !== value.weekdays.length || (value.frequency === 'week' && value.weekdays.length === 0)) return false
-  if (value.end === null) return false
-  if (!isRecord(value.end) || !['year_end', 'date', 'count'].includes(String(value.end.type))) return false
-  if (value.end.type === 'date') return typeof value.end.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.end.date)
-  if (value.end.type === 'count') return Number.isInteger(value.end.count) && Number(value.end.count) >= 2 && Number(value.end.count) <= 366
-  return true
+function remove(store: DraftStore, key: string): boolean {
+  try { window[store].removeItem(key); return true } catch { return false }
 }
 
-function isRequestFormData(value: unknown): value is RequestFormData {
-  if (!isRecord(value)) return false
-
-  return requestTextFields.every((field) => typeof value[field] === 'string')
-    && typeof value.priority === 'string'
-    && typeof value.category === 'string'
+function readOwnDraft(kind: SubmissionDraftKind): string | null {
+  return memoryDrafts.get(kind) ?? read('sessionStorage', STORAGE_KEYS[kind])
 }
 
-function isBookingFormData(value: unknown): value is BookingFormData {
-  if (!isRecord(value)) return false
+export function loadSubmissionDraft<K extends SubmissionDraftKind>(kind: K): StoredSubmissionDraft<K> | null {
+  const key = STORAGE_KEYS[kind]
+  const session = readOwnDraft(kind)
+  const local = read('localStorage', key)
+  if (!localBaselines.has(kind) || session === null) localBaselines.set(kind, local)
 
-  return bookingTextFields.every((field) => typeof value[field] === 'string')
-    && isStringArray(value.equipmentIds)
-    && isStringArray(value.requestedEquipment)
+  const raw = session ?? local
+  const draft = parseSubmissionDraft(kind, raw)
+  if (draft && !draft.submissionId) legacyDrafts.set(kind, draft)
+
+  if (kind === 'booking' && raw) {
+    const storedData = readSubmissionEnvelope(raw)?.data
+    if (isRecord(storedData) && typeof storedData.notes === 'string' && storedData.notes.trim()) {
+      write('localStorage', `${key}-legacy`, raw)
+    }
+  }
+  return draft
 }
 
-function isVenueBookingFormData(value: unknown): value is VenueBookingFormData {
-  if (!isRecord(value)) return false
-
-  return typeof value.requestedBy === 'string'
-    && typeof value.venueId === 'string'
-    && typeof value.eventId === 'string'
-    && typeof value.eventOther === 'string'
-    && typeof value.bookingDate === 'string'
-    && isStringArray(value.slotStarts)
-    && (value.recurrence === undefined || value.recurrence === null || isVenueRecurrence(value.recurrence))
+function resolveLegacyIdentity(kind: SubmissionDraftKind, legacy: StoredSubmissionDraft<SubmissionDraftKind>): string {
+  // An open tab can still hold the same old envelope after another tab has
+  // edited or cleared its shared copy. Only legacy envelopes use this mapping.
+  const source = new TextEncoder().encode(canonicalJson([legacy.step, legacy.data]))
+  // FNV-1a 128 keeps the former draft contents out of the migration key.
+  let hash = 0x6c62272e07bb014262b821756295c58dn
+  for (const byte of source) hash = BigInt.asUintN(128, (hash ^ BigInt(byte)) * 0x1000000000000000000013bn)
+  const key = `${STORAGE_KEYS[kind]}-identity-${hash.toString(16)}`
+  const stored = read('localStorage', key)
+  if (stored) return stored
+  const id = randomId()
+  write('localStorage', key, id)
+  return id
 }
 
-function readStoredValue(kind: SubmissionDraftKind): unknown {
-  const raw = window.localStorage.getItem(STORAGE_KEYS[kind])
-  return raw ? JSON.parse(raw) : null
+function writeDraft(kind: SubmissionDraftKind, raw: string, local: string | null): boolean {
+  const key = STORAGE_KEYS[kind]
+  const sessionSaved = write('sessionStorage', key, raw)
+  if (localBaselines.has(kind) && local !== localBaselines.get(kind) && local !== raw) return sessionSaved
+  const localSaved = write('localStorage', key, raw)
+  if (localSaved) localBaselines.set(kind, raw)
+  return sessionSaved || localSaved
 }
 
-function isDraftEnvelope(value: unknown): value is { step: number; data: unknown } {
-  return isRecord(value) && Number.isInteger(value.step) && Number(value.step) >= 1 && 'data' in value
+export function saveSubmissionDraft<K extends SubmissionDraftKind>(kind: K, draft: StoredSubmissionDraft<K>, hasMeaningfulChanges: boolean): Promise<DraftPersistence> {
+  return withDraftLock(STORAGE_KEYS[kind], () => {
+    if (!hasMeaningfulChanges) {
+      discardDraft(kind)
+      return { saved: true }
+    }
+
+    const local = read('localStorage', STORAGE_KEYS[kind])
+    const own = parseSubmissionDraft(kind, readOwnDraft(kind))
+    const legacy = legacyDrafts.get(kind)
+    const existingId = draft.submissionId ?? own?.submissionId
+    let submissionId = existingId
+    if (!submissionId && typeof globalThis.crypto?.getRandomValues === 'function') {
+      submissionId = legacy ? resolveLegacyIdentity(kind, legacy) : randomId()
+    }
+    const recoveryReceipt = own?.submissionId === submissionId ? own?.recoveryReceipt : undefined
+    const canReplay = recoveryReceipt ? false : draft.canReplay ?? (existingId ? own?.canReplay : false)
+    const raw = JSON.stringify({ ...draft, submissionId, canReplay, recoveryReceipt })
+    memoryDrafts.set(kind, raw)
+    legacyDrafts.delete(kind)
+    return { saved: writeDraft(kind, raw, local), submissionId }
+  })
 }
 
-export function loadSubmissionDraft(kind: 'request'): StoredSubmissionDraft<'request'> | null
-export function loadSubmissionDraft(kind: 'booking'): StoredSubmissionDraft<'booking'> | null
-export function loadSubmissionDraft(kind: 'venue'): StoredSubmissionDraft<'venue'> | null
-export function loadSubmissionDraft(kind: SubmissionDraftKind): AnyStoredSubmissionDraft | null
-export function loadSubmissionDraft(kind: SubmissionDraftKind): AnyStoredSubmissionDraft | null {
-  try {
-    const value = readStoredValue(kind)
-    if (!isDraftEnvelope(value)) return null
+export function recordSubmissionRecovery(kind: SubmissionDraftKind, submissionId: string, recoveryReceipt: SubmissionReceipt): Promise<void> {
+  return withDraftLock(STORAGE_KEYS[kind], () => {
+    const own = parseSubmissionDraft(kind, readOwnDraft(kind))
+    if (own?.submissionId !== submissionId) return
+    const raw = JSON.stringify({ ...own, canReplay: false, recoveryReceipt })
+    memoryDrafts.set(kind, raw)
+    writeDraft(kind, raw, read('localStorage', STORAGE_KEYS[kind]))
+  })
+}
 
-    if (kind === 'request' && isRequestFormData(value.data)) return { step: value.step, data: value.data }
-    if (kind === 'booking' && isBookingFormData(value.data)) return { step: value.step, data: value.data }
-    if (kind === 'venue' && isVenueBookingFormData(value.data)) return { step: value.step, data: { ...value.data, recurrence: value.data.recurrence ?? null } }
-    return null
-  } catch {
-    return null
+export function startAnotherSubmissionDraft(kind: SubmissionDraftKind, submissionId: string): Promise<boolean> {
+  return withDraftLock(STORAGE_KEYS[kind], () => {
+    const local = read('localStorage', STORAGE_KEYS[kind])
+    const draft = parseSubmissionDraft(kind, readOwnDraft(kind) ?? local)
+    if (draft?.submissionId !== submissionId || !draft.recoveryReceipt || !globalThis.crypto?.getRandomValues) return false
+
+    const raw = JSON.stringify({ step: draft.step, data: draft.data, submissionId: randomId(), canReplay: false })
+    if (!writeDraft(kind, raw, local)) return false
+    memoryDrafts.set(kind, raw)
+    return true
+  })
+}
+
+function discardDraft(kind: SubmissionDraftKind): void {
+  const key = STORAGE_KEYS[kind]
+  memoryDrafts.delete(kind)
+  legacyDrafts.delete(kind)
+  remove('sessionStorage', key)
+  const local = read('localStorage', key)
+  if (local === null || !localBaselines.has(kind) || local === localBaselines.get(kind)) {
+    remove('localStorage', key)
+    localBaselines.set(kind, null)
+    if (kind === 'request') remove('localStorage', 'moc-request-public-draft-v1')
   }
 }
 
-export function saveSubmissionDraft<K extends SubmissionDraftKind>(kind: K, draft: StoredSubmissionDraft<K>, hasMeaningfulChanges: boolean): void {
-  if (!hasMeaningfulChanges) {
-    clearSubmissionDraft(kind)
-    return
-  }
-
-  try {
-    window.localStorage.setItem(STORAGE_KEYS[kind], JSON.stringify(draft))
-  } catch {
-    // Draft persistence is optional; the submission flow remains usable.
-  }
+export function clearSubmissionDraft(kind: SubmissionDraftKind): Promise<void> {
+  return withDraftLock(STORAGE_KEYS[kind], () => discardDraft(kind))
 }
 
-export function clearSubmissionDraft(kind: SubmissionDraftKind): void {
-  try {
-    window.localStorage.removeItem(STORAGE_KEYS[kind])
-    if (kind === 'request') window.localStorage.removeItem(LEGACY_REQUEST_DRAFT_KEY)
-  } catch {
-    // No recovery is possible when browser storage is unavailable.
+export function clearAcceptedSubmissionDraft<K extends SubmissionDraftKind>(kind: K, accepted: StoredSubmissionDraft<K>): Promise<void> {
+  if (!accepted.submissionId) return Promise.resolve()
+  const expected = canonicalJson(accepted.data)
+  function matches(raw: string | null): boolean {
+    const stored = parseSubmissionDraft(kind, raw)
+    return !!stored && stored.submissionId === accepted.submissionId && canonicalJson(stored.data) === expected
   }
+
+  return withDraftLock(STORAGE_KEYS[kind], () => {
+    const key = STORAGE_KEYS[kind]
+    if (matches(memoryDrafts.get(kind) ?? null)) memoryDrafts.delete(kind)
+    if (matches(read('sessionStorage', key))) remove('sessionStorage', key)
+    if (matches(read('localStorage', key)) && remove('localStorage', key)) {
+      localBaselines.set(kind, null)
+      if (kind === 'request') remove('localStorage', 'moc-request-public-draft-v1')
+    }
+  })
 }

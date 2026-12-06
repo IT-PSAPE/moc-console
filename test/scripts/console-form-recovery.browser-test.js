@@ -1,0 +1,224 @@
+// Maintained regression for scoped inline retry and pending form locks. API traffic is intercepted.
+async (page) => {
+  const origin=new URL(page.url()).origin;
+  if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))throw Error('Use an isolated static preview.');
+  await page.unroute('**/api/**');page.removeAllListeners('pageerror');page.removeAllListeners('dialog');page.on('dialog',d=>d.accept());
+  const pageErrors=[],missing=[],calls=[],results=[];page.on('pageerror',e=>pageErrors.push(e.message));
+  const user={id:'rec-user',email:'recovery@example.test',name:'Recovery',surname:'Reviewer',emailVerified:true,image:null};
+  const role={id:'admin',name:'Admin',can_create:true,can_read:true,can_update:true,can_delete:true,can_manage_roles:true};
+  const viewerRole={id:'viewer',name:'Viewer',can_create:false,can_read:true,can_update:false,can_delete:false,can_manage_roles:false};
+  const workspaceId='rec-workspace';
+  let reviewedResets = 0;
+  let failStreamSync = false;
+  let profile={...user,avatarUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',telegramChatId:'987654',currentDuty:'Camera',statusMessage:'Ready'};
+  const stream={id:'rec-stream',workspaceId,youtubeBroadcastId:'yb1',youtubeStreamId:'ys1',title:'Recovery stream',description:'Existing stream description',thumbnailUrl:null,privacyStatus:'unlisted',isForKids:false,scheduledStartTime:'2030-12-18T10:00:00Z',actualStartTime:null,actualEndTime:null,streamStatus:'created',streamUrl:'https://example.test/watch',streamKey:'key',ingestionUrl:'rtmp://example.test',categoryId:'22',tags:[],latencyPreference:'normal',enableDvr:true,enableEmbed:true,enableAutoStart:false,enableAutoStop:false,playlistId:null,createdBy:user.id,createdAt:'2026-11-18T00:00:00Z',updatedAt:'2026-11-18T00:00:00.123456Z'};
+  const meeting={id:'rec-meeting',workspaceId,zoomMeetingId:12345,topic:'Recovery meeting',description:'Existing meeting description',meetingType:'scheduled',startTime:'2030-12-18T10:00:00Z',duration:60,timezone:'Africa/Johannesburg',joinUrl:'https://example.test/join',password:'123',recurrenceType:'none',recurrenceInterval:null,recurrenceDays:null,waitingRoom:true,muteOnEntry:true,continuousChat:false,createdBy:user.id,createdAt:'2026-11-18T00:00:00Z',updatedAt:'2026-11-18T00:00:00.123456Z'};
+  const venue={id:'rec-venue',name:'Main Hall',description:null,active:true};
+  const venueBooking={id:'rec-venue-booking',workspaceId,venueId:venue.id,venueName:venue.name,venueDescription:null,eventId:null,eventName:null,eventOther:'Recovery event',trackingCode:'REC123',title:'Recovery venue booking',requestedBy:'Production team',status:'auto',startsAt:'2030-12-18T10:00:00Z',endsAt:'2030-12-18T12:00:00Z',recurrence:null,occurrences:[],cancelledAt:null,cancelledBy:null,cancelReason:null,approvedAt:null,approvedBy:null,rejectedAt:null,rejectedBy:null,createdAt:'2026-11-18T00:00:00Z',updatedAt:'2026-11-18T00:00:00Z'};
+  const empty=new Set(['requests.list','requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','requests.listCategories','checklists.list','bookings.list','equipment.list','venues.listEvents','overview.scheduledMessages','users.all','users.requestAssignees','users.invitations','users.memberTypes','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
+  function canonicalPath(raw){const url=new URL(raw);return url.pathname.endsWith('/_proxy')?url.pathname.slice(0,-7)+'/'+(url.searchParams.get('providerPath')||'').split('?')[0].replace(/^\//,''):url.pathname;}
+  function routeKey(route){const path=canonicalPath(route.request().url());return path.startsWith('/api/platform/')?path.split('/').pop()+'.'+route.request().postDataJSON().operation:path+' '+route.request().method();}
+  await page.route('**/api/**',async route=>{
+    const path=canonicalPath(route.request().url());const key=routeKey(route);calls.push(key);let json;
+    if(path==='/api/auth/get-session')json={session:{id:'rec-session',userId:user.id,expiresAt:'2099-01-01T00:00:00Z'},user};
+    else if(path.startsWith('/api/youtube/v3/')){
+      if(path.endsWith('/liveBroadcasts'))json={items:[{id:'yb1',etag:'etag-1',snippet:{title:stream.title,description:stream.description,scheduledStartTime:stream.scheduledStartTime},status:{privacyStatus:stream.privacyStatus,selfDeclaredMadeForKids:false},contentDetails:{boundStreamId:'ys1'}}]};
+      else if(path.endsWith('/videos'))json={items:[{id:'yb1',snippet:{title:stream.title,description:stream.description,categoryId:'22',tags:[]},status:{privacyStatus:'unlisted',selfDeclaredMadeForKids:false}}]};
+      else if(path.endsWith('/videoCategories'))json={items:[{id:'22',snippet:{title:'People & Blogs'}}]};
+      else if(path.endsWith('/playlists'))json={items:[]};
+      else if(path.endsWith('/moc-records'))json={records:[stream]};
+      else{missing.push(key);return route.fulfill({status:500,json:{error:{message:'Missing '+key}}});}
+    }else if(path.startsWith('/api/zoom/v2/')){if(path.endsWith('/moc-records'))json={records:[meeting]};else json={id:12345,topic:meeting.topic,agenda:meeting.description,type:2,start_time:meeting.startTime,duration:60,timezone:meeting.timezone,settings:{waiting_room:true,mute_upon_entry:true,continuous_meeting_chat:{enable:false}}};}
+    else if(key==='users.getProfile')json=profile;
+    else if(key==='users.getPreferences')json={defaultCalendarView:'week',overviewItemKinds:['request']};
+    else if(key==='workspaces.directory')json={workspaces:[{id:workspaceId,name:'Recovery team',slug:'recovery-team',description:null}],memberships:[{workspaceId,userId:user.id,role}]};
+    else if(key==='users.availableRoles')json=[role,viewerRole];
+    else if(key==='users.invitations')json=[{id:'rec-invite',email:'pending@example.test',createdAt:'2026-11-18T00:00:00Z',expiresAt:'2030-01-01T00:00:00Z',role:viewerRole}];
+    else if(key==='users.withRoles')json=[{...user,role,memberTypeId:null}];
+    else if(key==='users.updateProfile'){profile={...profile,...route.request().postDataJSON().input};json=null;}
+    else if(path.startsWith('/api/notifications/'))json={delivered:0,skipped:0,failed:0};
+    else if(key==='push.config')json={enabled:false,publicKey:null};
+    else if(key==='dailyQuotes.getDaily')json={quote:null,date:'2026-11-18',timezone:'Africa/Johannesburg',overridden:false};
+    else if(key==='dailyQuotes.list')json=[];
+    else if(key==='streams.list')json=[stream];
+    else if(key==='streams.listYouTubePlaylists')json=[];
+    else if(key==='streams.upsertStreams' && failStreamSync)return route.fulfill({status:503,json:{error:{code:'unavailable',message:'Sync temporarily unavailable.'}}});
+    else if(key==='streams.upsertStreams'||key==='streams.upsertZoomMeetings')json=null;
+    else if(key==='streams.getStream'||key==='streams.get')json=stream;
+    else if(key==='streams.listZoomMeetings')json=[meeting];
+    else if(key==='streams.getZoomMeeting')json=meeting;
+    else if(key==='streams.beginProviderCreateAttempt')json={...route.request().postDataJSON().input,workspaceId,stage:'unconfirmed',operation:'fixture-create',remoteIds:{},message:'The earlier provider request needs review before another creation.',revision:1};
+    else if(key==='streams.acknowledgeProviderCreateAttempt'){reviewedResets++;json=null;}
+    else if(key==='streams.getYouTubeConnection')json={id:'yt',workspaceId,channelId:'channel1',channelTitle:'Recovery',connectedBy:user.id,createdAt:'2026-11-01T00:00:00Z',tokenExpiresAt:'2099-01-01T00:00:00Z',status:'active',generation:'fixture-generation',presets:null};
+    else if(key==='streams.getZoomConnection')json={id:'zoom',workspaceId,zoomUserId:'zu',email:user.email,displayName:'Recovery',connectedBy:user.id,createdAt:'2026-11-01T00:00:00Z',status:'active',generation:'fixture-generation'};
+    else if(key==='venues.list')json=[venue];
+    else if(key==='venueBookings.list')json=[venueBooking];
+    else if(key==='venueBookings.getById')json=venueBooking;
+    else if(key==='notification-settings.get')json={workspaceId,timezone:'Africa/Johannesburg',dateFormat:'day-month-year-time',autoArchiveCompletedRequestsDays:7,autoArchiveReturnedBookingsDays:7};
+    else if (key === 'notification-settings.destinationReviews') json = { items: [], nextCursor: null };
+    else if(key==='discussion.listComments'||key==='discussion.listActivity')json={items:[],nextCursor:null};
+    else if(empty.has(key))json=[];
+    else{missing.push(key);return route.fulfill({status:500,json:{error:{code:'fixture_missing',message:'Missing '+key}}});}
+    return route.fulfill({json});
+  });
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  async function openProfile() {
+    await page.getByRole('button', { name: /Account menu for/ }).click();
+    await page.getByRole('menuitem', { name: 'Edit profile', exact: true }).click();
+  }
+  const errorTitles = { 'venue-create': "Couldn't add venue", 'venue-rename': "Couldn't update venue", 'venue-cancel': "Couldn't cancel booking", 'venue-reject': "Couldn't complete action", 'profile-text': "Couldn't update profile", 'profile-photo': "Couldn't upload photo", 'stream-edit': "Couldn't update stream", 'meeting-edit': "Couldn't update meeting", 'template-save': "Couldn't save template", 'invitation-create': "Couldn't send invitation", 'invitation-resend': "Couldn't update invitation", 'invitation-revoke': "Couldn't update invitation" };
+  async function settle() { await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))); }
+  async function confirmAndSettle(confirm) { await confirm.click(); await confirm.waitFor({ state: 'hidden' }); }
+  async function probe(name, key, button, field, confirm) {
+    let release, captured;
+    let attempts = 0;
+    const started = new Promise(resolve => { captured = resolve; });
+    const handler = async route => {
+      if (routeKey(route) !== key) return route.fallback();
+      attempts += 1;
+      captured();
+      if (attempts === 1) await new Promise(resolve => { release = resolve; });
+      return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Please retry this retained form.' } } });
+    };
+    await page.route('**/api/**', handler);
+    try {
+      const retained = field ? await field.inputValue() : null;
+      const failed = page.waitForResponse(response => routeKey({ request: () => response.request() }) === key && response.status() === 503);
+      await button.click();
+      if (confirm) await confirmAndSettle(confirm);
+      await Promise.race([started, new Promise((_, reject) => setTimeout(() => reject(Error(name + ' mutation was not reached')), 8000))]);
+      if (field && !(await field.isDisabled())) throw Error(name + ' accepts new input while its request is pending');
+      release();
+      await failed;
+      await page.locator('[role=alert][aria-live=assertive]').filter({ hasText: errorTitles[name] }).first().waitFor();
+      if (field && await field.inputValue() !== retained) throw Error(name + ' discarded its failed draft');
+      const retry = page.waitForResponse(response => routeKey({ request: () => response.request() }) === key && response.status() === 503);
+      await button.click();
+      if (confirm) await confirmAndSettle(confirm);
+      await retry;
+      await page.locator('[role=alert][aria-live=assertive]').filter({ hasText: errorTitles[name] }).first().waitFor();
+      await button.and(page.locator('button:enabled')).waitFor();
+      await settle();
+      await button.scrollIntoViewIfNeeded();
+      await settle();
+      const bounds = await button.boundingBox();
+      if (!bounds) throw Error(name + ' has no retry touch target');
+      const geometry = await button.evaluate(element => {
+        const rect = element.getBoundingClientRect(), x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        return { x, y, width: innerWidth, height: innerHeight, hitsButton: Boolean(hit && (element === hit || element.contains(hit))) };
+      });
+      if (!geometry.hitsButton || geometry.x < 0 || geometry.x >= geometry.width || geometry.y < 0 || geometry.y >= geometry.height) throw Error(name + ' retry is not an exposed touch target: ' + JSON.stringify(geometry));
+      const touchRetry = page.waitForResponse(response => routeKey({ request: () => response.request() }) === key && response.status() === 503);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      if (confirm) await confirmAndSettle(confirm);
+      await touchRetry;
+      await settle();
+      await button.scrollIntoViewIfNeeded();
+      if (attempts !== 3) throw Error(name + ' did not receive exactly one mouse retry and one touch retry');
+      if (await page.getByRole('region', { name: 'Notifications', exact: true }).getByText(errorTitles[name], { exact: true }).count()) throw Error(name + ' still presents an obstructing error toast');
+      await page.screenshot({ path: `output/playwright/form-recovery-${name}-${await page.evaluate(() => innerWidth)}.png` });
+      results.push({ name, width: await page.evaluate(() => innerWidth), attempts, retained, geometry });
+    } catch (error) { throw Error(name + '@' + await page.evaluate(() => innerWidth) + ': ' + error.message); }
+    finally { await page.unroute('**/api/**', handler); }
+  }
+  try {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(origin + '/venue-catalog');
+      await page.getByRole('button', { name: 'New venue', exact: true }).click();
+      const newVenue = page.getByRole('textbox', { name: 'New venue name', exact: true });
+      await newVenue.fill('Retained new venue');
+      await probe('venue-create', 'venues.create', page.getByRole('dialog').getByRole('button', { name: 'Add venue', exact: true }), newVenue);
+      await page.goto(origin + '/venue-catalog');
+      await page.getByRole('button', { name: 'Rename Main Hall', exact: true }).click();
+      const venueName = page.getByRole('textbox', { name: 'Venue name for Main Hall', exact: true });
+      await venueName.fill('Submitted venue A');
+      await probe('venue-rename', 'venues.update', page.getByRole('button', { name: 'Save venue name', exact: true }), venueName);
+      for (const kind of ['cancel', 'reject']) {
+        await page.goto(origin + '/venues/rec-venue-booking');
+        if (kind === 'cancel') {
+          await page.getByRole('button', { name: 'More booking actions', exact: true }).click();
+          await page.getByRole('menuitem', { name: 'Cancel booking', exact: true }).click();
+        } else {
+          await page.getByRole('button', { name: 'Reject', exact: true }).click();
+        }
+        const reason = kind === 'cancel' ? page.getByRole('textbox', { name: 'Cancellation reason', exact: true }) : null;
+        if (reason) await reason.fill('Retained cancellation reason');
+        await probe('venue-' + kind, 'venueBookings.' + kind, page.getByRole('button', { name: kind === 'cancel' ? 'Cancel booking' : 'Reject booking', exact: true }), reason);
+      }
+      await page.goto(origin + '/equipment');
+      await openProfile();
+      const name = page.getByRole('textbox', { name: 'First name', exact: true });
+      await name.fill('Submitted profile A');
+      await probe('profile-text', 'users.updateProfile', page.getByRole('button', { name: 'Save', exact: true }), name);
+      await page.goto(origin + '/equipment');
+      await openProfile();
+      await page.locator('input[type="file"][name="avatar"]').setInputFiles('apps/console/public/icons/icon-512.png');
+      const zoom = page.getByRole('slider', { name: 'Zoom', exact: true });
+      await page.getByRole('button', { name: 'Use photo', exact: true }).and(page.locator('button:enabled')).waitFor();
+      await zoom.press('ArrowRight');
+      await probe('profile-photo', '/api/storage/uploads POST', page.getByRole('button', { name: 'Use photo', exact: true }), zoom);
+      for (const kind of ['stream', 'meeting']) {
+        await page.goto(origin + '/streams/' + kind + '/rec-' + kind);
+        await page.getByRole('button', { name: 'Edit', exact: true }).click();
+        const field = page.getByRole('textbox', { name: kind === 'stream' ? 'Stream title' : 'Meeting topic', exact: true });
+        await field.fill('Submitted ' + kind + ' A');
+        await probe(kind + '-edit', kind === 'stream' ? '/api/youtube/v3/liveBroadcasts PUT' : '/api/zoom/v2/meetings/12345 PATCH', page.getByRole('button', { name: kind === 'stream' ? 'Update stream' : 'Update meeting', exact: true }), field);
+      }
+      await page.goto(origin + '/account/settings/message-templates/request.created');
+      await page.getByRole('button', { name: 'Source', exact: true }).click();
+      const template = page.locator('textarea').first();
+      await template.fill('Retained template {{title}}');
+      await probe('template-save', 'notification-settings.upsertTemplate', page.getByRole('button', { name: 'Save changes', exact: true }), template);
+      await page.goto(origin + '/members');
+      const email = page.getByRole('textbox', { name: 'Email address to invite', exact: true });
+      await email.fill('retained@example.test');
+      const inviteRole = page.getByRole('combobox', { name: 'Role for invitation', exact: true });
+      await inviteRole.waitFor();
+      if ((await inviteRole.innerText()).trim() !== 'Viewer') throw Error('Invitation role does not default to the least privileged role');
+      await page.getByText('Viewer', { exact: true }).first().waitFor();
+      const inviteRequest = page.waitForRequest(request => routeKey({ request: () => request }) === 'users.invite');
+      await probe('invitation-create', 'users.invite', page.getByRole('button', { name: 'Invite', exact: true }), email);
+      const invitedInput = (await inviteRequest).postDataJSON().input;
+      if (invitedInput.roleId !== 'viewer' || invitedInput.email !== 'retained@example.test') throw Error('Invitation did not send the selected role: ' + JSON.stringify(invitedInput));
+      if (await inviteRole.isDisabled()) throw Error('Invitation role stayed locked after the failed request');
+      for (const [action, label] of [['resendInvitation', 'Resend'], ['revokeInvitation', 'Revoke']]) {
+        await page.goto(origin + '/members');
+        const confirmRevoke = label === 'Revoke' ? page.getByRole('alertdialog', { name: 'Revoke invitation?', exact: true }).getByRole('button', { name: 'Revoke', exact: true }) : undefined;
+        await probe('invitation-' + label.toLowerCase(), 'users.' + action, page.getByRole('button', { name: label, exact: true }), undefined, confirmRevoke);
+      }
+    }
+    for (const provider of ['youtube', 'zoom']) {
+      failStreamSync = provider === 'youtube';
+      await page.goto(origin + '/streams');
+      if (failStreamSync) await page.getByRole('alert').filter({hasText:'YouTube sync failed'}).waitFor();
+      await page.getByRole('button', { name: 'New stream', exact: true }).click();
+      const title = page.getByRole('textbox', { name: provider === 'youtube' ? 'Stream title' : 'Meeting topic', exact: true });
+      if (provider === 'zoom') await page.getByRole('tab', { name: 'Zoom', exact: true }).click();
+      await title.fill('Review this ' + provider + ' creation');
+      if (provider === 'zoom') {
+        await page.getByRole('textbox', { name: 'Start date', exact: true }).fill('2030-12-18');
+        await page.getByRole('textbox', { name: 'Start time', exact: true }).fill('12:00');
+      }
+      const submit = page.getByRole('button', { name: provider === 'youtube' ? 'Create stream' : 'Schedule meeting', exact: true });
+      await submit.click();
+      await page.getByRole('alert').filter({ hasText: 'Review the provider outcome' }).waitFor();
+      if (!(await submit.isDisabled())) throw Error(provider + ' allows blind replay after an unconfirmed create');
+      const review = page.getByRole('link', { name: 'Review streams', exact: true });
+      if (await review.getAttribute('href') !== '/streams') throw Error(provider + ' creation has no actionable review destination');
+      await page.screenshot({ path: `output/playwright/form-recovery-${provider}-unconfirmed-320.png` });
+      const reset = page.getByRole('button', { name: 'Start new request after review', exact: true });
+      await reset.click();
+      await reset.waitFor({ state: 'hidden' });
+      await submit.and(page.locator('button:enabled')).waitFor();
+      if (await title.inputValue() !== 'Review this ' + provider + ' creation') throw Error(provider + ' explicit reviewed reset lost the next draft');
+      results.push({ name: provider + '-unconfirmed-reviewed-reset', width: 320, blindReplayBlocked: true, retained: await title.inputValue() });
+    }
+    if (reviewedResets !== 2 || calls.some(key => /^\/api\/(youtube|zoom)\/.* POST$/.test(key))) throw Error('Provider review/reset created an unreviewed remote resource');
+  } finally { await touch.detach(); }
+  if (missing.length || pageErrors.length) throw Error(JSON.stringify({ missing, pageErrors }));
+  return { results, missing, pageErrors };
+}

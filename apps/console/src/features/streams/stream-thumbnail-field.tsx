@@ -1,11 +1,15 @@
 import type { ChangeEvent } from "react"
 import { Button } from "@moc/ui/components/controls/button"
+import { Spinner } from "@moc/ui/components/feedback/spinner"
 import { Input } from "@moc/ui/components/form/input"
-import { FormLabel } from "@moc/ui/components/form/form-label"
+import { FormField } from "@moc/ui/components/form/form-field"
 import { FileDropzone } from "@moc/ui/components/form/file-dropzone"
 import { Paragraph } from "@moc/ui/components/display/text"
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
-import { Link, Loader2, X } from "lucide-react"
+import { Link, X as Xmark } from '@moc/ui/icons'
+import { THUMBNAIL_MAX_SIZE_BYTES } from "@moc/utils/blob-fetch"
+import type { FilePartition } from "@moc/utils/file-constraints"
+import type { UpdateStreamField } from "./use-stream-form"
 
 type ThumbnailMode = "file" | "url"
 export type ThumbnailStatus = "idle" | "resolving" | "ready" | "error"
@@ -22,63 +26,45 @@ type StreamThumbnailFieldProps = {
   errorMessage: string | null
   thumbnailUrlInput: string
   thumbnailMode: ThumbnailMode
-  onModeChange: (mode: ThumbnailMode) => void
+  onUpdate: UpdateStreamField
   onFileSelect: (file: File | null) => void
-  onUrlInputChange: (value: string) => void
+  onFilesChange: (batch: FilePartition) => void
   onUrlConfirm: () => void
   onClear: () => void
 }
 
-export function StreamThumbnailField({
-  hasSelection,
-  selectionName,
-  previewUrl,
-  status,
-  errorMessage,
-  thumbnailUrlInput,
-  thumbnailMode,
-  onModeChange,
-  onFileSelect,
-  onUrlInputChange,
-  onUrlConfirm,
-  onClear,
-}: StreamThumbnailFieldProps) {
+export function StreamThumbnailField({ hasSelection, selectionName, previewUrl, status, errorMessage, thumbnailUrlInput, thumbnailMode, onUpdate, onFileSelect, onFilesChange, onUrlConfirm, onClear }: StreamThumbnailFieldProps) {
   function handleModeChange(value: string) {
-    onModeChange(value as ThumbnailMode)
+    onUpdate('thumbnailMode', value as ThumbnailMode)
   }
 
   function handleUrlInputChange(event: ChangeEvent<HTMLInputElement>) {
-    onUrlInputChange(event.target.value)
+    onUpdate('thumbnailUrlInput', event.target.value)
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <FormLabel label="Thumbnail" optional />
-
+    <FormField label="Thumbnail" optional>
       {hasSelection ? (
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2 rounded-lg border border-secondary bg-primary p-2">
             {previewUrl && (
-              <img src={previewUrl} alt="" width="32" height="32" className="size-8 shrink-0 rounded object-cover" />
+              <img src={previewUrl} alt="" width="32" height="32" className="size-8 shrink-0 rounded-lg object-cover" />
             )}
             <Paragraph.sm className="text-secondary truncate flex-1">{selectionName}</Paragraph.sm>
             {status === "resolving" && (
-              <Loader2 className="size-3.5 animate-spin text-quaternary shrink-0 motion-reduce:animate-none" />
+              <Spinner size="sm" aria-hidden="true" />
             )}
-            <Button.Icon aria-label="Remove thumbnail" variant="ghost" icon={<X className="size-3.5" />} onClick={onClear} />
+            <Button.Icon aria-label="Remove thumbnail" variant="ghost" icon={<Xmark className="size-3.5" />} onClick={onClear} />
           </div>
           {status === "resolving" && (
-            <Paragraph.xs className="text-quaternary">Checking image…</Paragraph.xs>
-          )}
-          {status === "error" && errorMessage && (
-            <Paragraph.xs className="text-error">{errorMessage}</Paragraph.xs>
+            <Paragraph.xs role="status" className="text-quaternary">Checking image…</Paragraph.xs>
           )}
         </div>
       ) : (
         <div className="flex flex-col gap-2">
           {previewUrl && (
             <div className="flex items-center gap-2 rounded-lg border border-secondary bg-primary p-2">
-              <img src={previewUrl} alt="" width="32" height="32" className="size-8 shrink-0 rounded object-cover" />
+              <img src={previewUrl} alt="" width="32" height="32" className="size-8 shrink-0 rounded-lg object-cover" />
               <Paragraph.sm className="text-quaternary truncate flex-1">
                 Current thumbnail — choose a source below to replace it.
               </Paragraph.sm>
@@ -97,9 +83,11 @@ export function StreamThumbnailField({
           {thumbnailMode === "file" && (
             <FileDropzone
               accept="image/jpeg,image/png"
+              maxSizeBytes={THUMBNAIL_MAX_SIZE_BYTES}
               onFileSelect={onFileSelect}
+              onFilesChange={onFilesChange}
+              hint="JPEG or PNG, up to 2 MB."
               placeholder="Drop a thumbnail image or click to browse."
-              selectedHint="Drop a new image or click to replace."
             />
           )}
 
@@ -121,15 +109,13 @@ export function StreamThumbnailField({
             </div>
           )}
 
-          {status === "error" && errorMessage && (
-            <Paragraph.xs className="text-error">{errorMessage}</Paragraph.xs>
-          )}
 
           <Paragraph.xs className="text-quaternary">
-            JPEG or PNG, 1280x720 recommended, max 2 MB.
+            {thumbnailMode === "file" ? "1280x720 recommended." : "JPEG or PNG, 1280x720 recommended, max 2 MB."}
           </Paragraph.xs>
         </div>
       )}
-    </div>
+      {status === "error" && errorMessage && <FormField.Error>{errorMessage}</FormField.Error>}
+    </FormField>
   )
 }

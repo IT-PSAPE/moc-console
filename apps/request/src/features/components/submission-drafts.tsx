@@ -8,7 +8,7 @@ import type { SubmissionDraftSummary } from '@/features/hooks/use-submission-dra
 type SubmissionDraftsProps = {
   drafts: SubmissionDraftSummary[]
   discardOpen: boolean
-  onContinue: (route: string) => void
+  onContinue: (kind: SubmissionDraftKind) => void
   onRequestDiscard: (kind: SubmissionDraftKind) => void
   onDiscardOpenChange: (open: boolean) => void
   onConfirmDiscard: () => void
@@ -17,7 +17,7 @@ type SubmissionDraftsProps = {
 export function SubmissionDrafts({ drafts, discardOpen, onContinue, onRequestDiscard, onDiscardOpenChange, onConfirmDiscard }: SubmissionDraftsProps) {
   function renderDraft(draft: SubmissionDraftSummary) {
     function handleContinue() {
-      onContinue(draft.route)
+      onContinue(draft.kind)
     }
 
     function handleDiscard() {
@@ -25,17 +25,17 @@ export function SubmissionDrafts({ drafts, discardOpen, onContinue, onRequestDis
     }
 
     return (
-      <Card.Content key={draft.kind} className="flex min-w-0 flex-col gap-1 px-2 py-1.5 @xs/drafts:flex-row @xs/drafts:items-center @xs/drafts:gap-4">
-        <div className="min-w-0 flex-1">
+      <Card.Content key={draft.kind} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 px-2 py-1.5">
+        <div className="min-w-[min(100%,12rem)] flex-1">
           <Label.sm>{draft.title}</Label.sm>
-          <Paragraph.xs className="truncate text-tertiary">{draft.description}</Paragraph.xs>
+          <Paragraph.xs className="text-tertiary">{draft.description}</Paragraph.xs>
         </div>
-        <div className="-my-1 flex shrink-0 items-center gap-4 @xs/drafts:ml-auto">
+        <div className="-my-1 flex flex-wrap items-center gap-x-4">
           <Button.Unstyled type="button" onClick={handleDiscard} className="min-h-11 rounded-sm text-secondary underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">
             <Label.sm className="text-[inherit]">Discard</Label.sm>
           </Button.Unstyled>
           <Button.Unstyled type="button" onClick={handleContinue} className="min-h-11 rounded-sm text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">
-            <Label.sm className="text-[inherit]">Continue</Label.sm>
+            <Label.sm className="text-[inherit]">{draft.canReviewEarlierSubmission ? 'Review earlier submission' : 'Continue'}</Label.sm>
           </Button.Unstyled>
         </div>
       </Card.Content>
@@ -43,7 +43,7 @@ export function SubmissionDrafts({ drafts, discardOpen, onContinue, onRequestDis
   }
 
   return (
-    <Card className="@container/drafts gap-1 p-1">
+    <Card>
       <Card.Header tight className="px-2">
         <Label.md>Drafts</Label.md>
       </Card.Header>

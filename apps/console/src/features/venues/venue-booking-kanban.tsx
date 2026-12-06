@@ -1,3 +1,4 @@
+import { Badge } from "@moc/ui/components/display/badge";
 import { Indicator } from "@moc/ui/components/display/indicator";
 import { KanbanBoard } from "@moc/ui/components/display/kanban-board";
 import { Label } from "@moc/ui/components/display/text";
@@ -30,15 +31,16 @@ export function VenueBookingKanbanView({ bookings }: { bookings: VenueBooking[] 
 
     return (
         <>
-            <KanbanBoard onDragStart={drag.actions.handleDragStart} onDragEnd={drag.actions.handleDragEnd}>
+            <KanbanBoard onDragStart={drag.actions.handleDragStart} onDragEnd={drag.actions.handleDragEnd} onDragCancel={drag.actions.clearDrag}>
                 <KanbanBoard.Columns>
                     {venueBookingPhaseGroups.map((group) => {
                         const items = bookings.filter((booking) => deriveVenueBookingSeriesPhase(booking.status, booking.occurrences, at, booking) === group.key);
                         return (
                             <KanbanBoard.Column key={group.key} id={group.key}>
                                 <KanbanBoard.ColumnHeader>
-                                    <Indicator color={group.color} className="size-6" />
-                                    <Label.sm>{group.label}</Label.sm>
+                                    <Indicator.Dot color={group.color} className="size-2" />
+                                    <Label.xs className="text-quaternary">{group.label}</Label.xs>
+                                    <Badge label={String(items.length)} />
                                 </KanbanBoard.ColumnHeader>
                                 <KanbanBoard.ColumnContent>
                                     {items.map((booking) => (
@@ -59,10 +61,14 @@ export function VenueBookingKanbanView({ bookings }: { bookings: VenueBooking[] 
                 onCancel={drag.actions.closeCancelModal}
                 onConfirm={handleCancelConfirm}
                 isCancelling={isSubmitting}
+                needsRefresh={drag.state.cancelModal.needsRefresh}
+                error={drag.state.cancelModal.error}
             />
             <VenueBookingRejectModal
                 open={rejectTarget !== null}
                 isRejecting={isRejecting}
+                needsRefresh={drag.state.rejectModal.needsRefresh}
+                error={drag.state.rejectModal.error}
                 onOpenChange={handleRejectOpenChange}
                 onConfirm={handleRejectConfirm}
             />

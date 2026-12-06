@@ -1,16 +1,22 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { bookingStatusLabel } from "@moc/types/equipment";
 import type { Booking, BookingStatus } from "@moc/types/equipment";
 import { areSetsEqual } from "@/utils/sets";
-import { useQueryText } from "@/hooks/use-query-text";
+import { useCurrentTime } from "@moc/ui/hooks/use-current-time";
+import { attentionScopeKey, readAttentionScope, writeAttentionScope, type AttentionScope } from "@/features/schedule/attention-scope";
+import { getBookingAttention } from "@/features/schedule/work-attention";
+import { getBookingNextTime } from "./booking-next-time";
+import { readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 
 // ─── Filter / Sort state ───────────────────────────────
 
-export type BookingSortField = "checkedOutDate" | "expectedReturnAt" | "title" | "bookedBy";
+export type BookingSortField = "nextTime" | "checkedOutDate" | "expectedReturnAt" | "title" | "bookedBy";
 export type SortDirection = "asc" | "desc";
 
 export type BookingFilters = {
   search: string;
   statuses: Set<BookingStatus>;
+  scope: AttentionScope;
   sortField: BookingSortField;
   sortDirection: SortDirection;
 };
@@ -18,36 +24,50 @@ export type BookingFilters = {
 const defaultFilters: BookingFilters = {
   search: "",
   statuses: new Set<BookingStatus>(["booked", "checked_out"]),
-  sortField: "checkedOutDate",
-  sortDirection: "desc",
+  scope: "all",
+  sortField: "nextTime",
+  sortDirection: "asc",
 };
+const statuses = Object.keys(bookingStatusLabel) as BookingStatus[];
+const sortFields: BookingSortField[] = ["nextTime", "checkedOutDate", "expectedReturnAt", "title", "bookedBy"];
+const filterKeys = ["status", attentionScopeKey, "sort"];
 
 // ─── Hook ──────────────────────────────────────────────
 
 export function useBookingFilters(bookings: Booking[]) {
-  const [filterState, setFilters] = useState<BookingFilters>(defaultFilters);
-  const [search, setSearchQuery] = useQueryText();
-  const filters = useMemo(() => ({ ...filterState, search }), [filterState, search]);
+  const now = useCurrentTime();
+  const { filterParams, search, setSearch, update } = useCollectionFilterQuery(filterKeys);
+  const filters = useMemo(() => ({
+    search,
+    statuses: readFilterSet(filterParams.get("status"), statuses, defaultFilters.statuses),
+    scope: readAttentionScope(filterParams.get(attentionScopeKey)),
+    ...readFilterSort(filterParams.get("sort"), sortFields, defaultFilters),
+  }), [filterParams, search]);
 
-  const results = useMemo(() => {
+  const filtered = useMemo(() => {
     let result = bookings;
 
-    // Search — title, bookedBy, notes, and any item's equipment name.
+    // Search — title, tracking code, bookedBy, and any item's equipment name.
     if (filters.search) {
       const q = filters.search.toLowerCase();
       result = result.filter(
         (b) =>
           b.title.toLowerCase().includes(q) ||
+          b.trackingCode.toLowerCase().includes(q) ||
           b.bookedBy.toLowerCase().includes(q) ||
-          b.notes.toLowerCase().includes(q) ||
           b.items.some((item) => item.equipmentName.toLowerCase().includes(q)),
       );
     }
+
+    result = result.filter((booking) => filters.statuses.has(booking.status));
+    if (filters.scope === "attention") result = result.filter((booking) => getBookingAttention(booking, now) !== null);
 
     // Sort
     const dir = filters.sortDirection === "asc" ? 1 : -1;
     result = [...result].sort((a, b) => {
       switch (filters.sortField) {
+        case "nextTime":
+          return dir * (getBookingNextTime(a) - getBookingNextTime(b));
         case "checkedOutDate":
           return dir * (new Date(a.checkedOutDate).getTime() - new Date(b.checkedOutDate).getTime());
         case "expectedReturnAt":
@@ -59,45 +79,50 @@ export function useBookingFilters(bookings: Booking[]) {
       }
     });
 
-    return {
-      calendarFiltered: result,
-      filtered: result.filter((booking) => filters.statuses.has(booking.status)),
-    };
-  }, [bookings, filters]);
+    return result;
+  }, [bookings, filters, now]);
 
   // ─── Actions ─────────────────────────────────────────
 
-  function setSearch(search: string) {
-    setSearchQuery(search);
+  function toggleStatus(status: BookingStatus) {
+    update(toggleFilterChange("status", statuses, status, defaultFilters.statuses));
   }
 
-  function toggleStatus(status: BookingStatus) {
-    setFilters((f) => {
-      const next = new Set(f.statuses);
-      if (next.has(status)) next.delete(status);
-      else next.add(status);
-      return { ...f, statuses: next };
-    });
+  function setScope(value: string) {
+    update({ [attentionScopeKey]: writeAttentionScope(value) });
+  }
+
+  /** Clears the default status filter so returned and archived bookings show too. */
+  function showAll() {
+    update({ status: statuses.join(",") });
   }
 
   function setSort(field: BookingSortField, direction: SortDirection) {
-    setFilters((f) => ({ ...f, sortField: field, sortDirection: direction }));
+    update({ sort: writeFilterSort(field, direction, defaultFilters) });
   }
 
   function reset() {
-    setFilters(defaultFilters);
-    setSearchQuery("");
+    update({ q: null, status: null, [attentionScopeKey]: null, sort: null });
   }
 
-  const hasActiveFilters = !areSetsEqual(filters.statuses, defaultFilters.statuses);
+  // Each filter group counts once; search and sort have their own controls.
+  const activeFilterCount = areSetsEqual(filters.statuses, defaultFilters.statuses) ? 0 : 1;
+  const hasResultFilters = Boolean(filters.search.trim()) || activeFilterCount > 0 || filters.scope !== defaultFilters.scope;
+  // Only the default status filter can be hiding bookings: nothing else is narrowing the list.
+  const hidesByDefault = bookings.length > 0 && !hasResultFilters;
+  const hasActiveFilters = hasResultFilters || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection;
 
   return {
     filters,
-    filtered: results.filtered,
-    calendarFiltered: results.calendarFiltered,
+    filtered,
     hasActiveFilters,
+    activeFilterCount,
+    hasResultFilters,
+    hidesByDefault,
     setSearch,
     toggleStatus,
+    setScope,
+    showAll,
     setSort,
     reset,
   };

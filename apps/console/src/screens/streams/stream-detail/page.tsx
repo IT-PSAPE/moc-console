@@ -1,33 +1,34 @@
+import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
+import { useDetailReturn } from "@/hooks/use-detail-return"
+import { RequestLinkField } from "@/features/request-links/request-link-field"
 import { Link, useParams } from "react-router-dom"
-import { Header } from "@moc/ui/components/display/header"
 import { Badge } from "@moc/ui/components/display/badge"
 import { Button } from "@moc/ui/components/controls/button"
-import { Label, Paragraph } from "@moc/ui/components/display/text"
+import { Paragraph } from "@moc/ui/components/display/text"
 import { MetaRow } from "@moc/ui/components/display/meta-row"
-import { Spinner } from "@moc/ui/components/feedback/spinner"
+import { Section } from "@moc/ui/components/display/section"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 import { useBreadcrumbOverride } from "@moc/ui/components/navigation/breadcrumb"
 import { TopBarActions } from "@/features/topbar"
+import { InlineEditableText } from "@moc/ui/components/form/inline-editable-text"
 import { StreamModal } from "@/features/streams/stream-modal"
+import { StreamScheduleField } from "@/features/streams/stream-schedule-field"
 import { useStreamDetail } from "@/features/streams/use-stream-detail"
 import { streamStatusColor, streamStatusLabel, streamPrivacyLabel, latencyPreferenceLabel } from "@moc/types/streams/stream-constants"
-import { formatUtcIsoInTimezone } from "@moc/utils/zoned-date-time"
+import { formatDateTime } from "@moc/utils/date-format"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { Page } from "@moc/ui/components/layout/page"
 import { DetailPage } from "@moc/ui/components/layout/detail-page"
 import { ResourceLoadError } from "@/components/feedback/resource-load-error"
+import { DetailLoading } from "@/components/feedback/detail-loading"
 import { routes } from "@/screens/console-routes"
-import { Calendar, Check, Code, Copy, ExternalLink, Eye, Gauge, Key, ListVideo, Loader, Monitor, Pencil, Play, Radio, Shield, Square, Tag, Trash2} from "lucide-react"
-
-function formatDateTime(iso: string | null): string {
-  if (!iso) return "Not set"
-  return formatUtcIsoInTimezone(iso, Intl.DateTimeFormat().resolvedOptions().timeZone)
-}
+import { Calendar, Check, Code, Copy, ArrowSquareOut as OpenNewWindow, Eye, Gauge as DashboardSpeed, Key, Link as LinkIcon, FilmStrip as MediaVideoList, Desktop as Computer, PencilSimple as EditPencil, Play, Broadcast as AntennaSignal, Square, Tag as Label, Trash } from '@moc/ui/icons'
 
 export function StreamDetailScreen() {
+  const back = useDetailReturn(`/${routes.streams}`, "Back to streams")
   const { id } = useParams<{ id: string }>()
-  const { state, actions, meta } = useStreamDetail(id)
-  const { stream, error, isLoading, editOpen, deleteOpen, isDeleting, localDeleteOpen, isRemovingLocal, copiedField, copyMessage } = state
+  const { state, schedule, actions, meta } = useStreamDetail(id)
+  const { stream, error, isLoading, editOpen, deleteOpen, isDeleting, localDeleteOpen, isRemovingLocal, copiedField } = state
 
   useBreadcrumbOverride(id ?? "", stream?.title)
   useBreadcrumbOverride("stream", "Stream")
@@ -44,78 +45,64 @@ export function StreamDetailScreen() {
     actions.setLocalDeleteOpen(true)
   }
 
-  if (isLoading) {
-    return (
-      <Page><Page.Content width="readable" className="flex justify-center py-16"><Spinner size="lg" /></Page.Content></Page>
-    )
-  }
+  if (isLoading) return <DetailLoading fallbackHref={`/${routes.streams}`} fallbackLabel="Back to streams" />;
 
   if (error) {
-    return <Page><Page.Content width="standard"><ResourceLoadError title="Could not load stream" error={error} onRetry={actions.retry} /></Page.Content></Page>
+    return <Page><Page.Content width="standard"><ResourceLoadError title="Couldn't load stream" error={error} onRetry={actions.retry} /></Page.Content></Page>
   }
 
   if (!stream) {
     return (
       <Page><Page.Content width="standard">
-        <EmptyState headingLevel="h1" icon={<Radio />} title="Stream not found" description="The stream you're looking for doesn't exist." />
+        <EmptyState headingLevel="h1" icon={<AntennaSignal />} title="Stream not found" />
       </Page.Content></Page>
     )
   }
 
+  const showLinksSection = Boolean(stream.streamUrl) || (meta.canViewStreamKey && Boolean(stream.streamKey))
+
   return (
     <DetailPage>
-      <DetailPage.Back render={<Link to={`/${routes.streams}`} />}>Back to streams</DetailPage.Back>
-      <Paragraph.xs role="status" aria-live="polite" className="sr-only">{copyMessage}</Paragraph.xs>
+      <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
       <TopBarActions>
         {meta.canEdit && (
-          <Button variant="secondary" icon={<Pencil />} onClick={handleOpenEdit}>Edit</Button>
+          <Button variant="ghost" icon={<EditPencil />} onClick={handleOpenEdit}>Edit</Button>
         )}
         {meta.canDelete && (
-          <Button.Icon aria-label="Delete stream" variant="danger-secondary" icon={<Trash2 />} onClick={handleOpenDelete} />
+          <Button.Icon aria-label="Delete stream" variant="danger-secondary" icon={<Trash />} onClick={handleOpenDelete} />
         )}
         {meta.canCleanupLocal && (
           <Button variant="secondary" onClick={handleOpenLocalDelete}>Remove local record</Button>
         )}
       </TopBarActions>
 
-      {stream.thumbnailUrl && (
-        <DetailPage.Section className="pb-0 pt-8">
-          <img
-            src={stream.thumbnailUrl}
-            alt={stream.title}
-            width="640"
-            height="360"
-            className="w-full rounded-lg object-cover aspect-video border border-secondary"
-          />
-        </DetailPage.Section>
-      )}
-
-      {/* Header */}
       <DetailPage.Header className="pt-8">
-        <Header.Lead className="gap-2">
-            <Page.Title>{stream.title}</Page.Title>
-          {stream.description && (
-            <Paragraph.sm className="text-tertiary">{stream.description}</Paragraph.sm>
+        <div className="flex w-full items-start gap-4 landscape:flex-col">
+          {stream.thumbnailUrl && (
+            <img
+              src={stream.thumbnailUrl}
+              alt={stream.title}
+              width="224"
+              height="126"
+              className="w-56 aspect-video shrink-0 rounded-lg border border-secondary object-cover landscape:w-full landscape:max-w-xs"
+            />
           )}
-        </Header.Lead>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Page.Title aria-label={stream.title} className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere]">{meta.canEdit ? <InlineEditableText value={stream.title} onSave={actions.updateTitle} aria-label="Stream title" wrap className="title-h6 w-full" /> : stream.title}</Page.Title>
+            <Badge dot label={streamStatusLabel[stream.streamStatus]} color={streamStatusColor[stream.streamStatus]} />
+            <Paragraph.sm className="text-tertiary">{streamPrivacyLabel[stream.privacyStatus]}</Paragraph.sm>
+          </div>
+        </div>
       </DetailPage.Header>
 
-      {/* Properties */}
+      <DetailPage.Section><RequestLinkField kind="stream" id={stream.id} /></DetailPage.Section>
+
+      <DetailPage.Divider />
       <DetailPage.Section>
+        <Section.Header title="Details" size="sm" />
         <div className="space-y-3">
-          <MetaRow icon={<Loader />} label="Status">
-            <Badge
-              label={streamStatusLabel[stream.streamStatus]}
-              color={streamStatusColor[stream.streamStatus]}
-            />
-          </MetaRow>
-
-          <MetaRow icon={<Shield />} label="Privacy">
-            <Paragraph.sm>{streamPrivacyLabel[stream.privacyStatus]}</Paragraph.sm>
-          </MetaRow>
-
           <MetaRow icon={<Calendar />} label="Scheduled">
-            <Paragraph.sm>{formatDateTime(stream.scheduledStartTime)}</Paragraph.sm>
+            {meta.canEdit ? <StreamScheduleField schedule={schedule} /> : <Paragraph.sm>{formatDateTime(stream.scheduledStartTime)}</Paragraph.sm>}
           </MetaRow>
 
           {stream.actualStartTime && (
@@ -136,36 +123,11 @@ export function StreamDetailScreen() {
             </MetaRow>
           )}
 
-          {stream.tags.length > 0 && (
-            <MetaRow icon={<Tag />} label="Tags">
-              <div className="flex flex-wrap gap-1">
-                {stream.tags.map((tag) => (
-                  <span key={tag} className="rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </MetaRow>
-          )}
-
-          {stream.playlistId && (
-            <MetaRow icon={<ListVideo />} label="Playlist">
-              <Paragraph.sm className="truncate">{stream.playlistId}</Paragraph.sm>
-            </MetaRow>
-          )}
-        </div>
-      </DetailPage.Section>
-
-      {/* Playback */}
-      <DetailPage.Divider />
-      <DetailPage.Section>
-        <Label.md className="block pb-3">Playback</Label.md>
-        <div className="space-y-3">
-          <MetaRow icon={<Gauge />} label="Latency">
+          <MetaRow icon={<DashboardSpeed />} label="Latency">
             <Paragraph.sm>{latencyPreferenceLabel[stream.latencyPreference]}</Paragraph.sm>
           </MetaRow>
 
-          <MetaRow icon={<Monitor />} label="DVR">
+          <MetaRow icon={<Computer />} label="DVR">
             <Paragraph.sm>{stream.enableDvr ? "Enabled" : "Disabled"}</Paragraph.sm>
           </MetaRow>
 
@@ -180,55 +142,70 @@ export function StreamDetailScreen() {
           <MetaRow icon={<Square />} label="Auto-stop">
             <Paragraph.sm>{stream.enableAutoStop ? "On" : "Off"}</Paragraph.sm>
           </MetaRow>
+
+          {stream.tags.length > 0 && (
+            <MetaRow icon={<Label />} label="Tags">
+              <div className="flex flex-wrap gap-1">
+                {stream.tags.map((tag) => (
+                  <Badge key={tag} label={tag} />
+                ))}
+              </div>
+            </MetaRow>
+          )}
+
+          {stream.playlistId && (
+            <MetaRow icon={<MediaVideoList />} label="Playlist">
+              <Paragraph.sm className="truncate">{stream.playlistId}</Paragraph.sm>
+            </MetaRow>
+          )}
         </div>
       </DetailPage.Section>
 
-      {/* YouTube Link */}
-      {stream.streamUrl && (
+      {showLinksSection && (
         <>
           <DetailPage.Divider />
           <DetailPage.Section>
-            <Label.md className="block pb-3">YouTube link</Label.md>
-            <div className="flex items-center gap-2">
-              <Paragraph.sm className="text-tertiary truncate flex-1">{stream.streamUrl}</Paragraph.sm>
-              <Button.Icon
-                aria-label="Copy stream link"
-                variant="ghost"
-                icon={copiedField === "url" ? <Check className="text-success" /> : <Copy />}
-                onClick={actions.copyStreamUrl}
-              />
-              <Button.IconLink render={<a href={stream.streamUrl} target="_blank" rel="noopener noreferrer" />} aria-label="Open stream link" variant="ghost" icon={<ExternalLink />} />
-            </div>
-          </DetailPage.Section>
-        </>
-      )}
-
-      {/* Stream Setup */}
-      {meta.canViewStreamKey && stream.streamKey && (
-        <>
-          <DetailPage.Divider />
-          <DetailPage.Section>
-            <Label.md className="block pb-3">Stream setup (OBS / encoder)</Label.md>
+            <Section.Header title="Links & setup" size="sm" />
             <div className="space-y-3">
-              <MetaRow icon={<Key />} label="Stream key">
-                <div className="flex items-center gap-1 min-w-0">
-                  <Paragraph.sm className="font-mono truncate">{stream.streamKey}</Paragraph.sm>
-                  <Button.Icon
-                    aria-label="Copy stream key"
-                    variant="ghost"
-                    icon={copiedField === "key" ? <Check className="text-success" /> : <Copy />}
-                    onClick={actions.copyStreamKey}
-                  />
-                </div>
-              </MetaRow>
+              {stream.streamUrl && (
+                <MetaRow icon={<LinkIcon />} label="YouTube link">
+                  <div className="flex items-center gap-1 min-w-0">
+                    <Paragraph.sm className="text-tertiary truncate flex-1">{stream.streamUrl}</Paragraph.sm>
+                    <Button.Icon
+                      aria-label="Copy stream link"
+                      variant="ghost"
+                      size="sm"
+                      icon={copiedField === "url" ? <Check className="text-success" /> : <Copy />}
+                      onClick={actions.copyStreamUrl}
+                    />
+                    <Button.IconLink render={<a href={stream.streamUrl} target="_blank" rel="noopener noreferrer" />} aria-label="Open stream link" variant="ghost" size="sm" icon={<OpenNewWindow />} />
+                  </div>
+                </MetaRow>
+              )}
 
-              {stream.ingestionUrl && (
-                <MetaRow icon={<ExternalLink />} label="Server URL">
+              {meta.canViewStreamKey && stream.streamKey && (
+                <MetaRow icon={<Key />} label="Stream key">
+                  <div className="flex items-center gap-1 min-w-0">
+                    <Paragraph.sm className="font-mono truncate">{stream.streamKey}</Paragraph.sm>
+                    <Button.Icon
+                      aria-label="Copy stream key"
+                      variant="ghost"
+                      size="sm"
+                      icon={copiedField === "key" ? <Check className="text-success" /> : <Copy />}
+                      onClick={actions.copyStreamKey}
+                    />
+                  </div>
+                </MetaRow>
+              )}
+
+              {meta.canViewStreamKey && stream.ingestionUrl && (
+                <MetaRow icon={<OpenNewWindow />} label="Server URL">
                   <div className="flex items-center gap-1 min-w-0">
                     <Paragraph.sm className="font-mono truncate">{stream.ingestionUrl}</Paragraph.sm>
                     <Button.Icon
                       aria-label="Copy server URL"
                       variant="ghost"
+                      size="sm"
                       icon={copiedField === "ingestion" ? <Check className="text-success" /> : <Copy />}
                       onClick={actions.copyIngestionUrl}
                     />
@@ -239,6 +216,9 @@ export function StreamDetailScreen() {
           </DetailPage.Section>
         </>
       )}
+
+      <DetailPage.Divider />
+      <DetailPage.Section><ItemDiscussionPanel kind="stream" itemId={stream.id} /></DetailPage.Section>
 
       <StreamModal
         open={editOpen}

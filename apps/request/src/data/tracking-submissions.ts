@@ -1,87 +1,73 @@
-import { apiUrl } from "@moc/utils/api-url"
-import { parseBrowserDateTimeInputToUtcIso } from "@moc/utils/browser-date-time"
-import { buildBookingNotes } from "@/features/booking-notes"
+import { PublicSubmissionApiError, type PublicSubmissionErrorCode } from "@moc/sdk"
+import { moc } from "@/lib/moc-client"
+import { queryClient } from "@/lib/query-client"
+import { workspaceId } from "@/lib/workspace"
+import { normalizeEquipmentQuantities } from "@/features/requested-equipment"
+import { requireBrowserDateTimeInput } from "@moc/utils/browser-date-time"
 import type { BookingFormData } from "@/types/booking"
 import type { RequestFormData } from "@/types/request"
 import type { TrackingResult, TrackingVenueBookingResult } from "@/types/tracking"
 import type { VenueBookingFormData } from "@/types/venue-booking"
 
-type TrackingResponse = {
-  submission: TrackingResult
-}
-
-type ErrorResponse = {
-  error?: string
-}
-
 export class TrackingSubmissionError extends Error {
   readonly status: number
+  readonly code: PublicSubmissionErrorCode | null
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code: PublicSubmissionErrorCode | null = null) {
     super(message)
     this.name = "TrackingSubmissionError"
     this.status = status
+    this.code = code
   }
 }
 
-async function parseError(response: Response): Promise<TrackingSubmissionError> {
-  const body = await response.json().catch(() => null) as ErrorResponse | null
-  return new TrackingSubmissionError(body?.error ?? "The submission could not be updated.", response.status)
-}
-
-async function requestTrackingApi(method: "POST" | "PATCH" | "DELETE", body: Record<string, unknown>): Promise<Response> {
-  return fetch(apiUrl("/api/public/submissions"), {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  })
+async function retainTrackingError<T>(operation: Promise<T>): Promise<T> {
+  try {
+    return await operation
+  } catch (error) {
+    if (error instanceof PublicSubmissionApiError) throw new TrackingSubmissionError(error.message, error.status, error.code)
+    throw error
+  }
 }
 
 export async function lookupTrackingCode(code: string): Promise<TrackingResult | null> {
-  const response = await requestTrackingApi("POST", { trackingCode: code.trim().toUpperCase() })
-  if (response.status === 404) return null
-  if (!response.ok) throw await parseError(response)
-  const body = await response.json() as TrackingResponse
-  return body.submission
+  return retainTrackingError(moc.publicSubmissions.lookupTracking<TrackingResult>(code))
 }
 
 export async function updateTrackedRequest(result: Extract<TrackingResult, { type: "request" }>, data: RequestFormData): Promise<TrackingResult> {
-  const response = await requestTrackingApi("PATCH", {
+  return retainTrackingError(moc.publicSubmissions.updateTracking<TrackingResult>({
     trackingCode: result.trackingCode,
     type: result.type,
     updatedAt: result.updatedAt,
     data: {
-      ...data,
-      dueDate: parseBrowserDateTimeInputToUtcIso(data.dueDate),
-      notes: data.notes.trim(),
+      title: data.title, requestedBy: data.requestedBy, category: data.category,
+      who: data.who, what: data.what, whenText: data.whenText, whereText: data.whereText,
+      why: data.why, how: data.how,
+      dueDate: requireBrowserDateTimeInput(data.dueDate, result.dueDate),
       flow: data.flow.trim(),
     },
-  })
-  if (!response.ok) throw await parseError(response)
-  return ((await response.json()) as TrackingResponse).submission
+  }))
 }
 
 export async function updateTrackedBooking(result: Extract<TrackingResult, { type: "booking" }>, data: BookingFormData): Promise<TrackingResult> {
-  const response = await requestTrackingApi("PATCH", {
+  return retainTrackingError(moc.publicSubmissions.updateTracking<TrackingResult>({
     trackingCode: result.trackingCode,
     type: result.type,
     updatedAt: result.updatedAt,
     data: {
       title: data.title,
       bookedBy: data.bookedBy,
-      checkedOutAt: parseBrowserDateTimeInputToUtcIso(data.checkedOutAt),
-      expectedReturnAt: parseBrowserDateTimeInputToUtcIso(data.expectedReturnAt),
-      notes: buildBookingNotes(data),
+      checkedOutAt: requireBrowserDateTimeInput(data.checkedOutAt, result.checkedOutAt),
+      expectedReturnAt: requireBrowserDateTimeInput(data.expectedReturnAt, result.expectedReturnAt),
       requestedEquipment: data.requestedEquipment,
+      requestedEquipmentQuantities: normalizeEquipmentQuantities(data.requestedEquipment, data.requestedEquipmentQuantities),
       otherEquipment: data.otherEquipment.trim(),
     },
-  })
-  if (!response.ok) throw await parseError(response)
-  return ((await response.json()) as TrackingResponse).submission
+  }))
 }
 
 export async function updateTrackedVenueBooking(result: TrackingVenueBookingResult, data: VenueBookingFormData): Promise<TrackingResult> {
-  const response = await requestTrackingApi("PATCH", {
+  const updated = await retainTrackingError(moc.publicSubmissions.updateTracking<TrackingResult>({
     trackingCode: result.trackingCode,
     type: result.type,
     updatedAt: result.updatedAt,
@@ -93,16 +79,18 @@ export async function updateTrackedVenueBooking(result: TrackingVenueBookingResu
       slotStarts: data.slotStarts,
       recurrence: data.recurrence,
     },
-  })
-  if (!response.ok) throw await parseError(response)
-  return ((await response.json()) as TrackingResponse).submission
+  }))
+  await queryClient.invalidateQueries({ queryKey: ["public", workspaceId, "venue-availability"] })
+  return updated
 }
 
 export async function deleteTrackedSubmission(result: TrackingResult): Promise<void> {
-  const response = await requestTrackingApi("DELETE", {
+  await retainTrackingError(moc.publicSubmissions.deleteTracking({
     trackingCode: result.trackingCode,
     type: result.type,
     updatedAt: result.updatedAt,
-  })
-  if (!response.ok) throw await parseError(response)
+  }))
+  if (result.type === "venue_booking") {
+    await queryClient.invalidateQueries({ queryKey: ["public", workspaceId, "venue-availability"] })
+  }
 }
