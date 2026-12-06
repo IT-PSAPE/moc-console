@@ -3,6 +3,9 @@ import type { ApiRequest, ApiResponse } from "../../../../apps/api/server/http.j
 import type { ApiHandler } from "../../../../apps/api/server/route-dispatch.js"
 import { runWithSqlFixture, setSqlFixture } from "./sql-fixture.js"
 
+const dispatchAuth = vi.hoisted(() => vi.fn())
+vi.mock("../../../../packages/backend/src/auth/session.js", () => ({ dispatchAuth }))
+
 const { default: notifications } = await import("../../../../apps/api/api/notifications/[...path].js")
 const { default: platform } = await import("../../../../apps/api/api/platform/[capability].js")
 const { default: storage } = await import("../../../../apps/api/api/storage/[...path].js")
@@ -11,7 +14,6 @@ const { default: youtube } = await import("../../../../apps/api/api/youtube/[...
 const { default: zoom } = await import("../../../../apps/api/api/zoom/[...path].js")
 
 const origin = "https://console.example.test"
-const authUrl = "http://127.0.0.1:6530"
 const id = "550e8400-e29b-41d4-a716-446655440000"
 const headers = { origin, cookie: "session=fixture", "x-moc-workspace": id }
 const unavailable = "Authentication service is temporarily unavailable. Please try again."
@@ -70,15 +72,13 @@ beforeEach(() => {
   vi.stubEnv("ALLOWED_ORIGINS", origin)
   vi.stubEnv("MOC_CONSOLE_ORIGIN", origin)
   vi.stubEnv("MOC_AUTH_TRUSTED_ORIGINS", origin)
-  vi.stubEnv("NEON_AUTH_FUNCTION_URL", authUrl)
-  vi.stubEnv("MOC_AUTH_SERVICE_SECRET", "auth-availability-fixture")
   vi.spyOn(console, "info").mockImplementation(() => undefined)
   vi.spyOn(console, "error").mockImplementation(() => undefined)
 })
 
 afterEach(() => {
   vi.unstubAllEnvs()
-  vi.unstubAllGlobals()
+  dispatchAuth.mockReset()
   vi.restoreAllMocks()
 })
 
@@ -88,10 +88,9 @@ test.each(authCases)("$request.url distinguishes auth outages from expired sessi
   await runWithSqlFixture(async () => {
     const queryRows = vi.fn(async () => [])
     setSqlFixture({ queryRows })
-    const fetchSession = vi.fn()
+    const fetchSession = dispatchAuth
       .mockResolvedValueOnce(Response.json({ error: "Private auth dependency error" }, { status: 503 }))
       .mockResolvedValueOnce(Response.json(null, { status: 401 }))
-    vi.stubGlobal("fetch", fetchSession)
     const unavailableResponse = captureResponse()
     await route({ ...request, headers }, unavailableResponse.response)
     expect(unavailableResponse.read()).toEqual({ status: 503, body: outage })
@@ -99,16 +98,15 @@ test.each(authCases)("$request.url distinguishes auth outages from expired sessi
     const expiredResponse = captureResponse()
     await route({ ...request, headers }, expiredResponse.response)
     expect(expiredResponse.read()).toEqual({ status: 401, body: expired })
-    expect(fetchSession.mock.calls.map(([url]) => String(url))).toEqual(Array(2).fill(`${authUrl}/api/auth/get-session`))
+    expect(fetchSession.mock.calls.map(([request]) => (request as Request).url)).toEqual(Array(2).fill(`${origin}/api/auth/get-session`))
     expect(queryRows).not.toHaveBeenCalled()
   })
 })
 
 test("the same assignment request succeeds once the session lookup recovers", async () => {
-  const fetchSession = vi.fn()
+  dispatchAuth
     .mockResolvedValueOnce(Response.json(null, { status: 503 }))
     .mockResolvedValueOnce(Response.json({ session: { id: "fixture" }, user: { id, email: "member@example.test" } }))
-  vi.stubGlobal("fetch", fetchSession)
   const request: ApiRequest = {
     method: "POST",
     url: "/api/notifications/assignment",

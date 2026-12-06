@@ -6,13 +6,11 @@ import { acceptInvitations, canSignInWithEmail } from "../../../packages/backend
 import { operations } from "../../../apps/api/server/platform/users.js"
 
 const databaseUrl = process.env.MOC_AUTH_TEST_DATABASE_URL
-const branchMarker = "dev-invite-auth-20261024"
-const expectedNeonHostPrefix = "ep-snowy-rice-b1x8j3vl"
 const hasDatabase = Boolean(databaseUrl)
 const managerAEmail = "auth-invitations-manager-a@example.test"
 const managerBEmail = "auth-invitations-manager-b@example.test"
 
-describe("workspace invitation storage against isolated Neon", { skip: !hasDatabase, timeout: 60_000 }, () => {
+describe("workspace invitation storage against isolated PostgreSQL", { skip: !hasDatabase, timeout: 60_000 }, () => {
   const originalEnv = { ...process.env }
   let pool: Pool
   let workspaceA: string
@@ -84,16 +82,12 @@ describe("workspace invitation storage against isolated Neon", { skip: !hasDatab
 
   beforeAll(async () => {
     if (!databaseUrl) return
-    let databaseHost = ""
-    try { databaseHost = new URL(databaseUrl).hostname } catch { throw new Error("MOC_AUTH_TEST_DATABASE_URL must identify the isolated invite-auth branch") }
-    const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"])
-    const isMarkedLocalTestDatabase = process.env.MOC_AUTH_TEST_BRANCH === "local" && localHosts.has(databaseHost)
-    const isMarkedNeonTestDatabase = process.env.MOC_AUTH_TEST_BRANCH === branchMarker
-      && databaseHost.startsWith(`${expectedNeonHostPrefix}.`) && databaseHost.endsWith(".neon.tech")
-    if (!isMarkedLocalTestDatabase && !isMarkedNeonTestDatabase) {
-      throw new Error("MOC_AUTH_TEST_DATABASE_URL and MOC_AUTH_TEST_BRANCH must identify the isolated local or invite-auth Neon test branch")
+    const target = new URL(databaseUrl)
+    const host = target.searchParams.get("host") ?? target.hostname
+    if (process.env.MOC_AUTH_TEST_BRANCH !== "local" || !["localhost", "127.0.0.1", "[::1]"].includes(host)) {
+      throw new Error("MOC_AUTH_TEST_DATABASE_URL and MOC_AUTH_TEST_BRANCH must identify a disposable local database")
     }
-    Object.assign(process.env, { DATABASE_URL: databaseUrl })
+    process.env.SUPABASE_DATABASE_URL = databaseUrl
     process.env.MOC_CONSOLE_ORIGIN = "https://console.example.test"
     for (const key of ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_PORT", "SMTP_FROM"]) delete process.env[key]
     pool = new Pool({ connectionString: databaseUrl })

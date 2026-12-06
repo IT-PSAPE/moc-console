@@ -5,7 +5,7 @@ import { withActor } from "@moc/backend/database"
 import type { Broadcast } from "@moc/types/broadcast/broadcast"
 import type { ApiRequest, ApiResponse } from "../../../../../apps/api/server/http"
 import { operations } from "../../../../../apps/api/server/platform/broadcasts"
-import { authCookieHeaders, configureAuthSessionTestEnvironment, withAuthSessionResponse } from "../../auth-test-session"
+import { authCookieHeaders, configureAuthSessionTestEnvironment, mockAuthSessionResponse } from "../../auth-test-session"
 
 const deleteBytes = vi.fn(async () => ({}))
 vi.doMock("@moc/backend/storage/s3", async () => {
@@ -73,7 +73,8 @@ suite("Broadcast attachment and storage removal against PostgreSQL", () => {
     process.env.DATABASE_URL = databaseUrl
     restoreAuth = configureAuthSessionTestEnvironment()
     vi.stubEnv("ALLOWED_ORIGINS", authCookieHeaders.origin)
-    vi.stubGlobal("fetch", withAuthSessionResponse(async () => { throw new Error("Unexpected external request") }, userId))
+    mockAuthSessionResponse(userId)
+    vi.stubGlobal("fetch", async () => { throw new Error("Unexpected external request") })
     await pool!.query('INSERT INTO moc_auth."user" (id,name,email) VALUES ($1,\'Storage tester\',$2)', [userId, `storage-${userId}@example.test`])
     await pool!.query("INSERT INTO public.users (id,name,surname,email) VALUES ($1,'Storage','Tester',$2)", [userId, `storage-${userId}@example.test`])
     await pool!.query("INSERT INTO public.workspaces (id,name,slug) VALUES ($1,'Storage integrity',$2)", [workspaceId, `storage-${workspaceId}`])

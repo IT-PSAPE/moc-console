@@ -28,6 +28,12 @@ jobs:
           --health-cmd "pg_isready -U postgres -d moc_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: moc_test
+      PGSSLMODE: disable
       MOC_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/moc_test
     steps:
       - uses: actions/checkout@v4
@@ -38,14 +44,17 @@ jobs:
       - run: npm install --global npm@11.12.1
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
-      - run: bash neon/database/build-fresh-database.sh "$MOC_TEST_DATABASE_URL"
-      - run: psql "$MOC_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f neon/database/request-links.sql
+      - name: Rehearse and verify the Supabase database migration
+        run: |
+          psql -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE authenticator'
+          bash supabase/migrate-platform.sh --apply
+          bash supabase/migrate-platform.sh --verify
       - run: npm run build
         env:
           VITE_WORKSPACE_ID: 00000000-0000-4000-8000-000000000001
       - run: npm run test
       - run: psql "$MOC_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE moc_auth_test'
-      - run: bash neon/database/build-fresh-database.sh "postgresql://postgres:postgres@localhost:5432/moc_auth_test"
+      - run: PGDATABASE=moc_auth_test bash supabase/migrate-platform.sh --apply
       - run: npm test -- test/packages/backend/auth-flow.integration.test.ts test/packages/backend/auth-invitations.integration.test.ts
         env:
           MOC_AUTH_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/moc_auth_test

@@ -3,7 +3,7 @@ import { it as runnerIt } from 'vitest'
 import type { QueryResultRow } from 'pg'
 import type { ApiResponse } from '../../../../../apps/api/server/http.js'
 import { runWithSqlFixture, setSqlFixture } from '../sql-fixture.js'
-import { authCookieHeaders, configureAuthSessionTestEnvironment, withAuthSessionResponse } from '../../auth-test-session.js'
+import { authCookieHeaders, configureAuthSessionTestEnvironment, mockAuthSessionResponse } from '../../auth-test-session.js'
 
 function it(name:string,body:()=>Promise<void>):void { runnerIt(name,()=>runWithSqlFixture(body)) }
 const {handleScheduledMessages}=await import('../../../../../apps/api/server/scheduled-messages/handler.js')
@@ -30,7 +30,8 @@ async function requestOccurrenceAction(options: ActionOptions = {}) {
             return [{[name]:null}]
         },
     })
-    globalThis.fetch=withAuthSessionResponse(async()=>new Response(JSON.stringify({ok:true,result:true}),{status:200}),'20000000-0000-4000-8000-000000000002')
+    mockAuthSessionResponse('20000000-0000-4000-8000-000000000002')
+    globalThis.fetch=async()=>new Response(JSON.stringify({ok:true,result:true}),{status:200})
     let status = 200
     const response: ApiResponse = { status(code) { status = code; return response }, json() {}, setHeader() {} }
     try {

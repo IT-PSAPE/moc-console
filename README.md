@@ -20,7 +20,7 @@ The UI is built with React, TypeScript, Vite, and Tailwind CSS v4.
 - Vite
 - Tailwind CSS v4
 - React Router
-- MoC SDK and API on Vercel; PostgreSQL, authentication, storage and workers in Neon
+- MoC SDK and API on Vercel; Supabase PostgreSQL, Storage and Cron
 
 ## Feature Areas
 
@@ -76,13 +76,12 @@ switching, settings and sign-out. Overview is the signed-in landing page.
 ## Authentication
 
 The apps use `@moc/sdk` through same-origin `/api/*` rewrites. The API validates
-host-only HttpOnly sessions backed by Better Auth running in a Neon Function.
-Import preserves user UUIDs and bcrypt password hashes. Members sign in again
-through Google after migration. Console sign-in requires a verified Google
+host-only HttpOnly sessions backed by Better Auth running on the API with Supabase PostgreSQL.
+The database cutover must preserve user UUIDs. Members sign in again through Google. Console sign-in requires a verified Google
 email with an active invitation or workspace membership.
 
 Configure each app from its `.env.example`; browser bundles have no database,
-auth-provider or storage credentials. See [migration runbook](docs/vercel-neon-migration.md)
+auth-provider or storage credentials. See [migration runbook](docs/supabase-cutover.md)
 for server configuration, imports, verification and cutover gates.
 
 ## Getting Started
@@ -150,11 +149,9 @@ API over one. Front it with `tailscale serve` if you need HTTPS on the tailnet.
 
 ## Database setup
 
-The standalone Neon baseline is in `neon/database`, with MoC runtime roles,
-authentication, storage metadata and domain routines. Run
-`neon/database/build-fresh-database.sh` only against an empty destination.
+Use the Supabase bootstrap in `supabase/` for a new rehearsal project. It ports the latest domain schema, RLS and Better Auth tables without replacing an existing production database.
 Deployment and verification steps are in the
-[deployment guide](docs/vercel-neon-migration.md).
+[deployment guide](docs/supabase-cutover.md).
 
 Configure each app (`apps/console`, `apps/request`, `apps/broadcast`, `apps/api`) from its
 `.env.example`. Frontends call the API through same-origin `/api/*` routes.
@@ -247,9 +244,7 @@ Admins manage Daily quotes under People & resources. Active quotes rotate daily
 using the workspace timezone. **Use today** selects a shared override for the
 current workspace day; **Use automatic rotation** clears it. Overrides expire the
 next day and inactive quotes are never selected. Visible Overview pages refresh
-the selection every 30 seconds and at the workspace date boundary. Apply
-[`neon/database/overview.sql`](neon/database/overview.sql) transactionally before
-deploying the updated API and console. Run `bash test/scripts/overview.integration.sh`
+the selection every 30 seconds and at the workspace date boundary. The Supabase schema bootstrap includes the overview contract. Run `bash test/scripts/overview.integration.sh`
 for the isolated PostgreSQL role, rotation, override, and preference checks.
 
 ## Data Model Documentation
@@ -266,7 +261,7 @@ Use them together:
 
 The domain model remains the existing MoC model. Apps call typed SDK capabilities;
 the API executes parameterized PostgreSQL operations in verified actor/workspace
-transactions. Neon Functions own scheduled work, and private Neon object storage
+transactions. Supabase Cron invokes API workers, and private Supabase Storage
 is streamed through the API. Broadcast changes use durable database revisions
 and an API SSE stream.
 

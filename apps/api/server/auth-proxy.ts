@@ -1,24 +1,19 @@
 import { isAuthMethodAllowed, isGoogleSignInBody } from "../../../packages/backend/src/auth/routes.js"
-import { createAuthNonce, createInternalAuthHeaders } from "../../../packages/backend/src/auth/internal-request.js"
+import { getAuthConfiguration } from "../../../packages/backend/src/auth/configuration.js"
+import { dispatchAuth, type AuthHandler } from "../../../packages/backend/src/auth/session.js"
 import type { ApiRequest } from "./http.js"
 import { headerValue } from "./http.js"
 import { authErrorResponse, authRequestPath, jsonAuthBody, MAX_AUTH_BODY_BYTES, normalizeAuthOrigins, trustedRequestOrigin, type AuthProxyResponse } from "./auth-proxy-helpers.js"
 
 export type AuthProxyOptions = {
-  functionUrl: string
-  secret: string
+  canonicalOrigin: string
   trustedOrigins: readonly string[]
-  canonicalOrigin?: string
-  now?: () => number
-  nonce?: () => string
-  fetch?: typeof fetch
+  dispatch?: AuthHandler
 }
 
 export function createAuthProxyHandler(options: AuthProxyOptions) {
   const trustedOrigins = normalizeAuthOrigins(options.trustedOrigins)
-  const fetchImpl = options.fetch ?? fetch
-  const makeNonce = options.nonce ?? createAuthNonce
-  const now = options.now ?? Date.now
+  const dispatch = options.dispatch ?? dispatchAuth
 
   return async function handleAuthProxy(request: ApiRequest, response: AuthProxyResponse): Promise<void> {
     response.setHeader("Cache-Control", "no-store")
@@ -63,17 +58,15 @@ export function createAuthProxyHandler(options: AuthProxyOptions) {
     }
 
     const cookie = headerValue(request.headers, "cookie") ?? ""
-    const signedRequest = { method, path: `${path.path}${path.query}`, body, origin, cookie, timestamp: now(), nonce: makeNonce() }
-    const signedHeaders = createInternalAuthHeaders(signedRequest, options.secret)
-    const target = new URL(`${options.functionUrl.replace(/\/$/, "")}${path.path}${path.query}`)
+    const target = new URL(`${path.path}${path.query}`, options.canonicalOrigin)
     const headers = new Headers({
-      ...signedHeaders,
+      origin,
       "content-type": "application/json",
       ...(cookie ? { cookie } : {}),
     })
 
     try {
-      const upstream = await fetchImpl(target, { method, headers, redirect: "manual", ...(method === "POST" ? { body } : {}) })
+      const upstream = await dispatch(new Request(target, { method, headers, redirect: "manual", ...(method === "POST" ? { body } : {}) }))
       response.status(upstream.status)
       response.setHeader("Cache-Control", "no-store")
       const contentType = upstream.headers.get("content-type")
@@ -92,35 +85,26 @@ export function createAuthProxyHandler(options: AuthProxyOptions) {
 }
 
 export default async function handler(request: ApiRequest, response: AuthProxyResponse): Promise<void> {
-  const functionUrl = process.env.NEON_AUTH_FUNCTION_URL
-  const secret = process.env.MOC_AUTH_SERVICE_SECRET
-  const trustedOrigins = (process.env.MOC_AUTH_TRUSTED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean)
-  const canonicalOrigin = process.env.MOC_CONSOLE_ORIGIN
-  if (!functionUrl || !secret || trustedOrigins.length === 0) {
+  let config: ReturnType<typeof getAuthConfiguration>
+  try {
+    config = getAuthConfiguration()
+  } catch {
     authErrorResponse(response, 503, "auth_unavailable", "Authentication service is not configured")
     return
   }
-
-  await createAuthProxyHandler({ functionUrl, secret, trustedOrigins, canonicalOrigin })(request, response)
+  await createAuthProxyHandler({ trustedOrigins: config.trustedOrigins, canonicalOrigin: config.publicBaseUrl })(request, response)
 }
 
 export function createAuthSessionResolver(options: AuthProxyOptions): (cookie: string, origin?: string) => Promise<unknown> {
   const trustedOrigins = normalizeAuthOrigins(options.trustedOrigins)
-  const fetchImpl = options.fetch ?? fetch
-  const now = options.now ?? Date.now
-  const makeNonce = options.nonce ?? createAuthNonce
+  const dispatch = options.dispatch ?? dispatchAuth
 
   return async function resolveSession(cookie: string, requestedOrigin?: string): Promise<unknown> {
     const origin = trustedRequestOrigin({ headers: { origin: requestedOrigin } }, options.canonicalOrigin, trustedOrigins)
-    if (!origin) {
-      if (requestedOrigin === undefined) throw new Error("Auth origin is not configured")
-      return null
-    }
-
-    const signedRequest = { method: "GET", path: "/api/auth/get-session", body: "", origin, cookie, timestamp: now(), nonce: makeNonce() }
-    const headers = new Headers({ ...createInternalAuthHeaders(signedRequest, options.secret), ...(cookie ? { cookie } : {}) })
-    const target = new URL(`${options.functionUrl.replace(/\/$/, "")}${signedRequest.path}`)
-    const response = await fetchImpl(target, { method: "GET", headers })
+    if (!origin) return null
+    const headers = new Headers({ origin, ...(cookie ? { cookie } : {}) })
+    const target = new URL("/api/auth/get-session", options.canonicalOrigin)
+    const response = await dispatch(new Request(target, { headers, redirect: "manual" }))
     if (response.status === 401) return null
     if (!response.ok) throw new Error("Auth session lookup failed")
     return await response.json() as unknown

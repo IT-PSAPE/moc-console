@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth"
 import { Pool } from "pg"
 import type { Pool as PoolType } from "pg"
+import { databaseConnectionString } from "../database.js"
 import { getAuthConfiguration } from "./configuration.js"
 import { verifiedGoogleUserInfo } from "./google.js"
 import { acceptInvitations, canSignInWithEmail } from "./invitations.js"
@@ -10,13 +11,15 @@ type InvitationIdentity = { id: string; email: string; name: string; surname: st
 
 function getAuthPool(): PoolType {
   if (authPool) return authPool
-  // Auth selects its schema at connection startup, which requires a direct
-  // connection when Neon supplies both direct and transaction-pooled URLs.
-  const connectionString = process.env.NEON_AUTH_DATABASE_URL ?? process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? process.env.NEON_DATABASE_URL
-  if (!connectionString) throw new Error("Auth database connection is not configured")
+  // Better Auth's unqualified table names require a direct or session-pool connection.
+  const connectionString = databaseConnectionString(process.env.SUPABASE_AUTH_DATABASE_URL)
+  const target = new URL(connectionString)
+  if (target.hostname.endsWith(".pooler.supabase.com") && target.port === "6543") {
+    throw new Error("Auth requires a direct or session-pooled database connection")
+  }
   authPool = new Pool({
     connectionString,
-    options: "-c search_path=moc_auth,public",
+    onConnect: async (client) => { await client.query("SET search_path TO moc_auth, public") },
     max: 4,
     idleTimeoutMillis: 20_000,
     connectionTimeoutMillis: 5_000,

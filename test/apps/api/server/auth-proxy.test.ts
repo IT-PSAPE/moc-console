@@ -35,16 +35,13 @@ describe("auth proxy", () => {
     ]) expect(authRequestPath({ url, headers: {} })).toBeNull()
   })
 
-  it("signs a normalized internal request and relays Better Auth cookie set/clear headers", async () => {
-    const calls: Array<{ url: string; init?: RequestInit }> = []
+  it("dispatches on the canonical origin and relays Better Auth cookie set/clear headers", async () => {
+    const calls: Request[] = []
     const handler = createAuthProxyHandler({
-      functionUrl: "https://auth.example.test/auth",
-      secret: "a-test-secret-that-is-long-enough",
+      canonicalOrigin: "https://console.example.test",
       trustedOrigins: ["https://console.example.test"],
-      now: () => 1_800_000_000_000,
-      nonce: () => "nonce-1",
-      fetch: async (input, init) => {
-        calls.push({ url: String(input), init })
+      dispatch: async (request) => {
+        calls.push(request)
         const headers = new Headers({ "content-type": "application/json" })
         headers.append("set-cookie", "better-auth.session_token=opaque; Path=/api; HttpOnly; Secure; SameSite=Lax")
         headers.append("set-cookie", "better-auth.session_token=; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=0")
@@ -65,12 +62,10 @@ describe("auth proxy", () => {
     }, response)
 
     expect(calls).toHaveLength(1)
-    expect(calls[0]?.url).toBe("https://auth.example.test/auth/api/auth/sign-out")
-    const requestHeaders = new Headers(calls[0]?.init?.headers)
-    expect(requestHeaders.get("x-moc-auth-signature")).not.toBe("caller-value")
-    expect(requestHeaders.get("x-moc-auth-signature")).toMatch(/^[a-f0-9]{64}$/)
-    expect(requestHeaders.get("x-moc-auth-nonce")).toBe("nonce-1")
-    expect(requestHeaders.get("x-moc-auth-cookie-sha256")).toMatch(/^[a-f0-9]{64}$/)
+    expect(calls[0]?.url).toBe("https://console.example.test/api/auth/sign-out")
+    expect(calls[0]?.headers.get("origin")).toBe("https://console.example.test")
+    expect(calls[0]?.headers.get("cookie")).toBe("better-auth.session_token=opaque-session")
+    expect(calls[0]?.headers.get("x-moc-auth-signature")).toBeNull()
     expect(response.statusCode).toBe(200)
     expect(response.headers.get("set-cookie")).toContain("better-auth.session_token=opaque")
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0")
@@ -80,10 +75,9 @@ describe("auth proxy", () => {
   it("rejects untrusted origins before dispatch", async () => {
     let dispatched = false
     const handler = createAuthProxyHandler({
-      functionUrl: "https://auth.example.test/auth",
-      secret: "a-test-secret-that-is-long-enough",
+      canonicalOrigin: "https://console.example.test",
       trustedOrigins: ["https://console.example.test"],
-      fetch: async () => { dispatched = true; return new Response() },
+      dispatch: async () => { dispatched = true; return new Response() },
     })
     const response = responseRecorder()
 
@@ -94,7 +88,7 @@ describe("auth proxy", () => {
   })
   it("rejects legacy password routes and non-Google or extra sign-in payload fields", async () => {
     let dispatches = 0
-    const handler = createAuthProxyHandler({ functionUrl: "https://auth.test", secret: "test-secret", trustedOrigins: ["https://console.test"], fetch: async () => { dispatches += 1; return Response.json({}) } })
+    const handler = createAuthProxyHandler({ canonicalOrigin: "https://console.test", trustedOrigins: ["https://console.test"], dispatch: async () => { dispatches += 1; return Response.json({}) } })
     for (const path of ["sign-up/email", "sign-in/email", "request-password-reset", "verify-email", "change-password", "callback/github"]) {
       const response = responseRecorder()
       await handler({ method: "POST", url: `/api/auth/${path}`, headers: { origin: "https://console.test" }, body: {} }, response)

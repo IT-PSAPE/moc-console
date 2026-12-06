@@ -20,8 +20,8 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 
 let database: Pool | undefined;
 
-function connectionString(): string {
-  const value = process.env.DATABASE_URL ?? process.env.NEON_DATABASE_URL;
+export function databaseConnectionString(value = process.env.SUPABASE_DATABASE_URL
+  ?? (process.env.NODE_ENV === 'production' ? undefined : process.env.DATABASE_URL)): string {
   if (!value) throw new Error('Database connection is not configured');
 
   let parsed: URL;
@@ -34,14 +34,19 @@ function connectionString(): string {
     throw new Error('Database connection configuration is invalid');
   }
   const sslMode = parsed.searchParams.get('sslmode');
-  if (parsed.hostname.endsWith('.neon.tech') && !['require', 'verify-ca', 'verify-full'].includes(sslMode ?? '')) {
-    throw new Error('Neon database connections must require TLS');
+  if (parsed.hostname.endsWith('.neon.tech')) throw new Error('Use the Supabase database connection');
+  const managed = parsed.hostname.endsWith('.supabase.co') || parsed.hostname.endsWith('.supabase.com');
+  if (managed && !['require', 'verify-ca', 'verify-full'].includes(sslMode ?? '')) {
+    throw new Error('Supabase database connections must require TLS');
+  }
+  if (managed && parsed.searchParams.get('uselibpqcompat') === 'true' && sslMode !== 'verify-full') {
+    throw new Error('Supabase database connections must verify the server identity');
   }
   return value;
 }
 
 export function getDatabase(): Pool {
-  database ??= new Pool({ connectionString: connectionString(), ...poolConfig });
+  database ??= new Pool({ connectionString: databaseConnectionString(), ...poolConfig });
   return database;
 }
 

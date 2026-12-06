@@ -1,0 +1,53 @@
+DO $verify$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles
+    WHERE rolname IN ('moc_worker','moc_public','moc_app') AND rolbypassrls) THEN
+    RAISE EXCEPTION 'MoC roles must use explicit row policies on Supabase Postgres';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_roles r
+    CROSS JOIN pg_catalog.pg_class c
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    WHERE r.rolname IN ('anon','authenticated','service_role','authenticator')
+      AND n.nspname IN ('public','moc_auth','moc_private','moc_migrations')
+      AND c.relkind IN ('r','p','v','m','f')
+      AND has_table_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,DELETE')
+  ) THEN
+    RAISE EXCEPTION 'Supabase API roles must not have direct access to MoC data';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_roles r
+    CROSS JOIN pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+    WHERE r.rolname IN ('anon','authenticated','service_role','authenticator')
+      AND n.nspname IN ('public','moc_auth','moc_private','moc_migrations')
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_depend d
+        WHERE d.classid = 'pg_catalog.pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e'
+      )
+      AND has_function_privilege(r.oid, p.oid, 'EXECUTE')
+  ) THEN
+    RAISE EXCEPTION 'Supabase API roles must not call MoC database functions';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname IN ('public','moc_private') AND c.relkind IN ('r','p')
+      AND c.relrowsecurity
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_policy p
+        WHERE p.polrelid = c.oid AND p.polname = 'moc_worker_access'
+          AND p.polroles = ARRAY['moc_worker'::regrole::oid]
+      )
+  ) THEN
+    RAISE EXCEPTION 'A protected table lacks an explicit worker policy';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM moc_migrations.applied WHERE version = '202612060001') THEN
+    RAISE EXCEPTION 'Platform migration 202612060001 was not recorded';
+  END IF;
+END;
+$verify$;

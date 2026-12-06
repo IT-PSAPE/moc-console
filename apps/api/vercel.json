@@ -4,6 +4,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "public",
   "functions": {
+    "api/cron/[job].ts": { "maxDuration": 60 },
     "api/public/broadcasts/[id]/events.ts": { "maxDuration": 60 },
     "api/storage/[...path].ts": { "maxDuration": 60 },
     "api/youtube/[...path].ts": { "maxDuration": 60 },

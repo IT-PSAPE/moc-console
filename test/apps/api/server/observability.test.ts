@@ -58,10 +58,9 @@ describe("observability", () => {
   it("runtime readiness does not expose configuration values", () => {
     const readiness = getRuntimeReadiness({
       ALLOWED_ORIGINS: "https://console.example.com",
-      DATABASE_URL: "postgres://moc:secret-value@localhost/moc",
-      MOC_AUTH_SERVICE_SECRET: "secret-value",
+      SUPABASE_DATABASE_URL: "postgres://moc:secret-value@localhost/moc",
+      BETTER_AUTH_SECRET: "secret-value",
       MOC_AUTH_TRUSTED_ORIGINS: "https://console.example.com",
-      NEON_AUTH_FUNCTION_URL: "https://auth.example.com",
       VERCEL_GIT_COMMIT_SHA: "abcdef1234567890",
     })
 

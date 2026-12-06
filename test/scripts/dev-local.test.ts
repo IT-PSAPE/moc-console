@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
+import { setTimeout as wait } from 'node:timers/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
@@ -54,8 +55,11 @@ test('local API serves changed dependencies and recovers from a broken handler w
     expect(await responseOperation()).toBe('old operation')
     await writeFile(dependency, 'export const operation = "new quote operation"\n')
     await expect.poll(responseOperation, { timeout: 3_000 }).toBe('new quote operation')
+    // Vite's file watcher coalesces change events within 50 ms. Separate editor saves.
+    await wait(75)
     await writeFile(dependency, 'throw new Error("temporary fixture failure")\nexport const operation = "broken"\n')
     await expect.poll(responseOperation, { timeout: 3_000 }).toBeUndefined()
+    await wait(75)
     await writeFile(dependency, 'export const operation = "recovered quote operation"\n')
     await expect.poll(responseOperation, { timeout: 3_000 }).toBe('recovered quote operation')
     expect(child.exitCode).toBeNull()

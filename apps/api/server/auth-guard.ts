@@ -1,3 +1,5 @@
+import { getAuthConfiguration } from "../../../packages/backend/src/auth/configuration.js"
+import type { AuthHandler } from "../../../packages/backend/src/auth/session.js"
 import { createAuthSessionResolver } from "./auth-proxy.js"
 import { headerValue, type ApiResponse } from "./http.js"
 
@@ -15,22 +17,16 @@ type SessionResolver = (cookie: string, origin?: string) => Promise<unknown>
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export function createSessionResolver(options: {
-  functionUrl: string
-  secret: string
   trustedOrigins: readonly string[]
-  canonicalOrigin?: string
-  fetch?: typeof fetch
+  canonicalOrigin: string
+  dispatch?: AuthHandler
 }): SessionResolver {
   return createAuthSessionResolver(options)
 }
 
 function sessionResolverFromEnvironment(): SessionResolver {
-  const functionUrl = process.env.NEON_AUTH_FUNCTION_URL
-  const secret = process.env.MOC_AUTH_SERVICE_SECRET
-  const trustedOrigins = (process.env.MOC_AUTH_TRUSTED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean)
-  const canonicalOrigin = process.env.MOC_CONSOLE_ORIGIN
-  if (!functionUrl || !secret || trustedOrigins.length === 0) throw new Error("Authentication service is not configured")
-  return createSessionResolver({ functionUrl, secret, trustedOrigins, canonicalOrigin })
+  const { publicBaseUrl, trustedOrigins } = getAuthConfiguration()
+  return createSessionResolver({ trustedOrigins, canonicalOrigin: publicBaseUrl })
 }
 
 function cookieValue(headers: Record<string, string | string[] | undefined>): string {

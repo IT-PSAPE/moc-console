@@ -97,7 +97,8 @@ suite("upload staging lifetime in disposable PostgreSQL and S3 fixtures", () => 
     process.env.DATABASE_URL = databaseUrl
     vi.stubEnv("AWS_ACCESS_KEY_ID", "upload-fixture")
     vi.stubEnv("AWS_SECRET_ACCESS_KEY", "upload-fixture")
-    vi.stubEnv("AWS_ENDPOINT_URL_S3", "http://127.0.0.1:1")
+    vi.stubEnv("SUPABASE_STORAGE_S3_REGION", "us-east-1")
+    vi.stubEnv("SUPABASE_STORAGE_S3_ENDPOINT", "http://127.0.0.1:1")
     workspace = await createMembershipFixture(pool!, 2)
   })
 

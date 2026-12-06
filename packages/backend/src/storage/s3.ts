@@ -26,10 +26,12 @@ function requiredEnv(name: string): string {
 
 export function getStorageClient(): S3Client {
   if (client) return client
-  const endpoint = process.env.AWS_ENDPOINT_URL_S3 ?? process.env.NEON_STORAGE_ENDPOINT
+  const endpoint = requiredEnv("SUPABASE_STORAGE_S3_ENDPOINT")
   client = new S3Client({
-    ...(endpoint ? { endpoint } : {}),
-    region: process.env.AWS_REGION ?? process.env.NEON_STORAGE_REGION ?? "us-east-2",
+    endpoint,
+    region: requiredEnv("SUPABASE_STORAGE_S3_REGION"),
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
     forcePathStyle: true,
     credentials: {
       accessKeyId: requiredEnv("AWS_ACCESS_KEY_ID"),
