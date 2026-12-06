@@ -14,6 +14,7 @@ async (page) => {
   const checklists = [run, template];
   const request = { id: 'checklist-request', title: 'Sunday production', status: 'not_started', category: 'event', categoryName: 'Event', createdAt: now, updatedAt: now, dueDate: null, requestedBy: 'Production team', who: '', what: '', when: '', where: '', why: '', how: '', flow: '' };
   const assignments = new Map();
+  const assigneeWrites = [];
   const writes = [];
   const missing = new Set();
   const errors = [];
@@ -22,6 +23,7 @@ async (page) => {
   let nextWrite = null;
   let assignmentListFailure = false;
   let checklistAssigneeReadFailure = false;
+  let checklistAssigneeWriteFailure = false;
   let pendingChecklistList = null;
   const empty = new Set(['equipment.list','bookings.list','requests.list','requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','requests.listCategories','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
   page.removeAllListeners('pageerror');
@@ -55,8 +57,12 @@ async (page) => {
       if (assignmentListFailure) return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Assignment list unavailable.' } } });
       json = [...assignments].filter(([, id]) => id === user.id).map(([itemId]) => itemId);
     }
-    else if (key === 'checklists.addAssignee') { assignments.set(input.itemId, input.userId); json = true; }
-    else if (key === 'checklists.removeAssignee') { assignments.delete(input.itemId); json = null; }
+    else if (key === 'checklists.addAssignee' || key === 'checklists.removeAssignee') {
+      assigneeWrites.push({ key, itemId: input.itemId, userId: input.userId });
+      if (checklistAssigneeWriteFailure) return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Assignment update unavailable.' } } });
+      if (key === 'checklists.addAssignee') { assignments.set(input.itemId, input.userId); json = true; }
+      else { assignments.delete(input.itemId); json = null; }
+    }
     else if (key === 'users.all') json = [user];
     else if (key === 'checklists.save' || key === 'checklists.create' || key === 'checklists.createFromTemplate') {
       writes.push({ key, input: structuredClone(input) });
@@ -424,7 +430,20 @@ async (page) => {
   await page.getByRole('button', { name: 'Assign members', exact: true }).click();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).click();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).waitFor({ state: 'hidden' });
+  checklistAssigneeWriteFailure = true;
   await page.getByRole('button', { name: /Craig Reviewer$/ }).click();
+  const assignmentFailure = page.getByRole('region', { name: 'Notifications' }).getByText("Couldn't add assignee", { exact: true });
+  await assignmentFailure.waitFor();
+  await page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Retry', exact: true }).waitFor();
+  checklistAssigneeWriteFailure = false;
+  const writesBeforePermissionLoss = assigneeWrites.length;
+  role.can_create = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await assignmentFailure.waitFor({ state: 'hidden' });
+  if (assigneeWrites.length !== writesBeforePermissionLoss || assignments.has('reserve-tripod')) throw new Error('A stale checklist assignee retry wrote after add permission was revoked.');
+  role.can_create = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.getByRole('button', { name: /Craig Reviewer$/ }).waitFor();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).waitFor();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).click();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).waitFor({ state: 'hidden' });

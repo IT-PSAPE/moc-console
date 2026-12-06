@@ -99,7 +99,7 @@ async (page) => {
       await page.getByRole('heading', { name: 'Equipment', exact: true }).waitFor();
       await openAccount();
       await selectAccountAction('Edit profile', phone);
-      const editor = page.getByRole('dialog').filter({ hasText: 'Edit profile' });
+      const editor = page.getByRole('dialog', { name: 'Edit profile', exact: true });
       await editor.getByRole('textbox', { name: 'First name', exact: true }).waitFor();
       holdNextProfile = true;
       const pending = page.waitForRequest(request => request.url().endsWith('/api/platform/users') && request.postDataJSON().operation === 'getProfile');
@@ -113,10 +113,16 @@ async (page) => {
       releaseProfile();
       await (await released).finished();
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      await revealAccount();
-      if (!(await account.getAttribute('aria-label')).includes(savedName)) throw new Error('A late profile read reverted the saved account name');
-      await account.click();
-      await selectAccountAction('Edit profile', phone);
+      if (phone) {
+        const accountDialog = page.getByRole('dialog', { name: 'Workspace and account', exact: true });
+        await accountDialog.getByText(savedName, { exact: true }).waitFor();
+        await selectAccountAction('Edit profile', phone);
+      } else {
+        await revealAccount();
+        if (!(await account.getAttribute('aria-label')).includes(savedName)) throw new Error('A late profile read reverted the saved account name');
+        await account.click();
+        await selectAccountAction('Edit profile', phone);
+      }
       if (await editor.getByRole('textbox', { name: 'First name', exact: true }).inputValue() !== savedName) throw new Error('Reopened profile restored the old read');
       await page.screenshot({ path: `output/playwright/auth-profile-order-${phone ? 'phone' : 'desktop'}.png`, animations: 'disabled' });
       await editor.getByRole('button', { name: 'Cancel', exact: true }).click();

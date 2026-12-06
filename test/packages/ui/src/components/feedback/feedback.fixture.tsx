@@ -22,7 +22,9 @@ function FeedbackFixture() {
     const [feedbackScope, setFeedbackScope] = useState('workspace-a')
     const [dedupeId, setDedupeId] = useState('')
     const [dedupeIds, setDedupeIds] = useState<string[]>([])
+    const [dedupeRetryCount, setDedupeRetryCount] = useState(0)
     const dedupeRetryResolver = useRef<(() => void) | null>(null)
+    const dedupeRetryAttempts = useRef(0)
 
     function rerender(): void { setRenderCount(current => current + 1) }
     function toggleSource(): void { setSource(current => !current) }
@@ -37,6 +39,8 @@ function FeedbackFixture() {
     }
     function showLong(): void { notify({ title: 'Long error', description: 'https://example.com/'.repeat(30), variant: 'error' }) }
     function runDedupedRetry(): Promise<void> {
+        dedupeRetryAttempts.current += 1
+        setDedupeRetryCount(dedupeRetryAttempts.current)
         return new Promise<void>(function waitForRetry(resolve): void {
             dedupeRetryResolver.current = resolve
         })
@@ -65,6 +69,7 @@ function FeedbackFixture() {
             <Label.lg>Notification verification</Label.lg>
             <Paragraph.sm>Render {renderCount} · Retries {retryCount}</Paragraph.sm>
             <Paragraph.sm data-testid="dedupe-ids">Feedback IDs: {dedupeIds.join(',')}</Paragraph.sm>
+            <Paragraph.sm data-testid="dedupe-retry-count">Deduped retries: {dedupeRetryCount}</Paragraph.sm>
             <div className="grid w-full max-w-sm grid-cols-2 gap-2">
             <Button onClick={rerender}>Rerender source</Button>
             <Button onClick={toggleSource}>Toggle source</Button>

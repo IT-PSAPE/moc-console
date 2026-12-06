@@ -108,10 +108,16 @@ async (page) => {
       const toastTitle=toastRegion.getByText(errorTitles[name],{exact:true});
       if(floatingFeedback){
         await toastTitle.first().waitFor();
-        await toastRegion.locator('[role="alert"][aria-live="assertive"]').filter({hasText:errorTitles[name]}).first().waitFor();
-        const dismiss=toastRegion.getByRole('button',{name:'Dismiss',exact:true}).first();
+        const card=toastRegion.getByRole('dialog').filter({hasText:errorTitles[name]}).first();
+        await card.waitFor();
+        if(await toastRegion.getAttribute('aria-live')!=='polite' || await card.getAttribute('aria-hidden')==='true')throw Error(name+' notification is not announced or accessible');
+        await page.keyboard.press('F6');
+        const dismiss=card.getByRole('button',{name:'Dismiss',exact:true});
         await dismiss.waitFor();
-        await dismiss.click();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        if(!await dismiss.evaluate(element=>element===document.activeElement))throw Error(name+' notification dismiss button is not reachable by keyboard');
+        await page.keyboard.press('Enter');
         await toastTitle.first().waitFor({state:'hidden'});
       }else await page.locator('[role=alert][aria-live=assertive]').filter({ hasText: errorTitles[name] }).first().waitFor();
       if (field && await field.inputValue() !== retained) throw Error(name + ' discarded its failed draft');
@@ -121,7 +127,7 @@ async (page) => {
       await retry;
       if(floatingFeedback) {
         await toastTitle.first().waitFor();
-        await toastRegion.locator('[role="alert"][aria-live="assertive"]').filter({hasText:errorTitles[name]}).first().waitFor();
+        await toastRegion.getByRole('dialog').filter({hasText:errorTitles[name]}).first().waitFor();
       }
       else await page.locator('[role=alert][aria-live=assertive]').filter({ hasText: errorTitles[name] }).first().waitFor();
       await button.and(page.locator('button:enabled')).waitFor();

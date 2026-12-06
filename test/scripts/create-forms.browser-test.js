@@ -141,10 +141,16 @@ async (page) => {
     const notice = toastRegion.getByText(form.errorTitle, { exact: true });
     if (form.name === 'equipment') {
       await notice.waitFor();
-      await toastRegion.locator('[role="alert"][aria-live="assertive"]').filter({ hasText: form.errorTitle }).first().waitFor();
-      const dismiss = toastRegion.getByRole('button', { name: 'Dismiss', exact: true }).first();
+      const card = toastRegion.getByRole('dialog').filter({ hasText: form.errorTitle }).first();
+      await card.waitFor();
+      if (await toastRegion.getAttribute('aria-live') !== 'polite' || await card.getAttribute('aria-hidden') === 'true') throw new Error('Equipment create error is not announced or accessible.');
+      await page.keyboard.press('F6');
+      const dismiss = card.getByRole('button', { name: 'Dismiss', exact: true });
       await dismiss.waitFor();
-      await dismiss.click();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      if (!await dismiss.evaluate(element => element === document.activeElement)) throw new Error('Equipment create dismiss button is not reachable by keyboard.');
+      await page.keyboard.press('Enter');
       await notice.waitFor({ state: 'hidden' });
       if (await alert.count()) throw new Error('Equipment create failure remained inline after dismissal.');
       const create = modal.getByRole('button', { name: 'Create', exact: true });

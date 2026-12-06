@@ -52,16 +52,28 @@ async (entryPage) => {
     await page.evaluate(workspace => {
       localStorage.setItem('currentWorkspaceId', workspace);
     }, workspace);
-    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${origin}/scheduled-messages`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('heading', { name: 'Messages', exact: true }).waitFor();
     const primaryAction = page.getByRole('link', { name: 'New message', exact: true });
-    if (await primaryAction.count() !== 1) throw new Error('Upcoming empty state duplicates the New message action');
-    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Messages list overflows the portrait viewport');
-    await page.screenshot({ path: 'output/playwright/scheduled-messages-empty-390.png' });
+    const messagesHeading = page.getByRole('heading', { name: 'Messages', exact: true });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      if (await primaryAction.count() !== 1) throw new Error('Upcoming empty state duplicates the New message action');
+      if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error(`Messages list overflows the ${width}px portrait viewport`);
+      const headingBounds = await messagesHeading.boundingBox();
+      const actionBounds = await primaryAction.boundingBox();
+      if (!headingBounds || !actionBounds || Math.abs(headingBounds.y - actionBounds.y) > 12) throw new Error(`Messages header wraps before its actions at ${width}px`);
+      await page.screenshot({ path: `output/playwright/scheduled-messages-empty-${width}.png` });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'More message actions', exact: true }).click();
+    const mobileActionsPanel = page.getByRole('dialog', { name: 'Actions', exact: true });
+    await mobileActionsPanel.waitFor();
     await page.getByRole('menuitem', { name: 'Refresh messages', exact: true }).waitFor();
     await page.getByRole('menuitem', { name: 'Sync Telegram commands', exact: true }).waitFor();
+    await page.waitForTimeout(250);
+    const mobileActionsBounds = await mobileActionsPanel.boundingBox();
+    if (!mobileActionsBounds || mobileActionsBounds.width < 300 || mobileActionsBounds.y >= 844) throw new Error('Mobile secondary actions sheet is not visible in the viewport');
     await page.screenshot({ path: 'output/playwright/scheduled-messages-actions-390.png' });
     await page.keyboard.press('Escape');
     for (const width of [1440, 390]) {

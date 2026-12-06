@@ -209,6 +209,18 @@ async (initialPage) => {
     await requestRow(page, 0).waitFor({ state: 'hidden' });
     await manage.getByText('1 assignee', { exact: true }).waitFor();
     await capture(page, 'desktop-confirmed-assignment');
+    const undoAssignment = exactButton(page, 'Undo');
+    await undoAssignment.waitFor();
+    const writesBeforePermissionLoss = writes.length;
+    admin.can_delete = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await removeMember.waitFor({ state: 'hidden' });
+    await undoAssignment.waitFor({ state: 'hidden' });
+    if (!database.get('fixture-0').some(member => member.id === user.id)) throw new Error('Revoking remove permission changed the confirmed assignment.');
+    if (writes.length !== writesBeforePermissionLoss) throw new Error('A stale assignment Undo wrote after remove permission was revoked.');
+    admin.can_delete = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await removeMember.waitFor();
     await page.keyboard.press('Escape');
     await exactButton(page, 'All').click();
     await requestRow(page, 0).waitFor();

@@ -32,6 +32,7 @@ async (page) => {
     await page.getByRole('button', { name: 'Rerender source', exact: true }).click();
     assert(await cards.count() === 2, 'A source rerender duplicated notifications');
 
+    assert(await initial.getByRole('button', { name: 'Retry', exact: true }).count() === 1, 'The retry action is hidden from assistive technology before focusing notifications');
     await page.keyboard.press('F6');
     assert(await region.evaluate(element => element === document.activeElement), 'F6 did not focus notifications');
     await initial.getByRole('button', { name: 'Retry', exact: true }).click();
@@ -64,8 +65,11 @@ async (page) => {
     await page.mouse.move(0, 0);
     await success.waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Show action error', exact: true }).click();
+    const persistentError = cards.filter({ hasText: 'Action failed' });
+    await persistentError.waitFor();
     await page.waitForTimeout(4200);
-    assert(await cards.filter({ hasText: 'Action failed' }).count() === 1, 'An error auto-dismissed before it could be handled');
+    const persistentErrorCount = await persistentError.count();
+    assert(persistentErrorCount === 1, `Expected one persistent error notification; found ${persistentErrorCount}: ${await region.innerText()}`);
 
     await reset();
     const desktop = await cards.first().boundingBox();
@@ -102,6 +106,7 @@ async (page) => {
     const showDeduped = page.getByRole('button', { name: 'Show deduped error', exact: true });
     const updateDeduped = page.getByRole('button', { name: 'Update deduped error', exact: true });
     const dedupeIds = page.getByTestId('dedupe-ids');
+    const dedupeRetryCount = page.getByTestId('dedupe-retry-count');
     await showDeduped.click();
     const workspaceA = cards.filter({ hasText: 'workspace-a refresh failed' });
     await workspaceA.waitFor();
@@ -109,6 +114,7 @@ async (page) => {
     assert(await workspaceA.count() === 1, 'Repeated same-key errors created duplicate notifications');
     const initialDedupeIds = await dedupeIds.innerText();
     assert(initialDedupeIds.includes('toast:resource:workspace-a,toast:resource:workspace-a'), 'Repeated same-key errors returned different IDs');
+    assert(await workspaceA.getByRole('button', { name: 'Retry', exact: true }).count() === 1, 'A transient toast retry is hidden from assistive technology before focusing notifications');
     await page.keyboard.press('F6');
     assert(await region.evaluate(element => element === document.activeElement), 'F6 did not expose a deduplicated error to keyboard users');
     await workspaceA.getByRole('button', { name: 'Retry', exact: true }).click();
@@ -119,19 +125,36 @@ async (page) => {
     await updateDeduped.click();
     const updatedWorkspaceA = cards.filter({ hasText: 'workspace-a refresh still failed' });
     await updatedWorkspaceA.waitFor();
+    const updatedPendingRetry = updatedWorkspaceA.locator('button').filter({ hasText: 'Retrying…' });
+    await updatedPendingRetry.waitFor();
+    assert(await updatedPendingRetry.getAttribute('aria-disabled') === 'true', 'Updating a pending error re-enabled its retry');
+    await page.keyboard.press('F6');
+    await updatedPendingRetry.click();
+    assert((await dedupeRetryCount.innerText()).includes('1'), 'Retrying the same deduplicated action invoked it twice');
+    await page.keyboard.press('F6');
+    await updatedWorkspaceA.getByRole('button', { name: 'Dismiss', exact: true }).click();
+    await updatedWorkspaceA.waitFor({ state: 'detached' });
+    await showDeduped.click();
+    const readdedWorkspaceA = cards.filter({ hasText: 'workspace-a refresh failed' });
+    await readdedWorkspaceA.waitFor();
+    assert(await readdedWorkspaceA.count() === 1, 'Re-adding a pending same-key error created duplicates');
+    const readdedPendingRetry = readdedWorkspaceA.locator('button').filter({ hasText: 'Retrying…' });
+    await readdedPendingRetry.waitFor();
+    assert(await readdedPendingRetry.getAttribute('aria-disabled') === 'true', 'Dismissing and re-adding a pending retry cleared its lock');
+    assert((await dedupeIds.innerText()).includes('toast:resource:workspace-a,toast:resource:workspace-a,toast:resource:workspace-a,toast:resource:workspace-a'), 'Re-adding a scoped error returned a different ID');
     await page.getByRole('button', { name: 'Finish deduped retry', exact: true }).click();
     await page.keyboard.press('F6');
-    await updatedWorkspaceA.getByRole('button', { name: 'Retry', exact: true }).waitFor();
-    assert(await updatedWorkspaceA.count() === 1 && await workspaceA.count() === 0, 'A stale retry completion replaced the updated same-key error');
+    await readdedWorkspaceA.getByRole('button', { name: 'Retry', exact: true }).waitFor();
+    assert((await dedupeRetryCount.innerText()).includes('1'), 'Finishing a stale retry started or repeated another action');
 
     await page.getByRole('button', { name: 'Switch feedback scope', exact: true }).click();
     await showDeduped.click();
     const workspaceB = cards.filter({ hasText: 'workspace-b refresh failed' });
     await workspaceB.waitFor();
-    assert(await updatedWorkspaceA.count() === 1, 'A new workspace error replaced the previous workspace notification');
+    assert(await readdedWorkspaceA.count() === 1, 'A new workspace error replaced the previous workspace notification');
     await page.getByRole('button', { name: 'Dismiss deduped error', exact: true }).click();
     await workspaceB.waitFor({ state: 'detached' });
-    assert(await updatedWorkspaceA.count() === 1, 'Dismissing one scoped error removed another workspace notice');
+    assert(await readdedWorkspaceA.count() === 1, 'Dismissing one scoped error removed another workspace notice');
     await showDeduped.click();
     await workspaceB.waitFor();
     assert(await workspaceB.count() === 1, 'Re-adding a dismissed same-key error created duplicates');

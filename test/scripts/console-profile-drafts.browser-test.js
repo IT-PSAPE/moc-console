@@ -44,11 +44,12 @@ async (page) => {
     return route.fulfill({ json });
   });
 
-  const editor = page.getByRole('dialog').filter({ hasText: 'Edit profile' });
+  const editor = page.getByRole('dialog', { name: 'Edit profile', exact: true });
   const unsaved = page.getByRole('dialog').filter({ hasText: 'Unsaved changes' });
   async function openProfile(phone) {
-    await page.getByRole('button', { name: /Account menu for/ }).click();
-    if (phone) await page.getByRole('dialog', { name: 'Workspace and account', exact: true }).getByRole('button', { name: 'Edit profile', exact: true }).click();
+    const accountDialog = page.getByRole('dialog', { name: 'Workspace and account', exact: true });
+    if (!phone || !(await accountDialog.isVisible())) await page.getByRole('button', { name: /Account menu for/ }).click();
+    if (phone) await accountDialog.getByRole('button', { name: 'Edit profile', exact: true }).click();
     else await page.getByRole('menuitem', { name: 'Edit profile', exact: true }).click();
     await editor.waitFor();
   }

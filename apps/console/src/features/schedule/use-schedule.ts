@@ -42,11 +42,13 @@ export function useSchedule() {
   const { state: venueBookingState, actions: venueBookingActions } = useVenueBookings();
   const managedVenues = useManagedVenueOptions();
   const managedVenueEvents = useManagedVenueEventOptions();
+  const { load: loadManagedVenues } = managedVenues;
+  const { load: loadManagedVenueEvents } = managedVenueEvents;
   const { loadActiveRequests, retryActiveRequests, retryCategories } = requestActions;
   const { loadBookings, retryBookings } = equipmentActions;
   const { loadBookings: loadVenueBookings, retryBookings: retryVenueBookings } = venueBookingActions;
-  const retryVenues = useCallback(() => managedVenues.load(true), [managedVenues.load]);
-  const retryVenueEvents = useCallback(() => managedVenueEvents.load(true), [managedVenueEvents.load]);
+  const retryVenues = useCallback(() => loadManagedVenues(true), [loadManagedVenues]);
+  const retryVenueEvents = useCallback(() => loadManagedVenueEvents(true), [loadManagedVenueEvents]);
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
     const scope = searchParams.get("workScope");

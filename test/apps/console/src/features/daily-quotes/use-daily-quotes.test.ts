@@ -142,8 +142,8 @@ test('failed saves preserve the editor draft and existing cached quotes', async 
   expect(result.state.editorOpen).toBe(true)
   expect(result.state.text).toBe('Keep my draft')
   expect(result.state.visibleQuotes).toEqual([quote()])
-  expect(result.state.saveError).toBe('Offline')
-  expect(toast).not.toHaveBeenCalled()
+  expect(result.state.saveError).toBeUndefined()
+  expect(toast).toHaveBeenCalledWith({ title: "Couldn't save quote", description: 'Offline', variant: 'error' })
   runtime.unmount()
 })
 
@@ -190,7 +190,8 @@ test.each(['replace', 'remove'])('recovers a committed quote before applying a b
     imageName: bannerChange === 'replace' ? 'revised.png' : undefined,
     saveLabel: 'Save changes',
   })
-  expect(toast).not.toHaveBeenCalled()
+  expect(toast).toHaveBeenCalledTimes(1)
+  expect(toast).toHaveBeenCalledWith({ title: "Couldn't save quote", description: 'Failed to fetch', variant: 'error' })
 
   await runtime.rerender().actions.save()
   expect(saveDailyQuote.mock.calls[2][0]).toMatchObject({
