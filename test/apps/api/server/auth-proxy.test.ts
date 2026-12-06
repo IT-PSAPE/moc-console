@@ -9,6 +9,7 @@ function responseRecorder() {
   return {
     headers,
     get statusCode() { return statusCode },
+    set statusCode(value: number) { statusCode = value },
     get body() { return body },
     status(code: number) { statusCode = code; return this },
     json(value: unknown) { body = value },
@@ -86,10 +87,10 @@ describe("auth proxy", () => {
     expect(dispatched).toBe(false)
     expect(response.statusCode).toBe(403)
   })
-  it("rejects legacy password routes and non-Google or extra sign-in payload fields", async () => {
+  it("rejects public sign-up, account mutation routes and non-Google or extra sign-in payload fields", async () => {
     let dispatches = 0
     const handler = createAuthProxyHandler({ canonicalOrigin: "https://console.test", trustedOrigins: ["https://console.test"], dispatch: async () => { dispatches += 1; return Response.json({}) } })
-    for (const path of ["sign-up/email", "sign-in/email", "request-password-reset", "verify-email", "change-password", "callback/github"]) {
+    for (const path of ["sign-up/email", "request-password-reset", "verify-email", "change-password", "callback/github"]) {
       const response = responseRecorder()
       await handler({ method: "POST", url: `/api/auth/${path}`, headers: { origin: "https://console.test" }, body: {} }, response)
       expect(response.statusCode).toBe(404)
@@ -102,4 +103,44 @@ describe("auth proxy", () => {
     expect(dispatches).toBe(0)
   })
 
+  it("limits legacy sign-in and returns only the HttpOnly cookie", async () => {
+    const keys = new Set<string>()
+    const handler = createAuthProxyHandler({
+      canonicalOrigin: "https://console.test", trustedOrigins: ["https://console.test"],
+      limitPasswordSignIn: async (policy, subject) => {
+        expect(policy.failureMode).toBe("closed")
+        keys.add(subject)
+        return { allowed: true, remaining: 1, limit: 20, retryAfterSeconds: null, degraded: false }
+      },
+      dispatch: async (request) => {
+        expect(await request.json()).toEqual({ email: "existing@example.test", password: "fixture password" })
+        return Response.json({ token: "do-not-return" }, { headers: { "set-cookie": "session_token=opaque; HttpOnly; Secure" } })
+      },
+    })
+    const response = responseRecorder()
+    await handler({ method: "POST", url: "/api/auth/_proxy?authPath=sign-in%2Femail",
+      headers: { origin: "https://console.test", "content-type": "application/json" },
+      body: { email: " EXISTING@EXAMPLE.TEST ", password: "fixture password" },
+    }, response)
+    expect(keys.size).toBe(2)
+    expect(response.body).toEqual({ ok: true })
+    expect(response.headers.get("set-cookie")).toContain("HttpOnly")
+  })
+
+  it("rejects extra email sign-in fields and fails closed if protection is unavailable", async () => {
+    const handler = createAuthProxyHandler({
+      canonicalOrigin: "https://console.test", trustedOrigins: ["https://console.test"],
+      limitPasswordSignIn: async () => { throw new Error("fixture outage") },
+      dispatch: async () => { throw new Error("should not dispatch") },
+    })
+    const headers = { origin: "https://console.test", "content-type": "application/json" }
+    const body = { email: "existing@example.test", password: "fixture password" }
+    const denied = responseRecorder()
+    await handler({ method: "POST", url: "/api/auth/sign-in/email", headers, body: { ...body, callbackURL: "https://foreign.test" } }, denied)
+    expect(denied.statusCode).toBe(400)
+    const unavailable = responseRecorder()
+    await handler({ method: "POST", url: "/api/auth/sign-in/email", headers, body }, unavailable)
+    expect(unavailable.statusCode).toBe(503)
+    expect(unavailable.body).toHaveProperty("code", "rate_limit_unavailable")
+  })
 })

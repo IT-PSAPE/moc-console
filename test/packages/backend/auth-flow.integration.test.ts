@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
+import { hashPassword } from "../../../packages/backend/src/auth/password.js"
 import type { ApiRequest, ApiResponse } from "../../../apps/api/server/http.js"
 import { createAuthProxyHandler } from "../../../apps/api/server/auth-proxy.js"
 import { withActor } from "../../../packages/backend/src/database.js"
@@ -46,7 +47,7 @@ function readSessionCookie(reply: ApiReply): string | undefined {
     .map((value) => value.trim().split(";", 1)[0]).find((value) => value.includes("session_token="))
 }
 
-describe("Better Auth Google invitation callback against isolated PostgreSQL", { skip: !hasDatabase, timeout: 60_000 }, () => {
+describe("Better Auth sign-in against isolated PostgreSQL", { skip: !hasDatabase, timeout: 60_000 }, () => {
   const originalEnv = { ...process.env }
   const emails: string[] = []
   const additionalWorkspaces: string[] = []
@@ -243,8 +244,8 @@ describe("Better Auth Google invitation callback against isolated PostgreSQL", {
     await assertNoIdentity(email)
   })
 
-  it("blocks email/password routes and hides a previously issued session after membership removal", async () => {
-    const legacyPaths = ["/api/auth/sign-up/email", "/api/auth/sign-in/email", "/api/auth/request-password-reset"]
+  it("blocks signup and reset routes and hides a previously issued session after membership removal", async () => {
+    const legacyPaths = ["/api/auth/sign-up/email", "/api/auth/request-password-reset"]
     for (const path of legacyPaths) {
       const response = await callApi("POST", path, { email: newEmail("legacy-route"), password: "no-password" })
       expect(response.statusCode).toBe(404)
@@ -265,6 +266,34 @@ describe("Better Auth Google invitation callback against isolated PostgreSQL", {
     const sessionAfterRemoval = await callApi("GET", "/api/auth/get-session", undefined, sessionCookie)
     expect(sessionAfterRemoval.statusCode).toBe(200)
     expect(JSON.parse(sessionAfterRemoval.body)).toBeNull()
+  })
+
+  it("signs in a migrated bcrypt credential under its original UUID without admitting a nonmember", async () => {
+    const email = newEmail("legacy-member")
+    const userId = await createExistingMember(pool, workspaceId, email, "editor")
+    const password = "fixture-only-password"
+    await pool.query(
+      "INSERT INTO moc_auth.account (account_id, provider_id, user_id, password) VALUES ($1, 'credential', $2::uuid, $3)",
+      [userId, userId, await hashPassword(password)],
+    )
+    const loginPath = "/api/auth/sign-in/email"
+    const mistaken = await callApi("POST", loginPath, { email, password: "bad password" })
+    expect(mistaken.statusCode).toBe(401)
+    expect(readSessionCookie(mistaken)).toBeUndefined()
+    const signedIn = await callApi("POST", loginPath, { email, password })
+    expect(signedIn.statusCode, signedIn.body).toBe(200)
+    expect(JSON.parse(signedIn.body)).toEqual({ ok: true })
+    const cookie = readSessionCookie(signedIn)
+    expect(cookie).toBeTruthy()
+    expect(header(signedIn, "set-cookie")).toContain("HttpOnly")
+    const session = await callApi("GET", "/api/auth/get-session", undefined, cookie)
+    expect(JSON.parse(session.body)).toHaveProperty("user.id", userId)
+    expect(JSON.parse(session.body)).not.toHaveProperty("session.token")
+    await pool.query("DELETE FROM public.workspace_users WHERE workspace_id = $1 AND user_id = $2", [workspaceId, userId])
+    const blocked = await callApi("POST", loginPath, { email, password })
+    expect(blocked.statusCode).toBe(401)
+    expect(readSessionCookie(blocked)).toBeUndefined()
+    expect(JSON.parse((await callApi("GET", "/api/auth/get-session", undefined, cookie)).body)).toBeNull()
   })
 
   it("admits new invitations through an existing Google session before directory reads, once and without changing old roles", async () => {

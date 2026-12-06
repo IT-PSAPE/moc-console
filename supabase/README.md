@@ -5,6 +5,32 @@ Supabase hosts the database; the app does not access it through PostgREST or
 Supabase Auth. Private object bodies live in Supabase Storage. Do not apply the
 old Supabase console schema or the Neon-specific bootstrap to this target.
 
+## Move an existing legacy workspace
+
+Do not run the fresh bootstrap against the source project. Use a separate,
+initially empty target. For a live cutover, the old project stays untouched and
+available for rollback; any migration input files are a temporary transfer, not
+a recovery backup. Keep those files and imported password hashes out of logs,
+public repositories, and messages. The importer never carries live sessions.
+
+1. Run `PGSERVICE=moc-target ./supabase/migrate-platform.sh --prepare-legacy`
+   to create the source-compatible target. This does not publish or activate it.
+2. Produce the legacy export using reviewed table and source fingerprint
+   extraction. Set `MOC_IMPORT_TARGET_DATABASE_URL` securely for the **target**,
+   with `sslmode=verify-full` for a remote target. Generate a reviewable plan
+   with `node neon/database/import-supabase-snapshot.mjs --snapshot <private-file> --plan <private-plan>`.
+   After reviewing identity, counts, and target scope, use the same command with
+   `--apply --confirm-replace-target` on the isolated target only. The importer
+   verifies all source tables and writes a receipt in the same transaction.
+3. Run `PGSERVICE=moc-target ./supabase/migrate-platform.sh --finalize-legacy`
+   and then `--verify`. Finalization requires a completed import receipt and
+   transactionally transforms notes, discussions, and schedules into the new
+   contract. A finalized target cannot be reused for another legacy import.
+4. Rehearse the same sequence on a disposable target. For the final pass, freeze
+   writes and jobs on the source before the final approved extract, import into
+   a newly prepared target, and validate both content and credentials again.
+   Copy and verify media separately and use the production cutover checklist.
+
 ## Apply and verify
 
 Use a **new, isolated MoC Supabase project**. Do not use the legacy MoC

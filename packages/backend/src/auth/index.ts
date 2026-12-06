@@ -4,7 +4,8 @@ import type { Pool as PoolType } from "pg"
 import { databaseConnectionString } from "../database.js"
 import { getAuthConfiguration } from "./configuration.js"
 import { verifiedGoogleUserInfo } from "./google.js"
-import { acceptInvitations, canSignInWithEmail } from "./invitations.js"
+import { acceptInvitations, canSignInWithEmail, hasWorkspaceMembership } from "./invitations.js"
+import { hashPassword, verifyPassword } from "./password.js"
 
 let authPool: PoolType | undefined
 type InvitationIdentity = { id: string; email: string; name: string; surname: string; image: string | null }
@@ -52,7 +53,12 @@ export function getAuth() {
     baseURL: publicBaseUrl,
     trustedOrigins,
     onAPIError: { errorURL: `${publicBaseUrl}/login` },
-    emailAndPassword: { enabled: false },
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      requireEmailVerification: true,
+      password: { hash: hashPassword, verify: verifyPassword },
+    },
     socialProviders: {
       google: {
         clientId: process.env.GOOGLE_CLIENT_ID ?? "",
@@ -98,7 +104,13 @@ export function getAuth() {
       session: {
         create: {
           async before(session, context) {
-            if (!context || !await admitGoogleSessionUser(session.userId)) return false
+            if (!context) return false
+            // Better Auth verifies the imported credential and verified email
+            // before this endpoint can create a session for that exact user.
+            const allowed = context.path === "/sign-in/email"
+              ? await hasWorkspaceMembership(session.userId)
+              : await admitGoogleSessionUser(session.userId)
+            if (!allowed) return false
           },
         },
       },

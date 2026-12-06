@@ -21,10 +21,18 @@ export async function dispatchAuth(
   if (!result || typeof result !== "object" || !("user" in result) || !result.user) return response
 
   const user = result.user
-  if (typeof user === "object" && "id" in user && typeof user.id === "string") {
+  if (typeof user === "object" && "id" in user && typeof user.id === "string"
+      && "emailVerified" in user && user.emailVerified === true) {
     // A signed-in Google user can follow an invitation without creating a new session.
     await admitUser(user.id)
-    if (await hasMembership(user.id)) return response
+    if (await hasMembership(user.id) && "session" in result && result.session && typeof result.session === "object") {
+      // Browser and service consumers identify the session without its bearer token.
+      const { token: _token, ...publicSession } = result.session as Record<string, unknown>
+      const headers = new Headers(response.headers)
+      headers.delete("Content-Length")
+      headers.set("Cache-Control", "no-store")
+      return Response.json({ session: publicSession, user }, { headers })
+    }
   }
   // Removed members cannot use an otherwise valid Better Auth cookie.
   const headers = new Headers({ "Cache-Control": "no-store" })

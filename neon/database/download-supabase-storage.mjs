@@ -24,10 +24,14 @@ async function verifyExisting(path, expectedSize, expectedHash) {
 async function downloadObject(baseUrl, secret, object, receipt) {
   const destination = destinationFor(object);
   const receiptPath = `${destination}.receipt.json`;
+  const sourceVersion = createHash('sha256').update(JSON.stringify(object.sourceObject)).digest('hex');
   try {
     const existing = JSON.parse(await readFile(receiptPath, 'utf8'));
-    const sha256 = await verifyExisting(destination, object.sourceSize, existing.sha256);
-    return { ...receipt, sha256 };
+    if (existing.sourceVersion === sourceVersion) {
+      const sha256 = await verifyExisting(destination, object.sourceSize, existing.sha256);
+      return { ...receipt, sha256 };
+    }
+    throw new Error('Source object changed since it was downloaded; use a clean migration directory');
   } catch (error) {
     if (error?.code !== 'ENOENT') throw error;
   }
@@ -49,7 +53,7 @@ async function downloadObject(baseUrl, secret, object, receipt) {
     if (size !== object.sourceSize) throw new Error('Downloaded object size does not match source metadata');
     const sha256 = hash.digest('hex');
     await rename(temporary, destination);
-    await writeFile(receiptPath, `${JSON.stringify({ sha256, size })}\n`, { mode: 0o600, flag: 'wx' });
+    await writeFile(receiptPath, `${JSON.stringify({ sha256, size, sourceVersion })}\n`, { mode: 0o600, flag: 'wx' });
     await chmod(destination, 0o600);
     return { ...receipt, sha256 };
   } finally {

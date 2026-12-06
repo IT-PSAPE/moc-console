@@ -1,5 +1,5 @@
-import { createStorageClient, readStorageManifest, loadMigrationEnvironment, localObjectPath, verifyLocalManifestObjects } from './storage-transfer-runtime.mjs';
-import { putStorageObjectIfAbsent } from './storage-object-upload.mjs';
+import { createStorageClient, readStorageManifest, loadMigrationEnvironment, localObjectPath, safeStorageTargetRef, verifyLocalManifestObjects } from './storage-transfer-runtime.mjs';
+import { putStorageObjectIfAbsent, putSupabaseStorageObjectIfAbsent } from './storage-object-upload.mjs';
 
 async function main() {
   const env = loadMigrationEnvironment();
@@ -9,9 +9,14 @@ async function main() {
     console.log(`Validated ${manifest.objects.length} local objects. Add --apply only during an approved storage cutover.`);
     return;
   }
+  const ref = safeStorageTargetRef(env);
   const client = createStorageClient(env);
   try {
-    for (const object of manifest.objects) await putStorageObjectIfAbsent(client, object, localObjectPath(object));
+    for (const object of manifest.objects) {
+      const path = localObjectPath(object);
+      if (ref) await putSupabaseStorageObjectIfAbsent(client, ref, env.MOC_STORAGE_TARGET_API_KEY, object, path);
+      else await putStorageObjectIfAbsent(client, object, path);
+    }
   } finally {
     await client.destroy();
   }

@@ -65,7 +65,7 @@ export function createAuthFunctionHandler(options: AuthFunctionOptions) {
 
   return async function handleInternalAuth(request: Request): Promise<Response> {
     const url = new URL(request.url)
-    if (!isAuthPath(url.pathname)) return Response.json({ error: "Not found" }, { status: 404 })
+    if (url.pathname === "/api/auth/sign-in/email" || !isAuthPath(url.pathname)) return Response.json({ error: "Not found" }, { status: 404 })
     if (!isAuthMethodAllowed(url.pathname, request.method)) return Response.json({ error: "Method not allowed" }, { status: 405 })
 
     const body = request.method === "POST" ? await request.text() : ""

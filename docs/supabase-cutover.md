@@ -9,7 +9,8 @@ to Supabase Auth or a reason to issue different MoC user UUIDs.
 
 1. Provision an empty MoC Supabase rehearsal project. Follow the bootstrap and
    role setup under [supabase/](../supabase/). Do not run it against the older
-   Supabase production database. Do not apply both schema baselines.
+   Supabase production database. For the legacy source, use the prepared import and
+   finalization modes; do not start from the fresh finalized baseline.
 2. Set `SUPABASE_DATABASE_URL` to the server-only runtime role connection
    string with TLS, not the administrator URL or a browser API key. Set
    `SUPABASE_AUTH_DATABASE_URL` to a direct or session-pool connection, with the
@@ -29,7 +30,9 @@ to Supabase Auth or a reason to issue different MoC user UUIDs.
    jobs off and do not reuse production webhook, Telegram or Web Push secrets
    in rehearsal. Test approved and uninvited sign-in, workspace roles, public
    request/booking submit and tracking, event/checklist permissions, media
-   upload and range playback, and private broadcast separation.
+   upload and range playback, and private broadcast separation. Verify an imported
+   email/password account keeps its UUID, and test Google separately. Existing
+   accounts sign in again; existing sessions are not copied.
 5. Inventory the actual production sources, including storage. The old Supabase
    schema is not interchangeable with the newer contract. For data on Neon,
    use a consistent export and an audited, schema-aware import of application and
@@ -37,7 +40,11 @@ to Supabase Auth or a reason to issue different MoC user UUIDs.
    high-water marks, and browser-visible attachment links. If records also
    exist only in the legacy Supabase deployment, reconcile them separately
    before cutover. Transfer S3 objects with original keys and verify sizes and
-   digests. Do not sync sessions, active upload jobs, or pending deliveries
+   digests. For Supabase destination uploads, set the distinct `MOC_STORAGE_TARGET_*`
+   values for the new project (ref, region, API key and S3 key pair), and keep the
+   legacy source locked to its existing project ref. Reconcile the final inventory
+   before using the registration step to rewrite content URLs. Do not sync
+   sessions, active upload jobs, or pending deliveries
    blindly; resolve those in the cutover checklist.
 
 ## Scheduler and cutover

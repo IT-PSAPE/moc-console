@@ -1,14 +1,16 @@
-import { isAuthMethodAllowed, isGoogleSignInBody } from "../../../packages/backend/src/auth/routes.js"
+import { isAuthMethodAllowed, isGoogleSignInBody, parseEmailSignInBody } from "../../../packages/backend/src/auth/routes.js"
 import { getAuthConfiguration } from "../../../packages/backend/src/auth/configuration.js"
 import { dispatchAuth, type AuthHandler } from "../../../packages/backend/src/auth/session.js"
 import type { ApiRequest } from "./http.js"
 import { headerValue } from "./http.js"
+import { consumeRateLimit, hashRateLimitSubject, hashRateLimitRequestSubject, RATE_LIMIT_POLICIES, writeRateLimitExceeded, writeRateLimitUnavailable } from "./rate-limit.js"
 import { authErrorResponse, authRequestPath, jsonAuthBody, MAX_AUTH_BODY_BYTES, normalizeAuthOrigins, trustedRequestOrigin, type AuthProxyResponse } from "./auth-proxy-helpers.js"
 
 export type AuthProxyOptions = {
   canonicalOrigin: string
   trustedOrigins: readonly string[]
   dispatch?: AuthHandler
+  limitPasswordSignIn?: typeof consumeRateLimit
 }
 
 export function createAuthProxyHandler(options: AuthProxyOptions) {
@@ -57,6 +59,33 @@ export function createAuthProxyHandler(options: AuthProxyOptions) {
       return
     }
 
+    const passwordSignIn = path.path === "/api/auth/sign-in/email"
+    const credentials = passwordSignIn ? parseEmailSignInBody(body) : null
+    if (passwordSignIn) {
+      if (!credentials || !callerContentType?.toLowerCase().startsWith("application/json")) {
+        authErrorResponse(response, 400, "invalid_sign_in", "Enter your email and password.")
+        return
+      }
+      const limit = options.limitPasswordSignIn ?? consumeRateLimit
+      try {
+        const client = await limit(RATE_LIMIT_POLICIES.oauthMutation,
+          hashRateLimitRequestSubject(request, ["legacy-email-sign-in", "client"]))
+        if (!client.allowed) {
+          writeRateLimitExceeded(response, client)
+          return
+        }
+        const account = await limit(RATE_LIMIT_POLICIES.oauthMutation,
+          hashRateLimitSubject(["legacy-email-sign-in", "account", credentials.email]))
+        if (!account.allowed) {
+          writeRateLimitExceeded(response, account)
+          return
+        }
+      } catch {
+        writeRateLimitUnavailable(response)
+        return
+      }
+    }
+
     const cookie = headerValue(request.headers, "cookie") ?? ""
     const target = new URL(`${path.path}${path.query}`, options.canonicalOrigin)
     const headers = new Headers({
@@ -66,7 +95,7 @@ export function createAuthProxyHandler(options: AuthProxyOptions) {
     })
 
     try {
-      const upstream = await dispatch(new Request(target, { method, headers, redirect: "manual", ...(method === "POST" ? { body } : {}) }))
+      const upstream = await dispatch(new Request(target, { method, headers, redirect: "manual", ...(method === "POST" ? { body: credentials ? JSON.stringify(credentials) : body } : {}) }))
       response.status(upstream.status)
       response.setHeader("Cache-Control", "no-store")
       const contentType = upstream.headers.get("content-type")
@@ -75,6 +104,16 @@ export function createAuthProxyHandler(options: AuthProxyOptions) {
       if (location) response.setHeader("Location", location)
       const setCookies = upstream.headers.getSetCookie?.() ?? (upstream.headers.get("set-cookie") ? [upstream.headers.get("set-cookie") as string] : [])
       if (setCookies.length) response.setHeader("Set-Cookie", setCookies)
+      // Better Auth responds with both an HttpOnly cookie and the raw session
+      // token. The browser only needs the cookie; never expose the token in JSON.
+      if (passwordSignIn && upstream.ok) {
+        response.json({ ok: true })
+        return
+      }
+      if (passwordSignIn && (upstream.status === 401 || upstream.status === 403)) {
+        authErrorResponse(response, 401, "invalid_credentials", "Email or password is incorrect, or this account does not have workspace access.")
+        return
+      }
       const text = await upstream.text()
       if (response.end) response.end(text)
       else response.json(text ? JSON.parse(text) as unknown : null)

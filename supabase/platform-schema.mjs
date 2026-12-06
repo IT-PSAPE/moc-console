@@ -34,12 +34,12 @@ const baseline = [
   'workspace-invitations.sql', 'user-preferences.sql', 'overview.sql',
   'scheduled-direct-messages.sql', 'storage.sql', 'daily-quote-images.sql',
   'broadcast-revisions.sql', '90-runtime-grants.sql', 'console-push.sql',
-  'verify-console-push.sql', 'verify-final-state.sql', 'current-contract.sql',
+  'verify-console-push.sql', 'verify-final-state.sql',
 ];
 
 const verifiers = ['verify-console-push.sql', 'verify-item-discussion.sql', 'verify-final-state.sql'];
 const verify = [...verifiers.map(expandLegacy), read(platform, 'verify-security.sql')];
-const migration = [
+const foundation = [
   read(platform, '202612060001.sql'),
   ...baseline.map((file) => {
     const sql = expandLegacy(file);
@@ -47,9 +47,19 @@ const migration = [
     // Do not let a pg_dump session-level setting hide later policy failures.
     return `${sql}\nRESET row_security; RESET check_function_bodies; RESET client_min_messages;`;
   }),
+];
+const currentContract = [
+  expandLegacy('current-contract.sql'),
   read(platform, '202612060001-security.sql'),
   ...verify,
 ];
+const phases = new Map([
+  ['--apply', [...foundation, ...currentContract]],
+  ['--verify', verify],
+  ['--prepare-legacy', [...foundation, read(platform, 'prepare-legacy.sql')]],
+  ['--finalize-legacy', [read(platform, 'require-import.sql'), ...currentContract]],
+]);
 const mode = process.argv[2] ?? '--apply';
-if (!['--apply', '--verify'].includes(mode)) throw new Error('Expected --apply or --verify');
-process.stdout.write(`${(mode === '--apply' ? migration : verify).join('\n\n')}\n`);
+const selected = phases.get(mode);
+if (!selected) throw new Error('Expected --apply, --verify, --prepare-legacy, or --finalize-legacy');
+process.stdout.write(`${selected.join('\n\n')}\n`);

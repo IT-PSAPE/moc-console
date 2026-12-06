@@ -1,4 +1,5 @@
 import { useState } from "react"
+import type { FormEvent } from "react"
 import { useAuth } from "@/lib/auth-context"
 
 function readableAuthError(error: Error): string {
@@ -6,26 +7,40 @@ function readableAuthError(error: Error): string {
   if (code.includes("invitation") || error.message.toLowerCase().includes("invitation")) {
     return "This Google account does not have a valid invitation to MOC Console. Ask a workspace administrator to invite this email address."
   }
-  return error.message || "Google sign-in could not be started. Please try again."
+  return error.message || "Sign-in could not be started. Please try again."
 }
 
 export function useLogin() {
-  const { signInWithGoogle, callbackError } = useAuth()
+  const { signInWithGoogle, signInWithEmail, callbackError } = useAuth()
   const [error, setError] = useState(callbackError ? readableAuthError(new Error(callbackError)) : "")
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState<"google" | "email" | null>(null)
 
-  async function signIn(): Promise<void> {
+  async function completeSignIn(method: "google" | "email", signIn: () => Promise<{ error: Error | null }>): Promise<void> {
+    if (loading) return
     setError("")
-    setLoading(true)
+    setLoading(method)
     try {
-      const result = await signInWithGoogle()
+      const result = await signIn()
       if (result.error) setError(readableAuthError(result.error))
     } catch (cause) {
-      setError(readableAuthError(cause instanceof Error ? cause : new Error("Google sign-in could not be started")))
+      setError(readableAuthError(cause instanceof Error ? cause : new Error("Sign-in could not be started")))
     } finally {
-      setLoading(false)
+      setLoading(null)
     }
   }
 
-  return { state: { error, loading }, actions: { signIn } }
+  function signIn(): Promise<void> {
+    return completeSignIn("google", signInWithGoogle)
+  }
+
+  function submitEmail(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault()
+    if (loading) return
+    const form = new FormData(event.currentTarget)
+    const email = String(form.get("email") ?? "")
+    const password = String(form.get("password") ?? "")
+    void completeSignIn("email", () => signInWithEmail(email, password))
+  }
+
+  return { state: { error, loading }, actions: { signIn, submitEmail } }
 }

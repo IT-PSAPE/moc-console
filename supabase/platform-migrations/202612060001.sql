@@ -7,7 +7,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM pg_catalog.pg_class c
     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname IN ('public', 'moc_auth', 'moc_private', 'moc_migrations')
+    WHERE n.nspname IN ('public', 'moc_auth', 'moc_private', 'moc_migrations', 'moc_import_stage')
       AND c.relkind IN ('r','p','v','m','S','f')
       AND NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_depend d
