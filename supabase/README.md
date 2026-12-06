@@ -69,7 +69,8 @@ with `\password moc_runtime` and `\password moc_auth_runtime`, then run
 Use the respective roles in `SUPABASE_DATABASE_URL` and
 `SUPABASE_AUTH_DATABASE_URL`. The runtime role explicitly switches into
 an application, public-intake or worker role for each transaction. The auth
-role manages only Better Auth tables. Never give application processes the
+role manages only Better Auth tables. Use its role-level search_path with
+Supavisor transaction pooling; do not rely on a session-local SET. Never give application processes the
 project owner's password or put either connection string in a browser build.
 
 Bucket provisioning adds only missing private buckets. It aborts the transaction

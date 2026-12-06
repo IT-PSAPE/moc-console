@@ -13,8 +13,8 @@ to Supabase Auth or a reason to issue different MoC user UUIDs.
    finalization modes; do not start from the fresh finalized baseline.
 2. Set `SUPABASE_DATABASE_URL` to the server-only runtime role connection
    string with TLS, not the administrator URL or a browser API key. Set
-   `SUPABASE_AUTH_DATABASE_URL` to a direct or session-pool connection, with the
-   Auth login role. Configure Google OAuth, Better Auth and exact API origins
+   `SUPABASE_AUTH_DATABASE_URL` to a direct connection or Supavisor transaction pooler, with the
+   Auth login role configured to default to the moc_auth schema. Configure Google OAuth, Better Auth and exact API origins
    from [the environment template](../apps/api/.env.example).
 3. Enable the S3 protocol and configure the API with the project’s endpoint,
    region and access keys. Keep `avatars`, `media` and `broadcast-media` private.

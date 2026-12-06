@@ -1,7 +1,8 @@
 import { betterAuth } from "better-auth"
 import { Pool } from "pg"
 import type { Pool as PoolType } from "pg"
-import { databaseConnectionString, databasePoolOptions } from "../database.js"
+import { databaseConnectionString } from "../database.js"
+import { authPoolOptions } from "./pool-options.js"
 import { getAuthConfiguration } from "./configuration.js"
 import { verifiedGoogleUserInfo } from "./google.js"
 import { acceptInvitations, canSignInWithEmail, hasWorkspaceMembership } from "./invitations.js"
@@ -12,21 +13,8 @@ type InvitationIdentity = { id: string; email: string; name: string; surname: st
 
 function getAuthPool(): PoolType {
   if (authPool) return authPool
-  // Better Auth's unqualified table names require a direct or session-pool connection.
   const connectionString = databaseConnectionString(process.env.SUPABASE_AUTH_DATABASE_URL)
-  const target = new URL(connectionString)
-  if (target.hostname.endsWith(".pooler.supabase.com") && target.port === "6543") {
-    throw new Error("Auth requires a direct or session-pooled database connection")
-  }
-  authPool = new Pool({
-    ...databasePoolOptions(connectionString),
-    onConnect: async (client) => { await client.query("SET search_path TO moc_auth, public") },
-    max: 4,
-    idleTimeoutMillis: 20_000,
-    connectionTimeoutMillis: 5_000,
-    application_name: "moc-auth",
-    allowExitOnIdle: true,
-  })
+  authPool = new Pool(authPoolOptions(connectionString))
   return authPool
 }
 
