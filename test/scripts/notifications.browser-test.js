@@ -189,14 +189,16 @@ async (page) => {
         if (!viewport || !target) return null;
         const viewportBounds = viewport.getBoundingClientRect();
         const targetBounds = target.getBoundingClientRect();
-        const x = targetBounds.x + targetBounds.width / 2;
-        const y = targetBounds.y + targetBounds.height / 2;
         const cards = [...viewport.querySelectorAll('[role="dialog"], [role="alertdialog"]')].map(card => card.getBoundingClientRect());
-        const inGap = cards.some((card, index) => index > 0 && cards[index - 1].bottom <= y && card.top >= y);
-        const inViewport = x >= viewportBounds.left && x <= viewportBounds.right && y >= viewportBounds.top && y <= viewportBounds.bottom;
-        const insideCard = cards.some(card => x >= card.left && x <= card.right && y >= card.top && y <= card.bottom);
-        const hit = document.elementFromPoint(x, y);
-        return { x, y, inGap, inViewport, insideCard, targetHit: hit === target || target.contains(hit) };
+        const x = targetBounds.x + targetBounds.width / 2;
+        for (let y = Math.ceil(targetBounds.top); y < targetBounds.bottom; y += 2) {
+            const inGap = cards.some((card, index) => index > 0 && cards[index - 1].bottom <= y && card.top >= y);
+            const inViewport = x >= viewportBounds.left && x <= viewportBounds.right && y >= viewportBounds.top && y <= viewportBounds.bottom;
+            const insideCard = cards.some(card => x >= card.left && x <= card.right && y >= card.top && y <= card.bottom);
+            const hit = document.elementFromPoint(x, y);
+            if (inViewport && inGap && !insideCard && (hit === target || target.contains(hit))) return { x, y, inGap, inViewport, insideCard, targetHit: true };
+        }
+        return null;
     });
     assert(blankViewportTarget?.inViewport && blankViewportTarget.inGap && !blankViewportTarget.insideCard && blankViewportTarget.targetHit, 'The empty gap in the notification viewport blocks a page control');
     await page.mouse.click(blankViewportTarget.x, blankViewportTarget.y);
@@ -297,12 +299,15 @@ async (page) => {
 
     for (const [width, height] of [[320, 480], [390, 500]]) {
         await reset(width, height);
+        await dismiss(initial);
+        await dismiss(cards.filter({ hasText: 'Persistent information' }));
         await opener.click();
         const compactDialog = page.getByRole('alertdialog', { name: 'Confirm operation', exact: true });
         await compactDialog.waitFor();
         await page.locator('main button').filter({ hasText: 'Show six errors' }).evaluate(element => element.click());
+        await page.locator('main button').filter({ hasText: 'Show six errors' }).evaluate(element => element.click());
         await settle();
-        assert(await cards.count() === 8, `Expected the full notification stack at ${width}×${height}`);
+        assert(await cards.count() === 12, `Expected the full notification stack at ${width}×${height}`);
         const compactDock = await region.boundingBox();
         assert(compactDock && compactDock.y <= 18, `Notifications did not move to the top at ${width}×${height}`);
         const compactViewport = await region.evaluate(element => ({ height: element.clientHeight, maxHeight: Number.parseFloat(getComputedStyle(element).maxHeight), scrollHeight: element.scrollHeight, inertCount: Array.from(element.children).filter(child => child.inert).length }));
@@ -320,7 +325,7 @@ async (page) => {
         await page.mouse.click(compactTarget.x, compactTarget.y);
         await compactDialog.waitFor({ state: 'detached' });
         await page.waitForFunction(element => document.activeElement === element, await opener.elementHandle());
-        assert(await cards.count() === 8, `Closing the dialog dismissed the stacked notifications at ${width}×${height}`);
+        assert(await cards.count() === 12, `Closing the dialog dismissed the stacked notifications at ${width}×${height}`);
     }
 
     await reset(390, 844);

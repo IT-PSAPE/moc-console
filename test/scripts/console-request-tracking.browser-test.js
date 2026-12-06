@@ -173,6 +173,7 @@ async (initialPage) => {
     if (await desktop.page.getByRole('button', { name: 'Retry', exact: true }).count()) throw new Error('A stale lookup showed its failure for the current query');
     await menuInput.press('Enter');
     await assertURL(desktop.page, '/requests', archived.id);
+    await desktop.page.waitForFunction(() => document.activeElement?.id === 'main-content');
     await desktop.page.getByRole('button', { name: 'Edit Request title', exact: true }).waitFor();
     await desktop.page.reload();
     await desktop.page.getByRole('button', { name: 'Edit Request title', exact: true }).waitFor();
@@ -194,7 +195,7 @@ async (initialPage) => {
       throw new Error('Lookup should use a normalized exact code in a workspace-scoped POST body');
     }
     if (pageErrors.length) throw new Error(pageErrors.join(', '));
-    return 'Requests and workspace search locate active and archived records without writing tracking codes to the URL. Workspace search recovers from a 503 with desktop Enter and a 320px phone tap, retains focus and input, announces the match, and ignores a superseded 503.';
+    return 'Requests and workspace search locate active and archived records without writing tracking codes to the URL. The desktop same-path selection focuses main content, the phone destination heading receives focus, and both search flows recover from 503 while retaining the query and ignoring a superseded failure.';
   } catch (error) {
     throw new Error(`${error.message}\n${JSON.stringify({ calls, lookups, pageErrors })}`);
   } finally {

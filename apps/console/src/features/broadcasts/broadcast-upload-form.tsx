@@ -17,9 +17,10 @@ export function BroadcastUploadForm({ editor: { state, actions, meta }, kind }: 
 
   return (
     <>
-      {state.saveError && !blockingError ? <Notification title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
+      {state.saveError && !blockingError && !state.isValidationError ? <Notification title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
       <Modal.Form onSubmit={handleSubmit}>
       <Modal.Content>
+        {state.saveError && state.isValidationError ? <Alert title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
         <BroadcastPlaylistField
           error={state.error}
           isChecking={state.isChecking}

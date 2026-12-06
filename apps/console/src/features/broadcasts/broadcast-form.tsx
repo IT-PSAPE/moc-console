@@ -40,9 +40,10 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
 
   return (
     <>
-      {open && state.saveError && !blockingError && !state.discardChangesOpen ? <Notification title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
+      {open && state.saveError && !blockingError && !state.isValidationError && !state.discardChangesOpen ? <Notification title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
       <Modal.Form onSubmit={handleSubmit}>
       <Modal.Content>
+        {state.isValidationError && state.saveError ? <Alert title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
         <FormField label="Title" htmlFor={titleId} required>
           <Input
             id={titleId}

@@ -14,6 +14,7 @@ const upload = vi.fn(async () => ({ url: '/media/new.mp3', path: 'new.mp3', buck
 const remove = vi.fn(async () => undefined)
 vi.doMock('../../../../../apps/console/src/lib/moc-client', () => ({ moc: { broadcasts: { create, update, getById }, storage: { upload, remove } } }))
 vi.doMock('@moc/utils/probe-media-file', () => ({ probeMediaFile: async () => ({ isDecodable: true, durationSeconds: 1 }) }))
+const { BroadcastWriteSizeError } = await import('../../../../../apps/console/src/data/broadcast-save')
 const { createBroadcast, createBroadcastAttempt, discardBroadcastAttempt, updateBroadcast } = await import('../../../../../apps/console/src/data/mutate-broadcasts')
 
 beforeEach(() => { vi.clearAllMocks() })
@@ -58,7 +59,7 @@ describe('broadcast mutation completion', () => {
     await expect(createBroadcast({
       workspaceId: saved.workspaceId, title: saved.title, description: '楽'.repeat(22_000), kind: 'audio',
       files: [{ clientId: 'new', file: audioFile }],
-    })).rejects.toThrow('This playlist is too large to save')
+    })).rejects.toBeInstanceOf(BroadcastWriteSizeError)
     expect(upload).not.toHaveBeenCalled()
     expect(create).not.toHaveBeenCalled()
   })

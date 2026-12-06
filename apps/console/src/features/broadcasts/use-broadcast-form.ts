@@ -1,5 +1,6 @@
 import type { BroadcastKind } from "@moc/types/broadcast/broadcast"
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
+import { BroadcastWriteSizeError } from "@/data/broadcast-save"
 import { BroadcastCreationPendingError } from "@/data/create-broadcast"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { useBroadcastAttempt } from "./use-broadcast-attempt"
@@ -26,6 +27,7 @@ export function useBroadcastForm({ onOpenChange, onSubmit, open }: BroadcastForm
   const getAttempt = useBroadcastAttempt(scope, currentWorkspaceId, kind)
   const feedback = useSaveFeedback({ save: onSubmit, discard: files.actions.reset, scope, errorTitle: "Couldn't create broadcast", errorMessage: "The broadcast could not be created." })
   const isReconciling = feedback.state.cause instanceof BroadcastCreationPendingError
+  const isValidationError = feedback.state.cause instanceof BroadcastWriteSizeError
   const isEditingLocked = isSubmitting || isReconciling
   const isDirty = useMemo(() => title.trim().length > 0 || description.trim().length > 0 || files.state.items.length > 0, [description, files.state.items.length, title])
 
@@ -91,7 +93,7 @@ export function useBroadcastForm({ onOpenChange, onSubmit, open }: BroadcastForm
   function cancelDiscardChanges() { setDiscardChangesOpen(false) }
 
   return {
-    state: { ...files.state, description, discardChangesOpen, errors, saveError: feedback.state.error, isEditingLocked, isReconciling, isSubmitting, items: files.state.items, kind, title, uploadProgress: files.state.uploadProgress },
+    state: { ...files.state, description, discardChangesOpen, errors, saveError: feedback.state.error, isEditingLocked, isReconciling, isSubmitting, isValidationError, items: files.state.items, kind, title, uploadProgress: files.state.uploadProgress },
     actions: { ...files.actions, changeDescription, changeKind, changeTitle, discardChanges, requestClose, cancelDiscardChanges, submit },
     meta: { submitLabel: isSubmitting ? "Creating…" : isReconciling ? "Retry previous save" : "Create broadcast" },
   }
