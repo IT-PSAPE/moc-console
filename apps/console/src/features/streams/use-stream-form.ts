@@ -11,7 +11,7 @@ import { formatUtcIsoForDateTimeInput, validatedDateTimeInputToUtcIso } from "@m
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import type { ThumbnailStatus } from "./stream-thumbnail-field";
 import type { ProviderCreateAttempt } from "@moc/types/streams/provider-create-attempt";
-import { useProviderCreateDraft } from "./use-provider-create-draft";
+import { useYouTubeProviderCreateDraft } from "./use-youtube-provider-create-draft";
 import { useStreamOptions } from "./use-stream-options";
 
 export type StreamFormData = {
@@ -70,13 +70,14 @@ type UseStreamFormOptions = {
   onSubmit: (params: StreamFormData) => Promise<void> | void;
   stream?: Stream | null;
   preset?: StreamPreset | null;
+  reviewCreateAttemptOnOpen?: boolean;
 };
 
 function fileNameFromUrl(url: string, fallback: string) {
   return url.split("/").pop() || fallback;
 }
 
-export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, initialTitle, initialScheduledAt }: UseStreamFormOptions) {
+export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, initialTitle, initialScheduledAt, reviewCreateAttemptOnOpen = true }: UseStreamFormOptions) {
   const isEditing = Boolean(stream);
   const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { currentWorkspaceId } = useWorkspace();
@@ -131,7 +132,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   const validSubmit = !startTimeError && !isSubmitting && thumbReady;
   const feedback = useSaveFeedback({ save: persistSubmit, discard: discardChanges, scope: taskScope, errorTitle: isEditing ? "Couldn't update stream" : "Couldn't create stream", errorMessage: "The stream could not be saved." });
 
-  const creation = useProviderCreateDraft(`${currentWorkspaceId}:${user?.id}:youtube:${stream?.id ?? "create"}`, feedback.state.cause, feedback.actions.clear);
+  const creation = useYouTubeProviderCreateDraft(`${currentWorkspaceId}:${user?.id}:youtube:${stream?.id ?? "create"}`, feedback.state.cause, feedback.actions.clear, currentWorkspaceId, open && !isEditing && reviewCreateAttemptOnOpen);
   const canSubmit = validSubmit && !creation.meta.blocksSubmit && !creation.state.isReviewing;
 
   async function persistSubmit(params: StreamFormData): Promise<void> { await onSubmit(params); }
@@ -391,6 +392,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
       update, requestClose, discardChanges: feedback.actions.discard, cancelDiscardChanges, handleFileSelect,
       handleThumbnailUrlConfirm, handleThumbnailFilesChange, clearThumbnail, handleRemoveTag, handleTagInputBlur, handleTagKeyDown,
       handleSavePresetChange, handleSubmit, resetAfterReview: creation.actions.resetAfterReview,
+      retryPriorAttemptCheck: creation.actions.retryPriorAttemptCheck,
     },
     meta: { isEditing, canSubmit, isDirty, stream },
   };

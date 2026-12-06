@@ -1,6 +1,6 @@
 import { getIntegrationAccessToken, markIntegrationReauthRequiredForStoredToken } from "./integration-access.js"
 import { fetchProvider, providerRequestBody, type ProviderResponse } from "./provider-config.js"
-import { ProviderUpstreamError, type ProviderUpstreamFailureKind } from "./provider-failure.js"
+import { ProviderUpstreamError, type ProviderUpstreamFailureKind, type ProviderValidationIssue } from "./provider-failure.js"
 import { checkIntegrationGeneration, resolveIntegrationGeneration } from "./integration-operation.js"
 
 const YOUTUBE_API = "https://www.googleapis.com/youtube/v3"
@@ -21,6 +21,34 @@ function isQuotaFailure(body: string): boolean {
   return normalized.includes("quota") || normalized.includes("rate limit") || normalized.includes("ratelimit")
 }
 
+const YOUTUBE_VALIDATION_ISSUES: Readonly<Record<string, ProviderValidationIssue>> = {
+  invalidTitle: "title",
+  titleRequired: "title",
+  invalidDescription: "description",
+  invalidEmbedSetting: "embedding",
+  invalidScheduledStartTime: "scheduled_start_time",
+  scheduledStartTimeRequired: "scheduled_start_time",
+  invalidLatencyPreferenceOptions: "latency_preference",
+}
+
+function youtubeValidationIssue(body: string): ProviderValidationIssue | null {
+  try {
+    const payload = JSON.parse(body) as {
+      error?: {
+        errors?: Array<{ reason?: unknown }>
+      }
+    }
+    for (const error of payload.error?.errors ?? []) {
+      if (typeof error.reason === "string" && Object.hasOwn(YOUTUBE_VALIDATION_ISSUES, error.reason)) {
+        return YOUTUBE_VALIDATION_ISSUES[error.reason]
+      }
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
 async function classifyYouTubeFailure(response: ProviderResponse): Promise<ProviderUpstreamError> {
   if (response.status === 412) return new ProviderUpstreamError("conflict")
   if (response.status === 401) return new ProviderUpstreamError("unauthorized")
@@ -29,6 +57,11 @@ async function classifyYouTubeFailure(response: ProviderResponse): Promise<Provi
     const body = await response.text()
     const kind: ProviderUpstreamFailureKind = isQuotaFailure(body) ? "rate_limited" : "forbidden"
     return new ProviderUpstreamError(kind)
+  }
+  if (response.status === 413) return new ProviderUpstreamError("invalid_request", "payload_size")
+  if ([400, 415, 422].includes(response.status)) {
+    const body = await response.text()
+    return new ProviderUpstreamError("invalid_request", youtubeValidationIssue(body))
   }
   return new ProviderUpstreamError("failed")
 }

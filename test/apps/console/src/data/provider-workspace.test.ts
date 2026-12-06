@@ -27,6 +27,15 @@ const meeting = { ...meetingParams, id: 'meeting-a', workspaceId: WORKSPACE_A, z
 beforeEach(resetProviderFixture)
 afterEach(() => vi.unstubAllGlobals())
 
+test.each([null, '2030-01-03T06:50:00.000Z'])('sends a future broadcast start and preserves an explicit schedule (%s)', async (scheduledStartTime) => {
+  const before = Date.now()
+  await createStream({ ...streamParams, scheduledStartTime }, WORKSPACE_A)
+  const call = fixture.calls.find(request => request.method === 'POST' && request.path.startsWith('/api/youtube/v3/liveBroadcasts?'))
+  const snippet = call?.body?.snippet as { scheduledStartTime: string }
+  if (scheduledStartTime) expect(snippet.scheduledStartTime).toBe(scheduledStartTime)
+  else expect(Date.parse(snippet.scheduledStartTime)).toBeGreaterThan(before + 1_000)
+})
+
 test('typed provider failures survive a failed cleanup so the consumer can require reconnection', async () => {
   fixture.failYouTubeStreamCreation = true
   fixture.failYouTubeCleanup = true

@@ -6,29 +6,13 @@ import { fetchAuthenticatedChannelId, youtubeApiFetch } from "@/lib/youtube-clie
 import { providerRequestError } from "@/lib/provider-request-error"
 import { fetchStreams } from "./fetch-streams"
 import { notifyStreamCreated } from "./notify-event"
+import { fetchYouTubeBroadcasts } from "./fetch-youtube-broadcasts"
 import { getDeletedBroadcastIds, getUnfinishedTrackedBroadcastIds, isCurrentOrUpcomingBroadcast, type StreamReconciliationRow } from "./youtube-broadcast-reconciliation"
 
 const BROADCAST_PART = "snippet,status,contentDetails"
 
 /** YouTube's documented ceiling on a comma-separated `id` filter. */
 const ID_FILTER_LIMIT = 50
-
-async function fetchCurrentBroadcasts(workspaceId: string, generation: string): Promise<YouTubeBroadcastSyncRow[]> {
-  const broadcasts: YouTubeBroadcastSyncRow[] = []
-  const statuses = ["upcoming", "active"] as const
-  for (const broadcastStatus of statuses) {
-    let pageToken: string | undefined
-    do {
-      const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""
-      const response = await youtubeApiFetch(`/liveBroadcasts?part=${BROADCAST_PART}&broadcastStatus=${broadcastStatus}&broadcastType=all&maxResults=50${pageParam}`, { workspaceId, generation })
-      if (!response.ok) throw await providerRequestError(response, "Failed to fetch broadcasts")
-      const data = await response.json() as { items?: YouTubeBroadcastSyncRow[]; nextPageToken?: string }
-      broadcasts.push(...(data.items ?? []))
-      pageToken = data.nextPageToken
-    } while (pageToken)
-  }
-  return broadcasts
-}
 
 /**
  * Reads named broadcasts, to settle the final status of streams we already
@@ -82,7 +66,7 @@ export async function syncStreamsFromYouTube(requestedWorkspaceId?: string): Pro
   if (!connection) throw new Error("YouTube is not connected for this workspace")
   const generation = connection.generation
   const existingStreams = await fetchStreams(workspaceId)
-  const currentBroadcasts = await fetchCurrentBroadcasts(workspaceId, generation)
+  const currentBroadcasts = await fetchYouTubeBroadcasts(workspaceId, generation)
   const trackedStreams: Array<StreamReconciliationRow & { created_by: string }> = existingStreams.map((stream) => ({
     actual_end_time: stream.actualEndTime,
     created_by: stream.createdBy,

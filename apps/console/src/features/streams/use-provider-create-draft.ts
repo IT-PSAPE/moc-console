@@ -3,13 +3,16 @@ import { acknowledgeProviderCreateAttempt, createProviderCreateAttempt, Provider
 import { useExclusiveTask } from '@/hooks/use-exclusive-task'
 import { useSaveFeedback } from '@/hooks/use-save-feedback'
 
-export function useProviderCreateDraft(scope: string, cause: unknown, onReset: () => void) {
+export function useProviderCreateDraft(scope: string, cause: unknown, onReset: () => void, fallbackReview: ProviderCreateOutcomeError | null = null, fallbackChecked = false) {
   const attempt = useRef(createProviderCreateAttempt())
   const [remembered, setRemembered] = useState<{ scope: string; error: ProviderCreateOutcomeError } | null>(null)
   const operation = useExclusiveTask(scope)
   const currentCause = cause instanceof ProviderCreateOutcomeError ? cause : null
   if (currentCause && remembered?.error !== currentCause) setRemembered({ scope, error: currentCause })
-  const review = currentCause ?? (remembered?.scope === scope ? remembered.error : null)
+  const hasConfirmedNoReview = fallbackChecked && !fallbackReview && !currentCause
+  const rememberedReview = !hasConfirmedNoReview && remembered?.scope === scope ? remembered.error : null
+  const review = currentCause ?? rememberedReview ?? fallbackReview
+  if (hasConfirmedNoReview && remembered?.scope === scope) setRemembered(null)
   const feedback = useSaveFeedback({ save: resetReviewedAttempt, discard: onReset, scope, errorTitle: "Couldn't start a new request", errorMessage: 'Review the existing provider outcome and try again.' })
   useEffect(() => { attempt.current = createProviderCreateAttempt() }, [scope])
   function retainReview(): void {
@@ -43,6 +46,11 @@ export function useProviderCreateDraft(scope: string, cause: unknown, onReset: (
     attempt,
     state: { isReviewing: operation.state.isPending, error: feedback.state.error, reviewError: review ? { title: review.reviewTitle, description: review.message, reviewHref: review.reviewHref } : null },
     actions: { complete, resetAfterReview, retainReview },
-    meta: { blocksSubmit: Boolean(review && !review.retryable), reviewHref: review?.reviewHref, canReset: Boolean(review) },
+    meta: {
+      blocksSubmit: Boolean(review && !review.retryable),
+      reviewHref: review?.reviewHref,
+      reviewScope: review ? { id: review.attempt.id, provider: review.attempt.provider, workspaceId: review.attempt.workspaceId, generation: review.attempt.generation } : null,
+      canReset: Boolean(review),
+    },
   }
 }

@@ -38,6 +38,9 @@ const fetchImpl: typeof fetch = async (input, options) => {
     return Response.json({ session: { id: 'session', userId: 'member', expiresAt: '2099-01-01' }, user: { id: 'member', email: 'member@example.test' } })
   }
   if (/\/api\/(youtube|zoom)\//.test(url.pathname)) {
+    if (url.pathname.startsWith('/api/youtube/') && body && headers.get('Content-Type') !== 'application/json') {
+      return Response.json({ code: 'invalid_request', error: 'Expected a JSON request' }, { status: 415 })
+    }
     const gate = fixture.providerGate
     fixture.providerGate = null
     if (gate) await gate

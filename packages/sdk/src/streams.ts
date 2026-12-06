@@ -18,6 +18,9 @@ export function createStreamsClient(transport: MocTransport) {
     acknowledgeProviderCreateAttempt(id: string, provider: "youtube" | "zoom", workspaceId: string): Promise<void> {
       return transport.call("streams", "acknowledgeProviderCreateAttempt", { id, provider }, workspaceId)
     },
+    getUnconfirmedYouTubeCreateAttempt(workspaceId: string): Promise<ProviderCreateAttempt | null> {
+      return transport.call<ProviderCreateAttempt | null>("streams", "getUnconfirmedYouTubeCreateAttempt", {}, workspaceId)
+    },
     hydrateYouTubeBroadcasts(ids: string[], workspaceId: string, generation: string) {
       return transport.call<YouTubeStreamDetails[]>("streams", "hydrateYouTubeBroadcasts", { ids, generation }, workspaceId)
     },

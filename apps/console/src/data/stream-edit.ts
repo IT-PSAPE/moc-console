@@ -78,7 +78,7 @@ export async function updateBroadcastFields(original: Stream, changes: Partial<S
     workspaceId: original.workspaceId, generation,
     method: "PUT",
     headers: { "If-Match": existing.etag },
-    body: JSON.stringify({ id: original.youtubeBroadcastId, ...Object.fromEntries(parts) }),
+    json: { id: original.youtubeBroadcastId, ...Object.fromEntries(parts) },
   })
   if (!response.ok) throw await providerRequestError(response, "Failed to update broadcast")
   let accepted = await response.json() as Broadcast

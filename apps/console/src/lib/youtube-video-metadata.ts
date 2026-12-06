@@ -36,10 +36,10 @@ export async function updateVideoMetadata(videoId: string, metadata: { categoryI
   if ((metadata.categoryId === undefined || metadata.categoryId === actual.categoryId) && (metadata.tags === undefined || JSON.stringify(metadata.tags) === JSON.stringify(actual.tags))) return actual
   const response = await youtubeApiFetch("/videos?part=snippet", {
     workspaceId, generation, method: "PUT", headers: { "If-Match": current.etag },
-    body: JSON.stringify({ id: videoId, snippet: {
+    json: { id: videoId, snippet: {
       title: snippet.title, description: snippet.description ?? "", categoryId: snippet.categoryId,
       tags: snippet.tags ?? [], ...(snippet.defaultLanguage ? { defaultLanguage: snippet.defaultLanguage } : {}),
-    } }),
+    } },
   })
   if (!response.ok) throw await providerRequestError(response, "Failed to update video metadata")
   const accepted = await response.json() as Partial<YouTubeVideo>

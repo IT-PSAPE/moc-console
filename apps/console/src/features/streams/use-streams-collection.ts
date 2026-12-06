@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import type { Stream } from "@moc/types/streams/stream"
 import type { ZoomMeeting } from "@moc/types/streams/zoom"
 import { useCreateIntent } from "@/hooks/use-create-intent"
@@ -12,11 +13,18 @@ import { useZoomMeetings } from "./use-zoom-meetings"
 export function useStreamsCollection() {
   const [searchQuery, setSearchQuery] = useQueryText()
   const [createOpen, setCreateOpen] = useState(false)
+  const [deferSyncForVisit, setDeferSyncForVisit] = useState(false)
   const [createTab, setCreateTab] = useState<CreateStreamTab | undefined>(undefined)
   const [filterOpen, setFilterOpen] = useState(false)
   const detail = useStreamListDetail()
-  const youtube = useYouTubeStreams(searchQuery)
-  const zoom = useZoomMeetings(searchQuery)
+  const [searchParams] = useSearchParams()
+  const intent = searchParams.get("create")
+  // A collection sync can import and announce broadcasts. Defer it while a
+  // direct link opens the creation dialog to review an earlier request.
+  const hasCreateIntent = intent === "stream" || intent === "meeting"
+  const syncOnEntry = !createOpen && !hasCreateIntent && !deferSyncForVisit
+  const youtube = useYouTubeStreams(searchQuery, syncOnEntry)
+  const zoom = useZoomMeetings(searchQuery, syncOnEntry)
   const listEntries = useMemo(
     () => createStreamListEntries(youtube.meta.filters.filtered, zoom.meta.filters.filtered),
     [youtube.meta.filters.filtered, zoom.meta.filters.filtered],
@@ -40,10 +48,12 @@ export function useStreamsCollection() {
     setCreateOpen(true)
   }, [])
   const openCreateStream = useCallback(() => {
+    setDeferSyncForVisit(true)
     setCreateTab('youtube')
     setCreateOpen(true)
   }, [])
   const openCreateMeeting = useCallback(() => {
+    setDeferSyncForVisit(true)
     setCreateTab('zoom')
     setCreateOpen(true)
   }, [])
