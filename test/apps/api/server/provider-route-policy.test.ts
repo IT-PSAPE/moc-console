@@ -162,7 +162,9 @@ describe("prepareProviderBody", () => {
   })
 
   it("serializes and bounds a json payload", () => {
-    assert.equal(prepareProviderBody({ id: "video_1" }, "json", 1024).body?.toString(), '{"id":"video_1"}')
+    const prepared = prepareProviderBody({ id: "video_1" }, "json", 1024)
+    assert.equal(prepared.body?.toString(), '{"id":"video_1"}')
+    assert.equal(prepared.contentType, "application/json")
     assert.throws(
       () => prepareProviderBody({ id: "video_1" }, "json", 4),
       new ProviderRouteError("Provider request body is too large"),
@@ -197,6 +199,10 @@ describe("prepareProviderBody", () => {
     const raw = prepareProviderBody(bytes, "image", 1024)
     assert.deepEqual(raw.body, bytes)
     assert.equal(raw.contentType, null, "raw bytes keep the caller's content type")
+
+    const binary = prepareProviderBody(bytes, "binary", 1024)
+    assert.deepEqual(binary.body, bytes)
+    assert.equal(binary.contentType, null, "binary content type remains caller supplied")
   })
 
   it("refuses an image the provider would reject anyway", () => {

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import type { ProviderCreateAttempt, ProviderCreateStage } from "@moc/types/streams/provider-create-attempt"
 import { assertIntegrationGeneration, captureIntegrationGeneration } from "@moc/backend/integrations/connection-generation"
 import type { PlatformContext, PlatformOperation } from "./context.js"
@@ -21,13 +22,27 @@ async function guard(context: PlatformContext, input: Record<string, unknown>): 
 const begin: PlatformOperation = { permission: "can_create", run: async (context, value) => {
   const input = objectInput(value, ["id", "localId", "provider", "generation", "fingerprint", "notifyDestinations"])
   const { provider, generation } = await guard(context, input)
-  const id = uuidField(input, "id")
-  const localId = uuidField(input, "localId")
+  let id = uuidField(input, "id")
+  let localId = uuidField(input, "localId")
   const fingerprint = stringField(input, "fingerprint")
   if (fingerprint.length > 128) throw new Error("Invalid fingerprint")
   await context.db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`${context.workspaceId}:${context.userId}:${provider}`])
   const existing = await context.db.query<Row>("SELECT * FROM public.provider_create_attempts WHERE workspace_id=$1 AND created_by=$2 AND provider=$3 AND stage <> 'reviewed' ORDER BY created_at DESC LIMIT 1 FOR UPDATE", [context.workspaceId, context.userId, provider])
-  if (existing.rows[0]) return toAttempt(existing.rows[0])
+  const current = existing.rows[0]
+  if (current) {
+    const intentChanged = current.generation !== generation || current.fingerprint !== fingerprint
+    // Revision one belongs to a fresh create that another tab may still be starting.
+    const compensatedYouTubeReceipt = provider === "youtube" && current.stage === "ready"
+      && current.revision > 1 && Object.keys(current.remote_ids).length === 0
+    if (!intentChanged || !compensatedYouTubeReceipt) return toAttempt(current)
+    const reviewed = await context.db.query<{ id: string }>(
+      "UPDATE public.provider_create_attempts SET stage='reviewed',revision=revision+1,updated_at=clock_timestamp() WHERE id=$1 AND workspace_id=$2 AND created_by=$3 AND revision=$4 AND stage='ready' AND remote_ids='{}'::jsonb RETURNING id",
+      [current.id, context.workspaceId, context.userId, current.revision],
+    )
+    if (!reviewed.rows[0]) conflict("The compensated YouTube attempt changed. Reopen the form before starting another creation.")
+    id = randomUUID()
+    localId = randomUUID()
+  }
   let destinations: ProviderCreateAttempt["notifyDestinations"] = null
   if (input.notifyDestinations !== undefined) {
     try { destinations = parseNotificationDestinations(input.notifyDestinations) ?? [] }
@@ -66,4 +81,13 @@ const acknowledge: PlatformOperation = { permission: "can_create", run: async (c
   return null
 } }
 
-export const providerCreateAttemptOperations = { beginProviderCreateAttempt: begin, checkpointProviderCreateAttempt: checkpoint, acknowledgeProviderCreateAttempt: acknowledge }
+const getUnconfirmedYouTube: PlatformOperation = { permission: "can_create", run: async (context, value) => {
+  objectInput(value, [])
+  const result = await context.db.query<Row>(
+    "SELECT * FROM public.provider_create_attempts WHERE workspace_id=$1 AND created_by=$2 AND provider='youtube' AND stage IN ('creating','unconfirmed') ORDER BY created_at DESC LIMIT 1",
+    [context.workspaceId, context.userId],
+  )
+  return result.rows[0] ? toAttempt(result.rows[0]) : null
+} }
+
+export const providerCreateAttemptOperations = { beginProviderCreateAttempt: begin, checkpointProviderCreateAttempt: checkpoint, acknowledgeProviderCreateAttempt: acknowledge, getUnconfirmedYouTubeCreateAttempt: getUnconfirmedYouTube }

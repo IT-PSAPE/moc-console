@@ -44,13 +44,13 @@ beforeEach(() => {
     if (options.method === 'PATCH') provider = { ...provider, ...JSON.parse(options.body ?? '{}') }
     return Response.json(provider)
   })
-  youtube.mockImplementation(async (_path: string, options: { method?: string; body?: string }) => options.method === 'PUT' ? Response.json(JSON.parse(options.body ?? '{}')) : Response.json({ items: [broadcast] }))
+  youtube.mockImplementation(async (_path: string, options: { method?: string; json?: unknown }) => options.method === 'PUT' ? Response.json(options.json) : Response.json({ items: [broadcast] }))
 })
 
 function youtubePut(): { path: string; body: Record<string, unknown>; headers: Record<string, string> } {
   const call = youtube.mock.calls.find((call) => call[1].method === 'PUT')
   expect(call).toBeDefined()
-  return { path: call?.[0] as string, body: JSON.parse(call?.[1].body as string) as Record<string, unknown>, headers: call?.[1].headers as Record<string, string> }
+  return { path: call?.[0] as string, body: call?.[1].json as Record<string, unknown>, headers: call?.[1].headers as Record<string, string> }
 }
 
 test('a stale title edit preserves concurrent privacy, description, kids and settings on YouTube and patches only title locally', async () => {

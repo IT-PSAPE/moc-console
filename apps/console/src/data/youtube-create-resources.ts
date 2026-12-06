@@ -21,7 +21,7 @@ async function createResource<T extends { id: string }>(path: string, body: unkn
   await checkpointProviderCreateAttempt(attempt, { stage: "creating", operation: key, message: null })
   let result: T
   try {
-    const response = await youtubeApiFetch(path, { workspaceId, generation, method: "POST", body: JSON.stringify(body) })
+    const response = await youtubeApiFetch(path, { workspaceId, generation, method: "POST", json: body })
     if (!response.ok) throw await providerRequestError(response, "YouTube could not create the resource")
     result = await response.json() as T
     if (!result.id) throw new Error("YouTube did not return the created resource identity")

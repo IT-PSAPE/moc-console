@@ -20,6 +20,7 @@ describe("providerFailure", () => {
       [new ZoomRedirectUriError(), 500, "misconfigured"],
       [new ProviderConfigError("Google OAuth", ["GOOGLE_CLIENT_ID"]), 500, "misconfigured"],
       [new ProviderUpstreamError("rate_limited"), 429, "rate_limited"],
+      [new ProviderUpstreamError("invalid_request"), 400, "invalid_request"],
       [new ProviderUpstreamError("forbidden"), 403, "provider_forbidden"],
       [new ProviderUpstreamError("not_found"), 404, "provider_not_found"],
       [new Error("database connection string leaked"), 502, "upstream_failed"],
@@ -47,6 +48,22 @@ describe("providerFailure", () => {
     assert.deepEqual(providerFailure("YouTube", new ProviderUpstreamError("conflict")), {
       status: 409,
       body: { code: "conflict", error: "YouTube changed while you were saving. Reopen the editor to review the latest settings." },
+    })
+  })
+
+  it("uses fixed actionable text for known YouTube broadcast validation failures", () => {
+    const failure = providerFailure("YouTube", new ProviderUpstreamError("invalid_request", "scheduled_start_time"))
+    assert.deepEqual(failure, {
+      status: 400,
+      body: { code: "invalid_request", error: "Choose a start date and time within the next three years." },
+    })
+  })
+
+  it("does not expose upstream request details for an oversized payload", () => {
+    const failure = providerFailure("YouTube", new ProviderUpstreamError("invalid_request", "payload_size"))
+    assert.deepEqual(failure, {
+      status: 400,
+      body: { code: "invalid_request", error: "Reduce the amount of information or choose a smaller thumbnail image, then try again." },
     })
   })
 })

@@ -31,16 +31,26 @@ export type ProviderFailureCode =
   | "upstream_timed_out"
   | "upstream_failed"
 
-export type ProviderUpstreamFailureKind = "unauthorized" | "forbidden" | "not_found" | "conflict" | "rate_limited" | "failed"
+export type ProviderUpstreamFailureKind = "unauthorized" | "forbidden" | "not_found" | "conflict" | "rate_limited" | "invalid_request" | "failed"
+export type ProviderValidationIssue = "title" | "scheduled_start_time" | "latency_preference" | "payload_size"
+
+const PROVIDER_VALIDATION_MESSAGES: Readonly<Record<ProviderValidationIssue, string>> = {
+  title: "Use a title between 1 and 100 characters and try again.",
+  scheduled_start_time: "Choose a start date and time within the next three years.",
+  latency_preference: "Choose a latency setting that works with the other broadcast settings.",
+  payload_size: "Reduce the amount of information or choose a smaller thumbnail image, then try again.",
+}
 
 /** A sanitised third-party failure that is safe to map onto the public API. */
 export class ProviderUpstreamError extends Error {
   readonly kind: ProviderUpstreamFailureKind
+  readonly validationIssue: ProviderValidationIssue | null
 
-  constructor(kind: ProviderUpstreamFailureKind) {
+  constructor(kind: ProviderUpstreamFailureKind, validationIssue: ProviderValidationIssue | null = null) {
     super("Provider request failed")
     this.name = "ProviderUpstreamError"
     this.kind = kind
+    this.validationIssue = validationIssue
   }
 }
 
@@ -118,6 +128,12 @@ export function providerFailure(providerLabel: string, error: unknown): Provider
     }
     if (error.kind === "rate_limited") {
       return { status: 429, body: { error: `${providerLabel} is temporarily rate limited`, code: "rate_limited" } }
+    }
+    if (error.kind === "invalid_request") {
+      const validationMessage = error.validationIssue
+        ? PROVIDER_VALIDATION_MESSAGES[error.validationIssue]
+        : `${providerLabel} rejected these settings. Review them and try again.`
+      return { status: 400, body: { error: validationMessage, code: "invalid_request" } }
     }
     return { status: 502, body: { error: `${providerLabel} is temporarily unavailable`, code: "upstream_failed" } }
   }

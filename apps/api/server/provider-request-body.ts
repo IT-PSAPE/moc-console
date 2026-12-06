@@ -3,9 +3,9 @@ export type ProviderBodyKind = "none" | "json" | "binary" | "image"
 export type PreparedProviderBody = {
   body: Buffer | undefined
   /**
-   * Content type to send upstream when the route decides it rather than the
-   * caller — an image arriving inside a JSON envelope, for instance, must not
-   * reach the provider labelled `application/json`.
+   * Content type to send upstream when the route determines it from its body
+   * policy. JSON and image envelopes have a known type; raw binary and
+   * bodyless requests keep the caller's type when one was supplied.
    */
   contentType: string | null
 }
@@ -97,5 +97,8 @@ export function prepareProviderBody(body: unknown, bodyKind: ProviderBodyKind, m
         ? Buffer.alloc(0)
         : Buffer.from(JSON.stringify(body))
 
-  return { body: withinLimit(prepared, maxBodyBytes), contentType: null }
+  return {
+    body: withinLimit(prepared, maxBodyBytes),
+    contentType: bodyKind === "json" ? "application/json" : null,
+  }
 }
