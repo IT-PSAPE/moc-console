@@ -25,6 +25,8 @@ function expandLegacy(file) {
       'CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;');
   } else if (file === 'verify-final-state.sql') {
     sql = replaceRequired(sql, workerAssertion, '  -- Supabase worker policies are asserted by verify-security.sql.');
+  } else if (file === 'current-contract.sql') {
+    sql = replaceRequired(sql, '\\ir booking-fulfillment.sql\n\\ir equipment-kits.sql\n', '');
   }
   return sql.replace(/^\\ir ([a-z0-9-]+\.sql)$/gm, (_, included) => expandLegacy(included));
 }
@@ -51,15 +53,18 @@ const foundation = [
 const currentContract = [
   expandLegacy('current-contract.sql'),
   read(platform, '202612060001-security.sql'),
-  ...verify,
 ];
+const bookingUpgrade = read(platform, '202612060002.sql')
+  .replace(/^\\ir \.\.\/\.\.\/neon\/database\/([a-z0-9-]+\.sql)$/gm, (_, included) => expandLegacy(included));
+const upgradedContract = [bookingUpgrade, ...verify];
 const phases = new Map([
-  ['--apply', [...foundation, ...currentContract]],
+  ['--apply', [...foundation, ...currentContract, ...upgradedContract]],
+  ['--upgrade', upgradedContract],
   ['--verify', verify],
   ['--prepare-legacy', [...foundation, read(platform, 'prepare-legacy.sql')]],
-  ['--finalize-legacy', [read(platform, 'require-import.sql'), ...currentContract]],
+  ['--finalize-legacy', [read(platform, 'require-import.sql'), ...currentContract, ...upgradedContract]],
 ]);
 const mode = process.argv[2] ?? '--apply';
 const selected = phases.get(mode);
-if (!selected) throw new Error('Expected --apply, --verify, --prepare-legacy, or --finalize-legacy');
+if (!selected) throw new Error('Expected --apply, --upgrade, --verify, --prepare-legacy, or --finalize-legacy');
 process.stdout.write(`${selected.join('\n\n')}\n`);

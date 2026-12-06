@@ -66,7 +66,7 @@ export function parseStorageRoute(request: ApiRequest): string[] {
     : parsed.pathname.replace(/^\/api\/storage\/?/, "")
   if (!raw) return []
   const parts = raw.split("/").map((part) => decodeURIComponent(part))
-  if (parts.some((part) => !part || part === "." || part === ".." || /[/\\\x00]/.test(part))) {
+  if (parts.some((part) => !part || part === "." || part === ".." || part.includes("/") || part.includes("\\") || part.includes("\0"))) {
     throw new ApiStorageError("invalid_path", "Invalid Storage path", 400)
   }
   return parts

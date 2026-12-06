@@ -48,13 +48,18 @@ PGSERVICE=moc-staging psql --no-psqlrc --single-transaction \
   --set ON_ERROR_STOP=1 --file=supabase/provision-storage-buckets.sql
 ```
 
-The bootstrap applies version `202612060001` in one transaction, including the
+The bootstrap applies versions `202612060001` and `202612060002` in one transaction, including the
 request-links, discussion, bookings, scheduling, broadcast, storage metadata
 and invitation migrations. It records the version after the schema is in place,
 refuses an already-populated application database, and checks tables, functions,
 grants and the Supabase API roles. A second apply is deliberately refused;
 use `--verify` instead. For local verification only, set `PGHOST`, `PGPORT`,
 `PGUSER`, `PGDATABASE`, and `PGSSLMODE=disable` for disposable PostgreSQL.
+
+For an existing platform database, run `./supabase/migrate-platform.sh --upgrade`
+and then `--verify` using the same explicit target and migration owner. Version
+`202612060002` adds equipment kits, booking substitutions and partial-checkout
+records. Apply it before deploying the API that uses those objects.
 
 The compiler reads the reviewed SQL from `neon/database` to avoid two diverging
 copies of the same domain schema. It changes worker access from cluster-wide

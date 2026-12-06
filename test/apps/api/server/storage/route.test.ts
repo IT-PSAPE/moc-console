@@ -15,5 +15,7 @@ describe("production storage URL routing", () => {
   test("rejects ambiguous rewrites and embedded path separators", () => {
     expect(parseStorageRoute({url:"/api/storage/_proxy?storagePath=one&storagePath=two"})).toEqual([])
     expect(() => parseStorageRoute({url:"/api/storage/_proxy?storagePath=avatars/foo%252Fbar.png"})).toThrow("Invalid Storage path")
+    expect(() => parseStorageRoute({url:"/api/storage/_proxy?storagePath=avatars/foo%255Cbar.png"})).toThrow("Invalid Storage path")
+    expect(() => parseStorageRoute({url:"/api/storage/_proxy?storagePath=avatars/foo%2500bar.png"})).toThrow("Invalid Storage path")
   })
 })

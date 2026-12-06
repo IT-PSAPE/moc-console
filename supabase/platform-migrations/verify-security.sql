@@ -49,5 +49,14 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM moc_migrations.applied WHERE version = '202612060001') THEN
     RAISE EXCEPTION 'Platform migration 202612060001 was not recorded';
   END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM moc_migrations.applied WHERE version = '202612060002')
+    OR to_regclass('public.equipment_kits') IS NULL
+    OR to_regclass('moc_private.booking_partial_handovers') IS NULL
+    OR to_regprocedure('public.approve_partial_booking_checkout(uuid,uuid,timestamptz,jsonb)') IS NULL
+    OR to_regprocedure('public.set_booking_substitution(uuid,uuid,uuid,text,timestamptz)') IS NULL
+  THEN
+    RAISE EXCEPTION 'Platform migration 202612060002 is incomplete';
+  END IF;
 END;
 $verify$;

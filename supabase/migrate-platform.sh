@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 case "${1:-}" in
-  --apply|--verify|--prepare-legacy|--finalize-legacy) ;;
-  *) echo "Usage: PGSERVICE=<service> $0 --apply|--verify|--prepare-legacy|--finalize-legacy" >&2; exit 2 ;;
+  --apply|--upgrade|--verify|--prepare-legacy|--finalize-legacy) ;;
+  *) echo "Usage: PGSERVICE=<service> $0 --apply|--upgrade|--verify|--prepare-legacy|--finalize-legacy" >&2; exit 2 ;;
 esac
 if [ "$#" -ne 1 ]; then exit 2; fi
 if [ -z "${PGSERVICE:-}" ] && [ -z "${PGHOST:-}" ]; then
