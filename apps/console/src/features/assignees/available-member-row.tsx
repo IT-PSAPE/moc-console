@@ -3,15 +3,15 @@ import { UserAvatar } from "@moc/ui/components/display/user-avatar";
 import { Label } from "@moc/ui/components/display/text";
 import type { User } from "@moc/types/requests";
 
-export function AvailableMemberRow({ user, onSelect }: { user: User; onSelect: (user: User) => void }) {
+export function AvailableMemberRow({ user, disabled, onSelect }: { user: User; disabled?: boolean; onSelect: (user: User) => void }) {
   function handleSelect() {
     onSelect(user);
   }
 
   return (
-    <Button variant="ghost" onClick={handleSelect} className="w-full justify-start">
+    <Button variant="ghost" onClick={handleSelect} disabled={disabled} aria-label={`${user.name} ${user.surname}`} className="h-auto min-h-control w-full justify-start whitespace-normal py-2 landscape:h-auto landscape:min-h-control-lg">
       <UserAvatar size="sm" user={user} />
-      <span className="min-w-0 flex-1 text-left"><Label.sm>{user.name} {user.surname}</Label.sm></span>
+      <Label.sm className="min-w-0 flex-1 wrap-anywhere text-left">{user.name} {user.surname}</Label.sm>
     </Button>
   );
 }

@@ -34,11 +34,11 @@ export function getCalendarCurrentTimeScrollTop(now: Date, viewportHeight: numbe
     return Math.max(0, Math.min(target, scrollHeight - viewportHeight))
 }
 
-export function getCalendarToolbarLabels(date: Date, view: string): { title: string; range: string | undefined } {
-    const week = getCalendarDateRange(date, 7)
-    const monthStart = new Date(date.getFullYear(), date.getMonth(), 1)
-    const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0)
-    const title = view === 'day' ? formatCalendarDate(date) : formatMonthYear(date)
-    const range = view === 'week' ? `${formatShortDate(week[0])} – ${formatShortDate(week[6])}` : view === 'month' ? `${formatShortDate(monthStart)} – ${formatShortDate(monthEnd)}` : undefined
-    return { title, range }
+export function getCalendarPeriodLabel(date: Date, view: string): string {
+    if (view === 'day') return formatCalendarDate(date)
+    if (view === 'week') {
+        const week = getCalendarDateRange(date, 7)
+        return `${formatShortDate(week[0])} – ${formatShortDate(week[6])}`
+    }
+    return formatMonthYear(date)
 }

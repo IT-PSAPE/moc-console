@@ -1,9 +1,9 @@
 import { parseEquipmentQuantities } from "../platform/equipment-quantities.js"
+import { isValidTrackingCode } from "@moc/types/tracking-code"
 
 // Up to 34,440 code points, each using at most 12 escaped wire bytes.
 export const MAX_PUBLIC_SUBMISSION_BODY_BYTES = 512 * 1024
 
-const TRACKING_CODE_PATTERN = /^(REQ|BKG|VEN)-(?:[A-F0-9]{6}|[A-F0-9]{12})$/
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export type SubmissionType = "request" | "booking" | "venue_booking"
@@ -111,10 +111,6 @@ function validUpdateData(type: SubmissionType, data: Record<string, unknown>): b
   if (type === "request") return validRequestData(data)
   if (type === "booking") return validBookingData(data)
   return validVenueData(data)
-}
-
-export function isValidTrackingCode(value: unknown): value is string {
-  return typeof value === "string" && TRACKING_CODE_PATTERN.test(value)
 }
 
 export function parseLookupBody(body: unknown): ParsedLookupBody | string {

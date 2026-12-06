@@ -139,11 +139,16 @@ export function useBookingEditor(booking: Booking, onDeleted?: () => void) {
     function openDelete() { deletion.open(store.state.original) }
 
     async function checkOutFromScan(): Promise<void> {
+        if (quickAction.state.needsReview) collection.actions.closeScanner()
         if (await quickAction.actions.run()) collection.actions.closeScanner()
     }
 
     function selectStatus(status: BookingStatus) {
         if (!canEdit) return
+        if (status === 'checked_out' && original.status === 'booked' && quickAction.state.needsReview) {
+            if (!isDirty) void quickAction.actions.run()
+            return
+        }
         store.actions.updateField('status', status)
     }
 
@@ -176,9 +181,12 @@ export function useBookingEditor(booking: Booking, onDeleted?: () => void) {
         collection,
         allocation,
         deleteDialog: deletion.dialog,
-        state: { saveError: store.state.hasConflicts ? null : saveWithFeedback.state.error, conflictFeedback, schedule },
+        state: { saveError: store.state.hasConflicts ? null : saveWithFeedback.state.error, conflictFeedback, schedule,
+            disableCheckoutStatus: original.status === 'booked' && Boolean(quickAction.state.blockedReason || (quickAction.state.needsReview && isDirty)),
+        },
         meta: { canEdit, canUpdate, canDelete: canDelete && !operation.state.isPending },
         quickAction: { label: quickAction.state.action?.label ?? '', pendingLabel: quickAction.state.action?.pendingLabel ?? '', isPending: quickAction.state.isPending, reason: quickAction.state.blockedReason, isVisible: quickAction.state.action !== null, isDisabled: !quickAction.meta.canRun || allocation.state.isSaving, run: quickAction.actions.run },
+        reviewDialog: quickAction.reviewDialog,
         scanCheckOut: canCheckOutFromScan && collection.state.isComplete ? { label: 'Check out', onClick: checkOutFromScan, disabled: quickAction.state.isPending } : undefined,
         actions: { save, discard: saveWithFeedback.actions.discard, openDelete, selectStatus, changeBookedBy },
     }

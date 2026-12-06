@@ -185,15 +185,14 @@ function SplitPanelDetail({ children, className, style, ...props }: HTMLAttribut
     if (!state.isOpen) return null
 
     return (
-        <>
+        <Drawer open={state.isLandscape} onOpenChange={actions.setOpen} mobileSide="bottom" defaultSnapPoint={1}>
+            {/* Keep the stable portal inside the drawer context so its dialogs dismiss first. */}
             {contentHost && createPortal(children, contentHost)}
             {state.isLandscape ? (
-                <Drawer open={state.isOpen} onOpenChange={actions.setOpen} mobileSide="bottom" defaultSnapPoint={1}>
-                    <Drawer.Portal>
-                        <Drawer.Backdrop />
-                        <Drawer.Panel aria-label={detailLabel}><div ref={attachContent} className="flex min-h-0 flex-1 flex-col">{!contentHost && children}</div></Drawer.Panel>
-                    </Drawer.Portal>
-                </Drawer>
+                <Drawer.Portal>
+                    <Drawer.Backdrop />
+                    <Drawer.Panel aria-label={detailLabel}><div ref={attachContent} className="flex min-h-0 flex-1 flex-col">{!contentHost && children}</div></Drawer.Panel>
+                </Drawer.Portal>
             ) : (
                 <div
                     ref={detailRef}
@@ -207,7 +206,7 @@ function SplitPanelDetail({ children, className, style, ...props }: HTMLAttribut
                     <div ref={attachContent} className="flex min-h-0 flex-1 flex-col">{!contentHost && children}</div>
                 </div>
             )}
-        </>
+        </Drawer>
     )
 }
 

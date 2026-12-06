@@ -11,15 +11,16 @@ import { useMemberPicker } from "./use-member-picker";
 
 type MemberPickerPanelProps = {
   assignees: ResolvedAssignee[];
+  isPending?: boolean;
   onAdd?: (userId: string) => void;
   onRemove?: (userId: string) => void;
 };
 
-export function MemberPickerPanel({ assignees, onAdd, onRemove }: MemberPickerPanelProps) {
+export function MemberPickerPanel({ assignees, isPending, onAdd, onRemove }: MemberPickerPanelProps) {
   const { state, actions } = useMemberPicker({ assignees, onAdd });
 
   function renderAvailableMember(member: typeof state.available[number]) {
-    return <AvailableMemberRow key={member.id} user={member} onSelect={actions.selectMember} />;
+    return <AvailableMemberRow key={member.id} user={member} disabled={isPending} onSelect={actions.selectMember} />;
   }
 
   return (
@@ -27,13 +28,13 @@ export function MemberPickerPanel({ assignees, onAdd, onRemove }: MemberPickerPa
       {onAdd && <div className="border-b border-secondary p-2">
         <Input aria-label="Search members" autoComplete="off" name="member-search" icon={<Search />} placeholder="Search members…" value={state.search} onChange={actions.changeSearch} />
       </div>}
-      <div className="max-h-72 overflow-y-auto">
+      <div className="min-h-0 max-h-72 overflow-y-auto overscroll-contain" aria-busy={isPending || undefined}>
         {onAdd && state.error && <Alert className="m-2" title="Couldn't load members" variant="error" action={<Button variant="secondary" size="sm" onClick={actions.retry} disabled={state.isFetching} aria-busy={state.isFetching || undefined}>{state.isFetching ? 'Retrying…' : 'Retry'}</Button>} />}
         {onAdd && state.isLoading && <div className="flex justify-center py-4"><Spinner size="sm" /></div>}
         {state.assignedFiltered.length > 0 && (
           <section>
             <Paragraph.xs className="px-3 pb-1 pt-2 text-quaternary">Assigned</Paragraph.xs>
-            <div className="px-3 pb-1"><AssignedMemberList assignees={state.assignedFiltered} onRemove={onRemove} /></div>
+            <div className="px-3 pb-1"><AssignedMemberList assignees={state.assignedFiltered} isPending={isPending} onRemove={onRemove} /></div>
           </section>
         )}
         {onAdd && !state.isLoading && state.available.length > 0 && (

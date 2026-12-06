@@ -30,7 +30,7 @@ export function ConfirmationDialog({ cancelLabel = 'Cancel', confirmDisabled = f
                 <BaseAlertDialog.Backdrop className="pointer-events-auto fixed inset-0 z-[9100] bg-overlay/50 backdrop-blur-[2px] transition-opacity duration-200 motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
                 <BaseAlertDialog.Viewport className="pointer-events-none fixed inset-0 z-[9100] flex items-center justify-center overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
                     <BaseAlertDialog.Popup finalFocus={finalFocus} className={cn(
-                        'pointer-events-auto flex w-full max-w-md flex-col rounded-xl border border-secondary bg-primary shadow-xl outline-none',
+                        'pointer-events-auto flex max-h-full w-full max-w-md flex-col rounded-xl border border-secondary bg-primary shadow-xl outline-none',
                         'origin-center transition-[opacity,transform] duration-200 motion-reduce:transition-none',
                         'data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0',
                     )}>
@@ -43,7 +43,7 @@ export function ConfirmationDialog({ cancelLabel = 'Cancel', confirmDisabled = f
                             </BaseAlertDialog.Title>
                         </OverlayHeader>
                         <OverlayContent className="gap-1">
-                            <BaseAlertDialog.Description render={<Paragraph.sm className="text-pretty text-tertiary" />}>
+                            <BaseAlertDialog.Description render={<Paragraph.sm className="text-pretty text-tertiary [overflow-wrap:anywhere]" />}>
                                 {description}
                             </BaseAlertDialog.Description>
                             {open && errorText ? <Alert variant="error" title="Couldn't complete action" description={errorText} /> : null}

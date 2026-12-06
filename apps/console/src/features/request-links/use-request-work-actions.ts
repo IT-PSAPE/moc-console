@@ -21,7 +21,7 @@ export function useRequestWorkActions({ request, enabled, refreshRecords }: Opti
   const { role, currentWorkspaceId } = useWorkspace()
   const { toast } = useFeedback()
   const { state: streamState, actions: streamActions } = useStreams()
-  const { actions: checklistActions } = useChecklists()
+  const { state: checklistState, actions: { createBlankChecklist, createChecklistInstance, loadChecklists, retryChecklists } } = useChecklists()
   const { loadYouTubeConnection, loadZoomConnection, syncStream, syncMeeting } = streamActions
   const [streamOpen, setStreamOpen] = useState(false)
   const [checklistOpen, setChecklistOpen] = useState(false)
@@ -76,19 +76,32 @@ export function useRequestWorkActions({ request, enabled, refreshRecords }: Opti
     } finally { finish(controller) }
   }, [currentWorkspaceId, finish, refreshRecords, request.id, start, syncMeeting, toast, zoomAvailable])
 
-  const createChecklist = useCallback(async (input: ChecklistRunSubmit) => {
+  useEffect(() => {
+    if (enabled && checklistOpen) void loadChecklists()
+  }, [checklistOpen, enabled, loadChecklists])
+
+  const createChecklist = useCallback(async (input: ChecklistRunSubmit, isCurrent: () => boolean) => {
     if (!role?.can_create) throw new Error("Creating checklists requires create permission.")
-    const saved = await checklistActions.createBlankChecklist({ id: input.id, name: input.name, description: input.description, requestId: request.id })
-    refreshRecords()
-    if (saved.name !== input.name || saved.description !== input.description || saved.requestId !== request.id) {
+    const details = { id: input.id, name: input.name, description: input.description, requestId: request.id }
+    const saved = input.kind === "template" ? await createChecklistInstance(input.template, details) : await createBlankChecklist(details)
+    if (isCurrent()) refreshRecords()
+    if (saved.kind !== "instance" || saved.name !== input.name || saved.description !== input.description || saved.requestId !== request.id) {
       throw new CreatedRecordReviewError("The earlier checklist has different saved details. Review it before starting a new form.", `/checklists/${saved.id}`)
     }
-  }, [checklistActions, refreshRecords, request.id, role?.can_create])
+  }, [createBlankChecklist, createChecklistInstance, refreshRecords, request.id, role?.can_create])
+
+  function retryTemplates(): void { void retryChecklists() }
   const openStream = useCallback(() => { setStreamOpen(true) }, [])
   const openChecklist = useCallback(() => { setChecklistOpen(true) }, [])
 
   return {
     state: { streamOpen, checklistOpen },
+    templateSelection: {
+      templates: checklistState.checklists.filter((checklist) => checklist.kind === "template"),
+      isLoading: checklistState.isInitialLoadingChecklists,
+      error: checklistState.checklistsError,
+      retry: retryTemplates,
+    },
     actions: { setStreamOpen, setChecklistOpen, openStream, openChecklist, createYouTube, createZoom, createChecklist },
     meta: { canCreate: role?.can_create === true, youtubeAvailable, zoomAvailable, canCreateStream: youtubeAvailable || zoomAvailable, youtubePreset: streamState.youtubeConnection?.presets ?? null },
   }

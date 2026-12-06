@@ -23,7 +23,10 @@ vi.doMock('@moc/ui/components/feedback/feedback-provider', () => ({ useFeedback:
 vi.doMock('../../../../../../apps/console/src/lib/workspace-context', () => ({ useWorkspace: () => ({ currentWorkspaceId: workspaceId, role }) }))
 vi.doMock('../../../../../../apps/console/src/data/mutate-streams', () => ({ createStream, uploadStreamThumbnail, saveStreamPreset, deleteStream: emptyAction, updateStream: emptyAction, syncStreamsFromYouTube: emptyAction }))
 vi.doMock('../../../../../../apps/console/src/data/mutate-zoom', () => ({ createZoomMeeting: vi.fn() }))
-vi.doMock('../../../../../../apps/console/src/features/checklists/checklists-provider', () => ({ useChecklists: () => ({ actions: { createBlankChecklist: emptyAction } }) }))
+vi.doMock('../../../../../../apps/console/src/features/checklists/checklists-provider', () => ({ useChecklists: () => ({
+  state: { checklists: [], isInitialLoadingChecklists: false, checklistsError: null },
+  actions: { createBlankChecklist: emptyAction, createChecklistInstance: emptyAction, loadChecklists: emptyAction, retryChecklists: emptyAction },
+}) }))
 vi.doMock('../../../../../../apps/console/src/features/streams/use-provider-sync', () => ({ useProviderSync: () => ({ state: {}, actions: { sync: emptyAction } }) }))
 vi.doMock('../../../../../../apps/console/src/features/streams/use-provider-failure', () => ({ useProviderFailure: () => ({ actions: providerActions, state: {}, meta: {} }) }))
 vi.doMock('../../../../../../apps/console/src/features/streams/use-stream-filters', () => ({ useStreamFilters: () => ({ setSearch: vi.fn() }) }))

@@ -6,8 +6,8 @@ import {
   deleteChecklist,
   createChecklist as createChecklistRecord,
   type CreateBlankChecklistInput,
-  type CreateChecklistInstanceOverrides,
 } from "@/data/mutate-checklists";
+import type { CreateChecklistInstanceOverrides } from "@moc/sdk";
 import { useWorkspaceResource } from "@/hooks/use-workspace-resource";
 import { useWorkspace } from "@/lib/workspace-context";
 import type { Checklist } from "@moc/types/checklists";

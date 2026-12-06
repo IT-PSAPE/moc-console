@@ -133,6 +133,14 @@ describe("Work agenda events", () => {
     expect(event?.endDate?.toISOString()).toBe("2030-01-01T11:00:00.000Z");
     expect(event?.allDay).toBe(false);
   });
+
+  test("includes legacy venue windows and only matches Other when the booking names a custom event", () => {
+    const legacy = { ...baseData.venueBookings[3], startsAt: "2030-01-01T10:00:00.000Z", endsAt: "2030-01-01T11:00:00.000Z", eventId: null, eventOther: null, occurrences: [] };
+    const events = getScheduleEvents({ requests: [], bookings: [], venueBookings: [legacy, { ...legacy, id: "custom", eventOther: "Rehearsal" }] }, "UTC");
+    expect(events.map(event => event.data?.id)).toEqual(["future-venue:0", "custom:0"]);
+    const filtered = events.filter(event => matchesScheduleFilters(event, { types: ["venue"], categories: [], venueEvents: ["other"], venues: [] }));
+    expect(filtered.map(event => event.data?.id)).toEqual(["custom:0"]);
+  });
 });
 
 

@@ -16,7 +16,7 @@ export function AppNavigationBottom() {
         const { title, route, icon: Icon } = destination
         const active = actions.isMobilePrimaryActive(destination)
         const attention = destination.section ? actions.sectionAttention(destination.section) : actions.routeAttention(route)
-        return <BottomNavigation.Item key={route} label={title} icon={<Icon weight={active ? 'fill' : 'regular'} aria-hidden="true" />} badge={<BottomNavigation.Badge count={attention.count} />} aria-description={attention.description} active={active} nativeButton={false} role="link" aria-current={active ? 'page' : undefined} render={<PrefetchLink to={`/${route}`} />} />
+        return <BottomNavigation.Item key={route} label={title} icon={<Icon weight={active ? 'fill' : 'regular'} aria-hidden="true" />} hasAttention={attention.count > 0} aria-description={attention.description} active={active} nativeButton={false} role="link" aria-current={active ? 'page' : undefined} render={<PrefetchLink to={`/${route}`} />} />
     }
 
     function renderGroup(group: (typeof meta.moreGroups)[number]) {

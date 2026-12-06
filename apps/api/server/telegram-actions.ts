@@ -61,3 +61,10 @@ export async function applyTelegramAction(input: ApplyTelegramActionInput, db?: 
   if (!row) throw new Error('Could not apply Telegram action: empty database response')
   return mapApplyTelegramActionResult(row.result)
 }
+
+export function getTelegramCheckoutBlock(error: unknown): string | undefined {
+  if (!(error instanceof Error) || !("code" in error)) return undefined
+  if (error.code === "MB001") return "Review missing equipment and confirm the partial checkout in MOC Console."
+  if (error.code === "MB002") return `${error.message.replace(/\.$/, "")} in MOC Console.`
+  return undefined
+}

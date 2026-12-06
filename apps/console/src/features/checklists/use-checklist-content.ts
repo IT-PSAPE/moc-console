@@ -4,7 +4,7 @@ import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import type { Checklist, ChecklistItem, ChecklistSection } from "@moc/types/checklists";
 import { randomId } from "@moc/utils/random-id";
 import { useUndoNotification } from "@/hooks/use-undo-notification";
-import { findItem, findItemPosition, removeItemFrom, restoreItemAt } from "./checklist-helpers";
+import { findItem, findItemPosition, removeItemFrom, restoreItemAt, updateChecklistItem } from "./checklist-helpers";
 import { moveChecklistContent } from "./checklist-movement";
 import type { ChecklistAddRequest, ChecklistUpdate } from "./checklist-types";
 import { useChecklistPermissions } from "./use-checklist-permissions";
@@ -28,11 +28,7 @@ export function useChecklistContent(checklist: Checklist, onUpdate: (update: Che
   }, [onAddRequestDismiss]);
 
   function toggle(itemId: string) {
-    onUpdate(current => ({
-      ...current,
-      items: current.items.map(item => item.id === itemId ? { ...item, checked: !item.checked } : item),
-      sections: current.sections.map(section => ({ ...section, items: section.items.map(item => item.id === itemId ? { ...item, checked: !item.checked } : item) })),
-    }));
+    onUpdate(current => updateChecklistItem(current, itemId, item => ({ ...item, checked: !item.checked })));
   }
 
   function addTopItem(label: string) {
@@ -52,11 +48,7 @@ export function useChecklistContent(checklist: Checklist, onUpdate: (update: Che
   }
 
   function renameItem(itemId: string, label: string) {
-    onUpdate(current => ({
-      ...current,
-      items: current.items.map(item => item.id === itemId ? { ...item, label } : item),
-      sections: current.sections.map(section => ({ ...section, items: section.items.map(item => item.id === itemId ? { ...item, label } : item) })),
-    }));
+    onUpdate(current => updateChecklistItem(current, itemId, item => ({ ...item, label })));
   }
 
   function deleteItem(itemId: string) {

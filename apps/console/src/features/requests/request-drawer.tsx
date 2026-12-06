@@ -70,7 +70,6 @@ type RequestPanelContentProps = Omit<RequestDrawerProps, "onRequestClose"> & {
 export function RequestPanelContent({ request, onClose, open, isDirtyRef, requestCloseRef }: RequestPanelContentProps) {
   const shareTargetRef = useRef<HTMLDivElement | null>(null);
   const {
-    state: { requestCategories },
     actions: { syncRequest },
   } = useRequests();
 
@@ -136,7 +135,6 @@ export function RequestPanelContent({ request, onClose, open, isDirtyRef, reques
             <EditConflictFeedback {...detail.conflictFeedback} focusOnResolved={store.state.isDirty ? saveRef : closeRef} />
             <RequestMetaFields
               request={store.state.draft}
-              categories={requestCategories}
               editable={detail.meta.canEdit}
               dueDate={detail.dueDate}
               onFieldChange={store.actions.updateField}

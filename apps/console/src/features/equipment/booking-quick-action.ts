@@ -22,5 +22,7 @@ export function getBookingQuickAction(status: BookingStatus): BookingQuickAction
 
 /** Why the next step cannot run yet, or null when it can. A booking leaves the store only with equipment allocated. */
 export function getBookingQuickActionBlock(action: BookingQuickAction | null, booking: Pick<Booking, "items">): string | null {
-  return action?.status === "checked_out" && booking.items.length === 0 ? "Allocate equipment first" : null;
+  if (action?.status !== "checked_out") return null;
+  if (booking.items.length === 0) return "Allocate equipment first";
+  return booking.items.some(item => item.unavailableForCheckout) ? "Remove equipment under maintenance before checkout" : null;
 }

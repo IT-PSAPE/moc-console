@@ -37,7 +37,7 @@ export function TopBar({ children, trailing }: TopBarProps) {
             className="flex min-h-header shrink-0 items-center gap-2 border-b border-secondary py-1.5 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] landscape:pt-[calc(0.375rem+env(safe-area-inset-top))] [&:not(:has([data-topbar-actions]:not(:empty)))]:hidden landscape:[&:not(:has([data-topbar-actions]:not(:empty)))]:flex"
         >
             {children}
-            <div data-topbar-actions ref={slotRef} className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 landscape:[&_button:has(svg)]:min-w-control-lg landscape:[&_button:has(svg)>.label-sm]:sr-only" />
+            <div data-topbar-actions ref={slotRef} className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 landscape:has-[>button]:min-w-control-lg landscape:[&_button:has(svg)]:min-w-control-lg landscape:[&_button:has(svg)>.label-sm]:sr-only" />
             {trailing}
         </header>
     )

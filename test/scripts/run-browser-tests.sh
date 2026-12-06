@@ -26,14 +26,17 @@ case "$app" in
       scheduled-messages
       console-work-recovery
       console-civil-time
+      console-equipment-kits
       console-equipment-detail
       console-request-links
+      console-request-tracking
+      console-request-assignments
       console-collection-states
     )
     ;;
   request)
     entry_path=/
-    browser_cases=(request-quality request-views request-protocol request-checklist request-venue-recovery request-submission-recovery request-civil-time request-mini-app-booking)
+    browser_cases=(request-quality request-views request-protocol request-checklist request-venue-recovery request-submission-recovery request-civil-time request-equipment-kits request-mini-app-booking)
     ;;
   broadcast)
     entry_path=/
@@ -45,7 +48,7 @@ case "$app" in
     ;;
   *) echo "Unknown browser test app: $app" >&2; exit 1 ;;
 esac
-mkdir -p output/playwright output/quality
+mkdir -p output/playwright output/quality/workflow/kits output/quality/workflow/lookup
 browser_session="$app-ci-$$"
 preview_pid=""
 browser_port="${MOC_BROWSER_PORT:-5188}"

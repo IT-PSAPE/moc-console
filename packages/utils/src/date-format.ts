@@ -6,6 +6,11 @@
  */
 export type DateInput = Date | string | number | null | undefined
 
+/** True for a civil day with no time of day or time zone attached. */
+export function isDateOnly(value: string): boolean {
+    return /^\d{4}-\d{2}-\d{2}$/.test(value)
+}
+
 export type DateFormatOptions = {
     timeZone?: string
     /** Reference "current" moment, used to decide whether the year is shown. */
@@ -108,6 +113,12 @@ export function formatShortDate(value: DateInput, options?: DateFormatOptions): 
 export function formatDateTime(value: DateInput, options?: DateFormatOptions): string {
     const resolved = resolve(value, options)
     return resolved ? `${renderDate(resolved.parts, true, resolved.showYear)}, ${renderTime(resolved.parts)}` : fallbackOf(options)
+}
+
+export function formatDateOrDateTime(value: DateInput, options?: DateFormatOptions): string {
+    if (typeof value !== 'string' || !isDateOnly(value)) return formatDateTime(value, options)
+    const today = getDayKey(options?.now ?? new Date(), options?.timeZone)
+    return formatDate(value, { ...options, now: new Date(today), timeZone: 'UTC' })
 }
 
 /** `Saturday 22 November 2026`, for headings and accessible labels. */

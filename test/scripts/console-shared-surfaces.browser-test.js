@@ -21,7 +21,7 @@ async (page) => {
   const meeting = { id: 'surface-meeting', workspaceId, zoomMeetingId: 123456789, topic: 'A completed team meeting', description: '', meetingType: 'scheduled', startTime: '2020-01-01T10:00:00Z', duration: 60, timezone: 'Africa/Johannesburg', joinUrl: null, password: null, recurrenceType: 'none', recurrenceInterval: null, recurrenceDays: null, waitingRoom: true, muteOnEntry: true, continuousChat: false, createdBy: user.id, createdAt: now, updatedAt: now };
   const occurrence = { id: 'surface-occurrence', workspace_id: workspaceId, schedule_id: 'surface-schedule', occurrence_on: now, send_on: now, post_role: 'primary', parent_occurrence_id: null, legacy_closed: true, message_type: 'announcement', body: 'A team announcement', attendee_ids: [], attendance_groups: [], state: 'sent', revision: 1, synced_revision: 1, telegram_message_id: 1, last_sync_error: null };
   const snapshot = { workspaceTimezone: 'Africa/Johannesburg', schedules: [], occurrences: [occurrence], memberTypes: [], members: [], groups: [] };
-  const empty = new Set(['requests.listArchived', 'requests.listAssignedIds', 'requests.listAssignees', 'bookings.list', 'venues.list', 'venues.listEvents', 'venueBookings.list', 'overview.scheduledMessages', 'users.all', 'users.requestAssignees', 'users.withRoles', 'users.invitations', 'users.memberTypes', 'users.availableRoles', 'broadcasts.list', 'telegram.listGroups', 'notification-settings.templates', 'notification-settings.telegramGroups']);
+  const empty = new Set(['requests.listArchived', 'bookings.list', 'venues.list', 'venues.listEvents', 'venueBookings.list', 'overview.scheduledMessages', 'users.withRoles', 'users.invitations', 'users.memberTypes', 'users.availableRoles', 'broadcasts.list', 'telegram.listGroups', 'notification-settings.templates', 'notification-settings.telegramGroups']);
   const errors = [];
   const missing = new Set();
   const evidence = [];
@@ -45,6 +45,7 @@ async (page) => {
     else if (key === 'equipment.list') json = [equipment];
     else if (key === 'equipment.getById') json = equipment;
     else if (key === 'requests.list') json = [request];
+    else if (key === 'requests.listAssignees') json = { [request.id]: assignees };
     else if (key === 'requests.getById') json = request;
     else if (key === 'requests.save') return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: longFailure } } });
     else if (key === 'requests.listCategories') json = [{ id: 'video', key: 'video', name: 'Video', description: null, active: true }];
@@ -109,6 +110,46 @@ async (page) => {
     await dialog.waitFor({ state: 'hidden' });
     await page.waitForFunction(() => document.activeElement !== document.body);
     if (!await opener.evaluate(element => document.activeElement === element)) throw new Error(`${label}: Escape lost opener focus`);
+  }
+
+  async function verifyAssigneeProperty(width, theme) {
+    const control = page.getByRole('button', { name: 'Assign request members', exact: true });
+    await control.getByText('3 assignees', { exact: true }).waitFor();
+    const label = `Assignee property ${width} ${theme}`;
+    await assertHitTarget(control, label);
+    const axis = await control.evaluate(element => {
+      const value = element.closest('[data-ui-property-value]');
+      const content = element.querySelector('.label-sm');
+      const count = content.lastElementChild;
+      const { left, right, top, bottom } = content.getBoundingClientRect();
+      const button = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const caption = value.previousElementSibling.querySelector('p').getBoundingClientRect();
+      return {
+        marked: element.hasAttribute('data-ui-property-control'),
+        startsAtValue: Math.abs(left - value.getBoundingClientRect().left) <= 1,
+        fitsHorizontally: right <= button.right + 1 && count.scrollWidth <= count.clientWidth + 1,
+        fitsVertically: top >= button.top + parseFloat(style.paddingTop) - 1 && bottom <= button.bottom - parseFloat(style.paddingBottom) + 1,
+        centerOffset: Math.abs((top + bottom - caption.top - caption.bottom) / 2),
+      };
+    });
+    if (!axis.marked || !axis.startsAtValue || !axis.fitsHorizontally || !axis.fitsVertically || axis.centerOffset > 4) throw new Error(`${label}: misplaced or clipped compact control: ${JSON.stringify(axis)}`);
+
+    await control.press('Enter');
+    const search = page.getByRole('textbox', { name: 'Search members', exact: true });
+    const picker = page.getByRole('dialog').filter({ has: search });
+    await search.click({ trial: true });
+    const bounds = await picker.boundingBox();
+    if (!bounds || bounds.x < 0 || bounds.y < 0 || bounds.x + bounds.width > width + 1 || bounds.y + bounds.height > page.viewportSize().height + 1) throw new Error(`${label}: picker clips at the window edge: ${JSON.stringify(bounds)}`);
+    for (const member of assignees) {
+      const name = picker.getByRole('listitem').getByText(`${member.name} ${member.surname}`, { exact: true });
+      await name.waitFor();
+      const textFits = await name.evaluate(element => element.scrollWidth <= element.clientWidth + 1);
+      if (!textFits) throw new Error(`${label}: assigned name clips in the picker`);
+    }
+    await page.keyboard.press('Escape');
+    await picker.waitFor({ state: 'hidden' });
+    if (!await control.evaluate(element => document.activeElement === element)) throw new Error(`${label}: Escape lost opener focus`);
   }
 
   async function verifyEquipmentSplit() {
@@ -223,19 +264,7 @@ async (page) => {
       await requestHeading.waitFor();
       await editor.press('Escape');
       if (!await title.evaluate(element => element === document.activeElement)) throw new Error('Request title editor did not restore keyboard focus');
-      const assigneeControl = page.getByRole('button', { name: 'Assign request members', exact: true });
-      await assigneeControl.getByText('Lerato Mokoena, Thabo Dlamini, Nomsa Mthembu', { exact: true }).waitFor();
-      await assertReadable(assigneeControl.locator('.label-sm'), `Assignee label ${width} ${theme}`);
-      const assigneeAxis = await assigneeControl.evaluate(element => {
-        const value = element.closest('[data-ui-property-value]');
-        const label = element.querySelector('.label-sm').getBoundingClientRect();
-        const button = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
-        const caption = value.previousElementSibling.querySelector('p').getBoundingClientRect();
-        return { marked: element.hasAttribute('data-ui-property-control'), label: label.left, labelRight: label.right, labelTop: label.top, labelBottom: label.bottom, captionTop: caption.top, controlTop: button.top, controlBottom: button.bottom, controlRight: button.right, paddingTop: parseFloat(style.paddingTop), paddingBottom: parseFloat(style.paddingBottom), value: value.getBoundingClientRect().left };
-      });
-      if (!assigneeAxis.marked || Math.abs(assigneeAxis.label - assigneeAxis.value) > 1 || assigneeAxis.labelRight > assigneeAxis.controlRight + 1) throw new Error(`Assignee property axis or bounds ${width} ${theme}: ${JSON.stringify(assigneeAxis)}`);
-      if (assigneeAxis.labelTop < assigneeAxis.controlTop + assigneeAxis.paddingTop - 1 || assigneeAxis.labelBottom > assigneeAxis.controlBottom - assigneeAxis.paddingBottom + 1 || Math.abs(assigneeAxis.labelTop - assigneeAxis.captionTop) > 1) throw new Error(`Assignee vertical padding or first-line alignment ${width} ${theme}: ${JSON.stringify(assigneeAxis)}`);
+      await verifyAssigneeProperty(width, theme);
       const nativeSchemes = await page.locator('input[type="date"],input[type="time"]').evaluateAll(inputs => inputs.map(input => getComputedStyle(input).colorScheme));
       if (!nativeSchemes.length || nativeSchemes.some(scheme => theme === 'dark' ? !scheme.includes('dark') : scheme !== 'normal' && !scheme.includes('light'))) throw new Error(`Native date/time scheme ${width} ${theme}: ${nativeSchemes.join(', ')}`);
       await page.getByRole('textbox', { name: 'Requested by', exact: true }).fill('A changed requester');

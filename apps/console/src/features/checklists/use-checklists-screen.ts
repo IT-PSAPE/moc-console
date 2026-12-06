@@ -8,14 +8,13 @@ import { partitionChecklistRuns } from './run-status'
 import { useListDetailSelection } from '@/hooks/use-list-detail-selection'
 import { useCreateIntent } from '@/hooks/use-create-intent'
 import { useQueryText } from '@/hooks/use-query-text'
+import { useViewQuery } from '@/hooks/use-view-query'
+import { matchesChecklistSearch } from './checklist-helpers'
 import { useChecklistPermissions } from './use-checklist-permissions'
 import { CreatedRecordReviewError } from '@/utils/created-record-review-error'
 import { useIsLandscape } from '@moc/ui/hooks/use-is-landscape'
 
-function matchesSearch(checklist: Checklist, query: string) {
-    if (!query) return true
-    return checklist.name.toLowerCase().includes(query) || checklist.description.toLowerCase().includes(query)
-}
+const checklistViews = ["runs", "mine"] as const
 
 export function useChecklistsScreen() {
     const { state: checklistState, actions: checklistActions } = useChecklists()
@@ -26,11 +25,12 @@ export function useChecklistsScreen() {
     const [modalOpen, setModalOpen] = useState(false)
     const [modalTemplate, setModalTemplate] = useState<Checklist | null>(null)
     const [search, setSearch] = useQueryText()
+    const [view, changeView] = useViewQuery(checklistViews, "runs")
     const templates = useMemo(() => checklistState.checklists.filter((checklist) => checklist.kind === 'template'), [checklistState.checklists])
     const runs = useMemo(() => checklistState.checklists.filter((checklist) => checklist.kind === 'instance'), [checklistState.checklists])
     const filtered = useMemo(() => {
         const query = search.trim().toLowerCase()
-        return runs.filter((checklist) => matchesSearch(checklist, query))
+        return runs.filter((checklist) => matchesChecklistSearch(checklist, query))
     }, [runs, search])
     const groups = useMemo(() => partitionChecklistRuns(filtered), [filtered])
     const detail = useListDetailSelection<Checklist>(runs, { isLoading: checklistState.isInitialLoadingChecklists })
@@ -66,8 +66,8 @@ export function useChecklistsScreen() {
     useCreateIntent({ checklist: permissions.canCreate ? pickBlank : undefined })
 
     return {
-        state: { modalOpen, modalTemplate, templates, active: groups.active, completed: groups.completed, detailOpen: detail.state.isOpen, selectedChecklist: detail.state.selectedItem, isLoading: checklistState.isLoadingChecklists, isInitialLoading: checklistState.isInitialLoadingChecklists, error: checklistState.checklistsError, search },
-        actions: { closeDetail, selectChecklist, setModalOpen, pickBlank, pickTemplate, submit, openTemplates, retry: retryChecklists, setSearch },
+        state: { modalOpen, modalTemplate, templates, active: groups.active, completed: groups.completed, detailOpen: detail.state.isOpen, selectedChecklist: detail.state.selectedItem, isLoading: checklistState.isLoadingChecklists, isInitialLoading: checklistState.isInitialLoadingChecklists, error: checklistState.checklistsError, search, view },
+        actions: { closeDetail, selectChecklist, setModalOpen, pickBlank, pickTemplate, submit, openTemplates, retry: retryChecklists, setSearch, changeView },
         meta: { filtered, ...permissions },
     }
 }

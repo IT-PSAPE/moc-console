@@ -21,6 +21,9 @@ export function platformFailure(error: unknown): PlatformFailure {
   if (details.code === "MV001") return { status: 409, code: "venue_event_unavailable", message: error.message }
   if (details.code === "MV002") return { status: 409, code: "venue_unavailable", message: error.message }
   if (details.code === "MV003") return { status: 409, code: "venue_slot_conflict", message: error.message }
+  if (details.code === "MB001") return { status: 409, code: "booking_handover_review_required", message: error.message }
+  if (details.code === "MB002") return { status: 409, code: "booking_equipment_unavailable", message: error.message }
+  if (details.code === "MB003") return { status: 409, code: "stale_booking", message: error.message }
   if (details.code === "23505" || details.code === "23503") {
     return { status: 409, code: "conflict", message: "This change conflicts with an existing record" }
   }

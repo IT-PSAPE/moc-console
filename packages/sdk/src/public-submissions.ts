@@ -1,4 +1,4 @@
-import type { RequestedEquipmentQuantities } from "@moc/types/equipment";
+import type { PublicEquipmentKit, RequestedEquipmentQuantities } from "@moc/types/equipment";
 import type { PublicVenue, PublicVenueEvent, VenueRecurrence } from "@moc/types/venues";
 import type { MocTransport } from "./transport";
 
@@ -84,6 +84,9 @@ export function createPublicSubmissionsClient(transport: MocTransport) {
   return {
     listRequestCategories(workspaceId: string): Promise<PublicRequestCategory[]> {
       return publicCall("listRequestCategories", workspaceId);
+    },
+    listEquipmentKits(workspaceId: string): Promise<PublicEquipmentKit[]> {
+      return publicCall("listEquipmentKits", workspaceId);
     },
     listVenues(workspaceId: string): Promise<PublicVenue[]> {
       return publicCall("listVenues", workspaceId);

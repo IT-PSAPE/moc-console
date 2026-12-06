@@ -63,9 +63,19 @@ async (initialPage) => {
   }
 
   async function choose(picker, page, label) {
-    if (await picker.evaluate(element => element instanceof HTMLInputElement)) await picker.press('ArrowDown');
-    else await picker.click();
-    await page.getByRole('option', { name: label }).click();
+    const option = page.getByRole('option', { name: label });
+    if (await picker.evaluate(element => element instanceof HTMLInputElement)) {
+      await picker.press('ArrowDown');
+      const options = page.getByRole('option');
+      await options.nth(1).waitFor();
+      await picker.fill(label);
+      await option.waitFor();
+      await options.nth(1).waitFor({ state: 'hidden' });
+      if (await options.count() !== 1) throw new Error('Record search did not narrow to the matching option');
+    } else {
+      await picker.click();
+    }
+    await option.click();
   }
 
   async function checkInViewport(locator) {
@@ -83,10 +93,10 @@ async (initialPage) => {
     const related = a.page.getByLabel('Link existing work', { exact: true });
     const originRequest = b.page.getByLabel('Origin request', { exact: true });
     await Promise.all([related.waitFor(), originRequest.waitFor()]);
-    await choose(related, a.page, /Camera kit/);
+    await choose(related, a.page, 'Camera kit');
     await a.page.getByRole('link', { name: booking.title, exact: true }).waitFor();
 
-    await choose(originRequest, b.page, /Second production request/);
+    await choose(originRequest, b.page, 'Second production request');
     const conflict = b.page.getByRole('status').filter({ hasText: 'Request link changed' });
     await conflict.waitFor();
     const current = b.page.getByRole('link', { name: /First production request/ });
@@ -98,7 +108,7 @@ async (initialPage) => {
     const detach = b.page.getByRole('button', { name: /Unlink First production request/ });
     await detach.focus();
     await detach.press('Enter');
-    await choose(originRequest, b.page, /Second production request/);
+    await choose(originRequest, b.page, 'Second production request');
     await b.page.getByRole('link', { name: /Second production request/ }).waitFor();
 
     const staleDetach = a.page.getByRole('button', { name: `Unlink ${booking.title}`, exact: true });

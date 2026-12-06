@@ -47,10 +47,10 @@ function KanbanBoardRoot({ children, ...props }: RootProps) {
 
 function KanbanBoardColumns({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
     return (
-        <div className="w-full overflow-x-auto">
+        <div role="region" aria-label="Board columns" tabIndex={0} className="min-w-0 w-full overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-brand">
             <div
                 className={cn(
-                    "flex min-w-full gap-3 pb-2 *:min-w-sm *:flex-1",
+                    "flex min-w-full gap-3 pb-2 *:min-w-sm *:flex-1 landscape:*:min-w-[min(20rem,100%)]",
                     className,
                 )}
                 {...props}

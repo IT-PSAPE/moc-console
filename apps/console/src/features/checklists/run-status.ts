@@ -1,9 +1,5 @@
 import type { Checklist } from '@moc/types/checklists'
-
-function getChecklistCounts(checklist: Checklist) {
-    const items = [...checklist.items, ...checklist.sections.flatMap((section) => section.items)]
-    return { total: items.length, checked: items.filter((item) => item.checked).length }
-}
+import { getChecklistCounts } from './checklist-helpers'
 
 export function isChecklistRunComplete(checklist: Checklist) {
     const { total, checked } = getChecklistCounts(checklist)

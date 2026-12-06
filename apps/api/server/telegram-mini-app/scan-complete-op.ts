@@ -3,7 +3,7 @@ import { withActor } from "@moc/backend/database"
 import { renderScanNote, type MiniAppRequest, type MiniAppResponse, type MiniAppScanMode } from "@moc/notifications"
 import type { PoolClient } from "pg"
 import { BOOKING_SCAN_EVENT, enqueueOutboxEvent, processOutboxEvent } from "../notifications/outbox.js"
-import { applyTelegramAction } from "../telegram-actions.js"
+import { applyTelegramAction, getTelegramCheckoutBlock } from "../telegram-actions.js"
 import { loadBooking } from "./store/booking-store.js"
 import { findViewerByTelegramId, loadWorkspacePermissions } from "./store/viewer-store.js"
 import { loadEntityDetailResponse, type MiniAppOpError } from "./view-op.js"
@@ -72,7 +72,11 @@ async function recordScan(db: PoolClient, telegramUserId: string, { bookingId, m
 }
 
 export async function handleScanComplete(telegramUserId: string, submission: ScanSubmission): Promise<MiniAppResponse> {
-  const result = await withActor({ userId: null, workspaceId: null, role: "moc_worker" }, db => recordScan(db, telegramUserId, submission))
+  const result = await withActor({ userId: null, workspaceId: null, role: "moc_worker" }, db => recordScan(db, telegramUserId, submission)).catch((error: unknown): MiniAppOpError => {
+    const block = getTelegramCheckoutBlock(error)
+    if (!block) throw error
+    return { ok: false, error: "invalid_transition", message: block }
+  })
   if ("error" in result) return result
 
   try {

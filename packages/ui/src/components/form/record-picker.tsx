@@ -25,7 +25,7 @@ export function RecordPicker({ label, placeholder, options, value, disabled, onS
   return (
     <Combobox.Root items={options} value={selected} onValueChange={select} disabled={disabled} isItemEqualToValue={equals}>
       <Combobox.Field aria-label={label} placeholder={placeholder} disabled={disabled} style={style} size={size} />
-      <Combobox.Content empty="No matching records" searchPlaceholder="Search" title={label}>{options.map(renderOption)}</Combobox.Content>
+      <Combobox.Content className="w-[max(var(--anchor-width),22rem)]" empty="No matching records" searchPlaceholder="Search" title={label}>{renderOption}</Combobox.Content>
     </Combobox.Root>
   )
 }

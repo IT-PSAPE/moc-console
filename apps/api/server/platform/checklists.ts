@@ -2,6 +2,7 @@ import { deleteObservedRecord } from "./observed-delete.js"
 import { setRecordRequest } from "./record-request.js"
 import { updateExistingChecklistStructure } from "./checklist-structure-updates.js"
 import { copyChecklist } from "@moc/utils/checklist-copy"
+import { randomId } from "@moc/utils/random-id"
 import { withEntityCreationReceipt } from "./entity-creation-receipt.js"
 import type { Checklist, ChecklistItem, ChecklistSection } from "@moc/types/checklists"
 import type { PlatformOperation } from "./context.js"
@@ -13,6 +14,7 @@ type HeaderRow = { id: string; workspace_id: string; name: string; description: 
 type SectionRow = { id: string; checklist_id?: string; checklist_template_id?: string; name: string; sort_order: number }
 type ItemRow = { id: string; checklist_id?: string; checklist_template_id?: string; section_id?: string | null; template_section_id?: string | null; label: string; checked?: boolean; sort_order: number }
 type RelatedRow = { id: string; name: string; completed_items: number; total_items: number }
+type TemplateSnapshot = HeaderRow & { sections: SectionRow[]; items: ItemRow[] }
 
 function isoTimestamp(value: DbTimestamp | null | undefined): string | undefined {
   return value == null ? undefined : value instanceof Date ? value.toISOString() : value
@@ -54,6 +56,16 @@ async function loadOne(db: Parameters<PlatformOperation["run"]>[0]["db"], worksp
     db.query<ItemRow>("SELECT id, checklist_id, section_id, label, checked, sort_order FROM checklist_items WHERE checklist_id=$1", [id]),
   ])
   return mapChecklist(runResult.rows[0], sections.rows, items.rows, "instance")
+}
+
+async function loadTemplateSnapshot(db: Parameters<PlatformOperation["run"]>[0]["db"], workspaceId: string, id: string): Promise<Checklist | undefined> {
+  // Read all of the template in one snapshot. A row lock would also require update permission.
+  const result = await db.query<TemplateSnapshot>(`SELECT id,workspace_id,name,description,created_at,${updatedAtColumn} AS updated_at,
+    COALESCE((SELECT json_agg(section) FROM template_sections AS section WHERE section.checklist_template_id=$2), '[]') AS sections,
+    COALESCE((SELECT json_agg(item) FROM template_items AS item WHERE item.checklist_template_id=$2), '[]') AS items
+    FROM checklist_templates WHERE workspace_id=$1 AND id=$2`, [workspaceId, id])
+  const source = result.rows[0]
+  return source ? mapChecklist(source, source.sections, source.items, "template") : undefined
 }
 
 async function loadAll(db: Parameters<PlatformOperation["run"]>[0]["db"], workspaceId: string): Promise<Checklist[]> {
@@ -125,6 +137,14 @@ export const operations: Record<string, PlatformOperation> = {
   } },
   setRequest: { permission: "can_update", run: async (context, input) => { await setRecordRequest(context, "checklists", input); return null } },
   list: { permission: "can_read", run: async ({ db, workspaceId }) => loadAll(db, workspaceId) },
+  listAssignedItemIds: { permission: "can_read", run: async ({ db, userId, workspaceId }) => {
+    const result = await db.query<{ id: string }>(`SELECT assignment.checklist_item_id AS id
+      FROM checklist_item_assignees AS assignment
+      JOIN checklist_items AS item ON item.id = assignment.checklist_item_id
+      JOIN checklists AS checklist ON checklist.id = item.checklist_id
+      WHERE checklist.workspace_id = $1 AND assignment.user_id = $2`, [workspaceId, userId])
+    return result.rows.map((row) => row.id)
+  } },
   getById: { permission: "can_read", run: async ({ db, workspaceId }, value) => {
     const input = objectInput(value, ["id", "workspaceId"])
     return loadOne(db, workspaceId, uuidField(input, "id"))
@@ -197,18 +217,17 @@ export const operations: Record<string, PlatformOperation> = {
     const { db, workspaceId } = context
     const input = objectInput(value, ["templateId", "overrides"])
     const templateId = uuidField(input, "templateId")
-    const overrides = objectInput(input.overrides, ["id", "name", "description", "scheduledAt"])
-    const id = optionalUuidField(overrides, "id")
+    const overrides = objectInput(input.overrides, ["id", "name", "description", "scheduledAt", "requestId"])
+    const requestId = optionalUuidField(overrides, "requestId")
+    const id = optionalUuidField(overrides, "id") ?? (requestId ? randomId() : undefined)
     const scheduledAt = optionalStringField(overrides, "scheduledAt")
     if (id) {
       return withEntityCreationReceipt(context, { kind: "checklist-run", id }, async () => {
         if (await loadOne(db, workspaceId, id)) throw Object.assign(new Error("A checklist with this ID already exists."), { status: 409, code: "conflict" })
-        const template = await db.query<{ id: string }>("SELECT id FROM checklist_templates WHERE workspace_id=$1 AND id=$2 FOR SHARE", [workspaceId, templateId])
-        if (!template.rows[0]) throw new Error("Checklist template not found")
-        const source = await loadOne(db, workspaceId, templateId)
+        const source = await loadTemplateSnapshot(db, workspaceId, templateId)
         if (!source) throw new Error("Checklist template not found")
         const checklist = copyChecklist(source, {
-          id, kind: "instance",
+          id, kind: "instance", requestId,
           name: optionalStringField(overrides, "name") ?? source.name,
           description: optionalStringField(overrides, "description") ?? source.description,
           ...(scheduledAt ? { scheduledAt } : {}),

@@ -37,6 +37,7 @@ async (page) => {
         : catalog === 'retired' ? [{ value: 'audio', label: 'Audio production' }] : []
       return route.fulfill({ json: categories })
     }
+    if (operation === 'listEquipmentKits') return route.fulfill({ json: [] })
     if (operation !== 'submitRequest' && operation !== 'submitBooking') throw new Error('Unexpected API operation ' + operation)
     const { submissionId, data } = input
     submissions.push(input)
@@ -128,6 +129,7 @@ async (page) => {
       const { operation, input } = body
       if (operation === 'listRequestCategories') return route.fulfill({ json: [{ value: 'video', label: 'Video production' }] })
       if (operation === 'getVenueCatalog') return route.fulfill({ json: { venues: [{ id: venueId, name: 'Hall', description: null }], timeZone: 'UTC' } })
+      if (operation === 'listEquipmentKits') return route.fulfill({ json: [] })
       if (operation === 'listVenueEvents') return route.fulfill({ json: [{ id: eventId, name: 'Choir rehearsal', description: null }] })
       if (operation === 'getVenueAvailability') return route.fulfill({ json: [{ venueId, venueName: 'Hall', slotStart: start, slotEnd: end, timeZone: 'UTC', available: true }] })
 

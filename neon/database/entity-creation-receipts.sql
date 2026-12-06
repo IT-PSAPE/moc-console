@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS moc_private.entity_creation_receipts (
 );
 ALTER TABLE moc_private.entity_creation_receipts DROP CONSTRAINT IF EXISTS entity_creation_receipts_kind_check;
 ALTER TABLE moc_private.entity_creation_receipts ADD CONSTRAINT entity_creation_receipts_kind_check
-  CHECK (kind IN ('equipment', 'checklist-template', 'checklist-run', 'broadcast', 'daily-quote'));
+  CHECK (kind IN ('equipment', 'checklist-template', 'checklist-run', 'broadcast', 'daily-quote', 'equipment-kit'));
 REVOKE ALL ON moc_private.entity_creation_receipts FROM PUBLIC, moc_app, moc_public, moc_worker;
 GRANT SELECT, INSERT ON moc_private.entity_creation_receipts TO moc_app;
 ALTER TABLE moc_private.entity_creation_receipts ENABLE ROW LEVEL SECURITY;

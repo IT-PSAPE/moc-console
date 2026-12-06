@@ -11,3 +11,7 @@ export async function fetchChecklistById(id: string, workspaceId?: string): Prom
   const resolvedWorkspaceId = workspaceId ?? await getCurrentWorkspaceId();
   return moc.checklists.getById(id, resolvedWorkspaceId);
 }
+
+export function fetchAssignedChecklistItemIds(workspaceId: string): Promise<string[]> {
+  return moc.checklists.listAssignedItemIds(workspaceId);
+}

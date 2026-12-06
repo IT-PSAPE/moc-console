@@ -152,7 +152,7 @@ export function useRequestDetail({ request, syncRequest, assigneesEnabled = true
 
     return {
         meta: { canEdit, canUpdate, canDelete: canDelete && !operation.state.isPending, isBusy: operation.state.isPending },
-        assigneeList: { ...assigneeStore.state, onAddMember: assigneeStore.actions.addMember, onRemoveMember: assigneeStore.actions.removeMember },
+        assigneeList: { ...assigneeStore.state, onAddMember: assigneeStore.actions.addMember, onRemoveMember: assigneeStore.actions.removeMember, onRetry: assigneeStore.actions.retry },
         deleteDialog: deletion.dialog,
         saveError: store.state.hasConflicts ? null : saveFeedback.state.error,
         conflictFeedback,

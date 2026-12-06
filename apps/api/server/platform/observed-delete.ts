@@ -1,7 +1,7 @@
 import type { PlatformContext } from "./context.js"
 import { timestampField, uuidField } from "./input.js"
 
-type ObservedDeleteTable = "requests" | "broadcasts" | "equipment" | "bookings" | "checklist_templates" | "checklists"
+type ObservedDeleteTable = "requests" | "broadcasts" | "equipment" | "equipment_kits" | "bookings" | "checklist_templates" | "checklists"
 
 export async function throwObservedDeleteConflict({ db, workspaceId }: PlatformContext, table: ObservedDeleteTable, id: string, label: string): Promise<never> {
   const current = await db.query(`SELECT 1 FROM public.${table} WHERE workspace_id=$1 AND id=$2`, [workspaceId, id])

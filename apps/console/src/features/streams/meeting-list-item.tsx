@@ -38,17 +38,14 @@ export function MeetingListItem({ meeting, onSelect }: MeetingListItemProps) {
           <StreamProviderIcon provider="zoom" className="size-full object-cover" />
         </ListItemCard.Leading>
         <ListItemCard.Content>
-          <ListItemCard.Title>{meeting.topic}</ListItemCard.Title>
-          {meeting.description && <ListItemCard.Subtitle>{meeting.description}</ListItemCard.Subtitle>}
-        </ListItemCard.Content>
-        <ListItemCard.Trailing>
-          <Badge dot color={isPast ? "gray" : "green"} label={isPast ? "Past" : "Upcoming"} />
+          <ListItemCard.Title wrap>{meeting.topic}</ListItemCard.Title>
           <ListItemCard.Meta>
-            <ListItemCard.MetaItem icon={<Calendar />}>{formatDateTime(meeting.startTime, { timeZone: meeting.timezone })}</ListItemCard.MetaItem>
+            <ListItemCard.MetaItem wrap icon={<Calendar />}>{formatDateTime(meeting.startTime, { timeZone: meeting.timezone, fallback: "No schedule" })}</ListItemCard.MetaItem>
             <ListItemCard.MetaItem icon={<Clock />}>{formatDuration(meeting.duration)}</ListItemCard.MetaItem>
             {isRecurring && <ListItemCard.MetaItem icon={<Repeat />}>{zoomRecurrenceLabel[meeting.recurrenceType]}</ListItemCard.MetaItem>}
+            {meeting.startTime && <Badge dot color={isPast ? "gray" : "green"} label={isPast ? "Past" : "Upcoming"} />}
           </ListItemCard.Meta>
-        </ListItemCard.Trailing>
+        </ListItemCard.Content>
       </ListItemCard.Root>
     </ResponsiveDetailAction.Card>
   )

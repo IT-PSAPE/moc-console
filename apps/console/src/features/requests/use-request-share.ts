@@ -181,6 +181,7 @@ export function useRequestShare({ request, targetRef }: UseRequestShareOptions) 
   return {
     state: {
       hasCopiedScreenshot,
+      isSharing: isSharingLink || isSharingScreenshot,
       isCopyingScreenshot,
       isSharingLink,
       isSharingScreenshot,

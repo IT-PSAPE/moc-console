@@ -1,12 +1,9 @@
 import { moc } from "@/lib/moc-client";
 import { MocApiError } from "@moc/sdk/error";
 import { getCurrentWorkspaceId } from "./current-workspace";
-import { notifyRequestAssignment } from "./notify-assignment";
 import { notifyEntityChanged } from "./notify-event";
 import type { Request, Status } from "@moc/types/requests";
 import { EditableConflictError, editableFieldsMatch } from "@/utils/editable-conflict-error";
-import { captureWorkspaceCacheScope } from './workspace-cache-scope';
-import { invalidateWorkspaceScope } from './workspace-entity-cache';
 
 export async function updateRequest(request: Request): Promise<Request> {
   const workspaceId = await getCurrentWorkspaceId();
@@ -39,23 +36,4 @@ export async function updateRequestStatus(id: string, status: Status, expectedUp
 
 export function deleteRequest(id: string, expectedUpdatedAt: string, workspaceId: string): Promise<void> {
   return moc.requests.delete(id, expectedUpdatedAt, workspaceId);
-}
-
-export async function addRequestAssignee(requestId: string, userId: string, duty: string): Promise<void> {
-  const workspaceId = await getCurrentWorkspaceId();
-  const scope = captureWorkspaceCacheScope(workspaceId);
-  const changed = await moc.requests.addAssignee(requestId, userId, duty, workspaceId);
-  invalidateWorkspaceScope(scope, `requests:assigned:${userId}`);
-  invalidateWorkspaceScope(scope, `request-assignees:${requestId}`);
-  invalidateWorkspaceScope(scope, "requests:assignees");
-  if (changed) notifyRequestAssignment(requestId, userId, duty);
-}
-
-export async function removeRequestAssignee(requestId: string, userId: string): Promise<void> {
-  const workspaceId = await getCurrentWorkspaceId();
-  const scope = captureWorkspaceCacheScope(workspaceId);
-  await moc.requests.removeAssignee(requestId, userId, workspaceId);
-  invalidateWorkspaceScope(scope, `requests:assigned:${userId}`);
-  invalidateWorkspaceScope(scope, `request-assignees:${requestId}`);
-  invalidateWorkspaceScope(scope, "requests:assignees");
 }

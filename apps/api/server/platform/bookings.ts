@@ -1,6 +1,6 @@
 import { deleteObservedRecord } from "./observed-delete.js"
 import { setRecordRequest } from "./record-request.js"
-import type { Booking, BookingItem, BookingStatus } from "@moc/types/equipment/booking"
+import type { Booking, BookingFulfillmentLine, BookingItem, BookingStatus } from "@moc/types/equipment/booking"
 import type { EquipmentCategory } from "@moc/types/equipment/category"
 import type { PlatformOperation } from "./context.js"
 import { objectInput, PlatformInputError, stringField, timestampField, uuidField } from "./input.js"
@@ -19,9 +19,10 @@ type BookingRow = {
   requested_equipment?: string[] | null
   requested_equipment_quantities?: Record<string, number> | null
   other_equipment?: string | null
+  handover_shortages?: BookingFulfillmentLine[] | null
   created_at: string
   updated_at?: string
-  items: Array<{ id: string; equipment_id: string; name: string | null; serial_number: string | null; category: EquipmentCategory | null; thumbnail_url: string | null }> | null
+  items: Array<{ id: string; equipment_id: string; name: string | null; serial_number: string | null; category: EquipmentCategory | null; thumbnail_url: string | null; substitution?: string | null; unavailable_for_checkout?: boolean }> | null
 }
 
 const statuses: readonly BookingStatus[] = ["booked", "checked_out", "returned", "archived"]
@@ -30,8 +31,9 @@ const SELECT = `b.id, b.request_id, b.tracking_code, b.title, b.booked_by, to_ch
   to_char(b.expected_return_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS expected_return_at,
   to_char(b.returned_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS returned_at,
   b.status, b.created_at::text, to_char(b.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at,
-  b.requested_equipment, b.requested_equipment_quantities, b.other_equipment,
-  COALESCE((SELECT jsonb_agg(jsonb_build_object('id', bi.id, 'equipment_id', bi.equipment_id, 'name', e.name, 'serial_number', e.serial_number, 'category', e.category, 'thumbnail_url', e.thumbnail_url) ORDER BY e.name)
+  b.requested_equipment, b.requested_equipment_quantities, b.other_equipment, b.handover_shortages,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object('id', bi.id, 'equipment_id', bi.equipment_id, 'name', e.name, 'serial_number', e.serial_number, 'category', e.category, 'thumbnail_url', e.thumbnail_url,
+    'substitution', bi.substitution, 'unavailable_for_checkout', e.status = 'maintenance') ORDER BY e.name)
     FROM public.booking_items bi JOIN public.equipment e ON e.id=bi.equipment_id
     WHERE bi.booking_id=b.id AND e.workspace_id=b.workspace_id), '[]'::jsonb) AS items`
 
@@ -55,6 +57,8 @@ function mapBooking(row: BookingRow): Booking {
     ...(item.serial_number ? { serialNumber: item.serial_number } : {}),
     equipmentCategory: item.category ?? "accessory",
     equipmentThumbnail: item.thumbnail_url,
+    ...(item.substitution != null ? { substitution: item.substitution } : {}),
+    ...(item.unavailable_for_checkout ? { unavailableForCheckout: true } : {}),
   }))
   return {
     id: row.id,
@@ -71,6 +75,7 @@ function mapBooking(row: BookingRow): Booking {
     requestedEquipment: row.requested_equipment ?? [],
     requestedEquipmentQuantities: row.requested_equipment_quantities ?? {},
     otherEquipment: row.other_equipment ?? null,
+    ...(row.handover_shortages ? { handoverShortages: row.handover_shortages } : {}),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     items,
@@ -93,7 +98,49 @@ function conflict(): Error {
   return Object.assign(new Error("This booking changed elsewhere. Review the latest details before trying again."), { status: 409, code: "stale_booking" })
 }
 
+function parseShortages(value: unknown): BookingFulfillmentLine[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 101) throw new PlatformInputError("Review the missing equipment before checkout.")
+  return value.map((line) => {
+    const { target, requested, allocated } = objectInput(line, ["target", "requested", "allocated"])
+    if (typeof target !== "string" || target.length > 240 || typeof requested !== "number" || typeof allocated !== "number"
+        || !Number.isSafeInteger(requested) || !Number.isSafeInteger(allocated) || allocated < 0 || requested <= allocated || requested > 99) {
+      throw new PlatformInputError("Invalid handover quantity")
+    }
+    return { target, requested, allocated }
+  })
+}
+
+async function updateFulfillment(context: Parameters<PlatformOperation["run"]>[0], id: string, sql: string, params: unknown[]): Promise<Booking> {
+  try {
+    await context.db.query(sql, [context.workspaceId, id, ...params])
+  } catch (error) {
+    if (error !== null && typeof error === "object" && "code" in error && error.code === "P0002") throw notFound()
+    throw error
+  }
+  const updated = await getBooking(context, id)
+  if (!updated) throw notFound()
+  return updated
+}
+
 export const operations: Record<string, PlatformOperation> = {
+  approvePartialCheckout: {
+    permission: "can_update",
+    run(context, input) {
+      const record = objectInput(input, ["id", "expectedUpdatedAt", "shortages"])
+      return updateFulfillment(context, uuidField(record, "id"), "SELECT public.approve_partial_booking_checkout($1::uuid,$2::uuid,$3::timestamptz,$4::jsonb)",
+        [timestampField(record, "expectedUpdatedAt"), JSON.stringify(parseShortages(record.shortages))])
+    },
+  },
+  setSubstitution: {
+    permission: "can_update",
+    run(context, input) {
+      const record = objectInput(input, ["id", "itemId", "target", "expectedUpdatedAt"])
+      const target = record.target === null ? null : stringField(record, "target")
+      if (target !== null && target.length > 240) throw new PlatformInputError("Choose an item from the equipment request.")
+      return updateFulfillment(context, uuidField(record, "id"), "SELECT public.set_booking_substitution($1::uuid,$2::uuid,$3::uuid,$4::text,$5::timestamptz)",
+        [uuidField(record, "itemId"), target, timestampField(record, "expectedUpdatedAt")])
+    },
+  },
   setEquipment: {
     permission: "can_update",
     async run(context, input) {
@@ -103,16 +150,8 @@ export const operations: Record<string, PlatformOperation> = {
         if (!Array.isArray(value) || value.length > 100 || new Set(value).size !== value.length) throw new PlatformInputError("Choose valid equipment")
         return value.map((equipmentId) => uuidField({ equipmentId }, "equipmentId"))
       }
-      try {
-        await context.db.query("SELECT public.set_booking_equipment($1::uuid,$2::uuid,$3::uuid[],$4::uuid[])",
-          [context.workspaceId, id, equipmentIds(record.equipmentIds), equipmentIds(record.expectedEquipmentIds)])
-      } catch (error) {
-        if (error !== null && typeof error === "object" && "code" in error && error.code === "P0002") throw notFound()
-        throw error
-      }
-      const updated = await getBooking(context, id)
-      if (!updated) throw notFound()
-      return updated
+      return updateFulfillment(context, id, "SELECT public.set_booking_equipment($1::uuid,$2::uuid,$3::uuid[],$4::uuid[])",
+        [equipmentIds(record.equipmentIds), equipmentIds(record.expectedEquipmentIds)])
     },
   },
   setRequest: {
@@ -155,7 +194,7 @@ export const operations: Record<string, PlatformOperation> = {
     permission: "can_update",
     async run(context, input) {
       const { booking: source } = objectInput(input, ["booking"])
-      const record = objectInput(source, ["id", "bookedBy", "checkedOutDate", "actualCheckedOutAt", "expectedReturnAt", "returnedDate", "status", "duration", "trackingCode", "title", "items", "createdAt", "updatedAt", "requestId", "requestedEquipment", "requestedEquipmentQuantities", "otherEquipment"])
+      const record = objectInput(source, ["id", "bookedBy", "checkedOutDate", "actualCheckedOutAt", "expectedReturnAt", "returnedDate", "status", "duration", "trackingCode", "title", "items", "createdAt", "updatedAt", "requestId", "requestedEquipment", "requestedEquipmentQuantities", "otherEquipment", "handoverShortages"])
       const id = uuidField(record, "id")
       const status = stringField(record, "status") as BookingStatus
       if (!statuses.includes(status)) throw new PlatformInputError("Invalid booking status")

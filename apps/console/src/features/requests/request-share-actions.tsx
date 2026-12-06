@@ -1,5 +1,6 @@
 import { Button } from '@moc/ui/components/controls/button'
 import { Spinner } from '@moc/ui/components/feedback/spinner'
+import { Dropdown } from '@moc/ui/components/overlays/dropdown'
 import type { Request } from '@moc/types/requests'
 import { Check, Copy, ImageSquare as MediaImagePlus, ShareNetwork as ShareAndroid } from '@moc/ui/icons'
 import {
@@ -22,6 +23,11 @@ type IconVariant = ComponentProps<typeof Button.Icon>['variant']
 type IconSize = ComponentProps<typeof Button.Icon>['size']
 
 const RequestShareActionsContext = createContext<RequestShareActionsContextValue | null>(null)
+const shareLabels = {
+  link: 'Share request link',
+  screenshot: 'Share request screenshot',
+  copy: 'Copy request screenshot',
+}
 
 function Root({ children, request, targetRef }: RequestShareActionsRootProps) {
   const value = useRequestShare({ request, targetRef })
@@ -37,8 +43,8 @@ function LinkButton({ variant = 'secondary', size }: { variant?: IconVariant; si
       size={size}
       icon={state.isSharingLink ? <Spinner size="sm" /> : <ShareAndroid />}
       onClick={actions.shareLink}
-      disabled={state.isSharingLink || state.isSharingScreenshot}
-      aria-label="Share request link"
+      disabled={state.isSharing}
+      aria-label={shareLabels.link}
     />
   )
 }
@@ -52,8 +58,8 @@ function ScreenshotButton({ variant = 'secondary', size }: { variant?: IconVaria
       size={size}
       icon={state.isSharingScreenshot ? <Spinner size="sm" /> : <MediaImagePlus />}
       onClick={actions.shareScreenshot}
-      disabled={state.isSharingLink || state.isSharingScreenshot}
-      aria-label="Share request screenshot"
+      disabled={state.isSharing}
+      aria-label={shareLabels.screenshot}
     />
   )
 }
@@ -73,10 +79,28 @@ function CopyButton({ variant = 'secondary', size }: { variant?: IconVariant; si
             : <Copy />
       }
       onClick={actions.copyScreenshot}
-      disabled={state.isSharingLink || state.isSharingScreenshot || state.isCopyingScreenshot}
-      aria-label="Copy request screenshot"
-      title="Copy request screenshot"
+      disabled={state.isSharing || state.isCopyingScreenshot}
+      aria-label={shareLabels.copy}
+      title={shareLabels.copy}
     />
+  )
+}
+
+function MenuItems() {
+  const { actions, state } = useRequestShareActionsContext()
+
+  return (
+    <>
+      <Dropdown.Item onSelect={actions.shareLink} disabled={state.isSharing}>
+        <ShareAndroid className="size-4" />{shareLabels.link}
+      </Dropdown.Item>
+      <Dropdown.Item onSelect={actions.shareScreenshot} disabled={state.isSharing}>
+        <MediaImagePlus className="size-4" />{shareLabels.screenshot}
+      </Dropdown.Item>
+      <Dropdown.Item onSelect={actions.copyScreenshot} disabled={state.isSharing || state.isCopyingScreenshot}>
+        <Copy className="size-4" />{shareLabels.copy}
+      </Dropdown.Item>
+    </>
   )
 }
 
@@ -94,5 +118,6 @@ export const RequestShareActions = {
   CopyButton,
   Root,
   LinkButton,
+  MenuItems,
   ScreenshotButton,
 }

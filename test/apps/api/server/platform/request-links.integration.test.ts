@@ -201,6 +201,27 @@ suite("request relationships in disposable PostgreSQL with production RLS", () =
     const linkedChecklistId = randomUUID()
     await run(checklists.save, { checklist: { id: linkedChecklistId, kind: "instance", name: "Created from request", description: "", requestId, scheduledAt: now, createdAt: now, updatedAt: now, items: [], sections: [] } }, viewerId)
     expect(await run(checklists.getById, { id: linkedChecklistId }, viewerId)).toMatchObject({ requestId })
+
+    const templateId = randomUUID(), runId = randomUUID()
+    await fixture("INSERT INTO public.checklist_templates (id,workspace_id,name,description) VALUES ($1,$2,'Service template','')", [templateId, workspaceId])
+    await fixture("INSERT INTO public.template_items (checklist_template_id,label,sort_order) VALUES ($1,'Confirm room access',0)", [templateId])
+    const creation = { templateId, overrides: { id: runId, name: "Request run", requestId } }
+    expect(await run(checklists.createFromTemplate, creation, viewerId)).toBe(runId)
+    const saved = await run(checklists.getById, { id: runId }, viewerId) as Checklist
+    expect(saved).toMatchObject({ requestId, items: [{ label: "Confirm room access", checked: false }] })
+    expect(await run(checklists.createFromTemplate, creation, viewerId)).toBe(runId)
+    expect(await run(checklists.getById, { id: runId }, viewerId)).toEqual(saved)
+    await expect(run(checklists.createFromTemplate, { templateId, overrides: { id: randomUUID(), requestId: foreignRequestId } }, viewerId)).rejects.toThrow("Request not found")
+  })
+
+  test("personal checklist assignments follow the authenticated member and reflect assignment changes", async () => {
+    const checklist = await run(checklists.getById, { id: checklistId }) as Checklist
+    const itemId = checklist.items[0].id
+    await run(checklists.addAssignee, { itemId, userId: editorId })
+    expect(await run(checklists.listAssignedItemIds, {}, editorId)).toEqual([itemId])
+    expect(await run(checklists.listAssignedItemIds, { userId: editorId })).toEqual([])
+    await run(checklists.removeAssignee, { itemId, userId: editorId })
+    expect(await run(checklists.listAssignedItemIds, {}, editorId)).toEqual([])
   })
 
   test("request deletion detaches all records without deleting them", async () => {

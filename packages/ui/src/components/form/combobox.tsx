@@ -352,13 +352,13 @@ function ComboboxItem({ children, className, ...props }: Styled<React.ComponentP
     return (
         <BaseCombobox.Item
             className={cn(
-                'h-control landscape:h-control-lg cursor-pointer items-center gap-2 rounded-md px-2.5 label-sm font-medium text-secondary outline-none select-none',
+                'flex min-h-control landscape:min-h-control-lg cursor-pointer items-center rounded-md px-2.5 py-1.5 label-sm font-medium text-secondary outline-none select-none',
                 'data-[highlighted]:bg-secondary data-[highlighted]:text-primary data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
                 className,
             )}
             {...props}
         >
-            <span className="col-start-2 flex min-w-0 items-center gap-2 overflow-hidden">{children}</span>
+            <span className="flex min-w-0 items-center gap-2 wrap-anywhere">{children}</span>
         </BaseCombobox.Item>
     )
 }

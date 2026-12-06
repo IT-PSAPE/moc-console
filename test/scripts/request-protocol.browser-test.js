@@ -22,6 +22,7 @@ async (page) => {
     }
     if (operation === 'listRequestCategories') return route.fulfill({ json: [{ value: 'video', label: 'Video production' }] })
     if (operation === 'getVenueCatalog') return route.fulfill({ json: { venues: [{ id: venueId, name: 'Main hall', description: null }], timeZone: 'America/New_York' } })
+    if (operation === 'listEquipmentKits') return route.fulfill({ json: [] })
     if (operation === 'listVenueEvents') return route.fulfill({ json: [] })
     if (operation === 'getVenueAvailability') {
       dates.push(body.input.date)

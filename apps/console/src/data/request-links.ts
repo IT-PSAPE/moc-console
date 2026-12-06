@@ -37,7 +37,8 @@ export async function fetchRequestLinkedRecords(workspaceId: string): Promise<Re
   return [
     ...checklists.filter((record) => record.kind === "instance").map((record) => {
       const counts = getChecklistCounts(record)
-      return { id: record.id, key: `checklist:${record.id}`, kind: "checklist" as const, label: record.name, detail: `Checklist · ${counts.checked} of ${counts.total} complete`, href: `/${routes.checklists}/${record.id}`, requestId: record.requestId ?? null }
+      const detail = counts.total ? `Checklist · ${counts.checked} of ${counts.total} complete` : "Checklist · No items"
+      return { id: record.id, key: `checklist:${record.id}`, kind: "checklist" as const, label: record.name, detail, href: `/${routes.checklists}/${record.id}`, requestId: record.requestId ?? null }
     }),
     ...bookings.map((record) => ({ id: record.id, key: `booking:${record.id}`, kind: "booking" as const, label: record.title, detail: `Equipment · ${record.trackingCode}`, href: `/${routes.bookings}/${record.id}`, requestId: record.requestId ?? null })),
     ...venues.map((record) => ({ id: record.id, key: `venue-booking:${record.id}`, kind: "venue-booking" as const, label: record.title, detail: `Venue · ${record.venueName} · ${record.trackingCode}`, href: `/${routes.venues}/${record.id}`, requestId: record.requestId ?? null })),

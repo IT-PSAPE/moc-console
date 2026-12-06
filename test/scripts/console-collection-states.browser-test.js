@@ -263,21 +263,19 @@ async (previousPage) => {
     await verifyEmptyList({ key: 'bookings.list', path: '/bookings?view=list', trigger: 'Filter bookings', statuses: ['Booked', 'Checked out', 'Returned'], row: booking.title, filtered: 'No bookings match your filters', empty: 'No bookings yet', image: 'bookings-filtered-390' });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await navigate('/bookings?view=list');
+    await navigate('/bookings?view=calendar');
     await record(booking.title).waitFor();
     await changeFilters('Filter bookings', ['Booked', 'Checked out', 'Returned']);
-    await button('Calendar').click();
-    await button('Next month').waitFor();
     await record(booking.title).waitFor({ state: 'hidden' });
     await heading('No bookings match your filters').waitFor();
-    await capture('bookings-calendar-filtered-1440');
-    await button('Next month').click();
-    await heading('December 2026').waitFor();
+    await button('Board').click();
+    await page.waitForURL(url => url.searchParams.get('view') === 'kanban');
+    await heading('No bookings match your filters').waitFor();
     await resetFilters();
-    await heading('December 2026').waitFor();
-    await button('Previous month').click();
     await record(booking.title).waitFor();
-    results.push('1440px Equipment Bookings: status persists across List to Calendar, reset preserves month');
+    await button('List').click();
+    await record(booking.title).waitFor();
+    results.push('1440px Equipment Bookings: legacy Calendar URL opens List, filter persists across List and Board');
 
     await navigate('/requests?view=calendar&workView=all');
     await record(request.title).waitFor();
@@ -297,20 +295,17 @@ async (previousPage) => {
     await record(archivedRequest.title).waitFor({ state: 'hidden' });
     await resetFilters();
     await record(request.title).waitFor();
-    results.push('1440px Requests Calendar: status and inclusive date filters compose, Archived loads when selected');
+    results.push('1440px Requests: legacy Calendar URL opens List, status and inclusive date filters compose, Archived loads when selected');
 
     await navigate('/venues?view=calendar');
-    const month = page.getByRole('grid', { name: 'Month calendar', exact: true });
-    const events = month.getByText(venue.title, { exact: true });
-    await events.first().waitFor();
-    if (await events.count() !== 1) throw new Error('Venue Calendar should include only the future occurrence with default statuses.');
-    await changeFilters('Filter venue bookings', ['Booked', 'In progress', 'Completed'], { label: 'Booking', start: '2026-11-20', end: '2026-11-20' });
+    await record(venue.title).waitFor();
+    await changeFilters('Filter venue bookings', [], { label: 'Booking', start: '2026-11-18', end: '2026-11-18' });
     await heading('No venue bookings match your filters').waitFor();
-    await events.first().waitFor({ state: 'hidden' });
+    await record(venue.title).waitFor({ state: 'hidden' });
     await changeFilters('Filter venue bookings', [], { label: 'Booking', start: '2026-11-17', end: '2026-11-17' });
-    await events.waitFor();
-    await capture('venue-calendar-occurrence-filtered-1440');
-    results.push('1440px Venue Calendar: selected status and date match the same recurring occurrence');
+    await record(venue.title).waitFor();
+    await capture('venue-occurrence-filtered-1440');
+    results.push('1440px Venue Bookings: legacy Calendar URL opens List, date filter matches recurring occurrences');
 
     // Row state and attention scopes: the pending venue booking is two days out, so it names its phase and the approval it needs.
     await navigate('/venues?view=list');
@@ -341,32 +336,20 @@ async (previousPage) => {
     }
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await navigate('/bookings?view=calendar');
-    await heading('November 2026').waitFor();
-    await changeFilters('Filter bookings', ['Booked', 'Checked out', 'Returned']);
-    const search = page.getByRole('textbox', { name: 'Search equipment bookings', exact: true });
+    await navigate('/work?view=month&types=equipment');
+    const search = page.getByRole('textbox', { name: 'Search work', exact: true });
     await search.fill('Returned studio');
-    // The app labels days `Friday 20 November 2026` independent of the browser locale (formatLongDate).
-    const dayLabel = await page.evaluate(value => {
-      const parts = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).formatToParts(new Date(value));
-      const pick = type => parts.find(part => part.type === type).value;
-      return `${pick('weekday')} ${pick('day')} ${pick('month')} ${pick('year')}`;
-    }, checkedOutDate);
-    const day = page.getByRole('button', { name: `${dayLabel}, 1 item`, exact: true });
-    await day.click();
-    const preview = page.getByRole('dialog').filter({ has: heading(dayLabel) });
-    const event = preview.getByRole('link').filter({ hasText: returned.title });
+    const agenda = page.getByRole('region', { name: 'Agenda', exact: true });
+    const event = agenda.getByRole('link', { name: /Returned studio equipment.*Equipment collection/i });
+    await event.waitFor();
     const calendarSource = page.url();
     await event.click();
     await page.getByRole('link', { name: /^Back/ }).click();
     await page.waitForURL(calendarSource);
-    await expectFocus(page.locator('#main-content'));
-    await heading('November 2026').waitFor();
-    if (await search.inputValue() !== 'Returned studio') throw new Error('Calendar detail return cleared search');
-    await day.click();
     await event.waitFor();
-    await preview.getByText(booking.title, { exact: true }).waitFor({ state: 'hidden' });
-    results.push('390px Equipment Bookings calendar: view, status and search survive visible Back, with focus returned to the collection');
+    if (await search.inputValue() !== 'Returned studio') throw new Error('Calendar detail return cleared search');
+    await agenda.getByText(booking.title).waitFor({ state: 'hidden' });
+    results.push('390px Work: selected type, search and calendar view survive a detail round trip');
 
     await navigate('/equipment');
     await record(equipment.name).waitFor();

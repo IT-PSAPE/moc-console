@@ -2,11 +2,27 @@ import type { Checklist, ChecklistItem } from '@moc/types/checklists'
 
 // ─── Helpers ────────────────────────────────────────────────────────
 
-function getAllItems(checklist: Checklist): ChecklistItem[] {
+export function getAllItems(checklist: Checklist): ChecklistItem[] {
     return [
         ...checklist.items,
         ...checklist.sections.flatMap((s) => s.items),
     ]
+}
+
+export function updateChecklistItem(checklist: Checklist, itemId: string, update: (item: ChecklistItem) => ChecklistItem): Checklist {
+    function updateItem(item: ChecklistItem): ChecklistItem {
+        return item.id === itemId ? update(item) : item
+    }
+
+    return {
+        ...checklist,
+        items: checklist.items.map(updateItem),
+        sections: checklist.sections.map(section => ({ ...section, items: section.items.map(updateItem) })),
+    }
+}
+
+export function matchesChecklistSearch(checklist: Checklist, query: string): boolean {
+    return checklist.name.toLowerCase().includes(query) || checklist.description.toLowerCase().includes(query)
 }
 
 export function getChecklistCounts(checklist: Checklist) {

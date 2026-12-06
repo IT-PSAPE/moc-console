@@ -4,6 +4,7 @@ import { createBroadcastsClient } from "./broadcasts"
 import { createChecklistsClient } from "./checklists"
 import { createDiscussionClient } from "./discussion"
 import { createDailyQuotesClient } from "./daily-quotes"
+import { createEquipmentKitsClient } from "./equipment-kits"
 import { createEquipmentClient } from "./equipment"
 import { createIntegrationsClient } from "./integrations"
 import { createNotificationSettingsClient } from "./notification-settings"
@@ -32,6 +33,7 @@ export function createMocClient(baseUrl: string, options: MocTransportOptions = 
     discussion: createDiscussionClient(transport),
     dailyQuotes: createDailyQuotesClient(transport),
     equipment: createEquipmentClient(transport),
+    equipmentKits: createEquipmentKitsClient(transport),
     integrations: createIntegrationsClient(transport),
     notificationSettings: createNotificationSettingsClient(transport),
     notifications: createNotificationsClient(transport),

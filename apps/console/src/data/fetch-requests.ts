@@ -17,6 +17,10 @@ export async function fetchRequestById(id: string, workspaceId?: string): Promis
   return moc.requests.getById(id, resolvedWorkspaceId);
 }
 
+export async function fetchRequestByTrackingCode(trackingCode: string, workspaceId: string): Promise<Request | null> {
+  return moc.requests.findByTrackingCode(trackingCode, workspaceId);
+}
+
 export async function fetchArchivedRequests(workspaceId?: string): Promise<Request[]> {
   const resolvedWorkspaceId = workspaceId ?? await getCurrentWorkspaceId();
   return moc.requests.listArchived(resolvedWorkspaceId);

@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto"
 
 import { renderActionNote, type MiniAppResponse, type TelegramAction, type TelegramActionEntityType } from "@moc/notifications"
 import { publishEntityFollowUp } from "../notifications/follow-ups.js"
-import { applyTelegramAction } from "../telegram-actions.js"
+import { applyTelegramAction, getTelegramCheckoutBlock } from "../telegram-actions.js"
 import { loadEntityDetailResponse } from "./view-op.js"
 
 export async function handleAction(
@@ -15,7 +15,12 @@ export async function handleAction(
   entityId: string,
   action: TelegramAction,
 ): Promise<MiniAppResponse> {
-  const result = await applyTelegramAction({ telegramUserId, entityType, entityId, action })
+  const result = await applyTelegramAction({ telegramUserId, entityType, entityId, action }).catch((error: unknown) => {
+    const block = getTelegramCheckoutBlock(error)
+    if (!block) throw error
+    return { block }
+  })
+  if ("block" in result) return { ok: false, error: "invalid_transition", message: result.block }
 
   if (!result.ok) {
     if (result.error === "not_linked") return { ok: false, error: "not_linked", message: "Link your Telegram account in MOC Console first." }

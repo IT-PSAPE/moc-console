@@ -17,8 +17,9 @@ function CalendarContainer({ className, ...props }: HTMLAttributes<HTMLDivElemen
 
 function CalendarRoot<T = unknown>({ className, defaultMonth, events, month, onMonthChange, renderDay, renderEvent, renderPreviewEvent, today, ...props }: CalendarRootProps<T>) {
     const { state, actions } = useCalendarNavigation(defaultMonth ?? today, onMonthChange, month, today)
+    const period = <h2 aria-live="polite" aria-atomic="true" className="label-md text-primary">{state.periodLabel}</h2>
     return <CalendarContainer className={className} {...props}>
-        <CalendarToolbar date={state.date} view="month" onPrevious={actions.previous} onNext={actions.next} onToday={actions.today} />
+        <CalendarToolbar period={period} view="month" onPrevious={actions.previous} onNext={actions.next} onToday={actions.today} />
         <CalendarMonth onDateSelect={actions.selectDate} date={state.date} today={today} events={events} renderDay={renderDay} renderEvent={renderEvent} renderPreviewEvent={renderPreviewEvent} />
     </CalendarContainer>
 }
