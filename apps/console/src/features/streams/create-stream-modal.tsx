@@ -54,7 +54,7 @@ export function CreateStreamModal({ open, initialTab, onOpenChange, youtubeAvail
                 <Tabs.Panels className="contents">
                   {youtubeAvailable ? (
                     <Tabs.Panel value="youtube" keepMounted className={hiddenPanelClassName}>
-                      <StreamForm open={open} onOpenChange={onOpenChange} onSubmit={onCreateYouTube} preset={youtubePreset} initialTitle={initialTitle} initialScheduledAt={initialScheduledAt} />
+                      <StreamForm open={open} onOpenChange={onOpenChange} onSubmit={onCreateYouTube} preset={youtubePreset} initialTitle={initialTitle} initialScheduledAt={initialScheduledAt} reviewCreateAttemptOnOpen={drafts.state.tab === "youtube"} />
                     </Tabs.Panel>
                   ) : null}
                   {zoomAvailable ? (

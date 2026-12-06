@@ -39,7 +39,7 @@ export async function uploadThumbnail(videoId: string, file: Blob, workspaceId: 
   const response = await youtubeApiFetch(`/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`, {
     workspaceId, generation,
     method: "POST",
-    body: JSON.stringify({ image, contentType: file.type || "image/jpeg" }),
+    json: { image, contentType: file.type || "image/jpeg" },
   })
 
   if (!response.ok) {
@@ -53,8 +53,8 @@ export async function uploadThumbnail(videoId: string, file: Blob, workspaceId: 
  * points at the channel the workspace recorded, so a connection repointed at
  * another Google account is not mistaken for the workspace's own channel.
  */
-export async function fetchAuthenticatedChannelId(workspaceId: string, generation?: string): Promise<string | null> {
-  const response = await youtubeApiFetch("/channels?part=id&mine=true", { workspaceId, generation })
+export async function fetchAuthenticatedChannelId(workspaceId: string, generation?: string, signal?: AbortSignal): Promise<string | null> {
+  const response = await youtubeApiFetch("/channels?part=id&mine=true", { workspaceId, generation, signal })
   if (!response.ok) return null
 
   const data = await response.json() as { items?: Array<{ id?: string }> }
@@ -90,7 +90,7 @@ export async function addVideoToPlaylist(playlistId: string, videoId: string, wo
   const response = await youtubeApiFetch("/playlistItems?part=snippet", {
     workspaceId, generation,
     method: "POST",
-    body: JSON.stringify({
+    json: {
       snippet: {
         playlistId,
         resourceId: {
@@ -98,7 +98,7 @@ export async function addVideoToPlaylist(playlistId: string, videoId: string, wo
           videoId,
         },
       },
-    }),
+    },
   })
 
   if (!response.ok) {

@@ -13,7 +13,7 @@ import { useProviderFailure } from "./use-provider-failure"
 import { useZoomMeetingFilters } from "./use-zoom-meeting-filters"
 import { canCreateZoomMeetings, canReconcileZoomMeetings } from "@/data/zoom-meeting-reconciliation"
 
-export function useZoomMeetings(searchQuery: string) {
+export function useZoomMeetings(searchQuery: string, syncOnEntry: boolean) {
   const navigate = useNavigate()
   const { role, currentWorkspaceId } = useWorkspace()
   const { toast } = useFeedback()
@@ -40,7 +40,7 @@ export function useZoomMeetings(searchQuery: string) {
   const { state: { isSyncing, syncError }, actions: { sync: syncResource } } = useProviderSync({
     workspaceId: currentWorkspaceId,
     enabled: Boolean(zoomConnection) && canSync,
-    ready: !isLoadingZoomMeetings && !isLoadingZoomConnection && !zoomConnectionError,
+    ready: syncOnEntry && !isLoadingZoomMeetings && !isLoadingZoomConnection && !zoomConnectionError,
     request: syncZoomMeetings,
     applyResult: setZoomMeetings,
     clearFailure: providerFailure.actions.clear,

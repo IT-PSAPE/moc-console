@@ -27,7 +27,7 @@ async function getPresetThumbnailUrl(thumbnail: StreamFormData["thumbnail"], wor
   return thumbnail.sourceUrl
 }
 
-export function useYouTubeStreams(searchQuery: string) {
+export function useYouTubeStreams(searchQuery: string, syncOnEntry: boolean) {
   const navigate = useNavigate()
   const { role, currentWorkspaceId } = useWorkspace()
   const { start: startTask, finish: finishTask } = useTaskLifetime(currentWorkspaceId ?? "none")
@@ -54,7 +54,7 @@ export function useYouTubeStreams(searchQuery: string) {
   const { state: { isSyncing, syncError }, actions: { sync: syncResource } } = useProviderSync({
     workspaceId: currentWorkspaceId,
     enabled: Boolean(youtubeConnection) && canSync,
-    ready: !isLoadingStreams && !isLoadingConnection && !youtubeConnectionError,
+    ready: syncOnEntry && !isLoadingStreams && !isLoadingConnection && !youtubeConnectionError,
     request: syncStreamsFromYouTube,
     applyResult: setStreams,
     clearFailure: providerFailure.actions.clear,

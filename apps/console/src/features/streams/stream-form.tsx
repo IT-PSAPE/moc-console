@@ -15,7 +15,10 @@ import { StreamAdvancedSection } from "./stream-advanced-section"
 import { StreamBasicFields } from "./stream-basic-fields"
 import { StreamOptionsSection } from "./stream-options-section"
 import { StreamThumbnailField } from "./stream-thumbnail-field"
+import { YouTubeBroadcastReview } from "./youtube-broadcast-review"
+import { useYouTubeBroadcastReview } from "./use-youtube-broadcast-review"
 import { useStreamForm, type StreamFormData } from "./use-stream-form"
+import { useRef } from "react"
 
 type StreamFormProps = {
   initialTitle?: string;
@@ -23,12 +26,16 @@ type StreamFormProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSubmit: (params: StreamFormData) => Promise<void> | void
+  reviewCreateAttemptOnOpen?: boolean
   stream?: Stream | null
   preset?: StreamPreset | null
 }
 
-export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initialTitle, initialScheduledAt }: StreamFormProps) {
-  const { state, actions, meta } = useStreamForm({ open, onOpenChange, onSubmit, stream, preset, initialTitle, initialScheduledAt })
+export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initialTitle, initialScheduledAt, reviewCreateAttemptOnOpen = true }: StreamFormProps) {
+  const { state, actions, meta } = useStreamForm({ open, onOpenChange, onSubmit, stream, preset, initialTitle, initialScheduledAt, reviewCreateAttemptOnOpen })
+  const reviewPanelRef = useRef<HTMLElement>(null)
+  const reviewTriggerRef = useRef<HTMLButtonElement>(null)
+  const youtubeReview = useYouTubeBroadcastReview(state.creation.reviewScope, open && !meta.isEditing && reviewCreateAttemptOnOpen, reviewPanelRef, reviewTriggerRef)
   const submitLabel = state.isSubmitting
     ? meta.isEditing ? "Updating…" : "Creating…"
     : meta.isEditing ? "Update stream" : "Create stream"
@@ -39,12 +46,13 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
     actions.update("notifyDestinations", destinations)
   }
 
-  const feedback = <ProviderCreateRecovery error={state.saveError} resetError={state.creation.error} reviewHref={state.creation.reviewHref} canReset={state.creation.canReset} isReviewing={state.creation.isReviewing} onReset={actions.resetAfterReview} />
+  const feedback = <ProviderCreateRecovery error={state.saveError} resetError={state.creation.error} reviewAction={<Button ref={reviewTriggerRef} variant="secondary" disabled={state.creation.isReviewing || youtubeReview.state.isLoading} onClick={youtubeReview.actions.open}>{youtubeReview.state.isLoading ? "Reviewing…" : "Review YouTube"}</Button>} canReset={state.creation.canReset} isReviewing={state.creation.isReviewing} onReset={actions.resetAfterReview} />
 
   return (
     <>
       <Modal.Form onSubmit={actions.handleSubmit}>
       <Modal.Content aria-busy={state.isSubmitting}>
+        {state.creation.priorAttemptError ? <Alert title="Couldn't check for an earlier YouTube request" description={state.creation.priorAttemptError} variant="warning" action={<Button variant="secondary" onClick={actions.retryPriorAttemptCheck}>Retry check</Button>} /> : null}
         <Fieldset disabled={state.isSubmitting || state.creation.isReviewing}>
         {meta.stream?.pendingMetadata && <Alert title="Some YouTube metadata still needs to be applied" description={meta.stream.pendingMetadata.message} variant="warning" />}
         <StreamBasicFields
@@ -103,6 +111,7 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
           />
         </Accordion>
         </Fieldset>
+        <YouTubeBroadcastReview isOpen={youtubeReview.state.isOpen} isLoading={youtubeReview.state.isLoading} error={youtubeReview.state.error} channelTitle={youtubeReview.state.channelTitle} broadcasts={youtubeReview.state.broadcasts} studioHref={youtubeReview.meta.studioHref} panelRef={reviewPanelRef} onRetry={youtubeReview.actions.retry} onClose={youtubeReview.actions.close} />
       </Modal.Content>
 
       <Modal.Footer feedback={feedback}>
