@@ -16,6 +16,9 @@ async (initialPage) => {
   const otherBooking = bookingFor('c4a9e6d1-35f7-4e08-a1c3-8b7d6e5f4a33', 'Unrelated lighting kit', 'booked', [{ ...bookingItem, id: 'b1c2d3e4-f5a6-4b7c-8d9e-0a1b2c3d4e5f', equipmentId: '5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9', equipmentName: 'Light panel' }]);
   const bookingReads = [];
   let bookingsUnavailable = true;
+  let pendingBookingsRead;
+  let finishBookingsRead;
+  let holdNextBookingsRead = false;
   const missingId = '461fe955-4760-4708-9b6d-c4cfbbbcf940';
   const empty = new Set(['requests.listCategories', 'requests.list', 'requests.listArchived', 'requests.listAssignedIds', 'requests.listAssignees', 'venueBookings.list']);
   const unexpected = new Set();
@@ -57,6 +60,10 @@ async (initialPage) => {
       json = workspaceId === home.id && input.id === camera.id ? camera : workspaceId === source.id && sourceReadable && input.id === remoteCamera.id ? remoteCamera : null;
     } else if (key === 'bookings.list') {
       bookingReads.push(workspaceId);
+      if (holdNextBookingsRead) {
+        holdNextBookingsRead = false;
+        await pendingBookingsRead;
+      }
       if (bookingsUnavailable) return fail(route, 503, 'unavailable', 'Bookings unavailable');
       json = workspaceId === home.id ? [upcomingBooking, returnedBooking, otherBooking] : [];
     } else if (key === 'equipment.update') {
@@ -82,6 +89,17 @@ async (initialPage) => {
     if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`${label} used unexpected reads: ${JSON.stringify(actual)}`);
   }
 
+  function holdBookingsRead() {
+    holdNextBookingsRead = true;
+    pendingBookingsRead = new Promise(resolve => { finishBookingsRead = resolve; });
+  }
+
+  function releaseBookingsRead() {
+    finishBookingsRead?.();
+    finishBookingsRead = undefined;
+    pendingBookingsRead = undefined;
+  }
+
   try {
     await page.goto(`${origin}/equipment/${camera.id}`);
     const loadError = page.getByRole('alert').filter({ hasText: "Couldn't load equipment" });
@@ -89,16 +107,33 @@ async (initialPage) => {
     const retry = loadError.getByRole('button', { name: 'Retry', exact: true });
     if (await retry.count() !== 1) throw new Error('Direct detail failure did not expose one Retry action.');
     detailUnavailable = false;
+    holdBookingsRead();
     await retry.click();
     await heading(camera.name).waitFor();
+    const bookingsSection = bookings();
+    if (await bookingsSection.getAttribute('aria-busy') !== 'true') throw new Error('Cold bookings section is not exposed as busy.');
+    if (await bookingsSection.getByRole('status').count() !== 1) throw new Error('Cold bookings section does not announce loading once.');
+    const coldSkeletons = bookingsSection.locator('[data-slot="skeleton"]');
+    if (await coldSkeletons.count() !== 4) throw new Error('Cold bookings section does not render its title and metadata skeletons.');
+    if (await bookingsSection.getByText('Free', { exact: true }).count()) throw new Error('An empty Free state flashed while bookings were loading.');
+    for (const skeleton of await coldSkeletons.all()) {
+      if (await skeleton.getAttribute('aria-hidden') !== 'true') throw new Error('A decorative booking skeleton is exposed to assistive technology.');
+    }
     await heading('QR code').waitFor();
     for (const name of ['Download', 'Print', 'Copy']) await page.getByRole('button', { name, exact: true }).waitFor();
+    await page.screenshot({ path: 'output/playwright/equipment-bookings-loading-390.png', animations: 'disabled' });
+    releaseBookingsRead();
     expectReads('Cold detail and Retry', [['equipment.getById', home.id, camera.id], ['equipment.getById', home.id, camera.id]]);
-    const bookingsSection = bookings();
     const bookingsError = page.getByRole('alert').filter({ hasText: "Couldn't load bookings" });
     await bookingsError.getByText('Bookings unavailable', { exact: true }).waitFor();
     bookingsUnavailable = false;
+    holdBookingsRead();
     await page.getByRole('region', { name: 'Notifications', exact: true }).getByText('Retry', { exact: true }).click();
+    await bookingsSection.locator('[data-slot="skeleton"]').first().waitFor();
+    if (await bookingsSection.getAttribute('aria-busy') !== 'true') throw new Error('Retried bookings section is not exposed as busy.');
+    if (await bookingsSection.locator('[data-slot="skeleton"]').count() !== 4) throw new Error('Retried bookings section does not retain its skeleton while the read is held.');
+    if (await bookingsSection.getByText('Free', { exact: true }).count()) throw new Error('An empty Free state flashed during the held booking retry.');
+    releaseBookingsRead();
     const upcomingLink = bookingsSection.getByRole('link', { name: upcomingBooking.title, exact: true });
     await upcomingLink.waitFor();
     if (await upcomingLink.getAttribute('href') !== `/bookings/${upcomingBooking.id}`) throw new Error('The booking row does not link to its booking.');
@@ -147,7 +182,7 @@ async (initialPage) => {
     if (await splitLocation.inputValue() !== camera.location || camera.location !== 'New equipment store') throw new Error('The split view did not receive the saved Equipment details.');
     if (!bookingReads.length || bookingReads.some(workspaceId => workspaceId !== home.id && workspaceId !== source.id)) throw new Error(`Bookings were read outside the selected workspaces: ${JSON.stringify(bookingReads)}`);
     if (unexpected.size || errors.length) throw new Error(`Unexpected fixture calls or browser errors: ${[...unexpected, ...errors].join(', ')}`);
-    return { passed: ['cold detail and retry read only the requested record', 'QR controls', 'bookings section retry, filtering and empty state', 'old and explicit workspace links', 'read denial and missing states', 'warm split and detail share saved equipment'] };
+    return { passed: ['cold detail and retry read only the requested record', 'QR controls', 'bookings section delayed skeletons, retry, filtering and empty state', 'old and explicit workspace links', 'read denial and missing states', 'warm split and detail share saved equipment'] };
   } finally {
     await context.close();
   }

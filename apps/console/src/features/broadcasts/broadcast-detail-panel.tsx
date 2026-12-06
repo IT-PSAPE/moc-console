@@ -37,11 +37,11 @@ export function BroadcastDetailPanel({ broadcast, canDelete, onDelete }: Broadca
   }
 
   function renderTitle(field: ReactNode) {
-    return <Title.h6 aria-label={state.broadcast.title || "Untitled"}>{field}</Title.h6>
+    return <Title.h6 aria-label={state.broadcast.title || "Untitled"} className="[overflow-wrap:anywhere]">{field}</Title.h6>
   }
 
   function renderDescription(field: ReactNode) {
-    return <Paragraph.sm className="text-tertiary">{field}</Paragraph.sm>
+    return <Paragraph.sm className="text-tertiary [overflow-wrap:anywhere]">{field}</Paragraph.sm>
   }
 
   function renderItem(item: BroadcastEditorItem) {

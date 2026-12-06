@@ -31,6 +31,7 @@ export function useEquipmentKits(workspaceId: string) {
   const cancelEditorId = `${focusId}-cancel-edit`
   const deleteTriggerId = `${focusId}-delete-kit`
   const [error, setError] = useState<string>()
+  const [quantityRequiredError, setQuantityRequiredError] = useState<string>()
   const [deleteError, setDeleteError] = useState<string>()
   const canCreate = role?.can_create === true
   const canUpdate = role?.can_update === true
@@ -49,7 +50,7 @@ export function useEquipmentKits(workspaceId: string) {
     Object.entries(editor?.values ?? {}).filter(([, value]) => value !== '').map(([label, value]) => [label, Number(value)]),
   )
   const valuesValid = Object.values(quantities).every(value => Number.isInteger(value) && value >= 0 && value <= MAX_REQUESTED_EQUIPMENT_QUANTITY)
-  const quantityError = valuesValid ? '' : 'Enter whole quantities from 0 to 99.'
+  const quantityError = valuesValid ? quantityRequiredError ?? '' : 'Enter whole quantities from 0 to 99.'
   const kitOptions = (kits.data ?? []).map(kit => ({ label: kit.name, value: kit.id }))
 
   const editorId = editor?.id
@@ -91,11 +92,13 @@ export function useEquipmentKits(workspaceId: string) {
   function cancelEditor(): void {
     setEditor(null)
     setError(undefined)
+    setQuantityRequiredError(undefined)
   }
 
   function startKit(): void {
     editorEntry.current = 'new'
     setError(undefined)
+    setQuantityRequiredError(undefined)
     setEditor({ id: randomId(), name: '', values: {} })
   }
 
@@ -106,6 +109,7 @@ export function useEquipmentKits(workspaceId: string) {
     const values = Object.fromEntries(Object.entries(kit.quantities).map(([label, value]) => [label, String(value)]))
     setEditor({ id: kit.id, updatedAt: kit.updatedAt, name: kit.name, values })
     setError(undefined)
+    setQuantityRequiredError(undefined)
   }
 
   function changeName(event: ChangeEvent<HTMLInputElement>): void {
@@ -113,7 +117,10 @@ export function useEquipmentKits(workspaceId: string) {
   }
 
   function changeQuantity(event: ChangeEvent<HTMLInputElement>): void {
-    if (editor) setEditor({ ...editor, values: { ...editor.values, [event.target.name]: event.target.value } })
+    if (editor) {
+      setEditor({ ...editor, values: { ...editor.values, [event.target.name]: event.target.value } })
+      setQuantityRequiredError(undefined)
+    }
   }
 
   function retry(): void {
@@ -122,14 +129,15 @@ export function useEquipmentKits(workspaceId: string) {
 
   async function save(): Promise<void> {
     if (!editor || !canSave || !name || [...name].length > 120 || !valuesValid || submittingRef.current) return
+    setError(undefined)
+    setQuantityRequiredError(undefined)
     const positive = Object.fromEntries(Object.entries(quantities).filter(([, value]) => value > 0))
     if (!Object.keys(positive).length) {
-      setError('Enter a quantity for at least one item.')
+      setQuantityRequiredError('Enter a quantity for at least one item.')
       return
     }
     submittingRef.current = true
     setSubmitting(true)
-    setError(undefined)
     try {
       const draft = { id: editor.id, name, quantities: positive }
       const saved = editor.updatedAt

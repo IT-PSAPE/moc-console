@@ -1,4 +1,4 @@
-import { StrictMode, useState } from 'react'
+import { StrictMode, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { IconContext } from '@phosphor-icons/react'
 import { Button } from '@moc/ui/components/controls/button'
@@ -11,7 +11,7 @@ import { OverlayProvider } from '@moc/ui/components/overlays/overlay-provider'
 import '@moc/ui/styles.css'
 
 function FeedbackFixture() {
-    const { toast, notify } = useFeedback()
+    const { dismissToast, toast, notify } = useFeedback()
     const [source, setSource] = useState(true)
     const [retrying, setRetrying] = useState(false)
     const [retryCount, setRetryCount] = useState(0)
@@ -19,6 +19,10 @@ function FeedbackFixture() {
     const [dialog, setDialog] = useState(false)
     const [dialogError, setDialogError] = useState('')
     const [description, setDescription] = useState('Retry this source without losing other notices.')
+    const [feedbackScope, setFeedbackScope] = useState('workspace-a')
+    const [dedupeId, setDedupeId] = useState('')
+    const [dedupeIds, setDedupeIds] = useState<string[]>([])
+    const dedupeRetryResolver = useRef<(() => void) | null>(null)
 
     function rerender(): void { setRenderCount(current => current + 1) }
     function toggleSource(): void { setSource(current => !current) }
@@ -32,6 +36,25 @@ function FeedbackFixture() {
         }
     }
     function showLong(): void { notify({ title: 'Long error', description: 'https://example.com/'.repeat(30), variant: 'error' }) }
+    function runDedupedRetry(): Promise<void> {
+        return new Promise<void>(function waitForRetry(resolve): void {
+            dedupeRetryResolver.current = resolve
+        })
+    }
+    function addDedupedFailure(title: string): void {
+        const id = toast({ title: `${feedbackScope} ${title}`, description: 'This error is scoped and retryable.', variant: 'error', dedupeKey: `resource:${feedbackScope}`, retry: runDedupedRetry })
+        setDedupeId(id)
+        setDedupeIds([...dedupeIds, id])
+    }
+    function showDedupedFailure(): void { addDedupedFailure('refresh failed') }
+    function updateDedupedFailure(): void { addDedupedFailure('refresh still failed') }
+    function switchFeedbackScope(): void { setFeedbackScope(feedbackScope === 'workspace-a' ? 'workspace-b' : 'workspace-a') }
+    function dismissDedupedFailure(): void { if (dedupeId) dismissToast(dedupeId) }
+    function finishDedupedRetry(): void {
+        const resolve = dedupeRetryResolver.current
+        dedupeRetryResolver.current = null
+        resolve?.()
+    }
     function openDialog(): void { setDialog(true) }
     function confirm(): void { setDialogError('Please retry the operation.') }
     function changeDescription(): void { setDescription('The source reported a different message.') }
@@ -41,6 +64,7 @@ function FeedbackFixture() {
         <main id="feedback-surface" className="flex min-h-svh flex-col items-start gap-3 bg-primary p-6 text-primary">
             <Label.lg>Notification verification</Label.lg>
             <Paragraph.sm>Render {renderCount} · Retries {retryCount}</Paragraph.sm>
+            <Paragraph.sm data-testid="dedupe-ids">Feedback IDs: {dedupeIds.join(',')}</Paragraph.sm>
             <div className="grid w-full max-w-sm grid-cols-2 gap-2">
             <Button onClick={rerender}>Rerender source</Button>
             <Button onClick={toggleSource}>Toggle source</Button>
@@ -50,6 +74,11 @@ function FeedbackFixture() {
             <Button onClick={showSuccess}>Show success</Button>
             <Button onClick={showError}>Show action error</Button>
             <Button onClick={showLong}>Show long error</Button>
+            <Button onClick={showDedupedFailure}>Show deduped error</Button>
+            <Button onClick={updateDedupedFailure}>Update deduped error</Button>
+            <Button onClick={switchFeedbackScope}>Switch feedback scope</Button>
+            <Button onClick={dismissDedupedFailure}>Dismiss deduped error</Button>
+            <Button onClick={finishDedupedRetry}>Finish deduped retry</Button>
             <Button onClick={openDialog}>Open dialog</Button>
             <Button onClick={enterFullscreen}>Enter fullscreen</Button>
             </div>

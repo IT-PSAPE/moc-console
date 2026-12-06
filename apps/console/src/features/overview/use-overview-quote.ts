@@ -15,5 +15,5 @@ export function useOverviewQuote(workspaceId: string | null, now: Date) {
   }, [data, day, load])
   const retry = useCallback(() => { void load(true) }, [load])
   function hideImage(): void { setFailedImageUrl(imageUrl) }
-  return { quote: data?.quote ?? null, imageUrl: imageUrl === failedImageUrl ? null : imageUrl, error: resource.error, isLoading: resource.isInitialLoading, retry, hideImage }
+  return { quote: data?.quote ?? null, imageUrl: imageUrl === failedImageUrl ? null : imageUrl, error: resource.error, isLoading: resource.isInitialLoading, isRetrying: resource.isFetching && !resource.isInitialLoading, retry, hideImage }
 }

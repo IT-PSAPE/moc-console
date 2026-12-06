@@ -81,6 +81,14 @@ async (page) => {
     await revealAccount();
     await account.click();
   }
+  async function selectAccountAction(name, phone) {
+    if (phone) await page.getByRole('dialog', { name: 'Workspace and account', exact: true }).getByRole('button', { name, exact: true }).click();
+    else await page.getByRole('menuitem', { name, exact: true }).click();
+  }
+  async function selectWorkspace(name, phone) {
+    if (phone) await page.getByRole('dialog', { name: 'Workspace and account', exact: true }).getByRole('button', { name, exact: true }).click();
+    else await page.getByRole('menuitem', { name, exact: true }).click();
+  }
   try {
     for (const phone of [false, true]) {
       profile = initialProfile;
@@ -90,7 +98,7 @@ async (page) => {
       await page.goto(`${origin}/equipment`);
       await page.getByRole('heading', { name: 'Equipment', exact: true }).waitFor();
       await openAccount();
-      await page.getByRole('menuitem', { name: 'Edit profile', exact: true }).click();
+      await selectAccountAction('Edit profile', phone);
       const editor = page.getByRole('dialog').filter({ hasText: 'Edit profile' });
       await editor.getByRole('textbox', { name: 'First name', exact: true }).waitFor();
       holdNextProfile = true;
@@ -108,7 +116,7 @@ async (page) => {
       await revealAccount();
       if (!(await account.getAttribute('aria-label')).includes(savedName)) throw new Error('A late profile read reverted the saved account name');
       await account.click();
-      await page.getByRole('menuitem', { name: 'Edit profile', exact: true }).click();
+      await selectAccountAction('Edit profile', phone);
       if (await editor.getByRole('textbox', { name: 'First name', exact: true }).inputValue() !== savedName) throw new Error('Reopened profile restored the old read');
       await page.screenshot({ path: `output/playwright/auth-profile-order-${phone ? 'phone' : 'desktop'}.png`, animations: 'disabled' });
       await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -119,7 +127,7 @@ async (page) => {
       await page.goto(`${origin}/login`);
       await page.waitForURL(`${origin}/overview`);
       await openAccount();
-      await page.getByRole('menuitem', { name: workspaceB.name, exact: true }).click();
+      await selectWorkspace(workspaceB.name, phone);
       await page.getByRole('button', { name: `Account menu for ${savedName} ${user.surname}. Current workspace: ${workspaceB.name}`, exact: true }).waitFor({ state: 'attached' });
     }
 

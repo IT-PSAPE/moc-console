@@ -106,7 +106,8 @@ async (page) => {
   await page.goto(`${origin}/equipment`);
   await page.getByRole('heading', { name: 'Equipment', exact: true }).waitFor();
   await account.click();
-  await page.getByRole('menuitem', { name: 'Log out', exact: true }).click();
+  const phoneAccountDialog = page.getByRole('dialog', { name: 'Workspace and account', exact: true });
+  await phoneAccountDialog.getByRole('button', { name: 'Log out', exact: true }).click();
   await page.waitForURL(`${origin}/login`);
   await page.getByRole('button', { name: 'Continue with Google', exact: true }).waitFor();
   await page.screenshot({ path: 'output/playwright/signout-success-phone.png', animations: 'disabled' });

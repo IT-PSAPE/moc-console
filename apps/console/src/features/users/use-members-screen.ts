@@ -14,6 +14,8 @@ import { leastPrivilegedRole } from "./role-change"
 type InvitationRow = WorkspaceInvitation & { roleName: string | undefined; formattedExpiry: string; busyAction: "resend" | "revoke" | null; disabled: boolean; error: { title: string; description: string } | null; onResend: () => void; onRevoke: () => void }
 type RevokeTarget = { id: string; email: string }
 
+class InvitationDeliveryError extends Error {}
+
 function toRoleItem(role: Role): { label: string; value: string } {
   return { label: role.name, value: role.id }
 }
@@ -77,18 +79,29 @@ export function useMembersScreen() {
   function clearInvitation(): void { setEmail(""); setChosenRoleId(null) }
   function clearInvitationAction(): void { setInvitationTarget(null) }
   async function persistInvitation(normalizedEmail: string, roleId: string, signal: AbortSignal): Promise<void> {
-    const result = await createInvitation(normalizedEmail, roleId || undefined)
+    let result: Awaited<ReturnType<typeof createInvitation>>
+    try {
+      result = await createInvitation(normalizedEmail, roleId || undefined)
+    } catch (error) {
+      if (!signal.aborted) toast({ title: "Couldn't send invitation", description: error instanceof Error ? error.message : "Please try again.", variant: "error" })
+      throw error
+    }
     signal.throwIfAborted()
-    if (!result.emailSent) throw new Error("The invitation is active. Use Resend below to try email delivery again.")
+    if (!result.emailSent) throw new InvitationDeliveryError("The invitation is active. Use Resend below to try email delivery again.")
     clearInvitation()
     toast({ title: "Invitation sent", variant: "success" })
   }
   async function persistInvitationAction(id: string, action: "resend" | "revoke", signal: AbortSignal): Promise<void> {
-    if (action === "resend") {
-      const result = await resendInvitation(id)
-      signal.throwIfAborted()
-      if (!result.emailSent) throw new Error("The invitation is active, but email could not be delivered. Try again later.")
-    } else { await revokeInvitation(id); signal.throwIfAborted() }
+    try {
+      if (action === "resend") {
+        const result = await resendInvitation(id)
+        signal.throwIfAborted()
+        if (!result.emailSent) throw new InvitationDeliveryError("The invitation is active, but email could not be delivered. Try again later.")
+      } else { await revokeInvitation(id); signal.throwIfAborted() }
+    } catch (error) {
+      if (!signal.aborted && !(error instanceof InvitationDeliveryError)) toast({ title: "Couldn't update invitation", description: error instanceof Error ? error.message : "Please try again.", variant: "error" })
+      throw error
+    }
     toast({ title: action === "resend" ? "Invitation resent" : "Invitation revoked", variant: "success" })
   }
   function startInvitation(): AbortController | null {
@@ -142,14 +155,14 @@ export function useMembersScreen() {
     formattedExpiry: formatExpiry(invitation.expiresAt),
     busyAction: workingInvitation?.id === invitation.id ? workingInvitation.action : null,
     disabled: workingInvitation !== null || isInviting,
-    error: invitationTarget === invitation.id ? rowFeedback.state.error : null,
+    error: invitationTarget === invitation.id && rowFeedback.state.cause instanceof InvitationDeliveryError ? rowFeedback.state.error : null,
     onResend: () => { void changeInvitation(invitation.id, "resend") },
     onRevoke: () => { setRevokeTarget({ id: invitation.id, email: invitation.email }) },
   }))
 
   return {
     actions: { changeSearch, changeEmail, changeInviteRole, retryLoad, submitInvitation, updateRole: roleChange.actions.requestRoleChange, confirmRoleChange: roleChange.actions.confirmRoleChange, changeRoleConfirmOpen: roleChange.actions.changeConfirmOpen, confirmRevoke, changeRevokeOpen },
-    state: { search, email, inviteRoleId, isInviting, pendingRoleChange: roleChange.state.pending, revokeTarget, isBusy: isInviting || workingInvitation !== null, invitationError: inviteFeedback.state.error, loadError: error },
+    state: { search, email, inviteRoleId, isInviting, pendingRoleChange: roleChange.state.pending, revokeTarget, isBusy: isInviting || workingInvitation !== null, invitationError: inviteFeedback.state.cause instanceof InvitationDeliveryError ? inviteFeedback.state.error : null, loadError: error },
     meta: { isFiltered: normalizedSearch.length > 0, users: visibleUsers, totalUsers: users.length, roles, roleItems: roles.map(toRoleItem), invitations: invitationRows, isLoading, canManage, isInitialLoading: isInitialLoading && !error },
   }
 }

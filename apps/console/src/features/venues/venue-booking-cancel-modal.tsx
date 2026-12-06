@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent } from "react";
 import { Alert } from "@moc/ui/components/feedback/alert";
+import { Notification } from "@moc/ui/components/feedback/notification";
 import { Button } from "@moc/ui/components/controls/button";
 import { Label } from "@moc/ui/components/display/text";
 import { TextArea } from "@moc/ui/components/form/text-area";
@@ -47,6 +48,7 @@ export function VenueBookingCancelModal({ open, onCancel, onConfirm, isCancellin
                 <Modal.Backdrop />
                 <Modal.Positioner>
                     <Modal.Panel>
+                {open && error && !needsRefresh ? <Notification title={error.title} description={error.description} variant="error" /> : null}
                         <Modal.Header><Label.md>Cancel booking?</Label.md></Modal.Header>
                         <Modal.Content>
                             <TextArea
@@ -60,7 +62,7 @@ export function VenueBookingCancelModal({ open, onCancel, onConfirm, isCancellin
                                 onChange={handleReasonChange}
                             />
                         </Modal.Content>
-                        <Modal.Footer feedback={error && <Alert {...error} variant="error" />}>
+                        <Modal.Footer feedback={error && needsRefresh ? <Alert {...error} variant="error" /> : undefined}>
                             <Button variant="secondary" onClick={onCancel} disabled={isCancelling}>Keep booking</Button>
                             <Button variant={needsRefresh ? "secondary" : "danger"} onClick={handleConfirm} disabled={!canSubmit}>{isCancelling ? pendingLabel : confirmLabel}</Button>
                         </Modal.Footer>

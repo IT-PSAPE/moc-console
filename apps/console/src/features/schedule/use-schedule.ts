@@ -1,11 +1,11 @@
 import { useCurrentTime } from "@moc/ui/hooks/use-current-time";
 import { useIsLandscape } from "@moc/ui/hooks/use-is-landscape";
 import { getScheduleAgendaGroups, getScheduleEventItem, getScheduleSearchGroups } from "./schedule-agenda";
-import { useCallback, useEffect, useId, useMemo, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { getAgendaEvents, getScheduleEvents, matchesScheduleFilters } from "@/features/schedule/schedule-events";
 import { useWorkspace } from "@/lib/workspace-context";
 import { useSearchParams } from "react-router-dom";
-import type { ScheduleData, ScheduleEventType, ScheduleFilterGroup } from "./schedule-types";
+import { scheduleItemTypeOptions, type ScheduleData, type ScheduleEventType, type ScheduleFilterGroup } from "./schedule-types";
 import { getBrowserTimeZone } from "@moc/utils/browser-date-time";
 import { getCalendarDateRange, getCalendarDayEvents, getCalendarMonthDays } from "@moc/utils/calendar-date-range";
 import { getCalendarPeriodLabel } from "@moc/utils/calendar-presentation";
@@ -17,6 +17,7 @@ import { useEquipment } from "@/features/equipment/equipment-provider";
 import { useVenueBookings } from "@/features/venues/venue-bookings-provider";
 import { useManagedVenueEventOptions, useManagedVenueOptions } from "@/features/venues/use-managed-venue-option-resource";
 import { getWorkspaceResourceState } from "@/data/workspace-resource-cache";
+import { groupScheduleFailures, type ScheduleSourceFailure } from "./schedule-failure-groups";
 
 function parseList(value: string | null): string[] { return [...new Set(value?.split(",").filter(Boolean) ?? [])]; }
 function hasCustomVenueEvent(bookings: ScheduleData["venueBookings"]): boolean { return bookings.some(booking => Boolean(booking.eventOther)); }
@@ -26,7 +27,6 @@ const filterKeys = ["categories", ...venueFilterKeys] as const;
 
 type ScheduleSource = { resource: string; domain: ScheduleEventType; label: string; error: Error | null; reload: () => Promise<void> };
 type ScheduleEventSource = ScheduleSource & { isLoading: boolean };
-type ScheduleSourceFailure = { key: string; label: string; description: string; isRetrying: boolean; retry: (event: MouseEvent<HTMLButtonElement>) => Promise<void> };
 
 export function useSchedule() {
   const today = useCurrentTime("day");
@@ -45,8 +45,8 @@ export function useSchedule() {
   const { loadActiveRequests, retryActiveRequests, retryCategories } = requestActions;
   const { loadBookings, retryBookings } = equipmentActions;
   const { loadBookings: loadVenueBookings, retryBookings: retryVenueBookings } = venueBookingActions;
-  function retryVenues(): Promise<void> { return managedVenues.load(true); }
-  function retryVenueEvents(): Promise<void> { return managedVenueEvents.load(true); }
+  const retryVenues = useCallback(() => managedVenues.load(true), [managedVenues.load]);
+  const retryVenueEvents = useCallback(() => managedVenueEvents.load(true), [managedVenueEvents.load]);
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
     const scope = searchParams.get("workScope");
@@ -59,7 +59,7 @@ export function useSchedule() {
   }, [currentWorkspaceId, searchParams, setSearchParams]);
   const { month, date: selectedDate } = useMemo(() => getScheduleCalendarDates(searchParams, today), [searchParams, today]);
   const isLandscape = useIsLandscape();
-  // Phones open the agenda; an explicit ?view= always wins.
+  // Narrow screens open the agenda; an explicit ?view= always wins.
   const view = getCalendarView(searchParams.get("view"), isLandscape ? "agenda" : preferences.defaultCalendarView);
   const itemType = parseScheduleItemType(searchParams.get("types"));
   const search = searchParams.get("q") ?? "";
@@ -170,50 +170,37 @@ export function useSchedule() {
     if (showVenueFilters) venueFilterKeys.forEach(key => next.delete(key));
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, showRequestFilters, showVenueFilters]);
-  const eventSources: ScheduleEventSource[] = [
+  const eventSources = useMemo<ScheduleEventSource[]>(() => [
     { resource: 'requests:active', domain: 'request', label: 'requests', isLoading: requestState.isInitialLoadingActive, error: requestState.activeError, reload: retryActiveRequests },
     { resource: 'bookings', domain: 'equipment', label: 'equipment bookings', isLoading: equipmentState.isInitialLoadingBookings, error: equipmentState.bookingsError, reload: retryBookings },
     { resource: 'venue-bookings', domain: 'venue', label: 'venue bookings', isLoading: venueBookingState.isInitialLoading, error: venueBookingState.error, reload: retryVenueBookings },
-  ];
-  const filterSources: ScheduleSource[] = [
+  ], [equipmentState.bookingsError, equipmentState.isInitialLoadingBookings, requestState.activeError, requestState.isInitialLoadingActive, retryActiveRequests, retryBookings, retryVenueBookings, venueBookingState.error, venueBookingState.isInitialLoading]);
+  const filterSources = useMemo<ScheduleSource[]>(() => [
     { resource: 'request-categories', domain: 'request', label: 'request types', error: requestState.categoriesError, reload: retryCategories },
     { resource: 'venue-events', domain: 'venue', label: 'venue event types', error: managedVenueEvents.error, reload: retryVenueEvents },
     { resource: 'venues', domain: 'venue', label: 'venue locations', error: managedVenues.error, reload: retryVenues },
-  ];
-  const visibleEventSources = eventSources.filter(isVisibleSource);
-  const eventFailures = visibleEventSources.flatMap(getSourceFailure);
-  const failures = [...eventFailures, ...filterSources.filter(isVisibleFilterSource).flatMap(getSourceFailure)];
-  const isInitialLoading = visibleEventSources.some(source => source.isLoading && !retryErrors[getSourceKey(source)]);
-  const isLoadingDefaultView = !isLandscape && preferences.isLoading && !calendarViewOptions.some(option => option.value === searchParams.get('view'));
-
-  function isVisibleSource(source: ScheduleSource): boolean {
-    return eventTypes.length === 0 || eventTypes.includes(source.domain);
-  }
-
-  function isVisibleFilterSource(source: ScheduleSource): boolean {
-    return source.domain === 'request' ? showRequestFilters : showVenueFilters;
-  }
-
-  function getSourceKey(source: ScheduleSource): string {
-    return `${currentWorkspaceId}:${source.resource}`;
-  }
-
-  function getSourceFailure(source: ScheduleSource): ScheduleSourceFailure[] {
+  ], [managedVenueEvents.error, managedVenues.error, requestState.categoriesError, retryCategories, retryVenueEvents, retryVenues]);
+  const visibleEventSources = useMemo(() => eventSources.filter(source => eventTypes.length === 0 || eventTypes.includes(source.domain)), [eventSources, eventTypes]);
+  const visibleFilterSources = useMemo(() => filterSources.filter(source => source.domain === 'request' ? showRequestFilters : showVenueFilters), [filterSources, showRequestFilters, showVenueFilters]);
+  const getSourceKey = useCallback((source: ScheduleSource) => `${currentWorkspaceId}:${source.resource}`, [currentWorkspaceId]);
+  const getSourceFailure = useCallback((source: ScheduleSource): ScheduleSourceFailure[] => {
     const key = getSourceKey(source);
     const previousError = retryErrors[key];
     const error = source.error ?? previousError;
     if (!error) return [];
 
-    async function retry(event: MouseEvent<HTMLButtonElement>): Promise<void> {
-      if (!error || previousError) return;
-      const trigger = event.currentTarget;
+    async function retry(): Promise<void> {
+      if (previousError) return;
+      const activeElement = document.activeElement;
       setRetryErrors(current => ({ ...current, [key]: error }));
       setRecovery(null);
       try {
         await source.reload();
-        if (trigger.isConnected && getWorkspaceResourceState(currentWorkspaceId, source.resource).isLoaded) {
-          const document = trigger.ownerDocument;
-          if (document.activeElement === trigger) document.getElementById(calendarId)?.focus();
+        const resourceState = getWorkspaceResourceState(currentWorkspaceId, source.resource);
+        if (resourceState.isLoaded && !resourceState.error) {
+          const focusReturnedFromRetry = activeElement instanceof HTMLElement
+            && (document.activeElement === activeElement || (!activeElement.isConnected && document.activeElement === document.body));
+          if (focusReturnedFromRetry) document.getElementById(calendarId)?.focus();
           setRecovery({ workspaceId: currentWorkspaceId, message: `Finished loading ${source.label}.` });
         }
       } finally {
@@ -225,9 +212,13 @@ export function useSchedule() {
       }
     }
 
-    return [{ key, label: source.label, description: error.message, isRetrying: Boolean(previousError), retry }];
-  }
-
+    return [{ key, label: source.label, description: error.message, error, isRetrying: Boolean(previousError), retry }];
+  }, [calendarId, currentWorkspaceId, getSourceKey, retryErrors]);
+  const eventFailures = useMemo(() => visibleEventSources.flatMap(getSourceFailure), [getSourceFailure, visibleEventSources]);
+  const failures = useMemo(() => [...eventFailures, ...visibleFilterSources.flatMap(getSourceFailure)], [eventFailures, getSourceFailure, visibleFilterSources]);
+  const failureGroups = useMemo(() => groupScheduleFailures(failures), [failures]);
+  const isInitialLoading = visibleEventSources.some(source => source.isLoading && !retryErrors[getSourceKey(source)]);
+  const isLoadingDefaultView = !isLandscape && preferences.isLoading && !calendarViewOptions.some(option => option.value === searchParams.get('view'));
   const filterGroups: ScheduleFilterGroup[] = [];
   if (showRequestFilters) {
     filterGroups.push({ name: "categories", label: "Request types", options: filterOptions.categories, selected: selectedCategories });
@@ -239,8 +230,16 @@ export function useSchedule() {
     );
   }
 
+  const activeFilterCount = Number(showRequestFilters && selectedCategories.length > 0)
+    + Number(showVenueFilters && selectedVenueEvents.length > 0)
+    + Number(showVenueFilters && selectedVenues.length > 0);
+  const typeLabel = scheduleItemTypeOptions.find(option => option.value === itemType)?.label ?? scheduleItemTypeOptions[0].label;
+  const viewLabel = calendarViewOptions.find(option => option.value === view)?.label ?? calendarViewOptions[0].label;
+  const filterSummary = activeFilterCount ? `${activeFilterCount} filter${activeFilterCount === 1 ? '' : 's'}` : '';
+  const displayOptionsSummary = [typeLabel, viewLabel, filterSummary].filter(Boolean).join(' · ');
+
   return {
-    state: { events, agendaGroups, isSearching, eventDetails, failures, recoveryMessage: recovery?.workspaceId === currentWorkspaceId ? recovery.message : '', hasIncompleteEvents: eventFailures.length > 0, isInitialLoading, isLoadingDefaultView, month, date: selectedDate, view, itemType, search, hasActiveFilters, currentTimeScrollRequest },
+    state: { events, agendaGroups, isSearching, eventDetails, failures, failureGroups, recoveryMessage: recovery?.workspaceId === currentWorkspaceId ? recovery.message : '', hasIncompleteEvents: eventFailures.length > 0, isInitialLoading, isLoadingDefaultView, month, date: selectedDate, view, itemType, search, hasActiveFilters, activeFilterCount, displayOptionsSummary, currentTimeScrollRequest },
     actions: {
       changeView, changeItemType, changeSearch, changePeriod, selectDate, goToToday, resetFilters,
       toggleFilter,

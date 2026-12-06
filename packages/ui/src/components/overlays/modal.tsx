@@ -135,7 +135,7 @@ function ModalPositioner({ children, className, ...props }: HTMLAttributes<HTMLD
     return (
         <BaseDrawer.Viewport
             className={cn(
-                'pointer-events-none fixed inset-0 z-10 flex justify-center',
+                'pointer-events-none fixed top-0 right-0 left-0 bottom-[var(--drawer-keyboard-inset,0px)] z-10 flex justify-center',
                 isLandscape
                     ? 'items-end'
                     : 'items-center pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))]',
@@ -150,7 +150,7 @@ function ModalPositioner({ children, className, ...props }: HTMLAttributes<HTMLD
 
 // ─── Panel ───────────────────────────────────────────────────────────
 
-type ModalPanelMode = 'compact' | 'full-screen'
+type ModalPanelMode = 'compact' | 'full-screen' | 'edge-to-edge'
 type ModalPanelProps = HTMLAttributes<HTMLDivElement> & Pick<BaseDrawer.Popup.Props, 'initialFocus' | 'finalFocus'>
 
 function ModalPanelSurface({ children, className, mode, ...props }: ModalPanelProps & { mode: ModalPanelMode }) {
@@ -163,17 +163,22 @@ function ModalPanelSurface({ children, className, mode, ...props }: ModalPanelPr
                 isLandscape
                     ? cn(
                         mobileDrawerStackPopupClassName,
-                        '!max-w-none rounded-t-xl border-b-0',
-                        mode === 'full-screen'
-                            ? 'h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))]'
-                            : 'min-h-[40dvh] max-h-[90dvh]',
+                        '!max-w-none',
+                        mode === 'edge-to-edge'
+                            ? 'h-[calc(100dvh-var(--drawer-keyboard-inset,0px))] rounded-none border-0 shadow-none'
+                            : cn(
+                                'rounded-t-xl border-b-0',
+                                mode === 'full-screen'
+                                    ? 'h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-max(0.5rem,env(safe-area-inset-top)))]'
+                                    : 'min-h-[min(40dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))] max-h-[min(90dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))]',
+                            ),
                     )
-                    : 'max-h-[calc(100dvh-1rem)] max-w-md origin-center rounded-xl transition-[opacity,transform] duration-200 motion-reduce:transition-none data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0',
+                    : 'max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem)] max-w-md origin-center rounded-xl transition-[opacity,transform] duration-200 motion-reduce:transition-none data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0',
                 className,
             )}
             {...props}
         >
-            {isLandscape ? <MobileSheetHandle /> : null}
+            {isLandscape && mode !== 'edge-to-edge' ? <MobileSheetHandle /> : null}
             <div className={isLandscape ? mobileDrawerStackContentClassName : 'flex min-h-0 flex-1 flex-col'}>{children}</div>
         </BaseDrawer.Popup>
     )
@@ -183,9 +188,15 @@ function ModalPanel(props: ModalPanelProps) {
     return <ModalPanelSurface mode="compact" {...props} />
 }
 
-function ModalFullScreenPanel(props: ModalPanelProps) {
+function ModalFullScreenPanelRoot(props: ModalPanelProps) {
     return <ModalPanelSurface mode="full-screen" {...props} />
 }
+
+function ModalFullScreenPanelEdgeToEdge(props: ModalPanelProps) {
+    return <ModalPanelSurface mode="edge-to-edge" {...props} />
+}
+
+const ModalFullScreenPanel = Object.assign(ModalFullScreenPanelRoot, { EdgeToEdge: ModalFullScreenPanelEdgeToEdge })
 
 // ─── Header / Content / Footer ───────────────────────────────────────
 

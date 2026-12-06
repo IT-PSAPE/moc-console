@@ -8,16 +8,14 @@ import { RecordPicker } from "@moc/ui/components/form/record-picker"
 import { formatBookingShortages, getFulfillmentLabel, type Booking, type BookingFulfillmentLine, type BookingItem } from "@moc/types/equipment"
 import { BookingItemRow } from "./booking-item-row"
 import type { BookingAllocation } from "./use-booking-allocation"
-import type { ReactNode } from "react"
 
 type BookingItemsSectionProps = {
   booking: Booking
   allocation: BookingAllocation
   scannedItemIds?: ReadonlySet<string>
-  actions?: ReactNode
 }
 
-export function BookingItemsSection({ booking, allocation, scannedItemIds, actions }: BookingItemsSectionProps) {
+export function BookingItemsSection({ booking, allocation, scannedItemIds }: BookingItemsSectionProps) {
   const { lines, shortageCount, unavailableCount } = allocation.state.fulfillment
   const isAwaitingCheckout = booking.status === "booked"
   const missingAtHandover = formatBookingShortages(booking.handoverShortages ?? [])
@@ -62,7 +60,7 @@ export function BookingItemsSection({ booking, allocation, scannedItemIds, actio
           <DividedList>{lines.map(requestedItem)}</DividedList>
         </div>
       )}
-      <Section.Header size="sm" headingLevel="h2" title={`Allocated equipment (${booking.items.length})`} className="pb-0" actions={actions} />
+      <Section.Header size="sm" headingLevel="h2" title={`Allocated equipment (${booking.items.length})`} className="pb-0" />
       {booking.items.length > 0 ? <DividedList>{booking.items.map(allocatedItem)}</DividedList> : <Paragraph.sm className="text-tertiary">No inventory has been allocated yet.</Paragraph.sm>}
       {allocation.meta.canAllocate && (
         <RecordPicker label="Allocate equipment" placeholder={allocation.state.isLoading ? "Loading equipment…" : allocation.state.options.length ? "Choose available equipment…" : "No available equipment"} options={allocation.state.options} value={null} onSelect={allocation.actions.add} disabled={allocation.meta.isDisabled || allocation.state.isLoading || !allocation.state.options.length} />

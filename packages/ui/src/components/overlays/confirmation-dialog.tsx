@@ -24,8 +24,13 @@ type ConfirmationDialogProps = Pick<BaseAlertDialog.Popup.Props, 'finalFocus'> &
 export function ConfirmationDialog({ cancelLabel = 'Cancel', confirmDisabled = false, confirmLabel, confirmVariant = 'danger', description, errorText, finalFocus, isConfirming = false, onConfirm, onOpenChange, open, title }: ConfirmationDialogProps) {
     const { state: overlayState } = useOverlayStack()
 
+    function handleOpenChange(nextOpen: boolean) {
+        if (!nextOpen && isConfirming) return
+        onOpenChange(nextOpen)
+    }
+
     return (
-        <BaseAlertDialog.Root open={open} onOpenChange={onOpenChange}>
+        <BaseAlertDialog.Root open={open} onOpenChange={handleOpenChange}>
             <BaseAlertDialog.Portal container={overlayState.rootElement ?? undefined}>
                 <BaseAlertDialog.Backdrop className="pointer-events-auto fixed inset-0 z-[9100] bg-overlay/50 backdrop-blur-[2px] transition-opacity duration-200 motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
                 <BaseAlertDialog.Viewport className="pointer-events-none fixed inset-0 z-[9100] flex items-center justify-center overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">

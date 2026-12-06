@@ -50,7 +50,7 @@ export function Checkbox({
     }
 
     return (
-        <label className={cn("group flex min-h-control-sm landscape:min-h-control-lg w-fit items-start landscape:items-center gap-2 has-[:disabled]:cursor-not-allowed *:even:mt-0.75 landscape:*:even:mt-0", className)}>
+        <label className={cn("group flex min-h-control-sm max-w-full landscape:min-h-control-lg w-fit items-start landscape:items-center gap-2 has-[:disabled]:cursor-not-allowed *:even:mt-0.75 landscape:*:even:mt-0", className)}>
             <BaseCheckbox.Root
                 checked={checked as boolean | undefined}
                 defaultChecked={defaultChecked as boolean | undefined}
@@ -74,7 +74,7 @@ export function Checkbox({
                 </BaseCheckbox.Indicator>
             </BaseCheckbox.Root>
             {children !== null && children !== undefined && children !== false
-                ? <Label.sm className="font-medium text-secondary">{children}</Label.sm>
+                ? <Label.sm className="min-w-0 font-medium text-secondary [overflow-wrap:anywhere]">{children}</Label.sm>
                 : null}
         </label>
     );

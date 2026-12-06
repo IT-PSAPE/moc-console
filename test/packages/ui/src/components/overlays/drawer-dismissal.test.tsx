@@ -26,10 +26,14 @@ vi.doMock('../../../../../../packages/ui/node_modules/@base-ui/react/drawer/inde
 const { Drawer, useDrawer } = await import('../../../../../../packages/ui/src/components/overlays/drawer')
 type DrawerContext = ReturnType<typeof useDrawer>
 
-const drawer: { current: DrawerContext | null } = { current: null }
+const drawerRef: { current: DrawerContext | null } = { current: null }
+
+function recordDrawerContext(context: DrawerContext): void {
+    drawerRef.current = context
+}
 
 function Probe() {
-    drawer.current = useDrawer()
+    recordDrawerContext(useDrawer())
     return null
 }
 
@@ -46,7 +50,7 @@ function press(reason: string, event: Event = new Event('keydown')): { cancel: R
 beforeEach(() => {
     root.current = null
     trigger.current = null
-    drawer.current = null
+    drawerRef.current = null
 })
 
 describe('Drawer dismissal', () => {
@@ -56,7 +60,7 @@ describe('Drawer dismissal', () => {
 
         press('escape-key')
         press('outside-press', new Event('click'))
-        drawer.current?.actions.close()
+        drawerRef.current?.actions.close()
 
         expect(onOpenChange).toHaveBeenCalledTimes(3)
         expect(onOpenChange).toHaveBeenCalledWith(false)
@@ -77,7 +81,7 @@ describe('Drawer dismissal', () => {
         renderToStaticMarkup(<Drawer open closeOnBackdropClick={false}><Probe /></Drawer>)
 
         expect(root.current?.disablePointerDismissal).toBe(true)
-        expect(drawer.current?.meta.closeOnBackdropClick).toBe(false)
+        expect(drawerRef.current?.meta.closeOnBackdropClick).toBe(false)
     })
 
     test('the release of the press that opened the drawer does not close it, so focus is not pulled back to its trigger', () => {
@@ -110,6 +114,33 @@ describe('Drawer dismissal', () => {
 
         renderToStaticMarkup(<Drawer open side="bottom"><Probe /></Drawer>)
         expect(root.current?.swipeDirection).toBe('down')
+    })
+
+    test('Escape, outside press, swipe and close actions route through the registered guard', () => {
+        const onOpenChange = vi.fn()
+        const guard = vi.fn()
+        renderToStaticMarkup(<Drawer open onOpenChange={onOpenChange}><Probe /></Drawer>)
+        drawerRef.current!.meta.closeGuardRef.current = guard
+
+        press('escape-key')
+        press('outside-press', new Event('click'))
+        press('swipe', new Event('touchend'))
+        drawerRef.current?.actions.close()
+
+        expect(guard).toHaveBeenCalledTimes(4)
+        expect(onOpenChange).not.toHaveBeenCalled()
+    })
+
+    test('a guarded close can continue by setting the drawer open state directly', () => {
+        const onOpenChange = vi.fn()
+        const guard = vi.fn()
+        renderToStaticMarkup(<Drawer open onOpenChange={onOpenChange}><Probe /></Drawer>)
+        drawerRef.current!.meta.closeGuardRef.current = guard
+
+        drawerRef.current?.actions.setOpen(false)
+
+        expect(guard).not.toHaveBeenCalled()
+        expect(onOpenChange).toHaveBeenCalledWith(false)
     })
 })
 

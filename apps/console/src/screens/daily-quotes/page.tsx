@@ -7,6 +7,7 @@ import { Badge } from '@moc/ui/components/display/badge'
 import { Label, Paragraph } from '@moc/ui/components/display/text'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { RetryNotification } from '@moc/ui/components/feedback/retry-notification'
+import { UnsavedChangesDialog } from '@moc/ui/components/overlays/unsaved-changes-dialog'
 import { FormField } from '@moc/ui/components/form/form-field'
 import { FileDropzone } from '@moc/ui/components/form/file-dropzone'
 import { Input } from '@moc/ui/components/form/input'
@@ -21,10 +22,12 @@ import { useDailyQuotes } from '@/features/daily-quotes/use-daily-quotes'
 export function DailyQuotesScreen() {
   const { state, actions, meta } = useDailyQuotes()
 
+  function cancelDiscard(): void { actions.changeDiscardConfirmationOpen(false) }
+
   function renderQuote(quote: DailyQuote) {
     return <Table.Row key={quote.id}>
       <Table.Cell className="max-w-0 landscape:px-3">
-        <Paragraph.sm className="line-clamp-3 whitespace-pre-wrap break-words text-primary" title={quote.text}>{quote.text}</Paragraph.sm>
+        <Paragraph.sm className="line-clamp-3 whitespace-pre-wrap break-words text-primary landscape:line-clamp-none" title={quote.text}>{quote.text}</Paragraph.sm>
         {quote.attribution ? <Label.xs className="mt-1 block truncate text-tertiary" title={quote.attribution}>{quote.attribution}</Label.xs> : null}
         {quote.id === state.todayQuoteId && quote.active ? <Badge color="green" label="Today" className="mt-2" /> : null}
       </Table.Cell>
@@ -36,7 +39,8 @@ export function DailyQuotesScreen() {
     </Table.Row>
   }
 
-  return <Modal open={state.editorOpen} onOpenChange={actions.changeEditorOpen} closeOnEscape={!state.isSaving} closeOnBackdropClick={!state.isSaving}><Page>
+  return <>
+  <Modal open={state.editorOpen} onOpenChange={actions.changeEditorOpen} closeOnEscape={!state.isSaving} closeOnBackdropClick={!state.isSaving}><Page>
     <Page.Header>
       <Page.Heading><Page.Title>Daily quotes</Page.Title></Page.Heading>
       <Page.Controls>
@@ -95,4 +99,6 @@ export function DailyQuotesScreen() {
       </Modal.Panel></Modal.Positioner></Modal.Portal>
     </> : null}
   </Page></Modal>
+    <UnsavedChangesDialog open={meta.discardConfirmationOpen} onDiscard={actions.discardEditorChanges} onCancel={cancelDiscard} message="Discard the unsaved quote changes and close the editor?" />
+  </>
 }

@@ -37,7 +37,7 @@ function SegmentedControlRoot({ children, className, defaultValue = '', fill = f
             defaultValue={isControlled ? undefined : (defaultValue ? [defaultValue] : [])}
             onValueChange={handleValueChange}
             className={cn(
-                'inline-flex h-control items-center gap-0.5 rounded-lg bg-secondary p-0.5 landscape:h-control-lg',
+                'inline-flex h-control max-w-full min-w-0 items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-secondary p-0.5 scrollbar-hidden landscape:h-control-lg',
                 fill && 'flex w-full',
                 className,
             )}
@@ -64,10 +64,10 @@ function SegmentedControlItem({ children, className, icon, value, hide, ...props
         <BaseToggle
             value={value}
             className={cn(
-                'inline-flex h-full flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 label-sm transition-colors',
-                'touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand motion-reduce:transition-none',
+                'inline-flex h-full min-w-max flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-3 label-sm transition-colors',
+                'touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-border-brand motion-reduce:transition-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 disabled:cursor-not-allowed disabled:opacity-50',
                 'text-tertiary hover:text-primary',
-                'data-[pressed]:bg-primary data-[pressed]:text-primary data-[pressed]:shadow-xs',
+                'data-[pressed]:border-2 data-[pressed]:border-primary data-[pressed]:bg-primary data-[pressed]:text-primary data-[pressed]:shadow-xs',
                 className,
             )}
             {...props}

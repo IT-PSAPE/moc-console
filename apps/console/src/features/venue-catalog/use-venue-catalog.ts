@@ -37,6 +37,7 @@ export function useVenueCatalog() {
   const visibleVenues = useMemo(() => venues.options.filter((venue) => venue.name.toLowerCase().includes(search.trim().toLowerCase())), [search, venues.options])
 
   function changeSearch(event: ChangeEvent<HTMLInputElement>) { setSearchState({ workspaceId: currentWorkspaceId, value: event.currentTarget.value }) }
+  function resetSearch() { setSearchState({ workspaceId: currentWorkspaceId, value: "" }) }
   function changeNewName(event: ChangeEvent<HTMLInputElement>) { if (pending.current) return; setNewNameState({ workspaceId: currentWorkspaceId, value: event.currentTarget.value }) }
   function openCreate() {
     if (!canCreate || currentEdit.saving) return
@@ -122,5 +123,5 @@ export function useVenueCatalog() {
     } finally { finishSaving(controller) }
   }
 
-  return { state: { search, newName, newNameError, createOpen: createState.workspaceId === currentWorkspaceId && createState.isOpen, editingId: currentEdit.editingId, editName: currentEdit.editName, saving: currentEdit.saving, createError: createFeedback.state.error, updateError: editFeedback.state.error ?? activeFeedback.state.error, visibleVenues }, actions: { changeSearch, changeNewName, openCreate, changeCreateOpen, closeCreate: createFeedback.actions.discard, beginEditFor, changeEditName, cancelEdit: editFeedback.actions.discard, saveEditFor, changeActiveFor, create, editKeyDownFor, retry: () => venues.load(true), nameAvailable }, meta: { canCreate, canUpdate, error: venues.error, isLoading: venues.isLoading, isInitialLoading: venues.isInitialLoading } }
+  return { state: { search, newName, newNameError, createOpen: createState.workspaceId === currentWorkspaceId && createState.isOpen, editingId: currentEdit.editingId, editName: currentEdit.editName, saving: currentEdit.saving, createError: createFeedback.state.error, updateError: editFeedback.state.error ?? activeFeedback.state.error, visibleVenues }, actions: { changeSearch, resetSearch, changeNewName, openCreate, changeCreateOpen, closeCreate: createFeedback.actions.discard, beginEditFor, changeEditName, cancelEdit: editFeedback.actions.discard, saveEditFor, changeActiveFor, create, editKeyDownFor, retry: () => venues.load(true), nameAvailable }, meta: { canCreate, canUpdate, error: venues.error, isLoading: venues.isLoading, isInitialLoading: venues.isInitialLoading } }
 }

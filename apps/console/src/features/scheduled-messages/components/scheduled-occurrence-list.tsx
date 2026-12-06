@@ -9,8 +9,6 @@ import { LoadingSpinner } from '@moc/ui/components/feedback/spinner'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { Dropdown } from '@moc/ui/components/overlays/dropdown'
 import type { ScheduledOccurrence } from '@moc/notifications'
-import { routes } from '@/screens/console-routes'
-import { Link } from 'react-router-dom'
 import { useScheduledMessagesContext } from '../scheduled-messages-context'
 
 const occurrenceStatus: Record<ScheduledOccurrence['state'], { label: string; color: 'blue' | 'yellow' | 'green' | 'gray' }> = {
@@ -42,8 +40,8 @@ export function ScheduledOccurrenceList() {
         return <ListItemCard.Root key={occurrence.id} className="flex-wrap">
             <ListItemCard.Content className="w-auto flex-1 portrait:w-full portrait:flex-none">
                 <Button.Unstyled aria-label={`${occurrence.canManage ? 'Manage' : 'View'} ${occurrence.label}`} onClick={openMessage} className="flex w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand">
-                    <ListItemCard.Title className="max-w-full whitespace-normal text-left">{occurrence.label}</ListItemCard.Title>
-                    <ListItemCard.Subtitle className="max-w-full whitespace-normal text-left">{typeLabel} · {occurrence.summary}</ListItemCard.Subtitle>
+                    <ListItemCard.Title wrap className="max-w-full text-left">{occurrence.label}</ListItemCard.Title>
+                    <ListItemCard.Subtitle className="max-w-full whitespace-normal break-words text-left">{typeLabel} · {occurrence.summary}</ListItemCard.Subtitle>
                 </Button.Unstyled>
             </ListItemCard.Content>
             <ListItemCard.Trailing className="ml-auto gap-2">
@@ -67,7 +65,7 @@ export function ScheduledOccurrenceList() {
     const isHistory = state.tab === 'history'
     const title = isHistory ? 'No message history' : 'No upcoming messages'
     return <Decision value={meta.occurrences}>
-        <Decision.Empty><EmptyState icon={<Activity />} title={title} action={isHistory ? undefined : <Button.Link render={<Link to={`/${routes.scheduledMessageNew}`} />}>New message</Button.Link>} /></Decision.Empty>
+        <Decision.Empty><EmptyState icon={<Activity />} title={title} /></Decision.Empty>
         <Decision.Data>
             <DividedList>{meta.occurrences.map(renderOccurrence)}</DividedList>
             {state.historyPageError ? <RetryNotification title="Couldn't load older messages" description={state.historyPageError} onRetry={actions.loadMoreHistory} isRetrying={state.historyLoadingMore} /> : null}

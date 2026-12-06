@@ -1,7 +1,7 @@
 import { DividedList } from '@moc/ui/components/display/divided-list'
-import { Page } from '@moc/ui/components/layout/page'
 import { Section } from '@moc/ui/components/display/section'
 import { Paragraph } from '@moc/ui/components/display/text'
+import { Page } from '@moc/ui/components/layout/page'
 import { ConnectEventsModal } from '@/features/notifications/connect-events-modal'
 import { useWorkspace } from '@/lib/workspace-context'
 import { MemberDestinationRow } from './member-destination-row'
@@ -23,13 +23,11 @@ export function TelegramPage() {
 }
 
 function TelegramPageContent() {
-  const { state, actions, meta } = useTelegramContext()
+  const { state, actions } = useTelegramContext()
 
   function renderUser(user: (typeof state.linkedUsers)[number]) {
     return <MemberDestinationRow key={user.id} user={user} onOpenConnect={actions.openMemberConnect} />
   }
-
-  if (!meta.canManage) return <Page><Page.Content width="standard"><Section><Section.Header title="Telegram" /><Section.Body><Paragraph.sm className="text-tertiary">Workspace administrator access is required.</Paragraph.sm></Section.Body></Section></Page.Content></Page>
 
   return (
     <>

@@ -40,7 +40,7 @@ export function EquipmentScreen() {
             name="equipment-search"
             autoComplete="off"
             icon={<Search />}
-            placeholder="Search equipment…"
+            placeholder="Search…"
             value={filters.filters.search}
             onChange={handleSearchChange}
           />

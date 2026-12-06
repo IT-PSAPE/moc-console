@@ -46,9 +46,10 @@ async (page) => {
 
   const editor = page.getByRole('dialog').filter({ hasText: 'Edit profile' });
   const unsaved = page.getByRole('dialog').filter({ hasText: 'Unsaved changes' });
-  async function openProfile() {
+  async function openProfile(phone) {
     await page.getByRole('button', { name: /Account menu for/ }).click();
-    await page.getByRole('menuitem', { name: 'Edit profile', exact: true }).click();
+    if (phone) await page.getByRole('dialog', { name: 'Workspace and account', exact: true }).getByRole('button', { name: 'Edit profile', exact: true }).click();
+    else await page.getByRole('menuitem', { name: 'Edit profile', exact: true }).click();
     await editor.waitFor();
   }
   async function expectFields(expected) {
@@ -69,7 +70,7 @@ async (page) => {
       await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
       await page.goto(`${origin}/equipment`);
       await page.getByRole('heading', { name: 'Equipment', exact: true }).waitFor();
-      await openProfile();
+      await openProfile(phone);
       await expectFields({ 'given-name': 'Profile', 'family-name': 'Reviewer', duty: 'Camera', status: 'Ready' });
       await editor.getByRole('textbox', { name: 'First name', exact: true }).fill('Unsaved first name');
       await editor.getByRole('textbox', { name: 'Status', exact: true }).fill('Unsaved status');
@@ -107,7 +108,7 @@ async (page) => {
       await editor.waitFor({ state: 'hidden' });
       if (textSaveCount !== 2 || profile.name !== 'Unsaved first name' || profile.surname !== 'Remote surname' || profile.currentDuty !== 'Visible-tab duty' || profile.statusMessage !== 'Unsaved status') throw new Error('Profile retry did not save local and authoritative fields together.');
 
-      await openProfile();
+      await openProfile(phone);
       phase = `${phone ? 'phone' : 'desktop'} reopen saved fields`;
       await expectFields({ 'given-name': 'Unsaved first name', status: 'Unsaved status' });
       await editor.getByRole('textbox', { name: 'First name', exact: true }).fill('Discard this draft');
@@ -119,7 +120,7 @@ async (page) => {
       failProfileSave = false;
       await unsaved.getByRole('button', { name: 'Discard', exact: true }).click();
       await editor.waitFor({ state: 'hidden' });
-      await openProfile();
+      await openProfile(phone);
       phase = `${phone ? 'phone' : 'desktop'} reopen discarded fields`;
       await expectFields({ 'given-name': 'Unsaved first name', 'family-name': 'Remote surname', duty: 'Visible-tab duty', status: 'Unsaved status' });
       if (!(await editor.getByRole('button', { name: 'Save', exact: true }).isDisabled())) throw new Error('Reopened profile retained obsolete dirty state.');

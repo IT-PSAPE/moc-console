@@ -78,6 +78,18 @@ async (page) => {
     const account = page.getByRole('button', { name: /^Account menu for/ });
     await account.click();
   }
+  async function selectWorkspace(name, workspaceId, phone) {
+    const target = phone
+      ? page.getByRole('dialog', { name: 'Workspace and account', exact: true }).locator(`[data-workspace-id="${workspaceId}"]`)
+      : page.getByRole('menuitem', { name, exact: true });
+    await target.click();
+  }
+  async function openSettings(phone) {
+    const target = phone
+      ? page.getByRole('dialog', { name: 'Workspace and account', exact: true }).getByRole('link', { name: 'Settings', exact: true })
+      : page.getByRole('menuitem', { name: 'Settings', exact: true });
+    await target.click();
+  }
   try {
     for (const phone of [false, true]) {
       await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
@@ -93,10 +105,10 @@ async (page) => {
         await page.getByRole('button', { name: 'Connect', exact: true }).nth(provider === 'youtube' ? 0 : 1).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `output/playwright/oauth-pinned-${provider}-${phone ? 'phone' : 'desktop'}.png`, animations: 'disabled' });
         await openAccount();
-        await page.getByRole('menuitem', { name: 'Origin workspace', exact: true }).click();
+        await selectWorkspace('Origin workspace', 'oauth-a', phone);
         await page.waitForURL(`${origin}/overview`);
         await openAccount();
-        await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+        await openSettings(phone);
         await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
         await page.getByText(label, { exact: true }).waitFor();
       }

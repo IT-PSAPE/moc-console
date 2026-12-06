@@ -165,15 +165,24 @@ async (initialPage) => {
     let finishRead;
     pendingPropertiesRead = new Promise(resolve => { finishRead = resolve; });
     await requestRow(page, 0).click();
-    const loading = exactButton(page, 'Loading assignees…');
+    const loading = page.getByRole('status').filter({ hasText: 'Loading assignees' });
     await loading.waitFor();
-    if (await loading.isEnabled()) throw new Error('Assignee property remained interactive while loading.');
-    const loadingHeight = (await loading.boundingBox()).height;
+    if (await loading.getByRole('button').count()) throw new Error('Assignee property remained interactive while loading.');
+    const busyRow = loading.locator('xpath=../..');
+    if (await busyRow.getAttribute('aria-busy') !== 'true') throw new Error('Assignee loading row is not exposed as busy.');
+    if (await busyRow.getByText('No assignees', { exact: true }).count()) throw new Error('An empty assignee label flashed while the list was loading.');
+    const skeletons = loading.locator('[data-slot="skeleton"]');
+    if (await skeletons.count() !== 2) throw new Error('Assignee property does not render its avatar and label skeletons.');
+    for (const skeleton of await skeletons.all()) {
+      if (await skeleton.getAttribute('aria-hidden') !== 'true') throw new Error('Decorative assignee skeleton is exposed to assistive technology.');
+    }
+    const loadingRowHeight = (await busyRow.boundingBox()).height;
     finishRead();
     pendingPropertiesRead = undefined;
     const manage = exactButton(page, 'Assign request members');
     await manage.waitFor();
-    if ((await manage.boundingBox()).height !== loadingHeight) throw new Error('Assignee property jumped after loading.');
+    const readyRowHeight = (await manage.locator('xpath=../..').boundingBox()).height;
+    if (Math.abs(readyRowHeight - loadingRowHeight) > 1) throw new Error('Assignee property row jumped after loading.');
     await manage.click();
     const chooseMember = page.getByRole('button', { name: /^(CR\s+)?Casey Reviewer$/ });
     const removeMember = exactButton(page, 'Remove Casey Reviewer');

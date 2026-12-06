@@ -12,8 +12,8 @@ export function SearchResultRow({ result }: SearchResultRowProps) {
     return (
         <CommandMenu.Item item={result}>
             <Icon className="size-4 shrink-0 text-quaternary" aria-hidden="true" />
-            <Label.sm className="min-w-0 shrink-0 truncate text-primary">{result.label}</Label.sm>
-            {result.detail ? <Paragraph.xs className="min-w-0 flex-1 truncate text-tertiary">{result.detail}</Paragraph.xs> : null}
+            <Label.sm title={result.label} className="min-w-0 flex-1 truncate text-primary">{result.label}</Label.sm>
+            {result.detail ? <Paragraph.xs title={result.detail} className="min-w-0 flex-1 truncate text-tertiary">{result.detail}</Paragraph.xs> : null}
         </CommandMenu.Item>
     )
 }

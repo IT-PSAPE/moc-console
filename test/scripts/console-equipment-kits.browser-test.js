@@ -7,7 +7,7 @@ async (initialPage) => {
   const kitName = 'Sunday livestream'
   const capture = 'output/quality/workflow/kits'
   const empty = new Set(['equipment.list', 'requests.list', 'requests.listArchived', 'requests.listAssignedIds', 'requests.listAssignees', 'venueBookings.list', 'bookings.list'])
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 390, 320]) {
     const context = await initialPage.context().browser().newContext({ viewport: { width, height: 844 }, hasTouch: width < 768, reducedMotion: 'reduce' })
     const errors = []
     let kit = null
@@ -89,8 +89,22 @@ async (initialPage) => {
       await page.getByRole('spinbutton', { name: 'Camera quantity', exact: true }).fill('2')
       await page.getByRole('spinbutton', { name: 'Mixer quantity', exact: true }).fill('1')
       await save.press('Enter')
-      await page.getByText('Connection lost. Try again.', { exact: true }).waitFor()
+      const notices = page.getByRole('region', { name: 'Notifications', exact: true })
+      const notice = notices.getByText('Connection lost. Try again.', { exact: true })
+      await notice.waitFor()
+      await page.locator('[role="alert"][aria-live="assertive"]').filter({ hasText: "Couldn't save kit" }).first().waitFor()
+      const dismiss = notices.getByRole('button', { name: 'Dismiss', exact: true })
+      await dismiss.waitFor()
+      await dismiss.click()
+      await notice.waitFor({ state: 'hidden' })
       if (await page.getByRole('spinbutton', { name: 'Camera quantity', exact: true }).inputValue() !== '2') throw new Error('Failed save lost the kit draft.')
+      const saveBox = await save.boundingBox()
+      const saveReachable = await save.evaluate(element => {
+        const rect = element.getBoundingClientRect()
+        const target = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+        return Boolean(target && (target === element || element.contains(target)))
+      })
+      if (!saveBox || !saveReachable) throw new Error(`Save is not reachable at ${width}px after a dismissed error.`)
       await save.press('Enter')
       await expectFocus(newKit)
       await openExistingKit()
@@ -119,5 +133,5 @@ async (initialPage) => {
       await context.close()
     }
   }
-  return 'Verified kit name focus and restored keyboard focus through New, Edit, Cancel, Save and Delete at 1280px and 390px.'
+  return 'Verified kit form recovery and keyboard focus at 1280px, 390px and 320px.'
 }

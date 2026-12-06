@@ -4,6 +4,7 @@ import { RequestLinkField } from "@/features/request-links/request-link-field"
 import { useCallback, useRef } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
+import { Dropdown } from "@moc/ui/components/overlays/dropdown"
 import { BookingItemsSection } from "@/features/equipment/booking-items-section"
 import { BookingScheduleFields } from "@/features/equipment/booking-schedule-fields"
 import { BookingQuickActionButton } from "@/features/equipment/booking-quick-action-button"
@@ -18,6 +19,7 @@ import { routes } from "@/screens/console-routes"
 import { Alert } from "@moc/ui/components/feedback/alert"
 import { EditConflictFeedback } from "@moc/ui/components/feedback/edit-conflict-feedback"
 import { Button } from "@moc/ui/components/controls/button"
+import { ButtonGroup } from "@moc/ui/components/controls/button-group"
 import { Header } from "@moc/ui/components/display/header"
 import { MetaRow } from "@moc/ui/components/display/meta-row"
 import { Paragraph } from "@moc/ui/components/display/text"
@@ -25,7 +27,7 @@ import { Input } from "@moc/ui/components/form/input"
 import { DetailPage } from "@moc/ui/components/layout/detail-page"
 import { Page } from "@moc/ui/components/layout/page"
 import type { Booking } from "@moc/types/equipment"
-import { Clock, ArrowsClockwise as Refresh, FloppyDisk, QrCode as ScanQrCode, Trash, ArrowCounterClockwise as UndoAction, User } from '@moc/ui/icons'
+import { Clock, ArrowsClockwise as Refresh, DotsThreeVertical as MoreVert, FloppyDisk, QrCode as ScanQrCode, Trash, ArrowCounterClockwise as UndoAction, User } from '@moc/ui/icons'
 
 export function BookingDetailContent({ booking }: { booking: Booking }) {
   const back = useDetailReturn(`/${routes.bookings}`, "Back to bookings")
@@ -37,23 +39,33 @@ export function BookingDetailContent({ booking }: { booking: Booking }) {
   const backRef = useRef<HTMLAnchorElement>(null)
   const guard = useUnsavedNavigationGuard({ isDirty: store.state.isDirty, save: editor.actions.save, discard: editor.actions.discard })
   const draft = store.state.draft
-  const scanAction = <Button variant="secondary" icon={<ScanQrCode />} onClick={collection.actions.openScanner} disabled={!collection.state.canScan || editor.allocation.state.isSaving}>
-    {collection.state.isComplete ? "All scanned" : "Scan"}
-  </Button>
+  const hasMoreActions = collection.state.totalCount > 0 || editor.meta.canDelete
 
   return (
     <DetailPage>
         <DetailPage.Back render={<Link ref={backRef} to={back.href} />}>{back.label}</DetailPage.Back>
         <TopBarActions>
-          {editor.quickAction.isVisible && editor.meta.canUpdate && <BookingQuickActionButton size="md" label={editor.quickAction.label} pendingLabel={editor.quickAction.pendingLabel} isPending={editor.quickAction.isPending} reason={editor.quickAction.reason} disabled={editor.quickAction.isDisabled} onRun={editor.quickAction.run} />}
-          <div className="landscape:hidden">{scanAction}</div>
+          {!store.state.isDirty && editor.quickAction.isVisible && editor.meta.canUpdate && <BookingQuickActionButton size="md" label={editor.quickAction.label} pendingLabel={editor.quickAction.pendingLabel} isPending={editor.quickAction.isPending} reason={editor.quickAction.reason} disabled={editor.quickAction.isDisabled} onRun={editor.quickAction.run} />}
           {store.state.isDirty && (
-            <>
+            <ButtonGroup aria-label="Unsaved booking changes">
               <Button variant="ghost" icon={<UndoAction />} onClick={editor.actions.discard} disabled={store.state.isSaving}>Discard</Button>
               <Button icon={<FloppyDisk />} ref={saveRef} onClick={editor.actions.save} disabled={store.state.isSaving || store.state.hasConflicts || !editor.meta.canEdit}>{store.state.isSaving ? "Saving…" : "Save"}</Button>
-            </>
+            </ButtonGroup>
           )}
-          {editor.meta.canDelete && <Button.Icon className="landscape:hidden" aria-label="Delete booking" variant="danger-secondary" icon={<Trash />} onClick={editor.actions.openDelete} />}
+          {hasMoreActions && <Dropdown placement="bottom">
+            <Dropdown.Trigger><Button.Icon aria-label="More booking actions" variant="secondary" icon={<MoreVert />} /></Dropdown.Trigger>
+            <Dropdown.Panel>
+              {collection.state.totalCount > 0 && <Dropdown.Item onSelect={collection.actions.openScanner} disabled={!collection.state.canScan || editor.allocation.state.isSaving}>
+                <ScanQrCode className="size-4" />
+                {collection.state.isComplete ? "All items scanned" : "Scan booking items"}
+              </Dropdown.Item>}
+              {collection.state.totalCount > 0 && editor.meta.canDelete && <Dropdown.Separator />}
+              {editor.meta.canDelete && <Dropdown.Item onSelect={editor.actions.openDelete} className="text-error">
+                <Trash className="size-4" />
+                Delete booking
+              </Dropdown.Item>}
+            </Dropdown.Panel>
+          </Dropdown>}
         </TopBarActions>
 
         <DetailPage.Header>
@@ -69,7 +81,7 @@ export function BookingDetailContent({ booking }: { booking: Booking }) {
         <EditConflictFeedback {...editor.state.conflictFeedback} className="mx-page-gutter" focusOnResolved={store.state.isDirty ? saveRef : backRef} />
         {editor.state.saveError && <Alert {...editor.state.saveError} variant="error" className="mx-page-gutter" />}
 
-        <DetailPage.Section><BookingItemsSection booking={draft} allocation={editor.allocation} scannedItemIds={collection.state.scannedItemIds} actions={<div className="hidden landscape:block">{scanAction}</div>} /></DetailPage.Section>
+        <DetailPage.Section><BookingItemsSection booking={draft} allocation={editor.allocation} scannedItemIds={collection.state.scannedItemIds} /></DetailPage.Section>
         <DetailPage.Divider />
         <DetailPage.Section className="space-y-3">
           <MetaRow icon={<Refresh />} label="Status"><BookingStatusSelect status={draft.status} onSelectStatus={editor.actions.selectStatus} disabled={!editor.meta.canEdit} disableCheckout={editor.state.disableCheckoutStatus} /></MetaRow>
@@ -84,8 +96,6 @@ export function BookingDetailContent({ booking }: { booking: Booking }) {
 
         <DetailPage.Divider />
         <DetailPage.Section><ItemDiscussionPanel kind="booking" itemId={booking.id} /></DetailPage.Section>
-        {editor.meta.canDelete && <DetailPage.Section className="hidden landscape:block"><Button variant="danger-secondary" icon={<Trash />} onClick={editor.actions.openDelete}>Delete booking</Button></DetailPage.Section>}
-
         <UnsavedChangesModal open={guard.state.isBlocked} onSave={editor.meta.canUpdate && !store.state.hasConflicts ? guard.actions.saveAndContinue : undefined} message={store.state.hasConflicts ? "Return to the editor to resolve conflicting edits before saving." : undefined} onDiscard={guard.actions.discardAndContinue} onCancel={guard.actions.cancel} isSaving={store.state.isSaving} error={editor.state.saveError} />
         <ConfirmationDialog {...editor.deleteDialog} />
         <ConfirmationDialog {...editor.reviewDialog} />

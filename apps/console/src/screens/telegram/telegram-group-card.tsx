@@ -24,7 +24,7 @@ export function TelegramGroupCard({ group, isPending, onOpenConnect, onToggleGro
         <Card>
             <Card.Header tight>
                 <div className="flex flex-1 flex-col gap-1">
-                    <Label.sm>{group.title || '(untitled)'}</Label.sm>
+                    <Label.sm className="break-words whitespace-normal">{group.title || '(untitled)'}</Label.sm>
                     <Paragraph.xs className="text-tertiary">chat id {group.chatId}</Paragraph.xs>
                 </div>
                 <Toggle size="sm" aria-label={`${group.active ? 'Disable' : 'Enable'} notifications for ${group.title || 'this group'}`} checked={group.active} disabled={isPending} onChange={handleToggleGroup} />

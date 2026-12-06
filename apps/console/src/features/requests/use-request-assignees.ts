@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { getCurrentWorkspaceGeneration } from "@/data/current-workspace";
 import type { ResolvedAssignee } from "@/data/fetch-assignees";
 import { fetchAssigneesByRequestId, requestAssigneesResource } from "@/data/fetch-request-assignees";
@@ -17,7 +17,8 @@ type AssignmentChange = Parameters<typeof changeRequestAssignee>[3];
 
 export function useRequestAssignees(requestId: string, { enabled, isBusy }: UseRequestAssigneesOptions) {
   const { currentWorkspaceId, role } = useWorkspace();
-  const { toast } = useFeedback();
+  const { toast, dismissToast } = useFeedback();
+  const failureToastIds = useRef(new Map<string, string>());
   const notifyUndo = useUndoNotification();
   const canRead = enabled && role?.can_read === true;
   const canAdd = canRead && role?.can_create === true;
@@ -30,18 +31,25 @@ export function useRequestAssignees(requestId: string, { enabled, isBusy }: UseR
   const isPending = operation.state.isPending || isBusy;
   const generation = getCurrentWorkspaceGeneration();
 
+  useEffect(() => () => {
+    for (const id of failureToastIds.current.values()) dismissToast(id);
+    failureToastIds.current.clear();
+  }, [dismissToast]);
+
   function retry(): void {
     void load(true);
   }
 
-  async function change(userId: string, next: AssignmentChange): Promise<void> {
+  async function change(userId: string, next: AssignmentChange, retrying = false): Promise<void> {
     if (!cacheScope || isPending) return;
     const adding = next.kind === "add";
     const noticeKey = `${cacheScope.workspaceId}:${resourceName}:${userId}`;
+    const failureKey = `request-assignee:${noticeKey}:${adding ? "add" : "remove"}`;
     await operation.actions.run(async (signal) => {
       try {
         const { changed, member } = await changeRequestAssignee(cacheScope, requestId, userId, next);
         if (signal.aborted || generation !== getCurrentWorkspaceGeneration()) return;
+        dismissFailure(failureKey);
         dismissUndoFor(noticeKey);
         if (!changed || !member) return;
         const title = `${adding ? "Assigned" : "Removed"} ${member.name}`;
@@ -53,9 +61,24 @@ export function useRequestAssignees(requestId: string, { enabled, isBusy }: UseR
         }
       } catch (failure) {
         if (signal.aborted || generation !== getCurrentWorkspaceGeneration()) return;
-        toast({ title: adding ? "Couldn't assign member" : "Couldn't remove member", description: getErrorMessage(failure, "Try again."), variant: "error" });
+        if (retrying) throw failure;
+        const id = toast({
+          title: adding ? "Couldn't assign member" : "Couldn't remove member",
+          description: getErrorMessage(failure, "Try again."),
+          variant: "error",
+          dedupeKey: failureKey,
+          retry: () => change(userId, next, true),
+        });
+        failureToastIds.current.set(failureKey, id);
       }
     });
+
+    function dismissFailure(key: string): void {
+      const id = failureToastIds.current.get(key);
+      if (!id) return;
+      dismissToast(id);
+      failureToastIds.current.delete(key);
+    }
 
     async function undo(reverse: AssignmentChange): Promise<void> {
       if (!cacheScope || generation !== getCurrentWorkspaceGeneration()) return;

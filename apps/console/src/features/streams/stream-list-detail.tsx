@@ -8,14 +8,14 @@ import { MeetingDetailPanel } from './meeting-detail-drawer'
 type StreamSelection = {
     item: Stream
     kind: 'stream'
-    onDelete: (stream: Stream) => void
+    onDelete: (stream: Stream) => Promise<void> | void
     onEdit: (stream: Stream) => void
 }
 
 type MeetingSelection = {
     item: ZoomMeeting
     kind: 'meeting'
-    onDelete: (meeting: ZoomMeeting) => void
+    onDelete: (meeting: ZoomMeeting) => Promise<void> | void
     onEdit: (meeting: ZoomMeeting) => void
 }
 
@@ -27,8 +27,8 @@ type StreamListDetailContextValue = {
     }
     actions: {
         close: () => void
-        selectMeeting: (meeting: ZoomMeeting, onEdit: (meeting: ZoomMeeting) => void, onDelete: (meeting: ZoomMeeting) => void) => void
-        selectStream: (stream: Stream, onEdit: (stream: Stream) => void, onDelete: (stream: Stream) => void) => void
+        selectMeeting: (meeting: ZoomMeeting, onEdit: (meeting: ZoomMeeting) => void, onDelete: (meeting: ZoomMeeting) => Promise<void> | void) => void
+        selectStream: (stream: Stream, onEdit: (stream: Stream) => void, onDelete: (stream: Stream) => Promise<void> | void) => void
     }
     meta: {
         isOpen: boolean
@@ -46,10 +46,10 @@ export function useStreamListDetail() {
 function StreamListDetailRoot({ children }: { children: ReactNode }) {
     const [selection, setSelection] = useState<DetailSelection | null>(null)
     const close = useCallback(() => setSelection(null), [])
-    const selectMeeting = useCallback((meeting: ZoomMeeting, onEdit: (meeting: ZoomMeeting) => void, onDelete: (meeting: ZoomMeeting) => void) => {
+    const selectMeeting = useCallback((meeting: ZoomMeeting, onEdit: (meeting: ZoomMeeting) => void, onDelete: (meeting: ZoomMeeting) => Promise<void> | void) => {
         setSelection({ item: meeting, kind: 'meeting', onDelete, onEdit })
     }, [])
-    const selectStream = useCallback((stream: Stream, onEdit: (stream: Stream) => void, onDelete: (stream: Stream) => void) => {
+    const selectStream = useCallback((stream: Stream, onEdit: (stream: Stream) => void, onDelete: (stream: Stream) => Promise<void> | void) => {
         setSelection({ item: stream, kind: 'stream', onDelete, onEdit })
     }, [])
 
@@ -69,10 +69,11 @@ function StreamListDetailRoot({ children }: { children: ReactNode }) {
         selection.onEdit(stream)
     }
 
-    function handleDeleteStream(stream: Stream) {
-        if (selection?.kind !== 'stream') return
-        close()
-        selection.onDelete(stream)
+    async function handleDeleteStream(stream: Stream) {
+        const target = selection
+        if (target?.kind !== 'stream') return
+        await target.onDelete(stream)
+        setSelection((current) => current === target ? null : current)
     }
 
     function handleEditMeeting(meeting: ZoomMeeting) {
@@ -81,10 +82,11 @@ function StreamListDetailRoot({ children }: { children: ReactNode }) {
         selection.onEdit(meeting)
     }
 
-    function handleDeleteMeeting(meeting: ZoomMeeting) {
-        if (selection?.kind !== 'meeting') return
-        close()
-        selection.onDelete(meeting)
+    async function handleDeleteMeeting(meeting: ZoomMeeting) {
+        const target = selection
+        if (target?.kind !== 'meeting') return
+        await target.onDelete(meeting)
+        setSelection((current) => current === target ? null : current)
     }
 
     return (

@@ -81,3 +81,13 @@ test('cached Work stays visible when a collection background refresh fails', asy
   expect(result.state.failures).toEqual([])
   expect(result.state.events.map((event) => event.data?.title)).toEqual(['Cached work'])
 })
+
+test('mobile display summary retains work type, calendar view, and active filter cues', () => {
+  setWorkspaceResourceData('workspace', 'request-categories', [{ key: 'photo', name: 'Photography', active: true }])
+
+  const result = readSchedule('view=agenda&types=request&categories=photo')
+
+  expect(result.state.displayOptionsSummary).toBe('Requests · Agenda view · 1 filter')
+  expect(result.state.hasActiveFilters).toBe(true)
+  expect(result.state.activeFilterCount).toBe(1)
+})

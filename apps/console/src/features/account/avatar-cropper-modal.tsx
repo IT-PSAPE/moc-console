@@ -5,6 +5,7 @@ import { Modal } from '@moc/ui/components/overlays/modal'
 import { Input } from '@moc/ui/components/form/input'
 import { Fieldset } from '@moc/ui/components/form/fieldset'
 import { Alert } from '@moc/ui/components/feedback/alert'
+import { Notification } from '@moc/ui/components/feedback/notification'
 import { AVATAR_CROP_VIEWPORT, useAvatarCropper } from './use-avatar-cropper'
 
 type AvatarCropperModalProps = {
@@ -28,6 +29,7 @@ export function AvatarCropperModal({ open, file, onCancel, onConfirm, onPickPhot
 
     return (
         <Modal open={open} onOpenChange={handleOpenChange}>
+            {open && saveError ? <Notification title={saveError.title} description={saveError.description} variant="error" /> : null}
             <Modal.Portal>
                 <Modal.Backdrop />
                 <Modal.Positioner>
@@ -93,7 +95,7 @@ export function AvatarCropperModal({ open, file, onCancel, onConfirm, onPickPhot
                                 </>
                             )}
                         </Modal.Content>
-                        <Modal.Footer feedback={saveError && <Alert {...saveError} variant="error" />}>
+                        <Modal.Footer>
                             <Button variant="ghost" onClick={onCancel} disabled={isExporting}>Cancel</Button>
                             <Button onClick={natural ? cropper.actions.confirm : onPickPhoto} disabled={isExporting}>
                                 {isExporting ? 'Saving…' : natural ? 'Use photo' : 'Choose another photo'}

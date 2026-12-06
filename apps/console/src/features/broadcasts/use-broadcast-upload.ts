@@ -103,7 +103,7 @@ export function useBroadcastUpload({ broadcast, disabled = false, onOpenChange, 
   }
 
   return {
-    state: { ...files.state, discardChangesOpen, error, saveError, isSubmitting, isLocked, isReviewing },
+    state: { ...files.state, discardChangesOpen, error, saveError, isSubmitting, isLocked, isReconciling, isReviewing },
     actions: { addFiles, changeCaptions, dismissRejections: files.actions.dismissRejections, removeItem, reorderItems, cancel, cancelDiscardChanges, discardChanges, submit },
     meta: { submitLabel: isSubmitting ? "Uploading…" : isReconciling ? "Retry previous save" : "Save", canSubmit: !disabled && !isSubmitting && !files.state.isChecking },
   }

@@ -3,6 +3,7 @@ import { cn } from '@moc/utils/cn'
 import { Label, Paragraph } from '../display/text'
 import { WarningCircle, CheckCircle, Info as InfoCircle, Lightbulb as LightBulb, Warning as WarningTriangle, X as Xmark } from '../../icons'
 import { Button } from '../controls/button'
+import { Spinner } from './spinner'
 import type { FeedbackVariant } from './alert'
 import type { ToastData } from './feedback-types'
 import type { ReactNode } from 'react'
@@ -34,6 +35,7 @@ type ToastProps = {
 export function Toast({ toast }: ToastProps) {
     const variant = toast.data?.variant ?? 'info'
     const dismissible = toast.data?.dismissible ?? true
+    const actionPending = toast.data?.actionPending ?? false
 
     return (
         <BaseToast.Root
@@ -52,7 +54,7 @@ export function Toast({ toast }: ToastProps) {
                     {toast.description ? <BaseToast.Description render={<Paragraph.sm className="mt-0.5 text-tertiary" />} /> : null}
                     {toast.data?.action || toast.actionProps ? (
                         <div className="mt-2">
-                            {toast.data?.action ?? <BaseToast.Action render={<Button variant="secondary" size="sm" />} />}
+                            {toast.data?.action ?? <BaseToast.Action render={<Button variant="secondary" size="sm" aria-disabled={actionPending || undefined} aria-busy={actionPending || undefined} icon={actionPending ? <Spinner size="sm" /> : undefined} />} />}
                         </div>
                     ) : null}
                 </div>

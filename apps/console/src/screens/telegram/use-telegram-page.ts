@@ -22,7 +22,7 @@ const EMPTY_CHAT_IDS: string[] = []
 
 export function useTelegramPage() {
   const { toast } = useFeedback()
-  const { currentWorkspaceId, role } = useWorkspace()
+  const { currentWorkspaceId } = useWorkspace()
   const { state: usersState, actions: { retryUsers } } = useUsers()
   const groupResource = useWorkspaceResource({ emptyValue: [] as TelegramGroup[], fetcher: fetchTelegramGroups, resource: 'telegram-groups', workspaceId: currentWorkspaceId })
   const destinationReviews = useNotificationDestinationReviews(groupResource.data)
@@ -143,7 +143,6 @@ export function useTelegramPage() {
     },
     actions: { closeConnect, loadGroups: reloadGroups, loadMembers, openGroupConnect, openMemberConnect, toggleGroup, confirmDisable, changeDisableOpen, destinationReviews: destinationReviews.actions },
     meta: {
-      canManage: role?.can_manage_roles === true,
       destinationReviews: destinationReviews.meta,
     },
   }

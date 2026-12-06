@@ -52,6 +52,18 @@ async (entryPage) => {
     await page.evaluate(workspace => {
       localStorage.setItem('currentWorkspaceId', workspace);
     }, workspace);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${origin}/scheduled-messages`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('heading', { name: 'Messages', exact: true }).waitFor();
+    const primaryAction = page.getByRole('link', { name: 'New message', exact: true });
+    if (await primaryAction.count() !== 1) throw new Error('Upcoming empty state duplicates the New message action');
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Messages list overflows the portrait viewport');
+    await page.screenshot({ path: 'output/playwright/scheduled-messages-empty-390.png' });
+    await page.getByRole('button', { name: 'More message actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Refresh messages', exact: true }).waitFor();
+    await page.getByRole('menuitem', { name: 'Sync Telegram commands', exact: true }).waitFor();
+    await page.screenshot({ path: 'output/playwright/scheduled-messages-actions-390.png' });
+    await page.keyboard.press('Escape');
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(({ storageKey, draft }) => {
@@ -143,7 +155,7 @@ async (entryPage) => {
     if (await templateBody.innerText() !== templateText) throw new Error('Switching template views changed content or lost its accessible label');
     await page.screenshot({ path: 'output/playwright/shared-editor-accessible-label.png' });
     if (missing.size || errors.length) throw new Error(JSON.stringify({ missing: [...missing], errors }));
-    return { result: 'PASS', checks: ['desktop/portrait retired destination focus, field error, and keyboard replacement', 'desktop/portrait overflow validation', 'named multiline textbox and keyboard editing', 'keyboard review', 'ambiguous create reload retains content and identity', 'successful retry clears attempt', 'template textbox label/focus survives Source/Editor switches'], createAttempts: writes.length, sameIdentity: writes[0].idempotencyKey === writes[1].idempotencyKey, missingFixtures: [...missing], pageErrors: errors };
+    return { result: 'PASS', checks: ['mobile Messages has one New message CTA and no horizontal overflow', 'mobile overflow menu exposes refresh and Telegram sync actions', 'desktop/portrait retired destination focus, field error, and keyboard replacement', 'desktop/portrait overflow validation', 'named multiline textbox and keyboard editing', 'keyboard review', 'ambiguous create reload retains content and identity', 'successful retry clears attempt', 'template textbox label/focus survives Source/Editor switches'], createAttempts: writes.length, sameIdentity: writes[0].idempotencyKey === writes[1].idempotencyKey, missingFixtures: [...missing], pageErrors: errors };
   } finally {
     await context.close();
   }

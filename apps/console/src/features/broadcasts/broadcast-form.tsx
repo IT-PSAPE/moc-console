@@ -2,6 +2,7 @@ import type { FilePartition } from "@moc/utils/file-constraints"
 import { BROADCAST_KIND_LABELS } from "@moc/types/broadcast/broadcast-constants"
 import { Button } from "@moc/ui/components/controls/button"
 import { Alert } from "@moc/ui/components/feedback/alert"
+import { Notification } from "@moc/ui/components/feedback/notification"
 import { FormField } from "@moc/ui/components/form/form-field"
 import { Input } from "@moc/ui/components/form/input"
 import { Radio, RadioGroup } from "@moc/ui/components/form/radio"
@@ -25,6 +26,7 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
   const fieldId = useId()
   const titleId = `${fieldId}-title`
   const descriptionId = `${fieldId}-description`
+  const blockingError = state.isReconciling || Boolean(state.saveError?.reviewHref)
 
   useModalCloseGuard(actions.requestClose)
 
@@ -38,6 +40,7 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
 
   return (
     <>
+      {open && state.saveError && !blockingError ? <Notification title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
       <Modal.Form onSubmit={handleSubmit}>
       <Modal.Content>
         <FormField label="Title" htmlFor={titleId} required>
@@ -90,7 +93,7 @@ export function BroadcastForm({ onOpenChange, onSubmit, open }: BroadcastFormPro
         />
       </Modal.Content>
 
-      <Modal.Footer feedback={state.saveError ? <Alert title={state.saveError.title} description={state.saveError.description} variant="error" action={state.saveError.reviewHref ? <Button.Link variant="secondary" render={<a href={state.saveError.reviewHref} target="_blank" rel="noopener noreferrer" />}>Review saved broadcast</Button.Link> : undefined} /> : undefined}>
+      <Modal.Footer feedback={blockingError && state.saveError ? <Alert title={state.saveError.title} description={state.saveError.description} variant="error" action={state.saveError.reviewHref ? <Button.Link variant="secondary" render={<a href={state.saveError.reviewHref} target="_blank" rel="noopener noreferrer" />}>Review saved broadcast</Button.Link> : undefined} /> : undefined}>
         <Button variant="secondary" disabled={state.isSubmitting} onClick={actions.requestClose}>Cancel</Button>
         <Button type="submit" disabled={state.isSubmitting || state.isChecking}>{meta.submitLabel}</Button>
       </Modal.Footer>

@@ -1,6 +1,7 @@
 import type { BroadcastKind } from "@moc/types/broadcast/broadcast"
 import { Button } from "@moc/ui/components/controls/button"
 import { Alert } from "@moc/ui/components/feedback/alert"
+import { Notification } from "@moc/ui/components/feedback/notification"
 import { Modal } from "@moc/ui/components/overlays/modal"
 import { UnsavedChangesDialog } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import { BroadcastPlaylistField } from "./broadcast-playlist-field"
@@ -9,12 +10,14 @@ import type { useBroadcastUpload } from "./use-broadcast-upload"
 type BroadcastUploadFormProps = { editor: ReturnType<typeof useBroadcastUpload>; kind: BroadcastKind }
 
 export function BroadcastUploadForm({ editor: { state, actions, meta }, kind }: BroadcastUploadFormProps) {
+  const blockingError = state.isReconciling || state.isReviewing
 
   function handleFilesAdd(batch: Parameters<typeof actions.addFiles>[0]) { void actions.addFiles(batch) }
   function handleSubmit() { void actions.submit() }
 
   return (
     <>
+      {state.saveError && !blockingError ? <Notification title={state.saveError.title} description={state.saveError.description} variant="error" /> : null}
       <Modal.Form onSubmit={handleSubmit}>
       <Modal.Content>
         <BroadcastPlaylistField
@@ -33,7 +36,7 @@ export function BroadcastUploadForm({ editor: { state, actions, meta }, kind }: 
           uploadProgress={state.uploadProgress}
         />
       </Modal.Content>
-      <Modal.Footer feedback={state.saveError ? <Alert title={state.saveError.title} description={state.saveError.description} variant="error" /> : undefined}>
+      <Modal.Footer feedback={blockingError && state.saveError ? <Alert title={state.saveError.title} description={state.saveError.description} variant="error" /> : undefined}>
         {state.isReviewing ? <Button onClick={actions.discardChanges}>Review playlist</Button> : (
           <>
             <Button variant="secondary" disabled={state.isSubmitting} onClick={actions.cancel}>Cancel</Button>

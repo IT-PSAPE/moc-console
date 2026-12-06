@@ -45,7 +45,7 @@ export function UserCard({ user, roles, canManage, onRoleChange }: UserCardProps
         </div>
         <ListItemCard.Subtitle>{user.email}</ListItemCard.Subtitle>
       </ListItemCard.Content>
-      <ListItemCard.Trailing className="flex-nowrap items-center">
+      <ListItemCard.Trailing className="items-center">
         <MemberColumn label="Role" className={roleColumnClass}>
           {canManage
             ? <UserRoleSelect userId={user.id} userName={user.name} role={user.role} roles={roles} onChange={onRoleChange} />

@@ -68,12 +68,6 @@ export function useScheduledMessages() {
     const composer = useScheduledMessageComposer({ drafts: messageDrafts, composeOpen, workspaceTimezone, snapshot: visibleSnapshot, data: selectedData, destinationItems: view.destinationItems, destination: view.selectedDestination, canReviewDestination, busy, frequencyLabels: frequencyItems, setError, requestConfirmation: setConfirmation })
     const refreshDestinations = useCallback(() => reloadUpcoming(true), [reloadUpcoming])
     useEffect(() => { if (composeOpen) void refreshDestinations() }, [composeOpen, refreshDestinations])
-    useEffect(() => {
-        if (!composeOpen || composerLoadError || !destinationError || !messageDrafts.isInitialized || loadedWorkspaceId !== currentWorkspaceId) return
-        const frame = requestAnimationFrame(() => document.getElementById(destinationId)?.focus())
-        return () => cancelAnimationFrame(frame)
-    }, [composeOpen, composerLoadError, currentWorkspaceId, destinationError, destinationId, loadedWorkspaceId, messageDrafts.isInitialized])
-
     if (scopeWorkspaceId !== currentWorkspaceId) {
         setScopeWorkspaceId(currentWorkspaceId)
         setLoadedWorkspaceId(null)

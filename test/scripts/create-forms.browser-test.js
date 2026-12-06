@@ -115,9 +115,11 @@ async (page) => {
     await modal.evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => undefined))));
   }
 
-  async function exerciseForm(form, phone) {
+  async function exerciseForm(form, viewportWidth) {
+    const phone = viewportWidth < 768;
+    const viewLabel = phone ? `phone-${viewportWidth}` : 'desktop';
     checkpoint(form, phone, 'open-and-fill');
-    await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
+    await page.setViewportSize(phone ? { width: viewportWidth, height: 844 } : { width: 1440, height: 1000 });
     await page.goto(origin + form.path);
     await page.getByRole('heading', { name: form.heading, exact: true }).waitFor();
     let modal = await openForm(form);
@@ -135,14 +137,33 @@ async (page) => {
     await assertDraft(form, draftName, modal);
     failure.release.resolve();
     const alert = modal.getByRole('alert').filter({ hasText: form.errorTitle });
-    await alert.waitFor();
+    const toastRegion = page.getByRole('region', { name: 'Notifications', exact: true });
+    const notice = toastRegion.getByText(form.errorTitle, { exact: true });
+    if (form.name === 'equipment') {
+      await notice.waitFor();
+      await toastRegion.locator('[role="alert"][aria-live="assertive"]').filter({ hasText: form.errorTitle }).first().waitFor();
+      const dismiss = toastRegion.getByRole('button', { name: 'Dismiss', exact: true }).first();
+      await dismiss.waitFor();
+      await dismiss.click();
+      await notice.waitFor({ state: 'hidden' });
+      if (await alert.count()) throw new Error('Equipment create failure remained inline after dismissal.');
+      const create = modal.getByRole('button', { name: 'Create', exact: true });
+      const reachable = await create.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const target = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return Boolean(target && (target === element || element.contains(target)));
+      });
+      if (!reachable) throw new Error(`Create is not reachable at ${viewportWidth}px after dismissal.`);
+    } else {
+      await alert.waitFor();
+    }
     checkpoint(form, phone, 'failure-retains-draft');
     await assertDraft(form, draftName, modal);
-    if (await page.getByRole('region', { name: 'Notifications' }).getByText(form.errorTitle, { exact: true }).count()) throw new Error('Create failure escaped into a toast');
+    if (form.name !== 'equipment' && await toastRegion.getByText(form.errorTitle, { exact: true }).count()) throw new Error('Create failure escaped into a toast');
     if (await modal.getByRole('button', { name: 'Create', exact: true }).isDisabled()) throw new Error('Failed create cannot retry');
     await finishAnimations(modal);
     if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error('Create form overflows the viewport');
-    await page.screenshot({ path: 'output/playwright/' + form.name + (phone ? '-phone' : '-desktop') + '-create-failure.png' });
+    await page.screenshot({ path: 'output/playwright/' + form.name + '-' + viewLabel + '-create-failure.png' });
 
     const success = holdWrite('success');
     checkpoint(form, phone, 'retry-success');
@@ -181,17 +202,19 @@ async (page) => {
     if (!(await modal.isVisible()) || await modal.getByRole('button', { name: 'Create', exact: true }).isDisabled()) throw new Error('Late completion changed the reopened form');
     if (await modal.getByRole('alert').count()) throw new Error('Late completion reported against a newer form');
     await finishAnimations(modal);
-    await page.screenshot({ path: 'output/playwright/' + form.name + (phone ? '-phone' : '-desktop') + '-create-reopen.png' });
+    await page.screenshot({ path: 'output/playwright/' + form.name + '-' + viewLabel + '-create-reopen.png' });
     await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
     await modal.waitFor({ state: 'hidden' });
     await dismissToasts();
-    completed.push(`${form.name}/${phone ? 'phone' : 'desktop'}/normal-lifecycle`);
+    completed.push(`${form.name}/${viewLabel}/normal-lifecycle`);
     checkpoint(form, phone, 'normal-lifecycle-passed');
   }
 
-  async function exerciseAmbiguousCreate(form, phone) {
+  async function exerciseAmbiguousCreate(form, viewportWidth) {
+    const phone = viewportWidth < 768;
+    const viewLabel = phone ? `phone-${viewportWidth}` : 'desktop';
     checkpoint(form, phone, 'lost-response-readback');
-    await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
+    await page.setViewportSize(phone ? { width: viewportWidth, height: 844 } : { width: 1440, height: 1000 });
     await page.goto(origin + form.path);
     await page.getByRole('heading', { name: form.heading, exact: true }).waitFor();
     let modal = await openForm(form);
@@ -232,7 +255,7 @@ async (page) => {
     const reviewLink = review.getByRole('link', { name: 'Review saved item', exact: true });
     if (!(await reviewLink.getAttribute('href')).endsWith('/' + originalId)) throw new Error('Review does not point at the saved record');
     await finishAnimations(modal);
-    await page.screenshot({ path: 'output/playwright/' + form.name + (phone ? '-phone' : '-desktop') + '-create-ambiguous-review.png' });
+    await page.screenshot({ path: 'output/playwright/' + form.name + '-' + viewLabel + '-create-ambiguous-review.png' });
     const reviewEvent = page.waitForEvent('popup');
     checkpoint(form, phone, 'review-opens-canonical-record');
     await reviewLink.click();
@@ -261,7 +284,7 @@ async (page) => {
     if (form.records.some(item => item.id === removedId)) throw new Error('A replay resurrected deleted equipment');
     await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
     await modal.waitFor({ state: 'hidden' });
-    completed.push(`${form.name}/${phone ? 'phone' : 'desktop'}/ambiguous-lifecycle`);
+    completed.push(`${form.name}/${viewLabel}/ambiguous-lifecycle`);
     checkpoint(form, phone, 'ambiguous-lifecycle-passed');
   }
 
@@ -271,10 +294,9 @@ async (page) => {
   ];
   try {
     for (const form of forms) {
-      await exerciseForm(form, false);
-      await exerciseForm(form, true);
-      await exerciseAmbiguousCreate(form, false);
-      await exerciseAmbiguousCreate(form, true);
+      for (const width of form.name === 'equipment' ? [1440, 390, 320] : [1440, 390]) await exerciseForm(form, width);
+      await exerciseAmbiguousCreate(form, 1440);
+      await exerciseAmbiguousCreate(form, 390);
     }
     if (missing.size) throw new Error('Missing fixture operations: ' + [...missing].join(', '));
     if (errors.length) throw new Error('Browser errors: ' + errors.join('; '));

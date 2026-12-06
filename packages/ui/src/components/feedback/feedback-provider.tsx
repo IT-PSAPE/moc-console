@@ -6,7 +6,7 @@ export { useFeedback } from './feedback-context'
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
     return (
-        <BaseToast.Provider timeout={4000} limit={Number.POSITIVE_INFINITY}>
+        <BaseToast.Provider timeout={4000} limit={8}>
             <FeedbackRoot>{children}</FeedbackRoot>
         </BaseToast.Provider>
     )

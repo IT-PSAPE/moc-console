@@ -21,6 +21,9 @@ async (page) => {
   const failingWrites = new Set();
   let failSession = false;
   let failRefresh = false;
+  let holdNextEquipmentRefresh = false;
+  let releaseEquipmentRefresh;
+  let announceEquipmentRefresh;
   let requestSaveAttempts = 0;
   let conflictBookingSave = true;
   let bookingSaveAttempts = 0;
@@ -43,6 +46,13 @@ async (page) => {
     else if (key === 'workspaces.directory') json = { workspaces: [{ id: 'audit-workspace', name: 'Media team', slug: 'media-team', description: null }], memberships: [{ workspaceId: 'audit-workspace', userId: user.id, role }] };
     else if (key === 'dailyQuotes.getDaily') json = { quote: null, date: '2026-11-09', timezone: 'Africa/Johannesburg', overridden: false };
     else if (key === 'equipment.list') {
+      if (holdNextEquipmentRefresh) {
+        holdNextEquipmentRefresh = false;
+        const heldRead = new Promise(resolve => { releaseEquipmentRefresh = resolve; });
+        announceEquipmentRefresh?.();
+        announceEquipmentRefresh = undefined;
+        await heldRead;
+      }
       if (failRefresh) return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Try again' } } });
       json = equipment;
     }
@@ -149,10 +159,20 @@ async (page) => {
   await page.getByRole('region', { name: 'Equipment details', exact: true }).waitFor({ state: 'hidden' });
   if (!(await equipmentOpener.evaluate(element => element === document.activeElement))) throw new Error('Closing desktop details lost opener focus');
   failRefresh = true;
+  holdNextEquipmentRefresh = true;
+  let refreshStarted;
+  const refreshGateStarted = new Promise(resolve => { refreshStarted = resolve; });
+  announceEquipmentRefresh = refreshStarted;
   await page.evaluate(() => { const now = Date.now(); Date.now = () => now + 3_600_000; });
   await page.getByRole('button', { name: 'Work', exact: true }).click();
   await page.getByRole('button', { name: 'People & resources', exact: true }).click();
   await page.getByRole('link', { name: 'Equipment', exact: true }).click();
+  await refreshGateStarted;
+  await page.getByText(equipment[0].name, { exact: true }).first().waitFor();
+  if (await page.getByText('No equipment yet', { exact: true }).count()) throw new Error('A stale Equipment refresh flashed its empty state while pending.');
+  if (await page.getByText('Some information may be out of date', { exact: true }).count()) throw new Error('A stale Equipment refresh displayed its error before the held read completed.');
+  releaseEquipmentRefresh?.();
+  releaseEquipmentRefresh = undefined;
   await page.getByText('Some information may be out of date', { exact: true }).first().waitFor();
   await page.getByText(equipment[0].name, { exact: true }).first().waitFor();
   await page.screenshot({ path: 'output/playwright/refresh-recovery.png' });
@@ -261,7 +281,10 @@ async (page) => {
   await page.evaluate(() => {
     if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('No camera attached', 'NotFoundError'); };
   });
-  await page.getByRole('button', { name: 'Scan', exact: true }).click();
+  await page.getByRole('button', { name: 'More booking actions', exact: true }).click();
+  const bookingActions = page.getByRole('menu');
+  await bookingActions.getByRole('menuitem', { name: 'Delete booking', exact: true }).waitFor();
+  await bookingActions.getByRole('menuitem', { name: 'Scan booking items', exact: true }).click();
   const scanner = page.getByRole('dialog', { name: 'Scan booking items', exact: true });
   await scanner.getByRole('textbox', { name: 'Equipment code', exact: true }).fill('FX3-001');
   await scanner.getByRole('textbox', { name: 'Equipment code', exact: true }).press('Enter');
@@ -269,7 +292,8 @@ async (page) => {
   await scanner.getByRole('button', { name: 'Check out', exact: true }).and(page.locator('button:enabled')).waitFor();
   await scanner.getByRole('button', { name: 'Close', exact: true }).filter({ hasText: 'Close' }).click();
   await scanner.waitFor({ state: 'hidden' });
-  await page.getByRole('button', { name: 'All scanned', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'More booking actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'All items scanned', exact: true }).waitFor();
   const bookedBy = page.getByRole('textbox', { name: 'Booked by', exact: true });
   await bookedBy.fill('Local booking edit');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -405,5 +429,5 @@ async (page) => {
   await page.getByText('Coming up', { exact: true }).waitFor();
   if (pageErrors.length) throw new Error(`Browser exceptions: ${pageErrors.join('; ')}`);
   if (missing.size) throw new Error(`Missing fixtures: ${[...missing].join(', ')}`);
-  return { passed: ['initial session failure/retry', 'equipment save failure/retry', 'session failure preserves draft', 'background refresh retry retains data', 'checklist rename/collapse and ordered rapid completions', '390px reflow and named detail Escape', 'settings and populated requests/booking', 'request overlap compares both values and requires a fresh choice after another edit', 'public request appears in an open Console list', 'camera-unavailable manual printed serial', 'QR print under production CSP', 'desktop and phone Request/Equipment/Booking mouse and touch retries without dismissing errors', 'booking validation and guard-modal retry', 'unknown Console link explains recovery'], missing: [...missing] };
+  return { passed: ['initial session failure/retry', 'equipment save failure/retry', 'session failure preserves draft', 'background refresh retry retains data', 'checklist rename/collapse and ordered rapid completions', '390px reflow and named detail Escape', 'settings and populated requests/booking', 'booking scan and delete access through More booking actions', 'request overlap compares both values and requires a fresh choice after another edit', 'public request appears in an open Console list', 'camera-unavailable manual printed serial', 'QR print under production CSP', 'desktop and phone Request/Equipment/Booking mouse and touch retries without dismissing errors', 'booking validation and guard-modal retry', 'unknown Console link explains recovery'], missing: [...missing] };
 }

@@ -39,8 +39,11 @@ type DrawerContextValue = {
     }
     meta: {
         closeOnBackdropClick: boolean
+        closeGuardRef: RefObject<DrawerCloseGuard | null>
     }
 }
+
+export type DrawerCloseGuard = () => void
 
 const DrawerContext = createContext<DrawerContextValue | null>(null)
 const MOBILE_SNAP_POINTS = [0.55, 1]
@@ -77,6 +80,7 @@ function DrawerRoot({ children, closeOnBackdropClick = true, closeOnEscape = tru
     const isControlled = open !== undefined
     const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
     const [snapPoint, setSnapPoint] = useState<DrawerSnapPoint | null>(defaultSnapPoint)
+    const closeGuardRef = useRef<DrawerCloseGuard | null>(null)
     const isOpen = isControlled ? open : uncontrolledOpen
     const hasNewPointerPress = useRef(false)
     useEffect(() => {
@@ -96,21 +100,28 @@ function DrawerRoot({ children, closeOnBackdropClick = true, closeOnEscape = tru
         onOpenChange?.(nextOpen)
     }, [isControlled, onOpenChange])
 
+    const close = useCallback(() => {
+        const guard = closeGuardRef.current
+        if (guard) guard()
+        else setOpen(false)
+    }, [setOpen])
+
     const value = useMemo<DrawerContextValue>(() => ({
         state: { isOpen, isSheet: isLandscapeSheet, isTopmost: true, zIndex: 9000, side: effectiveSide },
         actions: {
-            close: () => setOpen(false),
+            close,
             open: () => setOpen(true),
             setOpen,
         },
-        meta: { closeOnBackdropClick },
-    }), [closeOnBackdropClick, effectiveSide, isLandscapeSheet, isOpen, setOpen])
+        meta: { closeOnBackdropClick, closeGuardRef },
+    }), [close, closeOnBackdropClick, effectiveSide, isLandscapeSheet, isOpen, setOpen])
 
     function handleOpenChange(nextOpen: boolean, eventDetails: BaseDrawer.Root.ChangeEventDetails) {
         if (!nextOpen && eventDetails.reason === 'outside-press' && isOpeningTriggerPress(eventDetails.event, triggerRef?.current ?? null, hasNewPointerPress.current)) {
             eventDetails.cancel()
             return
         }
+        if (!nextOpen && !closeOnBackdropClick && eventDetails.reason === 'outside-press') return
         if (!nextOpen && !closeOnEscape && eventDetails.reason === 'escape-key') {
             return
         }
@@ -118,7 +129,8 @@ function DrawerRoot({ children, closeOnBackdropClick = true, closeOnEscape = tru
         if (nextOpen && isLandscapeSheet && snapPoint === null) {
             setSnapPoint(defaultSnapPoint)
         }
-        setOpen(nextOpen)
+        if (nextOpen) setOpen(true)
+        else close()
     }
 
     return (
@@ -191,10 +203,10 @@ function DrawerBackdrop({ className, ...props }: HTMLAttributes<HTMLDivElement>)
 // ─── Panel ───────────────────────────────────────────────────────────
 
 const panelClassesBySide: Record<Side, string> = {
-    left: 'inset-y-0 left-0 w-full max-w-md',
-    right: 'inset-y-0 right-0 w-full max-w-md',
-    top: 'inset-x-0 top-0 h-auto max-h-[80dvh]',
-    bottom: 'inset-x-0 bottom-0 h-auto max-h-[80dvh] landscape:h-[calc(100dvh-max(0.5rem,env(safe-area-inset-top)))] landscape:max-h-[94dvh]',
+    left: 'top-0 bottom-[var(--drawer-keyboard-inset,0px)] left-0 w-full max-w-md max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px))]',
+    right: 'top-0 bottom-[var(--drawer-keyboard-inset,0px)] right-0 w-full max-w-md max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px))]',
+    top: 'inset-x-0 top-0 h-auto max-h-[min(80dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))]',
+    bottom: 'inset-x-0 bottom-[var(--drawer-keyboard-inset,0px)] h-auto max-h-[min(80dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))] landscape:h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-max(0.5rem,env(safe-area-inset-top)))] landscape:max-h-[min(94dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))]',
 }
 
 const slideBySide: Record<Side, string> = {
@@ -208,7 +220,7 @@ function DrawerPanel({ children, className, ...props }: HTMLAttributes<HTMLDivEl
     const { state } = useDrawer()
 
     return (
-        <BaseDrawer.Viewport className="pointer-events-none fixed inset-0 z-10">
+        <BaseDrawer.Viewport className="pointer-events-none fixed top-0 right-0 left-0 bottom-[var(--drawer-keyboard-inset,0px)] z-10">
             <BaseDrawer.Popup
                 className={cn(
                     'pointer-events-auto fixed w-full outline-none',

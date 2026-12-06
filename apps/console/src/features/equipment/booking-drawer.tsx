@@ -90,10 +90,10 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
 
       <SplitPanel.Content>
         {/* Header — title is owned by the requester, so display only. */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <BookingThumbnail />
           <div className="min-w-0">
-            <Label.md className="block truncate">{draft.title}</Label.md>
+            <Label.md className="block whitespace-normal [overflow-wrap:anywhere]">{draft.title}</Label.md>
           </div>
         </div>
 

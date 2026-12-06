@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { canCreateYouTubeStreams } from '@/data/youtube-broadcast-reconciliation'
 import { canCreateZoomMeetings } from '@/data/zoom-meeting-reconciliation'
 import { useChecklists } from '@/features/checklists/checklists-provider'
@@ -18,7 +18,8 @@ import { bookingResults, checklistResults, equipmentResults, meetingResults, req
  * the same requests the collection pages make.
  */
 export function useSearchSources() {
-    const { role } = useWorkspace()
+    const [retryState, setRetryState] = useState<{ workspaceId: string | null; pending: boolean }>({ workspaceId: null, pending: false })
+    const { currentWorkspaceId, role } = useWorkspace()
     const canManageScheduledMessages = useScheduledMessageAccess()
     const access = useNavigationAccess(canManageScheduledMessages)
     const { state: requestState, actions: requestActions } = useRequests()
@@ -32,6 +33,18 @@ export function useSearchSources() {
     const { loadBookings: loadVenueBookings } = venueActions
     const { loadStreams, loadZoomMeetings, loadYouTubeConnection, loadZoomConnection } = streamActions
 
+    const isRetrying = retryState.pending && retryState.workspaceId === currentWorkspaceId
+    const isLoading = isRetrying || requestState.isInitialLoadingActive || requestState.isInitialLoadingCategories
+        || equipmentState.isInitialLoadingEquipment || equipmentState.isInitialLoadingBookings
+        || checklistState.isInitialLoadingChecklists || venueState.isInitialLoading
+        || streamState.isInitialLoadingStreams || streamState.isInitialLoadingZoomMeetings
+        || streamState.isInitialLoadingConnection || streamState.isInitialLoadingZoomConnection
+    const hasError = Boolean(requestState.activeError || requestState.categoriesError
+        || equipmentState.equipmentError || equipmentState.bookingsError
+        || checklistState.checklistsError || venueState.error
+        || streamState.streamsError || streamState.zoomMeetingsError
+        || streamState.youtubeConnectionError || streamState.zoomConnectionError)
+
     useEffect(() => {
         void loadActiveRequests()
         void loadEquipment()
@@ -43,6 +56,27 @@ export function useSearchSources() {
         void loadYouTubeConnection()
         void loadZoomConnection()
     }, [loadActiveRequests, loadEquipment, loadBookings, loadChecklists, loadVenueBookings, loadStreams, loadZoomMeetings, loadYouTubeConnection, loadZoomConnection])
+
+    const retry = useCallback(async () => {
+        const retryWorkspaceId = currentWorkspaceId
+        setRetryState({ workspaceId: retryWorkspaceId, pending: true })
+        try {
+            await Promise.all([
+                ...(requestState.activeError ? [requestActions.retryActiveRequests()] : []),
+                ...(requestState.categoriesError ? [requestActions.retryCategories()] : []),
+                ...(equipmentState.equipmentError ? [equipmentActions.retryEquipment()] : []),
+                ...(equipmentState.bookingsError ? [equipmentActions.retryBookings()] : []),
+                ...(checklistState.checklistsError ? [checklistActions.retryChecklists()] : []),
+                ...(venueState.error ? [venueActions.retryBookings()] : []),
+                ...(streamState.streamsError ? [streamActions.retryStreams()] : []),
+                ...(streamState.zoomMeetingsError ? [streamActions.retryZoomMeetings()] : []),
+                ...(streamState.youtubeConnectionError ? [streamActions.retryYouTubeConnection()] : []),
+                ...(streamState.zoomConnectionError ? [streamActions.retryZoomConnection()] : []),
+            ])
+        } finally {
+            setRetryState(current => current.workspaceId === retryWorkspaceId ? { workspaceId: retryWorkspaceId, pending: false } : current)
+        }
+    }, [currentWorkspaceId, requestActions, requestState.activeError, requestState.categoriesError, equipmentActions, equipmentState.bookingsError, equipmentState.equipmentError, checklistActions, checklistState.checklistsError, venueActions, venueState.error, streamActions, streamState.streamsError, streamState.zoomMeetingsError, streamState.youtubeConnectionError, streamState.zoomConnectionError])
 
     const records = useMemo(() => [
         { value: 'Requests', items: requestResults(requestState.allRequests) },
@@ -63,5 +97,5 @@ export function useSearchSources() {
         canManageScheduledMessages: access.canManageScheduledMessages,
     }), [role, access, streamState.youtubeConnection, streamState.zoomConnection])
 
-    return { records, destinations, actions }
+    return { records, destinations, actions, isLoading, hasError, retry }
 }

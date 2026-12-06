@@ -92,9 +92,16 @@ async (initialPage) => {
   }
 
   async function recoverWorkspaceLookup(page, code, isPhone) {
-    const trigger = page.getByRole('button', { name: 'Search', exact: true });
-    if (isPhone) await trigger.tap();
-    else await trigger.click();
+    let searchEverything;
+    if (isPhone) {
+      const moreTrigger = page.getByRole('navigation', { name: 'Main navigation', exact: true }).getByRole('button', { name: 'More', exact: true });
+      await moreTrigger.tap();
+      const moreDialog = page.getByRole('dialog', { name: 'More', exact: true });
+      searchEverything = moreDialog.getByRole('button', { name: 'Search everything', exact: true });
+      await searchEverything.click();
+    } else {
+      await page.getByRole('button', { name: 'Search', exact: true }).click();
+    }
     const input = page.getByPlaceholder('Search records and pages');
     failNextLookupPage = page;
     await input.fill(code);
@@ -114,6 +121,17 @@ async (initialPage) => {
     if (await input.inputValue() !== code) throw new Error('Retry changed the query');
     if (!await input.evaluate(element => element === element.ownerDocument.activeElement)) throw new Error('Retry lost focus in the dialog');
     if (await retry.count()) throw new Error('Retry remained after recovery');
+    if (isPhone) {
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      await searchEverything.and(page.locator(':focus')).waitFor();
+      await searchEverything.click();
+      const reopenedDialog = page.getByRole('dialog', { name: 'Search', exact: true });
+      const reopenedInput = reopenedDialog.getByPlaceholder('Search records and pages');
+      await reopenedInput.fill(code);
+      await reopenedDialog.getByRole('status').filter({ hasText: 'One matching request' }).waitFor();
+      return reopenedInput;
+    }
     return input;
   }
 
@@ -171,7 +189,7 @@ async (initialPage) => {
     await phone.page.screenshot({ path: 'output/quality/workflow/lookup/workspace-search-phone.png' });
     await phone.page.getByRole('option', { name: new RegExp(archived.title) }).tap();
     await assertURL(phone.page, `/requests/${archived.id}`, null);
-    await phone.page.getByRole('heading', { name: archived.title, exact: true }).waitFor();
+    await phone.page.getByRole('heading', { name: archived.title, exact: true }).and(phone.page.locator(':focus')).waitFor();
     if (lookups.some(([scope, code, method, url]) => scope !== workspaceId || ![archivedCode, activeCode, absentCode].includes(code) || method !== 'POST' || url.includes(code))) {
       throw new Error('Lookup should use a normalized exact code in a workspace-scoped POST body');
     }

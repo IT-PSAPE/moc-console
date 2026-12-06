@@ -21,7 +21,7 @@ export function ScheduleAgendaList({ groups, returnTo, emptyTitle = 'No work ite
       <GroupedList.Content>{group.items.map(renderItem)}</GroupedList.Content>
     </GroupedList.Group>
   }
-  return <section aria-label="Agenda" className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto px-page-gutter py-4', className)}>
+  return <section aria-label="Agenda" aria-description="Scrollable work list" tabIndex={0} className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-page-gutter py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-brand', className)}>
     {groups.length ? <GroupedList>{groups.map(renderGroup)}</GroupedList> : <EmptyState icon={<Calendar />} title={emptyTitle} />}
   </section>
 }

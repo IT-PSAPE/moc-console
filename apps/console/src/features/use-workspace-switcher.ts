@@ -16,7 +16,7 @@ export function useWorkspaceSwitcher() {
     toast({ title: "Workspace switched", description: `Now viewing ${workspace.name}.`, variant: "success" })
   }
 
-  function selectWorkspace(event: MouseEvent<HTMLDivElement>): void {
+  function selectWorkspace(event: MouseEvent<HTMLElement>): void {
     const workspaceId = event.currentTarget.dataset.workspaceId
     if (workspaceId) setCurrentWorkspaceId(workspaceId, notifyWorkspaceSwitch)
   }
