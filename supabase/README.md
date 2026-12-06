@@ -84,3 +84,20 @@ objects or scheduled work. The console is not production-ready until those
 are reconciled against the authoritative source. Follow the
 [cutover checklist](../docs/supabase-cutover.md); keep the old system and
 backups intact until verification and rollback planning are complete.
+
+## Existing-project cutover rehearsal
+
+`node supabase/in-place-cutover.mjs --rehearse` emits a transaction that
+rehearses a schema switch within the existing project, inserting from the
+legacy tables directly in PostgreSQL without exporting user data. It checks
+the table scope, verifies old-column parity, retains request priority and
+legacy credentials, and keeps legacy Supabase Auth triggers isolated from the
+new application tables. It always rolls back. Use a disposable fixture that
+matches the production catalog; do not use it as a live production command.
+The locks would interrupt a running app.
+
+Before the actual same-project cutover, verify the runtime and auth SQL
+connections, add and test production S3 credentials, reconcile existing
+object links and bucket policies, and make sure only the intended scheduler
+can run. Carry out production activation separately; this rehearsal does not
+change any bucket or deploy an application.
