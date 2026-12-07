@@ -41,9 +41,14 @@ describe("catchall API route dispatch", () => {
       internal: recorder("internal", calls),
       requests: recorder("requests", calls),
     })
-    for (const path of ["assignment", "bookings", "requests", "internal/meeting-updated"]) {
-      const request: ApiRequest = { query: { path: path.split("/") } }
-      await handler(request, createResponse())
+    for (const kind of ["assignment", "bookings", "requests"]) {
+      await handler({ query: { kind } }, createResponse())
+    }
+    await handler({ query: { kind: "internal", notificationEvent: "meeting-updated" } }, createResponse())
+    for (const query of [{ kind: "internal" }, { kind: "other" }, { kind: "internal", notificationEvent: ["meeting-updated", "stream-created"] }]) {
+      const response = createResponse()
+      await handler({ query }, response)
+      assert.equal(response.statusCode, 404)
     }
     assert.deepEqual(calls, ["assignment:", "bookings:", "requests:", "internal:meeting-updated"])
   })

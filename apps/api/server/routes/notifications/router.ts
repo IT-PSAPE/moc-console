@@ -1,5 +1,5 @@
 import type { ApiRequest, ApiResponse } from "../../http.js"
-import { routeParameterSegments, type ApiHandler } from "../../route-dispatch.js"
+import type { ApiHandler } from "../../route-dispatch.js"
 import assignment from "./assignment.js"
 import bookings from "./bookings.js"
 import internal from "./internal.js"
@@ -16,8 +16,9 @@ const productionDependencies: NotificationRouteDependencies = { assignment, book
 
 export function createNotificationRouter(dependencies: NotificationRouteDependencies = productionDependencies): ApiHandler {
   return async function notificationRouter(request: ApiRequest, response: ApiResponse): Promise<void> {
-    const [route, event] = routeParameterSegments(request, "path")
-    if (route === "internal" && event) {
+    const route = request.query?.kind
+    const event = request.query?.notificationEvent
+    if (route === "internal" && typeof event === "string" && event) {
       request.query = { ...request.query, event }
       await dependencies.internal(request, response)
       return

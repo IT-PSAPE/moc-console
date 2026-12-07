@@ -11,6 +11,7 @@
     "api/zoom/[...path].ts": { "maxDuration": 60 }
   },
   "rewrites": [
+    { "source": "/api/notifications/internal/([a-z-]+)", "destination": "/api/notifications/internal?notificationEvent=$1" },
     { "source": "/api/auth/(sign-in/social|sign-in/email|callback/google)", "destination": "/api/auth/_proxy?authPath=$1" },
     { "source": "/api/storage/([^/]+)/(.*)", "destination": "/api/storage/_proxy?storagePath=$1/$2" },
     { "source": "/api/public/submissions", "destination": "/api/notify/public-submissions" },

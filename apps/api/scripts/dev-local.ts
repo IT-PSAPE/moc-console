@@ -112,6 +112,11 @@ function rewriteLocalPath(url: URL): URL {
   if (rewrittenUrl.pathname === "/api/public/submissions") {
     rewrittenUrl.pathname = "/api/notify/public-submissions"
   }
+  const internalNotification = /^\/api\/notifications\/internal\/([a-z-]+)\/?$/.exec(rewrittenUrl.pathname)
+  if (internalNotification) {
+    rewrittenUrl.pathname = "/api/notifications/internal"
+    rewrittenUrl.searchParams.set("notificationEvent", internalNotification[1])
+  }
   return rewrittenUrl
 }
 
