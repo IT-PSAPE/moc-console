@@ -3,7 +3,6 @@ import { DividedList } from "@moc/ui/components/display/divided-list"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
 import { Button } from "@moc/ui/components/controls/button"
-import { ButtonGroup } from "@moc/ui/components/controls/button-group"
 import { Skeleton } from "@moc/ui/components/feedback/skeleton"
 import { Calendar, Radio, X } from "@moc/ui/icons"
 import type { YouTubeBroadcastReviewItem } from "./use-youtube-broadcast-review"
@@ -58,6 +57,6 @@ export function YouTubeBroadcastReview({ isOpen, isLoading, error, channelTitle,
       <Button.Icon aria-label="Close YouTube review" variant="ghost" icon={<X />} onClick={onClose} />
     </header>
     {renderBody()}
-    <ButtonGroup className="mt-3 flex-wrap"><Button.Link variant="secondary" size="sm" render={<a href={studioHref} target="_blank" rel="noopener noreferrer" />}>Open YouTube Studio</Button.Link></ButtonGroup>
+    <Button.Link className="mt-3" variant="secondary" size="sm" render={<a href={studioHref} target="_blank" rel="noopener noreferrer" />}>Open YouTube Studio</Button.Link>
   </section>
 }

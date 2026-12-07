@@ -31,10 +31,10 @@ export function CalendarToolbar({ period, view, views, onViewChange, onPrevious,
         {leading && <div className="flex min-w-0 items-center gap-2 landscape:w-full">{leading}</div>}
         <div className={cn('ml-auto flex max-w-full flex-wrap items-center justify-end gap-2', !leading && !children && !views && 'w-full justify-between')}>
             {period && <div className={cn('min-w-0', views && 'portrait:order-last portrait:w-full portrait:text-right')}>{period}</div>}
-            {period && <ButtonGroup aria-label="Calendar navigation" className="h-control landscape:h-[calc(var(--spacing-control-lg)+2px)] [&>button]:h-full!">
-                <Button.Icon variant="secondary" className="focus-visible:-outline-offset-2" aria-label={`Previous ${view}`} icon={<NavArrowLeft />} onClick={onPrevious} />
-                <Button variant="secondary" className="focus-visible:-outline-offset-2" onClick={onToday}>Today</Button>
-                <Button.Icon variant="secondary" className="focus-visible:-outline-offset-2" aria-label={`Next ${view}`} icon={<NavArrowRight />} onClick={onNext} />
+            {period && <ButtonGroup aria-label="Calendar navigation">
+                <Button.Icon variant="secondary" aria-label={`Previous ${view}`} icon={<NavArrowLeft />} onClick={onPrevious} />
+                <Button variant="secondary" onClick={onToday}>Today</Button>
+                <Button.Icon variant="secondary" aria-label={`Next ${view}`} icon={<NavArrowRight />} onClick={onNext} />
             </ButtonGroup>}
             {views && onViewChange && <Select.Root value={view} onValueChange={changeView} items={views}><Select.Trigger className="!w-auto !bg-primary" aria-label="Calendar view" /><Select.Content>{views.map(renderView)}</Select.Content></Select.Root>}
             {children}

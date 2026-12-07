@@ -19,8 +19,11 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
     ref?: Ref<HTMLButtonElement>
 }
 
+// Same variants, sizes and states as ButtonProps (including staying focusable
+// while disabled, so its tooltip can still explain why); only the label is an icon.
 type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
     "aria-label": string
+    focusableWhenDisabled?: ComponentProps<typeof BaseButton>["focusableWhenDisabled"]
     icon: ReactNode
     variant?: ButtonVariant
     size?: ButtonSize
