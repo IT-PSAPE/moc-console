@@ -5,7 +5,7 @@ import type { ApiHandler } from "../../../../apps/api/server/route-dispatch.js"
 import { routeParameterSegments } from "../../../../apps/api/server/route-dispatch.js"
 import { createProviderRouter } from "../../../../apps/api/server/routes/provider-router.js"
 import { createNotificationRouter } from "../../../../apps/api/server/routes/notifications/router.js"
-import type { ApiRequest, ApiResponse } from "../../../../apps/api/server/http.js"
+import type { ApiResponse } from "../../../../apps/api/server/http.js"
 
 type TestResponse = ApiResponse & { body?: unknown; statusCode: number }
 
