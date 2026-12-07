@@ -12,7 +12,7 @@ describe("YouTube broadcast review UI", () => {
       isLoading={false}
       error={null}
       channelTitle="Review channel"
-      broadcasts={[{ id: "broadcast-1", title: "Unlisted rehearsal", lifecycle: "Live", lifecycleColor: "green", scheduledAt: "12 Dec 2026, 10:00", studioHref: "https://studio.youtube.com/video/broadcast-1/edit" }]}
+      broadcasts={[{ id: "broadcast-1", title: "Unlisted rehearsal", lifecycle: "Live", scheduledAt: "12 Dec 2026, 10:00", studioHref: "https://studio.youtube.com/video/broadcast-1/edit" }]}
       studioHref="https://studio.youtube.com/channel/channel-1/videos/live"
       panelRef={panelRef}
       onRetry={() => undefined}

@@ -6,11 +6,13 @@ import type { ReactElement } from 'react'
 type ScheduleAgendaSkeletonProps = { label: string; rowCount: number }
 
 function renderSkeletonRow(index: number): ReactElement {
-  return <ListItemCard.Root key={index} className="flex-nowrap items-start py-2.5">
-    <ListItemCard.Leading><Skeleton className="size-4" /></ListItemCard.Leading>
-    <ListItemCard.Content className="basis-0">
-      <ListItemCard.Title className="flex items-baseline gap-2"><Skeleton className="h-3.5 w-2/3" /><Skeleton className="h-3 w-12" /></ListItemCard.Title>
-      <ListItemCard.Subtitle><Skeleton className="h-3 w-5/6" /></ListItemCard.Subtitle>
+  return <ListItemCard.Root key={index}>
+    <ListItemCard.Content className="gap-1.5">
+      <Skeleton className="h-3.5 w-2/3" />
+      <ListItemCard.Meta>
+        <Skeleton className="h-3 w-16" />
+        <Skeleton className="h-3 w-40" />
+      </ListItemCard.Meta>
     </ListItemCard.Content>
   </ListItemCard.Root>
 }

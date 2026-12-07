@@ -8,15 +8,16 @@ function formatItemCount(count: number): string {
   return `${count} ${count === 1 ? "item" : "items"}`
 }
 
+// The description lives in the detail panel; the row carries when it changed
+// and what the playlist holds.
 export function BroadcastItemContent({ broadcast }: { broadcast: Broadcast }) {
   return (
     <ListItemCard.Root>
       <ListItemCard.Content>
-        <ListItemCard.Title wrap>{broadcast.title}</ListItemCard.Title>
-        {broadcast.description ? <ListItemCard.Subtitle>{broadcast.description}</ListItemCard.Subtitle> : null}
+        <ListItemCard.Title>{broadcast.title}</ListItemCard.Title>
         <ListItemCard.Meta>
+          <ListItemCard.MetaItem icon={<Clock />}>{formatDateTime(broadcast.updatedAt)}</ListItemCard.MetaItem>
           <ListItemCard.MetaItem icon={<Playlist />}>{`${BROADCAST_KIND_LABELS[broadcast.kind]} · ${formatItemCount(broadcast.items.length)}`}</ListItemCard.MetaItem>
-          <ListItemCard.MetaItem wrap icon={<Clock />}>{formatDateTime(broadcast.updatedAt)}</ListItemCard.MetaItem>
         </ListItemCard.Meta>
       </ListItemCard.Content>
     </ListItemCard.Root>

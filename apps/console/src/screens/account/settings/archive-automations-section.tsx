@@ -21,7 +21,7 @@ export function ArchiveAutomationsSection() {
             <FormField key={row.name} label={row.label} className="sr-only" fieldClassName="gap-0">
                 <ListItemCard.Root className="items-center">
                     <ListItemCard.Content>
-                        <ListItemCard.Title className="whitespace-normal">{row.title}</ListItemCard.Title>
+                        <ListItemCard.Title>{row.title}</ListItemCard.Title>
                     </ListItemCard.Content>
                     <ListItemCard.Trailing className="flex-nowrap">
                         <Input name={row.name} type="number" min={1} value={row.value} onChange={row.onChange} onBlur={row.onBlur} onKeyDown={blurOnEnter} className="w-20" />

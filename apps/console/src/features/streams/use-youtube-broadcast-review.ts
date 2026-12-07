@@ -7,7 +7,7 @@ import { fetchYouTubeBroadcastReview } from "@/data/fetch-youtube-broadcast-revi
 import { useWorkspace } from "@/lib/workspace-context"
 
 type ReviewScope = { id: string; provider: string | null; workspaceId: string | null; generation: string | null } | null
-export type YouTubeBroadcastReviewItem = { id: string; title: string; lifecycle: string; lifecycleColor: "blue" | "gray" | "green" | "orange"; scheduledAt: string; studioHref: string }
+export type YouTubeBroadcastReviewItem = { id: string; title: string; lifecycle: string; scheduledAt: string; studioHref: string }
 type ReviewState = {
   scope: string
   isOpen: boolean
@@ -22,21 +22,19 @@ function emptyState(scope: string): ReviewState {
   return { scope, isOpen: false, isLoading: false, error: null, channelId: null, channelTitle: null, broadcasts: [] }
 }
 
-function lifecyclePresentation(value: string): { label: string; color: YouTubeBroadcastReviewItem["lifecycleColor"] } {
-  if (value === "live" || value === "liveStarting") return { label: "Live", color: "green" }
-  if (value === "testing" || value === "testStarting") return { label: "Testing", color: "orange" }
-  if (value === "ready") return { label: "Ready", color: "blue" }
-  if (value === "complete") return { label: "Complete", color: "gray" }
-  return { label: "Upcoming", color: "gray" }
+function lifecycleLabel(value: string): string {
+  if (value === "live" || value === "liveStarting") return "Live"
+  if (value === "testing" || value === "testStarting") return "Testing"
+  if (value === "ready") return "Ready"
+  if (value === "complete") return "Complete"
+  return "Upcoming"
 }
 
 function toReviewItem(broadcast: YouTubeBroadcastSyncRow): YouTubeBroadcastReviewItem {
-  const lifecycle = lifecyclePresentation(broadcast.status.lifeCycleStatus)
   return {
     id: broadcast.id,
     title: broadcast.snippet.title || "Untitled broadcast",
-    lifecycle: lifecycle.label,
-    lifecycleColor: lifecycle.color,
+    lifecycle: lifecycleLabel(broadcast.status.lifeCycleStatus),
     scheduledAt: formatDateTime(broadcast.snippet.scheduledStartTime ?? null, { fallback: "No schedule" }),
     studioHref: `https://studio.youtube.com/video/${encodeURIComponent(broadcast.id)}/edit`,
   }

@@ -5,7 +5,6 @@ import { ResponsiveDetailAction } from '@/features/responsive-detail-action'
 import { routes } from '@/screens/console-routes'
 import { useVenueBookingStatusFlags } from './use-venue-booking-permissions'
 import { VenueBookingItemContent } from './venue-booking-item-content'
-import { VenueBookingPhaseBadge } from './venue-booking-phase-badge'
 import { VenueBookingRowAction } from './venue-booking-row-action'
 
 type VenueBookingListRowProps = { booking: VenueBooking; onSelect: (value: VenueBooking) => void }
@@ -22,9 +21,7 @@ export const VenueBookingListRow = memo(function VenueBookingListRow({ booking, 
         <ActionRow.Root>
             <ActionRow.Main>
                 <ResponsiveDetailAction.Card mobileHref={`/${routes.venues}/${booking.id}`} onActivate={handleSelect}>
-                    <VenueBookingItemContent booking={booking}>
-                        <VenueBookingPhaseBadge booking={booking} />
-                    </VenueBookingItemContent>
+                    <VenueBookingItemContent booking={booking} />
                 </ResponsiveDetailAction.Card>
             </ActionRow.Main>
             {canApprove && <VenueBookingRowAction booking={booking} />}

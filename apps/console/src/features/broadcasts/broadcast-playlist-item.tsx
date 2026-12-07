@@ -2,7 +2,7 @@ import type { BroadcastKind } from "@moc/types/broadcast/broadcast"
 import { Button } from "@moc/ui/components/controls/button"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
 import { Input } from "@moc/ui/components/form/input"
-import { ClosedCaptioning, MusicNote, Trash, Video as MediaVideo, X as Xmark } from '@moc/ui/icons'
+import { ClosedCaptioning, Trash, X as Xmark } from '@moc/ui/icons'
 import { useRef, type ChangeEvent } from "react"
 import type { BroadcastEditorItem } from "./broadcast-editor-types"
 import { getBroadcastPlaylistCaptions, getBroadcastPlaylistItemSize, getBroadcastPlaylistItemStatus, getBroadcastPlaylistItemTitle } from "./broadcast-playlist-item-data"
@@ -46,21 +46,15 @@ export function BroadcastPlaylistItem({ isLocked, item, kind, canRemove = true, 
 
   return (
     <ListItemCard.Root className="group/playlist-item flex-nowrap px-2 py-2">
-      <ListItemCard.Leading>{kind === "audio" ? <MusicNote /> : <MediaVideo />}</ListItemCard.Leading>
       <ListItemCard.Content>
-        <ListItemCard.Title wrap>{title}</ListItemCard.Title>
+        <ListItemCard.TitleRow>
+          <ListItemCard.Title>{title}</ListItemCard.Title>
+          {hasFailed && status ? <span role="alert" className="inline-flex"><ListItemCard.Issue label={status} /></span> : null}
+        </ListItemCard.TitleRow>
         <ListItemCard.Meta>
           <ListItemCard.MetaItem>{size}</ListItemCard.MetaItem>
           {captions ? <ListItemCard.MetaItem icon={<ClosedCaptioning />}>{captions}</ListItemCard.MetaItem> : null}
-          {status ? (
-            <ListItemCard.MetaItem
-              aria-live={hasFailed ? "assertive" : "polite"}
-              className={hasFailed ? "text-error" : undefined}
-              role={hasFailed ? "alert" : "status"}
-            >
-              {status}
-            </ListItemCard.MetaItem>
-          ) : null}
+          {status && !hasFailed ? <ListItemCard.MetaItem aria-live="polite" role="status">{status}</ListItemCard.MetaItem> : null}
         </ListItemCard.Meta>
       </ListItemCard.Content>
       {onRemove || canEditCaptions ? <ListItemCard.Trailing className="gap-0.5 @max-[36rem]/row:basis-auto @max-[36rem]/row:justify-end">

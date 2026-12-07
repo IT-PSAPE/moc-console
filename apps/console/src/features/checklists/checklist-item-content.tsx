@@ -4,6 +4,8 @@ import type { Checklist } from '@moc/types/checklists'
 import { formatDate } from '@moc/utils/date-format'
 import { getChecklistCounts } from './checklist-helpers'
 
+// Name, then when it is scheduled and how far along it is. The description
+// lives in the detail view.
 export function ChecklistItemContent({ checklist }: { checklist: Checklist }) {
     const counts = getChecklistCounts(checklist)
     const showProgress = checklist.kind === 'instance' && counts.total > 0
@@ -11,16 +13,13 @@ export function ChecklistItemContent({ checklist }: { checklist: Checklist }) {
         <ListItemCard.Root>
             <ListItemCard.Content>
                 <ListItemCard.Title>{checklist.name}</ListItemCard.Title>
-                {checklist.description && <ListItemCard.Subtitle>{checklist.description}</ListItemCard.Subtitle>}
-            </ListItemCard.Content>
-            {showProgress || checklist.scheduledAt ? (
-                <ListItemCard.Trailing>
+                {showProgress || checklist.scheduledAt ? (
                     <ListItemCard.Meta>
-                        {showProgress ? <ListItemCard.MetaItem icon={<ListChecks />}>{counts.checked}/{counts.total}</ListItemCard.MetaItem> : null}
                         {checklist.scheduledAt ? <ListItemCard.MetaItem icon={<Calendar />}>{formatDate(checklist.scheduledAt)}</ListItemCard.MetaItem> : null}
+                        {showProgress ? <ListItemCard.MetaItem icon={<ListChecks />}>{counts.checked}/{counts.total}</ListItemCard.MetaItem> : null}
                     </ListItemCard.Meta>
-                </ListItemCard.Trailing>
-            ) : null}
+                ) : null}
+            </ListItemCard.Content>
         </ListItemCard.Root>
     )
 }

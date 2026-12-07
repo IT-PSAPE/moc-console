@@ -1,8 +1,6 @@
 import { Button } from "@moc/ui/components/controls/button"
-import { Alert } from "@moc/ui/components/feedback/alert"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
-import { Envelope as Mail } from '@moc/ui/icons'
-import { RoleBadge } from "./role-badge"
+import { Clock, Shield } from '@moc/ui/icons'
 
 type InvitationRowProps = {
   email: string
@@ -18,13 +16,17 @@ type InvitationRowProps = {
 export function InvitationRow({ email, roleName, formattedExpiry, busyAction, disabled, error, onResend, onRevoke }: InvitationRowProps) {
   return (
     <ListItemCard.Root>
-      <ListItemCard.Leading><Mail aria-hidden="true" /></ListItemCard.Leading>
       <ListItemCard.Content>
-        <ListItemCard.Title>{email}</ListItemCard.Title>
-        <ListItemCard.Subtitle>{formattedExpiry}</ListItemCard.Subtitle>
+        <ListItemCard.TitleRow>
+          <ListItemCard.Title>{email}</ListItemCard.Title>
+          {error && <ListItemCard.Issue label={error.description} />}
+        </ListItemCard.TitleRow>
+        <ListItemCard.Meta>
+          <ListItemCard.MetaItem icon={<Shield />}>{roleName ?? "No role"}</ListItemCard.MetaItem>
+          <ListItemCard.MetaItem icon={<Clock />}>{formattedExpiry}</ListItemCard.MetaItem>
+        </ListItemCard.Meta>
       </ListItemCard.Content>
       <ListItemCard.Trailing>
-        <RoleBadge name={roleName} />
         <Button size="sm" variant="secondary" disabled={disabled} onClick={onResend}>
           {busyAction === "resend" ? "Resending…" : "Resend"}
         </Button>
@@ -32,7 +34,6 @@ export function InvitationRow({ email, roleName, formattedExpiry, busyAction, di
           {busyAction === "revoke" ? "Revoking…" : "Revoke"}
         </Button>
       </ListItemCard.Trailing>
-      {error && <Alert {...error} variant="error" className="w-full" />}
     </ListItemCard.Root>
   )
 }

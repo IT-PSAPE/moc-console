@@ -1,6 +1,5 @@
 import { Button } from "@moc/ui/components/controls/button"
 import { Paragraph } from "@moc/ui/components/display/text"
-import { Badge } from "@moc/ui/components/display/badge"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
 import { Skeleton } from "@moc/ui/components/feedback/skeleton"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
@@ -36,6 +35,10 @@ export function IntegrationCard({ icon, name, isLoading, isConnected, accountLab
     onDisconnect()
   }
 
+  // An expired authorization is the one connection problem worth flagging; the
+  // Reconnect and Disconnect buttons already say what can be done about it.
+  const isExpired = isConnected && needsReauth
+
   if (isLoading) {
     return (
       <ListItemCard.Root aria-busy="true" className="portrait:flex-col portrait:items-stretch">
@@ -56,21 +59,15 @@ export function IntegrationCard({ icon, name, isLoading, isConnected, accountLab
         {icon}
       </ListItemCard.Leading>
       <ListItemCard.Content>
-        <ListItemCard.Title>{isConnected ? accountLabel ?? name : name}</ListItemCard.Title>
-        <div className="flex items-center gap-1.5">
-          {isConnected ? (
-            needsReauth ? (
-              <>
-                <Badge label="Reconnect required" color="red" />
-                <Paragraph.xs className="text-quaternary">Authorization expired</Paragraph.xs>
-              </>
-            ) : (
-              <Badge label="Connected" color="green" />
-            )
-          ) : (
-            <Badge label="Not connected" color="gray" />
-          )}
-        </div>
+        <ListItemCard.TitleRow>
+          <ListItemCard.Title>{isConnected ? accountLabel ?? name : name}</ListItemCard.Title>
+          {isExpired && <ListItemCard.Issue label="Reconnect required · authorization expired" />}
+        </ListItemCard.TitleRow>
+        {!isExpired && (
+          <ListItemCard.Meta>
+            <ListItemCard.MetaItem icon={isConnected ? <Link /> : <LinkSlash />}>{isConnected ? "Connected" : "Not connected"}</ListItemCard.MetaItem>
+          </ListItemCard.Meta>
+        )}
       </ListItemCard.Content>
 
       <ListItemCard.Trailing>

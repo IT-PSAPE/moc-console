@@ -3,7 +3,7 @@ import type { Venue } from "@moc/types/venues"
 import { Button } from "@moc/ui/components/controls/button"
 import { Input } from "@moc/ui/components/form/input"
 import { FormField } from "@moc/ui/components/form/form-field"
-import { Label } from "@moc/ui/components/display/text"
+import { Label, Paragraph } from "@moc/ui/components/display/text"
 import { Modal } from "@moc/ui/components/overlays/modal"
 import { Notification } from "@moc/ui/components/feedback/notification"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
@@ -11,7 +11,6 @@ import { CollapsingActionButton } from "@moc/ui/components/layout/collapsing-act
 import { Page } from "@moc/ui/components/layout/page"
 import { Card } from "@moc/ui/components/display/card"
 import { Table } from "@moc/ui/components/display/table"
-import { Badge } from "@moc/ui/components/display/badge"
 import { Toggle } from "@moc/ui/components/form/toggle"
 import { ResourceLoadError } from "@/components/feedback/resource-load-error"
 import { useVenueCatalog } from "@/features/venue-catalog/use-venue-catalog"
@@ -21,7 +20,7 @@ export function VenueCatalogPage() {
   function renderVenue(venue: Venue) {
     return <Table.Row key={venue.id}>
       <Table.Cell className="max-w-0 landscape:px-2">{state.editingId === venue.id ? <Input aria-label={`Venue name for ${venue.name}`} disabled={state.saving} value={state.editName} onChange={actions.changeEditName} autoFocus onKeyDown={actions.editKeyDownFor(venue)} /> : <Label.sm className="block truncate text-primary" title={venue.name}>{venue.name}</Label.sm>}</Table.Cell>
-      <Table.Cell className="landscape:px-2">{meta.canUpdate ? <Toggle checked={venue.active} onChange={actions.changeActiveFor(venue)} disabled={state.saving} aria-label={`${venue.active ? "Mark" : "Make"} ${venue.name} ${venue.active ? "unavailable" : "available"}`} /> : <Badge color={venue.active ? "green" : "gray"} label={venue.active ? "Yes" : "No"} />}</Table.Cell>
+      <Table.Cell className="landscape:px-2">{meta.canUpdate ? <Toggle checked={venue.active} onChange={actions.changeActiveFor(venue)} disabled={state.saving} aria-label={`${venue.active ? "Mark" : "Make"} ${venue.name} ${venue.active ? "unavailable" : "available"}`} /> : <Paragraph.sm className="text-tertiary">{venue.active ? "Yes" : "No"}</Paragraph.sm>}</Table.Cell>
       <Table.Cell className="text-right landscape:px-2">{meta.canUpdate ? state.editingId === venue.id ? <div className="flex justify-end gap-1"><Button.Icon aria-label="Save venue name" icon={<Check />} variant="ghost" size="sm" disabled={!actions.nameAvailable(state.editName, venue.id) || state.saving} onClick={actions.saveEditFor(venue)} /><Button.Icon aria-label="Cancel venue rename" icon={<Xmark />} variant="ghost" size="sm" disabled={state.saving} onClick={actions.cancelEdit} /></div> : <Button.Icon aria-label={`Rename ${venue.name}`} icon={<EditPencil />} variant="ghost" size="sm" disabled={state.saving} onClick={actions.beginEditFor(venue)} /> : null}</Table.Cell>
     </Table.Row>
   }

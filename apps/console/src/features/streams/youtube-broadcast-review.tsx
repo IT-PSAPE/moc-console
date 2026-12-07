@@ -1,12 +1,11 @@
 import { Alert } from "@moc/ui/components/feedback/alert"
-import { Badge } from "@moc/ui/components/display/badge"
 import { DividedList } from "@moc/ui/components/display/divided-list"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
 import { Button } from "@moc/ui/components/controls/button"
 import { ButtonGroup } from "@moc/ui/components/controls/button-group"
 import { Skeleton } from "@moc/ui/components/feedback/skeleton"
-import { X } from "@moc/ui/icons"
+import { Calendar, Radio, X } from "@moc/ui/icons"
 import type { YouTubeBroadcastReviewItem } from "./use-youtube-broadcast-review"
 import type { RefObject } from "react"
 
@@ -26,10 +25,10 @@ export function YouTubeBroadcastReview({ isOpen, isLoading, error, channelTitle,
   function renderBroadcast(broadcast: YouTubeBroadcastReviewItem) {
     return <ListItemCard.Root key={broadcast.id}>
       <ListItemCard.Content>
-        <ListItemCard.Title wrap>{broadcast.title}</ListItemCard.Title>
+        <ListItemCard.Title>{broadcast.title}</ListItemCard.Title>
         <ListItemCard.Meta>
-          <Badge color={broadcast.lifecycleColor} label={broadcast.lifecycle} />
-          <ListItemCard.MetaItem wrap>{broadcast.scheduledAt}</ListItemCard.MetaItem>
+          <ListItemCard.MetaItem icon={<Calendar />}>{broadcast.scheduledAt}</ListItemCard.MetaItem>
+          <ListItemCard.MetaItem icon={<Radio />}>{broadcast.lifecycle}</ListItemCard.MetaItem>
         </ListItemCard.Meta>
       </ListItemCard.Content>
       <ListItemCard.Trailing>

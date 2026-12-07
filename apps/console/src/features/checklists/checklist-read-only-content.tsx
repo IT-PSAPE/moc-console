@@ -17,7 +17,6 @@ export function ChecklistReadOnlyContent({ checklist, itemSlot: ItemSlot }: Chec
         <ListItemCard.Leading>{item.checked ? <CheckCircle aria-label="Complete" /> : <Circle aria-label="Incomplete" />}</ListItemCard.Leading>
         <ListItemCard.Content>
           <Paragraph.sm className="whitespace-normal break-words [overflow-wrap:anywhere]">{item.label}</Paragraph.sm>
-          <Paragraph.xs className="text-tertiary">{item.checked ? "Complete" : "Incomplete"}</Paragraph.xs>
         </ListItemCard.Content>
         {ItemSlot && <ListItemCard.Trailing><ItemSlot item={item} /></ListItemCard.Trailing>}
       </ListItemCard.Root>

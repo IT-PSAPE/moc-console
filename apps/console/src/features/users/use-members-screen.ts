@@ -96,7 +96,7 @@ export function useMembersScreen() {
       if (action === "resend") {
         const result = await resendInvitation(id)
         signal.throwIfAborted()
-        if (!result.emailSent) throw new InvitationDeliveryError("The invitation is active, but email could not be delivered. Try again later.")
+        if (!result.emailSent) throw new InvitationDeliveryError("Invite email didn't send. Try Resend again later.")
       } else { await revokeInvitation(id); signal.throwIfAborted() }
     } catch (error) {
       if (!signal.aborted && !(error instanceof InvitationDeliveryError)) toast({ title: "Couldn't update invitation", description: error instanceof Error ? error.message : "Please try again.", variant: "error" })

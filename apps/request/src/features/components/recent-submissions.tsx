@@ -2,7 +2,8 @@ import { Button } from '@moc/ui/components/controls/button'
 import { DividedList } from '@moc/ui/components/display/divided-list'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import { Label } from '@moc/ui/components/display/text'
-import { X as Xmark } from '@moc/ui/icons'
+import { Calendar, ClipboardText, X as Xmark } from '@moc/ui/icons'
+import { formatShortDate } from '@moc/utils/date-format'
 import { SUBMISSION_KIND_LABELS } from '@/features/constants'
 import type { RecentSubmission } from '@/data/recent-submissions'
 
@@ -13,7 +14,7 @@ type RecentSubmissionsProps = {
 }
 
 export function RecentSubmissions({ items, onSelect, onRemove }: RecentSubmissionsProps) {
-  function renderItem({ code, type, title }: RecentSubmission) {
+  function renderItem({ code, type, title, submittedAt }: RecentSubmission) {
     function handleSelect() {
       onSelect(code)
     }
@@ -27,7 +28,10 @@ export function RecentSubmissions({ items, onSelect, onRemove }: RecentSubmissio
         <Button.Surface aria-label={`Look up ${title || code}`} className="min-w-0 flex-1 cursor-pointer rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand" onClick={handleSelect}>
           <ListItemCard.Content className="basis-auto">
             <ListItemCard.Title>{title || code}</ListItemCard.Title>
-            <ListItemCard.Subtitle>{code} · {SUBMISSION_KIND_LABELS[type]}</ListItemCard.Subtitle>
+            <ListItemCard.Meta>
+              <ListItemCard.MetaItem icon={<ClipboardText />}>{SUBMISSION_KIND_LABELS[type]}</ListItemCard.MetaItem>
+              <ListItemCard.MetaItem icon={<Calendar />}>{formatShortDate(submittedAt)}</ListItemCard.MetaItem>
+            </ListItemCard.Meta>
           </ListItemCard.Content>
         </Button.Surface>
         <Button.Icon variant="ghost" size="sm" icon={<Xmark />} aria-label={`Remove ${title || code}`} onClick={handleRemove} />
