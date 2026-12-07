@@ -32,6 +32,9 @@ describe("Vercel API function budget", () => {
     assert.equal(config.functions?.["api/youtube/[...path].ts"]?.maxDuration, 60)
     assert.equal(config.functions?.["api/zoom/[...path].ts"]?.maxDuration, 60)
     assert.equal(config.crons, undefined)
+    assert.match(readFileSync(`${apiDirectory}/notifications/[kind].ts`, "utf8"), /notifications\/router/)
+    assert.ok(config.rewrites?.some(({ source, destination }) =>
+      source === "/api/notifications/internal/([a-z-]+)" && destination === "/api/notifications/internal?notificationEvent=$1"))
     for (const provider of ["youtube", "zoom"]) {
       assert.ok(config.rewrites?.some(({ source, destination }) => source === `/api/${provider}/oauth/(start|exchange|refresh|revoke)` && destination === `/api/${provider}/_oauth?oauthAction=$1`))
     }

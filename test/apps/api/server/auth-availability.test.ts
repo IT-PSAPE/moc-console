@@ -6,7 +6,7 @@ import { runWithSqlFixture, setSqlFixture } from "./sql-fixture.js"
 const dispatchAuth = vi.hoisted(() => vi.fn())
 vi.mock("../../../../packages/backend/src/auth/session.js", () => ({ dispatchAuth }))
 
-const { default: notifications } = await import("../../../../apps/api/api/notifications/[...path].js")
+const { default: notifications } = await import("../../../../apps/api/api/notifications/[kind].js")
 const { default: platform } = await import("../../../../apps/api/api/platform/[capability].js")
 const { default: storage } = await import("../../../../apps/api/api/storage/[...path].js")
 const { default: telegram } = await import("../../../../apps/api/api/telegram/[action].js")
@@ -48,9 +48,9 @@ const oauthRoutes = [["youtube", youtube], ["zoom", zoom]] as const
 const authCases: AuthCase[] = [
   ...internalEvents.map((event) => ({
     route: notifications,
-    request: { method: "POST", url: `/api/notifications/internal/${event}`, query: { path: ["internal", event] } },
+    request: { method: "POST", url: `/api/notifications/internal/${event}`, query: { kind: "internal", notificationEvent: event } },
   })),
-  { route: notifications, request: { method: "POST", url: "/api/notifications/assignment", query: { path: "assignment" } }, expired: { error: "Invalid session" } },
+  { route: notifications, request: { method: "POST", url: "/api/notifications/assignment", query: { kind: "assignment" } }, expired: { error: "Invalid session" } },
   { route: platform, request: { method: "POST", url: "/api/platform/equipment", query: { capability: "equipment" }, body: { operation: "list" } },
     outage: { error: { code: "auth_unavailable", message: unavailable }, requestId: expect.any(String) },
     expired: { error: { code: "unauthenticated", message: "Sign in required" }, requestId: expect.any(String) } },
@@ -110,7 +110,7 @@ test("the same assignment request succeeds once the session lookup recovers", as
   const request: ApiRequest = {
     method: "POST",
     url: "/api/notifications/assignment",
-    query: { path: "assignment" },
+    query: { kind: "assignment" },
     headers,
     body: { kind: "checklist_item", parentId: id, userId: id },
   }

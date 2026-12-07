@@ -23,7 +23,7 @@ export async function dispatchNamedRoute(
   routes: Readonly<Record<string, ApiHandler>>,
 ): Promise<void> {
   const name = routeParameterValue(request, parameter)
-  const handler = name ? routes[name] : undefined
+  const handler = name && Object.hasOwn(routes, name) ? routes[name] : undefined
   if (!handler) {
     response.status(404).json({ error: "Not found" })
     return
