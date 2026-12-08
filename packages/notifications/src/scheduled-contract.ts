@@ -37,6 +37,7 @@ export type ScheduledSchedule = {
     thread_id: number | null
     starts_on: string
     send_time: string
+    event_starts_at?: string | null
     until_on: string | null
     frequency: ScheduledFrequency
     timezone: string

@@ -1,4 +1,4 @@
-import { Pulse as Activity, Copy, DotsThreeVertical as MoreVert, ArrowCounterClockwise as Undo, PaperPlaneRight as SendDiagonal, Trash } from '@moc/ui/icons'
+import { Pulse as Activity, Calendar, Copy, DotsThreeVertical as MoreVert, ArrowCounterClockwise as Undo, PaperPlaneRight as SendDiagonal, Trash } from '@moc/ui/icons'
 import { Button } from '@moc/ui/components/controls/button'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import { DividedList } from '@moc/ui/components/display/divided-list'
@@ -25,13 +25,14 @@ export function ScheduledOccurrenceList() {
     function renderOccurrence(occurrence: (typeof meta.occurrences)[number]) {
         const status = occurrenceStatus[occurrence.state]
         const statusLabel = occurrence.legacy_closed ? `${status.label} · legacy closed` : status.label
-        const typeLabel = occurrence.post_role === 'follow_up' ? 'Attendance follow-up' : occurrence.message_type === 'attendance' ? 'Attendance' : 'Announcement'
+        const typeLabel = occurrence.post_role === 'follow_up' ? 'Attendance' : occurrence.message_type === 'attendance' ? 'Pre-attendance' : 'Announcement'
 
         function openMessage() {
             if (occurrence.canManage) actions.selectOccurrence(occurrence.id)
             else actions.viewHistory(occurrence.id)
         }
         function openActivity() { actions.viewHistory(occurrence.id) }
+        function rescheduleMessage() { actions.rescheduleOccurrence(occurrence.id) }
         function sendMessage() { actions.requestSend(occurrence.id) }
         function resendMessage() { actions.requestResend(occurrence.id) }
         function duplicateMessage() { actions.duplicateMessage(occurrence.id) }
@@ -50,6 +51,7 @@ export function ScheduledOccurrenceList() {
                     <Dropdown.Trigger><Button.Icon aria-label={`More actions for ${occurrence.label}`} variant="ghost" size="sm" icon={<MoreVert />} disabled={state.busy} /></Dropdown.Trigger>
                     <Dropdown.Panel>
                         <Dropdown.Item onSelect={openActivity}><Activity className="size-4" aria-hidden="true" />Activity</Dropdown.Item>
+                        {occurrence.canReschedule ? <Dropdown.Item onSelect={rescheduleMessage}><Calendar className="size-4" aria-hidden="true" />Reschedule</Dropdown.Item> : null}
                         {occurrence.canSend ? <Dropdown.Item onSelect={sendMessage}><SendDiagonal className="size-4" aria-hidden="true" />Send now</Dropdown.Item> : null}
                         {occurrence.canResend ? <Dropdown.Item onSelect={resendMessage}><Undo className="size-4" aria-hidden="true" />Resend</Dropdown.Item> : null}
                         {occurrence.canDuplicate ? <Dropdown.Item onSelect={duplicateMessage}><Copy className="size-4" aria-hidden="true" />Duplicate</Dropdown.Item> : null}

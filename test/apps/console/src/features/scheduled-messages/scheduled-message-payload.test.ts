@@ -65,6 +65,16 @@ describe('createScheduledMessagePayload', () => {
         expect(payload).not.toHaveProperty('requireArrival')
     })
 
+    it('uses the event date for new scheduled Attendance while restoring the old primary-time payload for saved attempts', () => {
+        const attendance = draft({ messageType: 'attendance', attendeeIds: ['member-a'], frequency: 'weekly', untilOn: '2026-10-25' })
+        const payload = createScheduledMessagePayload(attendance, 'Africa/Johannesburg')
+        expect(payload).toMatchObject({ eventOn: '2026-10-03T16:15:00.000Z', followUpMinutes: 1440, frequency: 'weekly', untilOn: '2026-10-25' })
+        expect(payload).not.toHaveProperty('startsOn')
+        const oldPayload = createScheduledMessagePayload({ ...attendance, attendanceTiming: 'primary' }, 'Africa/Johannesburg')
+        expect(oldPayload).toMatchObject({ startsOn: '2026-10-03T16:15:00.000Z', followUpMinutes: 1440 })
+        expect(oldPayload).not.toHaveProperty('eventOn')
+    })
+
     it('requires content, an attendance roster and a bounded positive follow-up offset', () => {
         expect(() => createScheduledMessagePayload(draft({ body: '<p></p>' }), 'UTC')).toThrow('Add message content')
         expect(() => createScheduledMessagePayload(draft({ messageType: 'attendance' }), 'UTC')).toThrow('Select at least one attendee')

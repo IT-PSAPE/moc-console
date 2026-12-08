@@ -24,7 +24,7 @@ export function readScheduledMessageAttempt(owner: string): ScheduledMessageDraf
         if (strings.some(key => typeof fields[key] !== 'string')) return null
         if (!Array.isArray(fields.attendeeIds) || fields.attendeeIds.some(id => typeof id !== 'string') || !Array.isArray(fields.attendanceGroups)) return null
         if (fields.attendanceGroups.some(group => !group || typeof group !== 'object' || !('id' in group) || typeof group.id !== 'string' || !('label' in group) || typeof group.label !== 'string')) return null
-        return draft as ScheduledMessageDraft
+        return { ...draft as ScheduledMessageDraft, attendanceTiming: fields.attendanceTiming === 'event' ? 'event' : 'primary' }
     } catch { return null }
 }
 

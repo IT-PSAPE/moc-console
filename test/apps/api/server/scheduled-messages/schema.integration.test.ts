@@ -130,4 +130,70 @@ suite('scheduled-message API snapshot against the migrated PostgreSQL schema',()
     expect(response.rows[0]).toMatchObject({status:'attending'})
     expect(new Date(response.rows[0]!.checked_in_at).toISOString()).toBe(firstCheckIn)
   })
+
+  test('anchors weekly Attendance at the event and preserves a rescheduled pair through rematerialization',async({skip})=>{
+    if(!pool) throw new Error('MOC_TEST_DATABASE_URL is required')
+    const platform=await pool.query<{current:boolean}>("SELECT to_regclass('moc_migrations.applied') IS NOT NULL AS current")
+    skip(!platform.rows[0]?.current,'Requires the Supabase platform migrations')
+    const now=Date.now()
+    let april=new Date(Date.UTC(new Date(now).getUTCFullYear(),3,1))
+    if(april.getTime()-now<9*86_400_000) april=new Date(Date.UTC(april.getUTCFullYear()+1,3,1))
+    const sunday=new Date(april.getTime()+((7-april.getUTCDay())%7)*86_400_000)
+    const firstDay=sunday.toISOString().slice(0,10)
+    const secondDay=new Date(sunday.getTime()+7*86_400_000).toISOString().slice(0,10)
+    const eventOn=`${firstDay}T02:30:00+13:00`
+    const lead=Math.min(365,Math.max(1,Math.floor((Date.parse(eventOn)-now)/86_400_000)-2))*1440
+    const payload={idempotencyKey:randomUUID(),messageType:'attendance',body:'Weekly rehearsal',groupChatId:chatId,attendeeIds:[attendeeId],eventOn,followUpMinutes:lead,frequency:'weekly',untilOn:secondDay}
+    const create=()=>scheduledRpc('create_scheduled_schedule',{p_actor:actorId,p_workspace:workspaceId,p_data:payload})
+    const schedule=await create()
+    expect(await create()).toBe(schedule)
+
+    const pairQuery=()=>pool!.query<{id:string;send_on:Date;revision:number;post_role:string;state:string}>(
+      'SELECT id,send_on,revision,post_role,state FROM public.scheduled_message_occurrences WHERE schedule_id=$1 ORDER BY occurrence_on,post_role DESC',[schedule])
+    const original=(await pairQuery()).rows
+    expect(original).toHaveLength(4)
+    const [primary,child,secondPrimary,secondChild]=original
+    expect([primary!.post_role,child!.post_role]).toEqual(['primary','follow_up'])
+    expect(primary!.send_on.getTime()).toBe(Date.parse(eventOn)-lead*60_000)
+    expect(child!.send_on.getTime()).toBe(Date.parse(eventOn))
+    expect(secondChild!.send_on.getTime()).toBe(Date.parse(`${secondDay}T02:30:00+12:00`))
+    expect(secondChild!.send_on.getTime()-secondPrimary!.send_on.getTime()).toBe(lead*60_000)
+
+    const move=(id:string,revision:number,time:string)=>scheduledRpc('change_scheduled_occurrence',{p_actor:actorId,p_id:id,p_revision:revision,p_field:'eventOn',p_value:time,p_scope:'occurrence'})
+    await pool.query("SELECT moc_private.queue_scheduled_message(id,'send') FROM public.scheduled_message_occurrences WHERE id IN ($1,$2)",[primary!.id,child!.id])
+    await pool.query(`UPDATE public.notification_deliveries SET
+      next_attempt_at=$3,last_error=CASE WHEN scheduled_occurrence_id=$1 THEN 'Provider deferred' ELSE 'Message changed; reopen it before sending' END
+      WHERE scheduled_occurrence_id IN ($1,$2)`,[primary!.id,child!.id,eventOn])
+    const firstMove=new Date(Date.parse(eventOn)+3_600_000).toISOString()
+    await move(primary!.id,primary!.revision,firstMove)
+    await expect(move(child!.id,child!.revision,firstMove)).rejects.toThrow('Message changed')
+    await scheduledRpc('materialize_scheduled_messages',{p_schedule:schedule})
+    const moved=(await pairQuery()).rows
+    expect(moved.map(row=>row.id)).toEqual(original.map(row=>row.id))
+    expect(moved[0]!.send_on.getTime()).toBe(Date.parse(firstMove)-lead*60_000)
+    expect(moved[1]!.send_on.toISOString()).toBe(firstMove)
+    expect(moved.slice(2)).toEqual(original.slice(2))
+    const queued=await pool.query<{scheduled_occurrence_id:string;next_attempt_at:Date}>(
+      'SELECT scheduled_occurrence_id,next_attempt_at FROM public.notification_deliveries WHERE scheduled_occurrence_id IN ($1,$2)',[primary!.id,child!.id])
+    expect(queued.rows.find(row=>row.scheduled_occurrence_id===primary!.id)?.next_attempt_at.getTime()).toBe(Date.parse(eventOn))
+    expect(queued.rows.find(row=>row.scheduled_occurrence_id===child!.id)?.next_attempt_at.toISOString()).toBe(firstMove)
+
+    await pool.query("UPDATE public.scheduled_message_occurrences SET state='sent',telegram_message_id=7102 WHERE id=$1",[primary!.id])
+    const sent=(await pairQuery()).rows[0]
+    const earlier=new Date(now+3_600_000).toISOString()
+    await move(child!.id,moved[1]!.revision,earlier)
+    await scheduledRpc('materialize_scheduled_messages',{p_schedule:schedule})
+    const afterSent=(await pairQuery()).rows
+    expect(afterSent[0]).toEqual(sent)
+    expect(afterSent[1]).toMatchObject({id:child!.id,send_on:new Date(earlier),state:'scheduled'})
+    await pool.query("UPDATE public.notification_deliveries SET status='failed' WHERE scheduled_occurrence_id=$1",[child!.id])
+    await expect(move(child!.id,afterSent[1]!.revision,firstMove)).rejects.toThrow('failed delivery')
+
+    await pool.query("SELECT moc_private.queue_scheduled_message($1,'send')",[occurrenceIds.scheduled])
+    await pool.query("UPDATE public.notification_deliveries SET status='failed' WHERE scheduled_occurrence_id=$1",[occurrenceIds.scheduled])
+    const failedAnnouncement=await pool.query<{revision:number}>('SELECT revision FROM public.scheduled_message_occurrences WHERE id=$1',[occurrenceIds.scheduled])
+    await expect(scheduledRpc('change_scheduled_occurrence',{
+      p_actor:actorId,p_id:occurrenceIds.scheduled,p_revision:failedAnnouncement.rows[0]!.revision,p_field:'sendOn',p_value:firstMove,p_scope:'occurrence',
+    })).rejects.toThrow('failed delivery')
+  })
 })
