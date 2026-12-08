@@ -56,7 +56,8 @@ const currentContract = [
 ];
 const bookingUpgrade = read(platform, '202612060002.sql')
   .replace(/^\\ir \.\.\/\.\.\/neon\/database\/([a-z0-9-]+\.sql)$/gm, (_, included) => expandLegacy(included));
-const upgradedContract = [bookingUpgrade, ...verify];
+const attendanceUpgrade = read(platform, '202612080001.sql');
+const upgradedContract = [bookingUpgrade, attendanceUpgrade, ...verify];
 const phases = new Map([
   ['--apply', [...foundation, ...currentContract, ...upgradedContract]],
   ['--upgrade', upgradedContract],

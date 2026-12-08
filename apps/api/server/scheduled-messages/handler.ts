@@ -59,7 +59,7 @@ function rejectRemovedScheduleInputs(data: Record<string,unknown>): void {
   const removed=removedScheduleInputs.find(key=>Object.hasOwn(data,key))
   if(removed) throw new Error(`Unsupported scheduled message input: ${removed}`)
 }
-const createScheduleKeys=new Set(['idempotencyKey','messageType','body','attendeeIds','attendanceGroups','followUpMinutes','groupChatId','threadId','sendNow','startsOn','frequency','untilOn'])
+const createScheduleKeys=new Set(['idempotencyKey','messageType','body','attendeeIds','attendanceGroups','followUpMinutes','groupChatId','threadId','sendNow','startsOn','eventOn','frequency','untilOn'])
 function rejectUnknownScheduleInputs(data: Record<string,unknown>): void {
   const unknown=Object.keys(data).find(key=>!createScheduleKeys.has(key))
   if(unknown) throw new Error(`Unsupported scheduled message input: ${unknown}`)
@@ -93,15 +93,18 @@ function createScheduleData(input: Record<string,unknown>): Record<string,unknow
   const identity=input.idempotencyKey===undefined?{}:{idempotencyKey:uuid(input.idempotencyKey)}
   const common={...identity,messageType,body,groupChatId:input.groupChatId,threadId:input.threadId??null,attendanceGroups,attendeeIds,followUpMinutes:messageType==='attendance'?followUpMinutes:null}
   if(input.sendNow===true) {
-    if(['startsOn','frequency','untilOn'].some(key=>Object.hasOwn(input,key))) throw new Error('Send now cannot include schedule dates or recurrence')
+    if(['startsOn','eventOn','frequency','untilOn'].some(key=>Object.hasOwn(input,key))) throw new Error('Send now cannot include schedule dates or recurrence')
     return {...common,sendNow:true}
   }
   if(Object.hasOwn(input,'sendNow')) throw new Error('Scheduled messages must omit sendNow')
   if(!['once','daily','weekly','monthly'].includes(string(input.frequency))) throw new Error('Invalid repeat frequency')
-  const startsOn=string(input.startsOn)
-  if(!isOffsetDateTime(startsOn)) throw new Error('Invalid scheduled date and time; include a timezone offset')
+  const eventTimed=Object.hasOwn(input,'eventOn')
+  if(eventTimed&&(messageType!=='attendance'||Object.hasOwn(input,'startsOn'))) throw new Error('An event time applies only to scheduled Attendance')
+  const timestamp=string(eventTimed?input.eventOn:input.startsOn)
+  if(!isOffsetDateTime(timestamp)) throw new Error('Invalid scheduled date and time; include a timezone offset')
   if(input.untilOn!==undefined && input.untilOn!==null && (typeof input.untilOn!=='string' || !isCalendarDate(input.untilOn))) throw new Error('Invalid last recurring date')
-  return {...common,startsOn,frequency:input.frequency,untilOn:input.untilOn??null}
+  const timing=eventTimed?{eventOn:timestamp}:{startsOn:timestamp}
+  return {...common,...timing,frequency:input.frequency,untilOn:input.untilOn??null}
 }
 export async function mutateScheduledMessages(actor: string,workspace: string,body: Record<string,unknown>): Promise<void> {
   const data=object(body.data)
@@ -145,17 +148,19 @@ export async function mutateScheduledMessages(actor: string,workspace: string,bo
       const scope=string(data.scope) as EditScope
       if(!['occurrence','future','series'].includes(scope)) throw new Error('Invalid edit scope')
       const field=string(data.field)
-      if(!['body','attendanceGroups','sendOn','followUpMinutes'].includes(field)) throw new Error('Invalid message field')
+      if(!['body','attendanceGroups','sendOn','eventOn','followUpMinutes'].includes(field)) throw new Error('Invalid message field')
       const value=typeof data.value==='string'?data.value:string(data.value)
       if(field==='body') validateScheduledBody(occurrence.message_type,value)
       if(field==='attendanceGroups') validateScheduledAttendanceGroups(occurrence.message_type,JSON.parse(value) as unknown)
       if(field==='sendOn'&&(occurrence.post_role!=='primary'||occurrence.state!=='scheduled'||scope!=='occurrence')) throw new Error('Only an unsent primary occurrence can be moved')
-      if(field==='sendOn'&&!isOffsetDateTime(value)) throw new Error('Invalid scheduled date and time; include a timezone offset')
+      if(field==='eventOn'&&(occurrence.message_type!=='attendance'||occurrence.state!=='scheduled'||scope!=='occurrence')) throw new Error('Only a pending Attendance event can be moved')
+      if((field==='sendOn'||field==='eventOn')&&!isOffsetDateTime(value)) throw new Error('Invalid scheduled date and time; include a timezone offset')
       if(field==='followUpMinutes') {
         if(occurrence.message_type!=='attendance'||occurrence.post_role!=='primary') throw new Error('Follow-up delay can only be changed on an Attendance message')
         if(!/^\d+$/.test(value)||Number(value)<1||Number(value)>525600) throw new Error('Follow-up must be 1 to 525600 minutes after the primary message')
       }
       await changeOccurrence(actor,id,data.revision as number,field,value,scope)
+      if(field==='eventOn') return
     } else throw new Error('Unknown operation')
     await syncOccurrence(id)
     if(body.op==='occurrence.edit') await syncWorkspace(workspace)

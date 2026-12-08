@@ -46,15 +46,19 @@ export function ScheduledMessageComposer() {
                     </Card>
                 </div>
                 <ScheduledAttendanceGroupFields groups={state.draft.attendanceGroups} disabled={state.busy} onChange={actions.changeScheduleGroup} onAdd={actions.addScheduleGroup} onEnable={actions.enableScheduleGroups} onClear={actions.clearScheduleGroups} onRemove={actions.removeScheduleGroup} />
-                <FormField label="Attendance follow-up">
-                    <div className="grid grid-cols-2 gap-3 portrait:grid-cols-1">
-                        <Input type="number" name="followUpAmount" min={1} max={state.draft.followUpUnit === 'days' ? 365 : 8760} step={1} value={state.draft.followUpAmount} onChange={actions.changeDraft} aria-label="Follow-up delay" />
-                        <SelectField name="follow-up-unit" label="Delay unit" items={meta.offsetUnitItems} value={state.draft.followUpUnit} onValueChange={actions.setFollowUpUnit} />
-                    </div>
-                    {meta.followUpError ? <FormField.Error>{meta.followUpError}</FormField.Error> : null}
-                </FormField>
             </Section.Body>
         </Section>
+    }
+
+    function renderAttendanceTiming() {
+        if (!meta.isAttendance) return null
+        return <FormField label={meta.eventTimedAttendance ? 'Send Pre-attendance before the event' : 'Attendance follow-up delay'}>
+            <div className="grid grid-cols-2 gap-3">
+                <Input type="number" name="followUpAmount" min={1} max={state.draft.followUpUnit === 'days' ? 365 : 8760} step={1} value={state.draft.followUpAmount} onChange={actions.changeFollowUpAmount} aria-label={meta.eventTimedAttendance ? 'Pre-attendance lead time' : 'Follow-up delay'} />
+                <SelectField name="follow-up-unit" label={meta.eventTimedAttendance ? 'Lead time unit' : 'Delay unit'} items={meta.offsetUnitItems} value={state.draft.followUpUnit} onValueChange={actions.setFollowUpUnit} />
+            </div>
+            {meta.followUpError ? <FormField.Error>{meta.followUpError}</FormField.Error> : null}
+        </FormField>
     }
 
     function renderDestination() {
@@ -86,11 +90,12 @@ export function ScheduledMessageComposer() {
                 </SegmentedControl>
                 {state.draft.sendMode === 'scheduled' ? <>
                     <div className="flex flex-col gap-4">
-                        <DateTimeFields label={meta.sendTimeLabel} ariaLabel="Send date and time" name="startsOn" value={state.draft.startsOn} onChange={actions.setStartsOn} required />
+                        <DateTimeFields label={meta.sendTimeLabel} ariaLabel={meta.sendTimeName} name="startsOn" value={state.draft.startsOn} onChange={actions.setStartsOn} required />
+                        {renderAttendanceTiming()}
                         <FormField label="Repeat"><SelectField name="repeat" label="Repeat" items={meta.frequencyItems} value={state.draft.frequency} onValueChange={actions.setFrequency} /></FormField>
-                        {meta.isRecurring ? <FormField label="Last recurring date" optional><Input type="date" name="untilOn" aria-label="Last recurring date" value={state.draft.untilOn} onChange={actions.changeDraft} /></FormField> : null}
+                        {meta.isRecurring ? <FormField label="Last recurring date" optional><Input type="date" name="untilOn" aria-label="Last recurring date" value={state.draft.untilOn} onChange={actions.changeUntilOn} /></FormField> : null}
                     </div>
-                </> : null}
+                </> : renderAttendanceTiming()}
             </Section.Body>
         </Section>
     }

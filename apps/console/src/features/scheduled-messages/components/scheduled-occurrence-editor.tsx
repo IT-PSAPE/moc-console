@@ -23,7 +23,7 @@ export function ScheduledOccurrenceEditor() {
         if (!occurrence) return null
         if (state.edit.field === 'body' && meta.editPreview) return <Suspense fallback={<LoadingSpinner size="md" />}><ScheduledOccurrenceBodyField /></Suspense>
         if (state.edit.field === 'attendanceGroups') return <FormField label="Group choices"><ScheduledAttendanceGroupFields groups={meta.editGroups} disabled={state.busy} onChange={actions.setEditGroup} onAdd={actions.addEditGroup} onEnable={actions.enableEditGroups} onClear={actions.clearEditGroups} onRemove={actions.removeEditGroup} /></FormField>
-        if (state.edit.field === 'sendOn') return <DateTimeFields label={meta.editSendTimeLabel} ariaLabel="Send date and time" value={state.edit.value} onChange={actions.setEditTimestamp} required />
+        if (state.edit.field === 'sendOn' || state.edit.field === 'eventOn') return <DateTimeFields label={meta.editSendTimeLabel} ariaLabel={meta.editSendTimeName} value={state.edit.value} onChange={actions.setEditTimestamp} required />
         if (state.edit.field === 'followUpMinutes') return <FormField label="Delay in minutes">
             <Input type="number" aria-label="Follow-up delay in minutes" min={1} max={525600} step={1} value={state.edit.value} onChange={actions.changeEditValue} />
         </FormField>

@@ -153,7 +153,7 @@ function IconLinkButton({ icon, className, disabled, render, size = 'md', varian
     )
 }
 
-function UnstyledButton({ children, className, disabled, type = "button", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+function UnstyledButton({ children, className, disabled, type = "button", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> }) {
     return (
         <BaseButton type={type} disabled={disabled} className={className} {...props}>
             {children}

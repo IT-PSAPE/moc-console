@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, type ChangeEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { formatDateTime } from '@moc/utils/date-format'
+import { formatUtcIsoForDateTimeInput } from '@moc/utils/zoned-date-time'
 import type { ScheduledOccurrence, ScheduledSnapshot } from '@moc/notifications'
 import { useUnsavedNavigationGuard } from '@/hooks/use-unsaved-navigation-guard'
 import { routes } from '@/screens/console-routes'
 import type { ScheduledConfirmation } from './scheduled-confirmation'
-import { createScheduledMessagePayload, type NewMessageDraft } from './scheduled-message-payload'
+import { createScheduledMessagePayload, followUpMinutes, preAttendanceSendOn, type NewMessageDraft } from './scheduled-message-payload'
 import { scheduledMessageDraftFromOccurrence, type ScheduledMessageDraft } from './scheduled-message-drafts'
 import { useScheduledAttendanceGroupEditor } from './use-scheduled-attendance-group-editor'
 import type { useScheduledMessageDrafts } from './use-scheduled-message-drafts'
@@ -56,17 +58,31 @@ export function useScheduledMessageComposer({ drafts, composeOpen, workspaceTime
 
     function changeDraftType(value: string): void {
         if (value !== 'announcement' && value !== 'attendance') return
-        updateDraft(current => ({ ...current, messageType: value }))
+        updateDraft(current => {
+            if (value !== 'attendance' || current.messageType === value || current.hasCustomStart !== false) return { ...current, messageType: value }
+            try {
+                const lead = followUpMinutes(current.followUpAmount, current.followUpUnit)
+                const afterLead = new Date(Date.now() + (lead + 60) * 60_000).toISOString()
+                return { ...current, messageType: value, startsOn: formatUtcIsoForDateTimeInput(afterLead, workspaceTimezone) }
+            } catch {
+                return { ...current, messageType: value }
+            }
+        })
     }
 
-    function changeDraft(event: ChangeEvent<HTMLInputElement>): void {
-        const { name, value } = event.target
-        updateDraft(current => ({ ...current, [name]: value }))
+    function changeFollowUpAmount(event: ChangeEvent<HTMLInputElement>): void {
+        const followUpAmount = event.currentTarget.value
+        updateDraft(current => ({ ...current, followUpAmount }))
+    }
+
+    function changeUntilOn(event: ChangeEvent<HTMLInputElement>): void {
+        const untilOn = event.currentTarget.value
+        updateDraft(current => ({ ...current, untilOn }))
     }
 
     function changeBody(body: string): void { updateDraft(current => ({ ...current, body })) }
     function changeMemberSearch(event: ChangeEvent<HTMLInputElement>): void { updateDraft(current => ({ ...current, memberSearch: event.target.value })) }
-    function setStartsOn(value: string): void { updateDraft(current => ({ ...current, startsOn: value })) }
+    function setStartsOn(value: string): void { updateDraft(current => ({ ...current, startsOn: value, hasCustomStart: true })) }
     function setDeliveryMode(value: string): void { if (value === 'now' || value === 'scheduled') updateDraft(current => ({ ...current, sendMode: value })) }
     function setFrequency(value: string): void {
         if (!isFrequency(value)) return
@@ -93,9 +109,17 @@ export function useScheduledMessageComposer({ drafts, composeOpen, workspaceTime
         catch (reason) { setError(reason instanceof Error ? reason.message : 'Check message details'); return }
         const repeat = frequencyLabels.find(item => item.value === draft.frequency)?.label ?? 'Does not repeat'
         const followUp = `${draft.followUpAmount} ${draft.followUpUnit}`
-        const description = draft.sendMode === 'now'
-            ? `${destination.label}. The primary message will be queued now${draft.messageType === 'attendance' ? `; its Attendance follow-up is due ${followUp} later` : ''}.`
-            : `${destination.label}. ${draft.startsOn} · ${repeat}${draft.frequency !== 'once' && draft.untilOn ? ` through ${draft.untilOn}` : ''}${draft.messageType === 'attendance' ? ` · Attendance follow-up ${followUp} after each primary send` : ''}.`
+        const repetition = `${repeat}${draft.frequency !== 'once' && draft.untilOn ? ` through ${draft.untilOn}` : ''}`
+        let description: string
+        if ('eventOn' in payload) {
+            const firstPreAttendance = formatDateTime(preAttendanceSendOn(payload.eventOn, payload.followUpMinutes ?? 0), { timeZone: workspaceTimezone })
+            const firstAttendance = formatDateTime(payload.eventOn, { timeZone: workspaceTimezone })
+            description = `${destination.label}. Pre-attendance sends ${firstPreAttendance}. Attendance sends at the event on ${firstAttendance}. ${repetition}.`
+        } else if (draft.sendMode === 'now') {
+            description = `${destination.label}. The first message will be queued now${draft.messageType === 'attendance' ? `. Attendance follows ${followUp} later` : ''}.`
+        } else {
+            description = `${destination.label}. ${draft.startsOn} · ${repetition}${draft.messageType === 'attendance' ? ` · Attendance follows ${followUp} after each first send` : ''}.`
+        }
         requestConfirmation({ op: 'schedule.create', title: draft.sendMode === 'now' ? 'Send this message now?' : 'Schedule this message?', label: draft.sendMode === 'now' ? 'Send now' : 'Schedule message', data: payload, description })
     }
 
@@ -117,7 +141,7 @@ export function useScheduledMessageComposer({ drafts, composeOpen, workspaceTime
 
     return {
         guard,
-        actions: { changeDraft, changeDraftType, changeBody, changeMemberSearch, changeAttendee, setDestination, setStartsOn, setDeliveryMode, setFrequency, setFollowUpUnit, requestCreate, duplicateOccurrence, openDraft, finishCreate },
+        actions: { changeFollowUpAmount, changeUntilOn, changeDraftType, changeBody, changeMemberSearch, changeAttendee, setDestination, setStartsOn, setDeliveryMode, setFrequency, setFollowUpUnit, requestCreate, duplicateOccurrence, openDraft, finishCreate },
         groupEditor,
     }
 }
