@@ -1,12 +1,13 @@
 import type { Editor } from '@tiptap/core'
 import type { FloatingMenuProps } from '@tiptap/react/menus'
-import { useMemo, useRef, type FocusEvent } from 'react'
+import { useEffect, useMemo, useRef, type FocusEvent } from 'react'
 import type { PopoverChangeEventDetails } from '../../overlays/popover'
 
 export const richTextBlockPickerKey = 'richTextBlockPicker'
 
 export function useRichTextBlockPicker(editor: Editor | null) {
     const wrapper = useRef<HTMLDivElement>(null)
+    const trigger = useRef<HTMLButtonElement>(null)
     const open = useRef(false)
     const returnToEditor = useRef(false)
     const position = useMemo<FloatingMenuProps['options']>(() => ({
@@ -16,6 +17,24 @@ export function useRichTextBlockPicker(editor: Editor | null) {
             if (wrapper.current) wrapper.current.tabIndex = -1
         },
     }), [])
+
+    useEffect(() => {
+        if (!editor || editor.isDestroyed) return
+        const content = editor.view.dom
+
+        function focusAddBlock(event: KeyboardEvent): void {
+            if (event.target !== content || event.key !== 'Tab' || event.defaultPrevented || event.isComposing) return
+            if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
+            const button = trigger.current
+            // Tiptap attaches the floating button only while its empty block is active.
+            if (!button?.isConnected) return
+            event.preventDefault()
+            button.focus()
+        }
+
+        content.addEventListener('keydown', focusAddBlock)
+        return () => content.removeEventListener('keydown', focusAddBlock)
+    }, [editor])
 
     function hide(): void {
         if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(richTextBlockPickerKey, 'hide'))
@@ -35,5 +54,5 @@ export function useRichTextBlockPicker(editor: Editor | null) {
         return returnToEditor.current && editor && !editor.isDestroyed ? editor.view.dom : false
     }
 
-    return { wrapper, position, leaveTrigger, changeOpen, restoreFocus }
+    return { wrapper, trigger, position, leaveTrigger, changeOpen, restoreFocus }
 }

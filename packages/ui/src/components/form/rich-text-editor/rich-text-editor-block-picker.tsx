@@ -16,7 +16,7 @@ const isEmptyParagraph: NonNullable<FloatingMenuProps['shouldShow']> = ({ editor
 
 export function RichTextEditorBlockPicker() {
     const { state: { editor, disabled }, actions } = useRichTextEditorContext()
-    const { wrapper, position, leaveTrigger, changeOpen, restoreFocus } = useRichTextBlockPicker(editor)
+    const { wrapper, trigger, position, leaveTrigger, changeOpen, restoreFocus } = useRichTextBlockPicker(editor)
     if (!editor || disabled) return null
 
     function renderBlockType({ command, label }: RichTextCommandItem) {
@@ -29,7 +29,7 @@ export function RichTextEditorBlockPicker() {
     return <FloatingMenu ref={wrapper} editor={editor} pluginKey={richTextBlockPickerKey} shouldShow={isEmptyParagraph} updateDelay={0} options={position}>
         <Popover placement="bottom-start" onOpenChange={changeOpen}>
             <Popover.Trigger onBlur={leaveTrigger}>
-                <Button.Unstyled type="button" aria-label="Add block" className="inline-flex size-8 cursor-pointer items-center justify-center rounded bg-transparent text-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-border-brand">
+                <Button.Unstyled ref={trigger} type="button" aria-label="Add block" className="inline-flex size-8 cursor-pointer items-center justify-center rounded bg-transparent text-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-border-brand">
                     <Plus aria-hidden="true" weight="regular" className="size-3.5" />
                 </Button.Unstyled>
             </Popover.Trigger>
