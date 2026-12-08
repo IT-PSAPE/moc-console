@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { editorHtmlToMessageBody, messageBodyToEditorHtml } from '@/lib/message-editor-html'
 
 export type MessageBodyEditor = {
@@ -7,10 +7,14 @@ export type MessageBodyEditor = {
 }
 
 export function useMessageBodyEditor(body: string, onChange: (body: string) => void): MessageBodyEditor {
-    const editorHtml = useMemo(() => messageBodyToEditorHtml(body), [body])
+    const [draft, setDraft] = useState<{ body: string; html: string } | null>(null)
+    const editorHtml = useMemo(() => draft?.body === body ? draft.html : messageBodyToEditorHtml(body), [body, draft])
 
     function changeRichBody(html: string): void {
-        onChange(editorHtmlToMessageBody(html))
+        const nextBody = editorHtmlToMessageBody(html)
+        // The persisted format trims trailing line breaks. Keep the live HTML while typing.
+        setDraft({ body: nextBody, html })
+        onChange(nextBody)
     }
 
     return { state: { editorHtml }, actions: { changeRichBody } }
