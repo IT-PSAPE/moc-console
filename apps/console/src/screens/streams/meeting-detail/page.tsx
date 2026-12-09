@@ -11,7 +11,7 @@ import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 import { useBreadcrumbOverride } from "@moc/ui/components/navigation/breadcrumb"
 import { TopBarActions } from "@/features/topbar"
 import { ProviderRecordActions } from "@/features/streams/provider-record-actions"
-import { MeetingModal } from "@/features/streams/meeting-modal"
+import { EditMeetingModal } from "@/features/streams/edit-meeting-modal"
 import { useMeetingDetail } from "@/features/streams/use-meeting-detail"
 import { StreamProviderIcon } from "@/features/streams/stream-provider-icon"
 import { zoomRecurrenceLabel } from "@moc/types/streams/zoom-constants"
@@ -177,7 +177,7 @@ export function MeetingDetailScreen() {
       <DetailPage.Divider />
       <DetailPage.Section><ItemDiscussionPanel kind="meeting" itemId={meeting.id} /></DetailPage.Section>
 
-      <MeetingModal
+      <EditMeetingModal
         open={editOpen}
         onOpenChange={actions.setEditOpen}
         onSubmit={actions.update}

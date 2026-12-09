@@ -109,7 +109,6 @@ export function useZoomMeetings(searchQuery: string, syncOnEntry: boolean) {
       syncMeeting(meeting)
       if (controller.signal.aborted) return
       providerFailure.actions.clear()
-      setEditingMeeting(null)
       if (reconciliationWarning) {
         toast({ title: "Meeting updated on Zoom", description: reconciliationWarning, variant: "warning" })
       } else {
