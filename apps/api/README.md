@@ -143,8 +143,16 @@ Public submission management additionally requires an allowed `Origin`; it is
 intentionally a browser-only bearer-code boundary.
 
 Set `ALLOWED_ORIGINS` to the exact deployed origins for Console, Request Portal,
-and Broadcast before pointing the apps at the API. Configure the Console
-sign-in origins separately through `MOC_AUTH_TRUSTED_ORIGINS`.
+and Broadcast before pointing the apps at the API. The production Request Portal
+serves both `https://request.psape.co.za` and `https://moc-request.vercel.app`.
+Include both origins so users opening the Vercel URL can load categories and
+continue their drafts. Configure the Console sign-in origins separately through
+`MOC_AUTH_TRUSTED_ORIGINS`.
+
+After deploying a change to `ALLOWED_ORIGINS`, run
+`node apps/api/scripts/check-request-portal-origins.ts` from the repo root. It
+checks the public submissions API through both production portal URLs and
+verifies that an unlisted origin is rejected.
 
 ## Environment
 
