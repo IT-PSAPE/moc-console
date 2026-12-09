@@ -1,18 +1,17 @@
 import { Label } from "@moc/ui/components/display/text";
 import { Modal } from "@moc/ui/components/overlays/modal";
-import type { Stream, StreamPreset } from "@moc/types/streams/stream";
+import type { Stream } from "@moc/types/streams/stream";
 import { StreamForm } from "./stream-form";
 import type { StreamFormData } from "./use-stream-form";
 
-type StreamModalProps = {
+type EditStreamModalProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSubmit: (params: StreamFormData) => Promise<void> | void;
-  stream?: Stream | null;
-  preset?: StreamPreset | null;
+  stream: Stream;
 };
 
-export function StreamModal({ open, onOpenChange, onSubmit, stream, preset }: StreamModalProps) {
+export function EditStreamModal({ open, onOpenChange, onSubmit, stream }: EditStreamModalProps) {
   return (
     <Modal open={open} onOpenChange={onOpenChange} closeOnBackdropClick={false}>
       <Modal.Portal>
@@ -20,9 +19,9 @@ export function StreamModal({ open, onOpenChange, onSubmit, stream, preset }: St
         <Modal.Positioner>
           <Modal.FullScreenPanel className="max-w-lg landscape:!max-w-none">
             <Modal.Header>
-              <Label.md>{stream ? "Edit stream" : "Create stream"}</Label.md>
+              <Label.md>Edit stream</Label.md>
             </Modal.Header>
-            <StreamForm open={open} onOpenChange={onOpenChange} onSubmit={onSubmit} stream={stream} preset={preset} />
+            <StreamForm open={open} onOpenChange={onOpenChange} onSubmit={onSubmit} stream={stream} />
           </Modal.FullScreenPanel>
         </Modal.Positioner>
       </Modal.Portal>

@@ -12,7 +12,7 @@ import { useBreadcrumbOverride } from "@moc/ui/components/navigation/breadcrumb"
 import { TopBarActions } from "@/features/topbar"
 import { ProviderRecordActions } from "@/features/streams/provider-record-actions"
 import { InlineEditableText } from "@moc/ui/components/form/inline-editable-text"
-import { StreamModal } from "@/features/streams/stream-modal"
+import { EditStreamModal } from "@/features/streams/edit-stream-modal"
 import { StreamScheduleField } from "@/features/streams/stream-schedule-field"
 import { useStreamDetail } from "@/features/streams/use-stream-detail"
 import { streamStatusColor, streamStatusLabel, streamPrivacyLabel, latencyPreferenceLabel } from "@moc/types/streams/stream-constants"
@@ -218,7 +218,7 @@ export function StreamDetailScreen() {
       <DetailPage.Divider />
       <DetailPage.Section><ItemDiscussionPanel kind="stream" itemId={stream.id} /></DetailPage.Section>
 
-      <StreamModal
+      <EditStreamModal
         open={editOpen}
         onOpenChange={actions.setEditOpen}
         onSubmit={actions.update}

@@ -135,7 +135,6 @@ export function useYouTubeStreams(searchQuery: string, syncOnEntry: boolean) {
       syncStream(stream)
       controller.signal.throwIfAborted()
       providerFailure.actions.clear()
-      setEditingStream(null)
       if (reconciliationWarning) {
         toast({ title: "Stream updated on YouTube", description: reconciliationWarning, variant: "warning" })
       } else {
