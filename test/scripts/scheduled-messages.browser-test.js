@@ -183,6 +183,7 @@ async (entryPage) => {
       if (!paragraph || !selection) throw new Error('Message is missing its final block');
       const trailingBreak = paragraph.lastElementChild?.classList.contains('ProseMirror-trailingBreak');
       selection.collapse(paragraph, paragraph.childNodes.length - (trailingBreak ? 1 : 0));
+      document.dispatchEvent(new Event('selectionchange'));
     }
 
     async function checkInlineBlockTrigger(editor, trigger) {
