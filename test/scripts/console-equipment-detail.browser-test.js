@@ -140,7 +140,6 @@ async (initialPage) => {
     const upcomingLink = bookingsSection.getByRole('link', { name: upcomingBooking.title, exact: true });
     await upcomingLink.waitFor();
     if (await upcomingLink.getAttribute('href') !== `/bookings/${upcomingBooking.id}`) throw new Error('The booking row does not link to its booking.');
-    await bookingsSection.getByText('Booked', { exact: true }).waitFor();
     if (await bookingsSection.getByRole('link').count() !== 1) throw new Error('The Bookings section listed a returned or unrelated booking.');
 
     await page.goto(`${origin}/equipment/${remoteCamera.id}`);

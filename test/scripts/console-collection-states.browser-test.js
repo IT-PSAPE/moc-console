@@ -307,9 +307,11 @@ async (previousPage) => {
     await capture('venue-occurrence-filtered-1440');
     results.push('1440px Venue Bookings: legacy Calendar URL opens List, date filter matches recurring occurrences');
 
-    // Row state and attention scopes: the pending venue booking is two days out, so it names its phase and the approval it needs.
+    // Venue rows keep booking details compact; the phase is represented by its group header. This fixture is read-only for the manager role, so it exposes no approval action.
     await navigate('/venues?view=list');
-    await page.getByRole('button', { name: /^Studio venue series.*Booked.*Needs approval/s }).waitFor();
+    await page.getByText('Booked', { exact: true }).waitFor();
+    await record(venue.title).waitFor();
+    if (await page.getByRole('button', { name: 'Approve Studio venue series', exact: true }).count()) throw new Error('Read-only venue row exposed an approval action');
     await button('Attention').click();
     await page.waitForURL(url => url.searchParams.get('workView') === 'attention');
     await record(venue.title).waitFor();
@@ -321,7 +323,7 @@ async (previousPage) => {
     await resetFilters();
     await record(booking.title).waitFor();
     if (new URL(page.url()).searchParams.has('workView')) throw new Error('Reset left the Attention scope in the URL');
-    results.push('1440px Venue and Equipment bookings: phase and approval badges on rows, URL-backed Attention scope, Reset restores All');
+    results.push('1440px Venue bookings: phase group label, read-only approval access, URL-backed Attention scope, Reset restores All');
 
     includeDetailFixtures = true;
     const detailCases = [
