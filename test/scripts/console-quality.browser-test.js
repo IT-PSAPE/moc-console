@@ -183,8 +183,9 @@ async (page) => {
   const toggle = page.getByRole('button', { name: 'Toggle section Before service', exact: true });
   await toggle.click();
   if (await toggle.getAttribute('aria-expanded') !== 'false') throw new Error('Section did not collapse');
-  await page.getByRole('button', { name: 'Edit Section name: Before service', exact: true }).click();
-  const sectionName = page.getByRole('textbox', { name: 'Section name: Before service', exact: true });
+  await page.getByRole('button', { name: 'Section actions for Before service', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Rename section', exact: true }).click();
+  const sectionName = page.getByRole('textbox', { name: 'Checklist section name', exact: true });
   await sectionName.fill('Camera preparation');
   await sectionName.press('Enter');
   const renamedToggle = page.getByRole('button', { name: 'Toggle section Camera preparation', exact: true });

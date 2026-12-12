@@ -17,10 +17,11 @@ type InlineEditableTextProps = {
     disabled?: boolean
     ariaLabel?: string
     'aria-label'?: string
+    'aria-keyshortcuts'?: string
     wrap?: boolean
 }
 
-export function InlineEditableText({ value, onSave, renderField, className, placeholder = 'Untitled', autoEdit, allowEmpty, disabled, ariaLabel, 'aria-label': accessibleLabel, wrap = false }: InlineEditableTextProps) {
+export function InlineEditableText({ value, onSave, renderField, className, placeholder = 'Untitled', autoEdit, allowEmpty, disabled, ariaLabel, 'aria-label': accessibleLabel, 'aria-keyshortcuts': shortcuts, wrap = false }: InlineEditableTextProps) {
     const { state, actions, meta: { inputRef, triggerRef, editorRef } } = useInlineEditableText({ value, onSave, autoEdit, allowEmpty, disabled })
     const errorId = useId()
     const label = ariaLabel?.trim() || accessibleLabel?.trim()
@@ -73,6 +74,7 @@ export function InlineEditableText({ value, onSave, renderField, className, plac
             type="button"
             aria-label={`Edit ${label || value || placeholder}`}
             disabled={disabled}
+            aria-keyshortcuts={shortcuts}
             className={cn('block max-w-full cursor-text select-none text-left', wrap ? 'whitespace-normal break-words [overflow-wrap:anywhere]' : 'truncate', className)}
             onClick={actions.startEditing}
         >
