@@ -6,7 +6,7 @@ import { ScheduledTelegramPreview } from './scheduled-telegram-preview'
 export function ScheduledMessageBodyPreviewView() {
     const { state } = useScheduledMessageBodyContext()
     if (state.view !== 'preview') return null
-    return <Card className="rounded-b-lg border-primary bg-[#0e1621] shadow-xs">
+    return <Card className="rounded-none border-0 bg-[#0e1621] shadow-none">
         <Card.Content className="border-t-0 bg-[#0e1621] px-4 py-4 tablet:px-3" role="region" aria-label="Telegram preview">
             <div className="mx-auto flex w-full max-w-[28rem] flex-col gap-3">
                 {state.primaryPreview.error ? <Alert variant="error" title="Check the message" description={state.primaryPreview.error} /> : <ScheduledTelegramPreview preview={state.primaryPreview} />}

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { validateScheduledAttendanceGroups, validateScheduledBody, type ScheduledAttendanceGroup, type ScheduledEditScope, type ScheduledOccurrence, type ScheduledSnapshot } from '@moc/notifications'
-import { scheduledTimestamp } from './scheduled-timestamps'
+import { scheduledRescheduleField, scheduledTimestamp } from './scheduled-timestamps'
 import { useScheduledAttendanceGroupEditor } from './use-scheduled-attendance-group-editor'
 import { editValueForOccurrence, type ScheduledMessageEditField } from './scheduled-message-view-model'
 
@@ -13,7 +13,7 @@ type EditorOptions = {
     setError: (message: string) => void
 }
 
-const editFields = ['body', 'attendanceGroups', 'sendOn', 'followUpMinutes']
+const editFields = ['body', 'attendanceGroups', 'sendOn', 'eventOn', 'followUpMinutes']
 
 function isScope(value: string): value is ScheduledEditScope {
     return value === 'occurrence' || value === 'future' || value === 'series'
@@ -41,13 +41,18 @@ export function useScheduledOccurrenceEditor({ workspaceId, data, busy, mutate, 
         setEdit(current => ({ ...current, value: JSON.stringify(groups) }))
     }
 
-    function selectOccurrence(id: string): void {
+    function openOccurrence(id: string, initialField: 'body' | 'reschedule'): void {
         const occurrence = data.occurrences.find(item => item.id === id)
         if (!occurrence || occurrence.legacy_closed || !['scheduled', 'sent'].includes(occurrence.state)) return
+        const field = initialField === 'reschedule' ? scheduledRescheduleField(occurrence, data) : initialField
+        if (!field) return
         setError('')
         setEditing(occurrence)
-        setEdit({ id: occurrence.id, revision: occurrence.revision, field: 'body', value: occurrence.body, scope: 'occurrence' })
+        setEdit({ id: occurrence.id, revision: occurrence.revision, field, value: editValueForOccurrence(field, occurrence, data), scope: 'occurrence' })
     }
+
+    function selectOccurrence(id: string): void { openOccurrence(id, 'body') }
+    function rescheduleOccurrence(id: string): void { openOccurrence(id, 'reschedule') }
 
     function changeEditField(field: string): void {
         if (!editing || !editFields.includes(field)) return
@@ -68,7 +73,7 @@ export function useScheduledOccurrenceEditor({ workspaceId, data, busy, mutate, 
         try {
             if (edit.field === 'body') validateScheduledBody(editing.message_type, edit.value)
             if (edit.field === 'attendanceGroups') value = JSON.stringify(validateScheduledAttendanceGroups(editing.message_type, parseEditGroups(edit.value)))
-            if (edit.field === 'sendOn') value = scheduledTimestamp(edit.value, data.schedules.find(item => item.id === editing.schedule_id)?.timezone ?? data.workspaceTimezone)
+            if (edit.field === 'sendOn' || edit.field === 'eventOn') value = scheduledTimestamp(edit.value, data.schedules.find(item => item.id === editing.schedule_id)?.timezone ?? data.workspaceTimezone)
             if (edit.field === 'followUpMinutes') {
                 const minutes = Number(edit.value)
                 if (!Number.isInteger(minutes) || minutes < 1 || minutes > 525600) throw new Error('Follow-up delay must be 1 to 525600 minutes')
@@ -99,7 +104,7 @@ export function useScheduledOccurrenceEditor({ workspaceId, data, busy, mutate, 
 
     return {
         state: { editing, deleting, edit, deleteScope },
-        actions: { selectOccurrence, changeEditField, changeEditValue, changeEditBody, setEditTimestamp, changeScope, changeEditorOpen, applyEdit, requestDelete, changeDeleteScope, changeDeleteOpen, deleteOccurrence },
+        actions: { selectOccurrence, rescheduleOccurrence, changeEditField, changeEditValue, changeEditBody, setEditTimestamp, changeScope, changeEditorOpen, applyEdit, requestDelete, changeDeleteScope, changeDeleteOpen, deleteOccurrence },
         groupEditor,
     }
 }

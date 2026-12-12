@@ -10,10 +10,10 @@ import { Page } from "@moc/ui/components/layout/page"
 import { Drawer } from "@moc/ui/components/overlays/drawer"
 import { FunnelSimple as FilterList, Plus, Radio as Antenna, ArrowsClockwise as RefreshDouble, MagnifyingGlass as Search } from '@moc/ui/icons'
 import { CreateStreamModal } from "./create-stream-modal"
-import { MeetingModal } from "./meeting-modal"
+import { EditMeetingModal } from "./edit-meeting-modal"
 import { StreamsFilterDrawer } from "./streams-filter-drawer"
 import { StreamListDetail } from "./stream-list-detail"
-import { StreamModal } from "./stream-modal"
+import { EditStreamModal } from "./edit-stream-modal"
 import { StreamsList } from "./streams-list"
 import { useStreamsCollection } from "./use-streams-collection"
 import { providerFailureTitle } from "@/lib/provider-request-error"
@@ -153,19 +153,18 @@ export function StreamsCollection() {
         onCreateYouTube={youtube.actions.create}
         onCreateZoom={zoom.actions.create}
       />
-      <StreamModal
+      {youtube.state.editingStream && <EditStreamModal
         open={youtube.state.modalOpen}
         onOpenChange={youtube.actions.setModalOpen}
         onSubmit={youtube.actions.update}
         stream={youtube.state.editingStream}
-        preset={youtube.meta.connection?.presets ?? null}
-      />
-      <MeetingModal
+      />}
+      {zoom.state.editingMeeting && <EditMeetingModal
         open={zoom.state.modalOpen}
         onOpenChange={zoom.actions.setModalOpen}
         onSubmit={zoom.actions.update}
         meeting={zoom.state.editingMeeting}
-      />
+      />}
     </Page>
   )
 }

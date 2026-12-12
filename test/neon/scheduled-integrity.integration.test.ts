@@ -41,8 +41,16 @@ suite('scheduled-message integrity on PostgreSQL', () => {
     beforeAll(async () => {
         if (!pool) return
         process.env.DATABASE_URL = databaseUrl
-        await pool.query(await readFile('neon/database/scheduled-message-integrity.sql', 'utf8'))
-        await pool.query(await readFile('neon/database/scheduled-message-integrity.sql', 'utf8'))
+        const migration = await readFile('neon/database/scheduled-message-integrity.sql', 'utf8')
+        const client = await pool.connect()
+        try {
+            await client.query('BEGIN')
+            await client.query(migration)
+            await client.query(migration)
+        } finally {
+            await client.query('ROLLBACK')
+            client.release()
+        }
         await pool.query('INSERT INTO public.workspaces(id,name,slug) VALUES($1,$2,$3)', [workspace, `Scheduled integrity ${workspace}`, `scheduled-integrity-${workspace}`])
         for (const [id,name,role] of [[actor,'Integrity editor','admin'], [viewer,'Integrity viewer','viewer']]) {
             await pool.query('INSERT INTO moc_auth."user"(id,name,email) VALUES($1,$2,$3)', [id,name,`${id}@example.test`])

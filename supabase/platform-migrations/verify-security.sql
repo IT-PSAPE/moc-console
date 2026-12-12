@@ -58,5 +58,12 @@ BEGIN
   THEN
     RAISE EXCEPTION 'Platform migration 202612060002 is incomplete';
   END IF;
+
+  IF NOT EXISTS (SELECT FROM moc_migrations.applied WHERE version = '202612080001')
+    OR NOT EXISTS (SELECT FROM pg_catalog.pg_attribute WHERE attrelid='public.scheduled_message_schedules'::regclass AND attname='event_starts_at' AND NOT attisdropped)
+    OR NOT EXISTS (SELECT FROM pg_catalog.pg_attribute WHERE attrelid='public.scheduled_message_occurrences'::regclass AND attname='event_on_override' AND NOT attisdropped)
+  THEN
+    RAISE EXCEPTION 'Platform migration 202612080001 is incomplete';
+  END IF;
 END;
 $verify$;

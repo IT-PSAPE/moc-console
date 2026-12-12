@@ -8,6 +8,8 @@ async (page) => {
   const role={id:'admin',name:'Admin',can_create:true,can_read:true,can_update:true,can_delete:true,can_manage_roles:true};
   const viewerRole={id:'viewer',name:'Viewer',can_create:false,can_read:true,can_update:false,can_delete:false,can_manage_roles:false};
   const workspaceId='rec-workspace';
+  const workspace={id:workspaceId,name:'Recovery team',slug:'recovery-team',description:null};
+  const membership={workspaceId,userId:user.id,role};
   const invitations=[{id:'rec-invite',email:'pending@example.test',createdAt:'2026-11-18T00:00:00Z',expiresAt:'2030-01-01T00:00:00Z',role:{id:'viewer',name:'Viewer'}}];
   let partialInviteNext=false;
   let reviewedResets = 0;
@@ -47,7 +49,7 @@ async (page) => {
     }else if(path.startsWith('/api/zoom/v2/')){if(path.endsWith('/moc-records'))json={records:[meeting]};else json={id:12345,topic:meeting.topic,agenda:meeting.description,type:2,start_time:meeting.startTime,duration:60,timezone:meeting.timezone,settings:{waiting_room:true,mute_upon_entry:true,continuous_meeting_chat:{enable:false}}};}
     else if(key==='users.getProfile')json=profile;
     else if(key==='users.getPreferences')json={defaultCalendarView:'week',overviewItemKinds:['request']};
-    else if(key==='workspaces.directory')json={workspaces:[{id:workspaceId,name:'Recovery team',slug:'recovery-team',description:null}],memberships:[{workspaceId,userId:user.id,role}]};
+    else if(key==='workspaces.directory')json={workspaces:[workspace],memberships:[membership]};
     else if(key==='users.availableRoles')json=[role,viewerRole];
     else if(key==='users.invitations')json=invitations;
     else if(key==='users.invite'){
@@ -181,7 +183,93 @@ async (page) => {
     } catch (error) { throw Error(name + '@' + await page.evaluate(() => innerWidth) + ': ' + error.message); }
     finally { await page.unroute('**/api/**', handler); }
   }
+  async function verifyProviderEdit(kind, width) {
+    const isStream = kind === 'stream';
+    const original = isStream ? stream : meeting;
+    const fieldName = isStream ? 'title' : 'topic';
+    const nextTitle = `Updated ${kind} at ${width}px`;
+    const updateLabel = isStream ? 'Update stream' : 'Update meeting';
+    const createLabel = isStream ? 'Create stream' : 'Schedule meeting';
+    const providerUpdate = isStream ? '/api/youtube/v3/liveBroadcasts PUT' : '/api/zoom/v2/meetings/12345 PATCH';
+    const localUpdate = isStream ? 'streams.updateStream' : 'streams.updateZoomMeeting';
+    const notification = `/api/notifications/internal/${kind}-updated POST`;
+    const providerWrites = [], localWrites = [], notices = [];
+    let providerTitle = original[fieldName], record = original, releaseUpdate;
+    const gate = new Promise(resolve => { releaseUpdate = resolve; });
+
+    async function handleEditRoute(route) {
+      const key = routeKey(route);
+      // Disable reconciliation on entry while keeping edit and create available.
+      if (key === 'workspaces.directory') return route.fulfill({ json: { workspaces: [workspace], memberships: [{ ...membership, role: { ...role, can_delete: false } }] } });
+      if (key === providerUpdate) {
+        const input = route.request().postDataJSON();
+        providerWrites.push(input);
+        await gate;
+        providerTitle = isStream ? input.snippet.title : input.topic;
+        if (isStream) return route.fulfill({ json: { id: 'yb1', snippet: input.snippet } });
+        return route.fulfill({ status: 204 });
+      }
+      if (!isStream && key === '/api/zoom/v2/meetings/12345 GET') return route.fulfill({ json: { id: 12345, topic: providerTitle, agenda: meeting.description, type: 2, start_time: meeting.startTime, duration: meeting.duration, timezone: meeting.timezone, join_url: meeting.joinUrl, password: meeting.password, settings: { waiting_room: true, mute_upon_entry: true, continuous_meeting_chat: { enable: false } } } });
+      if (key === localUpdate) {
+        const { input } = route.request().postDataJSON();
+        localWrites.push(input);
+        record = { ...record, [fieldName]: input.record[fieldName], updatedAt: '2026-11-18T00:00:01.123456Z' };
+        return route.fulfill({ json: null });
+      }
+      if (key === (isStream ? 'streams.get' : 'streams.getZoomMeeting')) return route.fulfill({ json: record });
+      if (key === (isStream ? 'streams.list' : 'streams.listZoomMeetings')) return route.fulfill({ json: [record] });
+      if (key === notification) {
+        notices.push(route.request().postDataJSON());
+        if (width < 768) return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Notification service unavailable' } } });
+      }
+      return route.fallback();
+    }
+
+    await page.route('**/api/**', handleEditRoute);
+    try {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(origin + '/streams');
+      const countBefore = calls.length;
+      const itemRole = width < 768 ? 'link' : 'button';
+      await page.getByRole(itemRole, { name: new RegExp(original[fieldName]) }).click();
+      await page.getByRole('button', { name: `Edit ${kind}`, exact: true }).click();
+      const title = page.getByRole('textbox', { name: isStream ? 'Stream title' : 'Meeting topic', exact: true });
+      await title.fill(nextTitle);
+      const submit = page.getByRole('button', { name: updateLabel, exact: true });
+      await submit.evaluate((button, label) => {
+        const dialog = button.closest('[role=dialog]');
+        if (!dialog) throw Error('Provider editor is missing its dialog');
+        const evidence = { dialog, showedCreate: false };
+        window.__providerEdit = evidence;
+        new MutationObserver(() => {
+          if (Array.from(dialog.querySelectorAll('button')).some(control => control.textContent.trim() === label)) evidence.showedCreate = true;
+        }).observe(dialog, { childList: true, characterData: true, subtree: true });
+      }, createLabel);
+      const updating = page.waitForRequest(request => routeKey({ request: () => request }) === providerUpdate);
+      await submit.click();
+      await updating;
+      await page.getByRole('button', { name: 'Updating…', exact: true }).waitFor();
+      if (!await title.isDisabled()) throw Error(`${kind} draft accepted changes while saving`);
+      releaseUpdate();
+      await page.waitForFunction(() => window.__providerEdit.showedCreate || !window.__providerEdit.dialog.isConnected);
+      if (await page.evaluate(() => window.__providerEdit.showedCreate)) throw Error(`${kind} switched to ${createLabel} after updating at ${width}px`);
+      if (providerWrites.length !== 1 || (isStream && providerWrites[0].id !== stream.youtubeBroadcastId) || providerTitle !== nextTitle
+        || localWrites.length !== 1 || localWrites[0].id !== original.id || localWrites[0].expectedUpdatedAt !== original.updatedAt
+        || record[fieldName] !== nextTitle) throw Error(`${kind} did not update the original provider and local records once`);
+      if (notices.length !== 1 || notices[0][`${kind}Id`] !== original.id) throw Error(`${kind} did not notify for the original record once`);
+      if (calls.slice(countBefore).some(key => /^\/api\/(youtube|zoom)\/.* POST$/.test(key) || /^streams\.insert(Stream|ZoomMeeting)$/.test(key))) throw Error(`${kind} edit sent a create request`);
+      await page.getByText(nextTitle, { exact: true }).first().waitFor();
+      results.push({ name: `${kind}-edit-success`, width, providerUpdates: providerWrites.length, localUpdates: localWrites.length });
+    } finally {
+      releaseUpdate();
+      await page.unroute('**/api/**', handleEditRoute);
+    }
+  }
+
   try {
+    for (const width of [1440, 390]) {
+      for (const kind of ['stream', 'meeting']) await verifyProviderEdit(kind, width);
+    }
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(origin + '/venue-catalog');

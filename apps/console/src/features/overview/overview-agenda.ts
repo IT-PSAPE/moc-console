@@ -22,17 +22,16 @@ export type OverviewAgendaInput = {
 
 export function getOverviewAgendaGroups({ work, streams, meetings, messages, kinds, options, now, timezone = getBrowserTimeZone() }: OverviewAgendaInput): ScheduleAgendaGroup[] {
   const today = overviewDateKey(now, timezone)
-  const all = [
+  const visibleEntries = [
     ...getOverviewWorkEntries(work, options, timezone, now),
     ...getOverviewStreamEntries(streams, meetings, now, timezone),
     ...getOverviewMessageEntries(messages, timezone),
-  ]
-  // Kind filters shape the day groups only; work that needs attention is never hidden by them.
-  const attention = all.filter((entry) => entry.attention).sort((left, right) => left.date.getTime() - right.date.getTime())
-  const entries = all.filter((entry) => !entry.attention && kinds.includes(entry.kind) && (entry.ongoing || !isCalendarEventPast(entry, now)))
+  ].filter((entry) => kinds.includes(entry.kind))
+  const attention = visibleEntries.filter((entry) => entry.attention).sort((left, right) => left.date.getTime() - right.date.getTime())
+  const upcoming = visibleEntries.filter((entry) => !entry.attention && (entry.ongoing || !isCalendarEventPast(entry, now)))
     .sort((left, right) => left.date.getTime() - right.date.getTime())
   const groups = new Map<string, ScheduleAgendaGroup>()
-  for (const entry of entries) {
+  for (const entry of upcoming) {
     const key = entry.date < now ? today : overviewDateKey(entry.date, timezone)
     let group = groups.get(key)
     if (!group) {

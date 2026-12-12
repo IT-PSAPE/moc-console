@@ -4,6 +4,7 @@ import { scheduledSendTimezoneLabel, scheduledTimezoneLabel } from '@/features/s
 
 test('success titles are terse and name the scheduled time in the workspace zone', () => {
     expect(scheduledMutationSuccessTitle('schedule.create', { startsOn: '2026-11-22T07:00:00.000Z' }, 'Africa/Johannesburg')).toBe('Message scheduled for Sun 22 Nov, 09:00')
+    expect(scheduledMutationSuccessTitle('schedule.create', { eventOn: '2026-11-22T07:00:00.000Z' }, 'Africa/Johannesburg')).toBe('Message scheduled for Sun 22 Nov, 09:00')
     expect(scheduledMutationSuccessTitle('schedule.create', { sendNow: true }, 'UTC')).toBe('Message sent')
     expect(scheduledMutationSuccessTitle('occurrence.edit', {}, 'UTC')).toBe('Message updated')
     expect(scheduledMutationSuccessTitle('occurrence.delete', {}, 'UTC')).toBe('Message deleted')

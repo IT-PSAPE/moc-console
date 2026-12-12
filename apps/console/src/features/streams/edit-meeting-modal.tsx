@@ -4,14 +4,14 @@ import type { ZoomMeeting } from "@moc/types/streams/zoom"
 import type { CreateMeetingParams } from "@/data/mutate-zoom"
 import { MeetingForm } from "./meeting-form"
 
-type MeetingModalProps = {
+type EditMeetingModalProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSubmit: (params: CreateMeetingParams) => Promise<void> | void
-  meeting?: ZoomMeeting | null
+  meeting: ZoomMeeting
 }
 
-export function MeetingModal({ open, onOpenChange, onSubmit, meeting }: MeetingModalProps) {
+export function EditMeetingModal({ open, onOpenChange, onSubmit, meeting }: EditMeetingModalProps) {
   return (
     <Modal open={open} onOpenChange={onOpenChange} closeOnBackdropClick={false}>
       <Modal.Portal>
@@ -19,7 +19,7 @@ export function MeetingModal({ open, onOpenChange, onSubmit, meeting }: MeetingM
         <Modal.Positioner>
           <Modal.FullScreenPanel className="w-full max-w-lg landscape:!max-w-none">
             <Modal.Header>
-              <Label.md>{meeting ? "Edit meeting" : "Schedule meeting"}</Label.md>
+              <Label.md>Edit meeting</Label.md>
             </Modal.Header>
             <MeetingForm open={open} onOpenChange={onOpenChange} onSubmit={onSubmit} meeting={meeting} />
           </Modal.FullScreenPanel>

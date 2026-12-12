@@ -13,10 +13,10 @@ import { routes } from '../console-routes'
 export function ScheduledMessagesScreen() {
     const { state, actions } = useScheduledMessagesContext()
     return <Page>
-        <Page.Header className="landscape:gap-2">
-            <Page.Heading className="landscape:flex-none"><Page.Title>Messages</Page.Title></Page.Heading>
-            <Page.Controls className="landscape:ml-auto landscape:w-auto landscape:flex-nowrap landscape:[&>[data-ui-control]]:flex-none">
-                <Button.Link icon={<Plus />} render={<Link to={`/${routes.scheduledMessageNew}`} onClick={actions.startMessage} />}>New message</Button.Link>
+        <Page.Header className="landscape:flex-nowrap landscape:gap-2">
+            <Page.Heading className="landscape:flex-1"><Page.Title className="landscape:truncate">Messages</Page.Title></Page.Heading>
+            <Page.Actions>
+                <Button.Link className="landscape:whitespace-nowrap landscape:px-2" icon={<Plus />} render={<Link to={`/${routes.scheduledMessageNew}`} onClick={actions.startMessage} />}>New message</Button.Link>
                 <Dropdown placement="bottom-end">
                     <Dropdown.Trigger><Button.Icon variant="secondary" aria-label="More message actions" icon={<MoreActions />} disabled={state.busy} /></Dropdown.Trigger>
                     <Dropdown.Panel>
@@ -24,7 +24,7 @@ export function ScheduledMessagesScreen() {
                         <Dropdown.Item onSelect={actions.syncCommands} disabled={state.busy || state.loading}><Restart className="size-4" aria-hidden="true" />Sync Telegram commands</Dropdown.Item>
                     </Dropdown.Panel>
                 </Dropdown>
-            </Page.Controls>
+            </Page.Actions>
         </Page.Header>
         <CollectionToolbar>
             <CollectionToolbar.Views>

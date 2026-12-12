@@ -3,7 +3,7 @@ import type { ScheduledOccurrence, ScheduledSnapshot } from '@moc/notifications'
 import { messageBodyHasText, type NewMessageDraft } from './scheduled-message-payload'
 import { editValueForOccurrence } from './scheduled-message-view-model'
 
-export type ScheduledMessageDraft = NewMessageDraft & { memberSearch: string }
+export type ScheduledMessageDraft = NewMessageDraft & { memberSearch: string; hasCustomStart?: boolean }
 export type ScheduledMessageDraftCache = ReadonlyMap<string, ScheduledMessageDraft>
 
 export function createScheduledMessageDraft(timezone: string): ScheduledMessageDraft {
@@ -18,6 +18,8 @@ export function createScheduledMessageDraft(timezone: string): ScheduledMessageD
         threadId: '',
         sendMode: 'scheduled',
         startsOn: formatUtcIsoForDateTimeInput(new Date(Date.now() + 3600_000).toISOString(), timezone),
+        attendanceTiming: 'event',
+        hasCustomStart: false,
         frequency: 'once',
         untilOn: '',
         followUpAmount: '24',

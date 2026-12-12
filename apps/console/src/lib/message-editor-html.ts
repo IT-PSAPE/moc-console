@@ -85,7 +85,7 @@ function sanitizeEditorHtml(document: Document): void {
 function serializeSourceBlock(node: globalThis.Node): string {
     if (node.nodeType !== 1) return node.textContent?.trim() ?? ''
     const element = node as HTMLElement
-    if (element.tagName === 'P' && element.innerHTML) return element.innerHTML.replace(/<br\s*\/?\s*>/gi, '\n')
+    if (element.tagName === 'P' && element.innerHTML && !element.querySelector('br')) return element.innerHTML
     return element.outerHTML
 }
 

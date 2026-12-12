@@ -14,6 +14,7 @@ import { useScheduledMessageDrafts } from './use-scheduled-message-drafts'
 import { scheduledSendTimezoneLabel } from './scheduled-timezone-label'
 import type { ScheduledConfirmation } from './scheduled-confirmation'
 import { canSendScheduledOccurrence, createScheduledMessageViewModel } from './scheduled-message-view-model'
+import { isEventTimedAttendance } from './scheduled-message-payload'
 
 const empty: ScheduledSnapshot = { workspaceTimezone: DEFAULT_TIMEZONE, schedules: [], occurrences: [], memberTypes: [], groups: [], members: [] }
 const frequencyItems: { value: Exclude<ScheduledFrequency, 'weekdays'>; label: string }[] = [
@@ -60,8 +61,11 @@ export function useScheduledMessages() {
     const editor = useScheduledOccurrenceEditor({ workspaceId: currentWorkspaceId, data: selectedData, busy, mutate, setError })
     const { editing, deleting, edit, deleteScope } = editor.state
     const view = createScheduledMessageViewModel(selectedData, draft, editing, occurrenceLink.occurrence ?? details, edit, deleting, frequencyItems, scopeItems, typeItems, offsetUnitItems, visibleSnapshot)
-    const sendTimeLabel = `Send date and time (${scheduledSendTimezoneLabel(draft.startsOn, workspaceTimezone)})`
-    const editSendTimeLabel = `Send date and time (${scheduledSendTimezoneLabel(edit.value, view.editTimezone)})`
+    const eventTimedAttendance = isEventTimedAttendance(draft)
+    const sendTimeName = eventTimedAttendance ? 'Event date and time' : 'Send date and time'
+    const sendTimeLabel = `${sendTimeName} (${scheduledSendTimezoneLabel(draft.startsOn, workspaceTimezone)})`
+    const editSendTimeName = edit.field === 'eventOn' ? 'Event date and time' : 'Send date and time'
+    const editSendTimeLabel = `${editSendTimeName} (${scheduledSendTimezoneLabel(edit.value, view.editTimezone)})`
     const composerLoadError = Boolean(resource.error || resource.refreshError)
     const destinationError = draft.groupChatId && !view.selectedDestination ? 'The saved Telegram group or topic is no longer available. Choose another destination.' : undefined
     const canReviewDestination = Boolean(view.selectedDestination) && !composerLoadError && !resource.isFetching
@@ -175,6 +179,7 @@ export function useScheduledMessages() {
             ...composer.actions,
             loadMoreHistory: history.loadMore,
             selectOccurrence: editor.actions.selectOccurrence,
+            rescheduleOccurrence: editor.actions.rescheduleOccurrence,
             viewHistory,
             changeDetailsOpen,
             changeEditField: editor.actions.changeEditField,
@@ -226,7 +231,10 @@ export function useScheduledMessages() {
             editFieldItems: view.editFieldItems,
             workspaceTimezone,
             sendTimeLabel,
+            sendTimeName,
+            eventTimedAttendance,
             editSendTimeLabel,
+            editSendTimeName,
             creationPreviewError: view.creationPreviewError,
             followUpError: view.followUpError,
             primaryPreview: view.primaryPreview,

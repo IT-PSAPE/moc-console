@@ -12,6 +12,7 @@ export type NewMessageDraft = {
     threadId: string
     sendMode: 'now' | 'scheduled'
     startsOn: string
+    attendanceTiming?: 'event' | 'primary'
     frequency: 'once' | 'daily' | 'weekly' | 'monthly'
     untilOn: string
     followUpAmount: string
@@ -31,8 +32,16 @@ type CommonPayload = {
 
 export type ScheduledMessageCreatePayload = CommonPayload & (
     | { sendNow: true }
-    | { startsOn: string; frequency: NewMessageDraft['frequency']; untilOn?: string }
+    | ({ startsOn: string } | { eventOn: string }) & { frequency: NewMessageDraft['frequency']; untilOn?: string }
 )
+
+export function isEventTimedAttendance(draft: NewMessageDraft): boolean {
+    return draft.messageType === 'attendance' && draft.sendMode === 'scheduled' && draft.attendanceTiming !== 'primary'
+}
+
+export function preAttendanceSendOn(eventOn: string, leadMinutes: number): string {
+    return new Date(Date.parse(eventOn) - leadMinutes * 60_000).toISOString()
+}
 
 export function followUpMinutes(amount: string, unit: 'hours' | 'days'): number {
     const value = Number(amount)
@@ -76,12 +85,14 @@ export function createScheduledMessagePayload(draft: NewMessageDraft, timezone: 
     }
     if (draft.sendMode === 'now') return { ...common, sendNow: true }
 
-    const startsOn = scheduledTimestamp(draft.startsOn, timezone)
-    const payload: CommonPayload & { startsOn: string; frequency: NewMessageDraft['frequency']; untilOn?: string } = { ...common, startsOn, frequency: draft.frequency }
+    const timestamp = scheduledTimestamp(draft.startsOn, timezone)
+    const eventTimed = isEventTimedAttendance(draft)
+    const timing = eventTimed ? { eventOn: timestamp } : { startsOn: timestamp }
+    const payload: ScheduledMessageCreatePayload = { ...common, ...timing, frequency: draft.frequency }
     if (draft.frequency !== 'once' && draft.untilOn) {
         if (!isCalendarDate(draft.untilOn)) throw new Error('Choose a valid last recurring date')
         const firstDate = draft.startsOn.slice(0, 10)
-        if (draft.untilOn < firstDate) throw new Error('Last recurring date must be on or after the first send date')
+        if (draft.untilOn < firstDate) throw new Error('Last recurring date must be on or after the first scheduled date')
         payload.untilOn = draft.untilOn
     }
     return payload
