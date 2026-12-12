@@ -15,7 +15,7 @@ type RequestAssigneeListProps = {
   isFetching: boolean;
   isLoading: boolean;
   isPending: boolean;
-  onAddMember?: (userId: string) => void;
+  onAddMember?: (member: ResolvedAssignee) => void;
   onRemoveMember?: (userId: string) => void;
   onRetry: () => void;
 };

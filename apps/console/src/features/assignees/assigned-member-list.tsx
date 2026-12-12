@@ -9,11 +9,12 @@ import type { MouseEvent } from "react";
 type AssignedMemberListProps = {
   assignees: (RequestAssigneeSummary & { duty?: string })[];
   isPending?: boolean;
+  pendingIds?: ReadonlySet<string>;
   onRemove?: (userId: string) => void;
   emptyLabel?: string;
 };
 
-export function AssignedMemberList({ assignees, onRemove, emptyLabel, isPending }: AssignedMemberListProps) {
+export function AssignedMemberList({ assignees, onRemove, emptyLabel, isPending, pendingIds }: AssignedMemberListProps) {
   function handleRemove(event: MouseEvent<HTMLButtonElement>) {
     const userId = event.currentTarget.dataset.userId;
     if (userId) onRemove?.(userId);
@@ -37,7 +38,7 @@ export function AssignedMemberList({ assignees, onRemove, emptyLabel, isPending 
               icon={<Xmark />}
               variant="ghost"
               size="sm"
-              disabled={isPending}
+              disabled={isPending || pendingIds?.has(assignee.id)}
               data-user-id={assignee.id}
               onClick={handleRemove}
             />

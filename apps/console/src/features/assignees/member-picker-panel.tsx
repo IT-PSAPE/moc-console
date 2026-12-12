@@ -13,15 +13,16 @@ import { useMemberPicker } from "./use-member-picker";
 type MemberPickerPanelProps = {
   assignees: ResolvedAssignee[];
   isPending?: boolean;
-  onAdd?: (userId: string) => void;
+  pendingIds?: ReadonlySet<string>;
+  onAdd?: (member: ResolvedAssignee) => void;
   onRemove?: (userId: string) => void;
 };
 
-export function MemberPickerPanel({ assignees, isPending, onAdd, onRemove }: MemberPickerPanelProps) {
+export function MemberPickerPanel({ assignees, isPending, pendingIds, onAdd, onRemove }: MemberPickerPanelProps) {
   const { state, actions } = useMemberPicker({ assignees, onAdd });
 
   function renderAvailableMember(member: typeof state.available[number]) {
-    return <AvailableMemberRow key={member.id} user={member} disabled={isPending} onSelect={actions.selectMember} />;
+    return <AvailableMemberRow key={member.id} user={member} disabled={isPending || pendingIds?.has(member.id)} onSelect={actions.selectMember} />;
   }
 
   function renderLoadingMember(index: number) {
@@ -40,14 +41,14 @@ export function MemberPickerPanel({ assignees, isPending, onAdd, onRemove }: Mem
       {onAdd && <div className="border-b border-secondary p-2">
         <Input aria-label="Search members" autoComplete="off" name="member-search" icon={<Search />} placeholder="Search members…" value={state.search} onChange={actions.changeSearch} />
       </div>}
-      <div className="min-h-0 max-h-72 overflow-y-auto overscroll-contain" aria-busy={isPending || state.isLoading || undefined}>
+      <div className="min-h-0 max-h-72 overflow-y-auto overscroll-contain" aria-busy={isPending || Boolean(pendingIds?.size) || state.isLoading || undefined}>
         {onAdd && state.isLoading && <span role="status" className="sr-only">Loading members</span>}
         {onAdd && state.error && <Alert className="m-2" title="Couldn't load members" variant="error" action={<Button variant="secondary" size="sm" onClick={actions.retry} disabled={state.isFetching} aria-busy={state.isFetching || undefined}>{state.isFetching ? 'Retrying…' : 'Retry'}</Button>} />}
         {onAdd && state.isLoading && <div aria-hidden="true" className="flex flex-col gap-0.5 px-1 pb-1">{loadingMembers}</div>}
         {state.assignedFiltered.length > 0 && (
           <section>
             <Paragraph.xs className="px-3 pb-1 pt-2 text-quaternary">Assigned</Paragraph.xs>
-            <div className="px-3 pb-1"><AssignedMemberList assignees={state.assignedFiltered} isPending={isPending} onRemove={onRemove} /></div>
+            <div className="px-3 pb-1"><AssignedMemberList assignees={state.assignedFiltered} isPending={isPending} pendingIds={pendingIds} onRemove={onRemove} /></div>
           </section>
         )}
         {onAdd && !state.isLoading && state.available.length > 0 && (

@@ -5,7 +5,7 @@ import { useMembers } from "./use-members";
 
 type UseMemberPickerOptions = {
   assignees: ResolvedAssignee[];
-  onAdd?: (userId: string) => void;
+  onAdd?: (member: ResolvedAssignee) => void;
 };
 
 function memberMatchesSearch(member: Pick<User, "name" | "surname">, search: string) {
@@ -22,7 +22,7 @@ export function useMemberPicker({ assignees, onAdd }: UseMemberPickerOptions) {
 
   function selectMember(user: User) {
     if (!onAdd) return;
-    onAdd(user.id);
+    onAdd(user);
     setSearch("");
   }
 

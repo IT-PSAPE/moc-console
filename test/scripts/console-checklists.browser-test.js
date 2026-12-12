@@ -24,6 +24,7 @@ async (page) => {
   let assignmentListFailure = false;
   let checklistAssigneeReadFailure = false;
   let checklistAssigneeWriteFailure = false;
+  let heldAssignment = null;
   let pendingChecklistList = null;
   const empty = new Set(['equipment.list','bookings.list','requests.list','requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','requests.listCategories','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.all','users.requestAssignees','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
   page.removeAllListeners('pageerror');
@@ -59,6 +60,7 @@ async (page) => {
     }
     else if (key === 'checklists.addAssignee' || key === 'checklists.removeAssignee') {
       assigneeWrites.push({ key, itemId: input.itemId, userId: input.userId });
+      if (heldAssignment) await heldAssignment.promise;
       if (checklistAssigneeWriteFailure) return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Assignment update unavailable.' } } });
       if (key === 'checklists.addAssignee') { assignments.set(input.itemId, input.userId); json = true; }
       else { assignments.delete(input.itemId); json = null; }
@@ -198,6 +200,17 @@ async (page) => {
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(origin + '/checklists/' + run.id);
+  const checkbox = page.getByRole('checkbox', { name: 'Mark Charge batteries complete' });
+  const itemLabel = page.getByRole('button', { name: 'Edit Checklist item label: Charge batteries' });
+  async function assertCentered(control, label) {
+    const [box, text] = await Promise.all([control.boundingBox(), label.boundingBox()]);
+    if (!box || !text || Math.abs(box.y + box.height / 2 - text.y - text.height / 2) > 1) throw new Error('Checklist checkbox and label are misaligned');
+  }
+  await assertCentered(checkbox, itemLabel);
+  await itemLabel.click();
+  const editor = page.getByRole('textbox', { name: 'Checklist item label: Charge batteries' });
+  await assertCentered(checkbox, editor);
+  await editor.press('Escape');
   await page.getByRole('button', { name: 'Edit Checklist description', exact: true }).click();
   const description = page.getByRole('textbox', { name: 'Checklist description', exact: true });
   await description.fill('');
@@ -260,8 +273,8 @@ async (page) => {
   await page.getByRole('link', { name: 'Streams', exact: true }).click();
   await page.getByRole('heading', { name: 'Streams', exact: true }).waitFor();
   await page.getByRole('link', { name: 'Checklists', exact: true }).click();
-  await page.getByText('New canonical notes from another editor', { exact: true }).first().waitFor();
   await page.getByRole('button', { name: /^Production readiness/ }).click();
+  await details.getByText('New canonical notes from another editor', { exact: true }).waitFor();
   const canonicalSecond = hold();
   canonicalFirst.release.resolve();
   await canonicalSecond.started.promise;
@@ -403,8 +416,10 @@ async (page) => {
   if (await page.getByRole('checkbox').count() !== 2) throw new Error('Personal view included completed or another member’s items');
   await page.getByRole('link', { name: linkedRun.name, exact: true }).waitFor();
   await page.getByRole('link', { name: otherRun.name, exact: true }).waitFor();
+  await assertCentered(complete, page.getByText(longItem.label, { exact: true }));
   await page.screenshot({ path: `${shots}/my-checklist-items-desktop.png` });
   await page.setViewportSize({ width: 360, height: 800 });
+  await assertCentered(complete, page.getByText(longItem.label, { exact: true }));
   await page.screenshot({ path: `${shots}/my-checklist-items-phone.png` });
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Personal view overflows on a 360px phone');
   await complete.press('Space');
@@ -430,9 +445,20 @@ async (page) => {
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).click();
   await page.getByRole('button', { name: /Remove Craig Reviewer/ }).waitFor({ state: 'hidden' });
   checklistAssigneeWriteFailure = true;
-  await page.getByRole('button', { name: /Craig Reviewer$/ }).click();
+  heldAssignment = Promise.withResolvers();
+  const availableMember = page.getByRole('button', { name: 'Craig Reviewer', exact: true });
+  await availableMember.click();
+  try {
+    const pendingRemove = page.getByRole('button', { name: 'Remove Craig Reviewer' });
+    await pendingRemove.waitFor();
+    if (!await pendingRemove.isDisabled()) throw new Error('Checklist allowed conflicting writes for a pending member');
+  } finally {
+    heldAssignment.resolve();
+    heldAssignment = null;
+  }
   const assignmentFailure = page.getByRole('region', { name: 'Notifications' }).getByText("Couldn't add assignee", { exact: true });
   await assignmentFailure.waitFor();
+  await availableMember.waitFor();
   await page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Retry', exact: true }).waitFor();
   checklistAssigneeWriteFailure = false;
   const writesBeforePermissionLoss = assigneeWrites.length;
@@ -459,6 +485,23 @@ async (page) => {
   await Promise.all([page.waitForResponse(responseFor('save')), linkedCompletion.click()]);
   await page.getByRole('link', { name: 'Back', exact: true }).click();
   await page.getByText('Checklist · 3 of 3 complete', { exact: true }).waitFor();
+
+  // At the initial phone snap the lower part of the drawer is offscreen.
+  // Reaching the bottom of a long menu must expose the actual last action.
+  for (let index = 0; index < 20; index++) checklists.push({ ...template, id: 'extra-' + index, name: 'Template ' + index });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + '/checklists');
+  await page.getByRole('button', { name: 'New checklist', exact: true }).click();
+  const lastOption = page.getByRole('menuitem', { name: 'Manage checklist templates', exact: true });
+  await lastOption.scrollIntoViewIfNeeded();
+  const bounds = await lastOption.boundingBox();
+  if (!bounds || bounds.y + bounds.height > page.viewportSize().height + 1) throw new Error('Last mobile menu item is clipped at maximum scroll');
+  const touch = await page.context().newCDPSession(page);
+  try {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForURL(origin + '/checklists/templates');
+  } finally { await touch.detach(); }
 
   if (missing.size || errors.length) throw new Error(JSON.stringify({ missing: [...missing], errors }));
   return { passed: true, scenarios: ['runs/templates load retry','blank create503 draft retry','pending duplicate guard','cancel/reopen late completion','template committed ID/read503 retry','optional description clear','Save as template ambiguous retry','queued edits unload warning','collapsed Add item focus','viewer phone/detail/drawer controls and wrapping','newer canonical read beats held acknowledgement','workspace round trip retains draft with retry/discard','linked blank and template creation with stable retry and completion progress','personal checklist view, permission-revoked assignee retry, and read-only access'], writes: writes.length };

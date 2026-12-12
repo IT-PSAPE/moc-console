@@ -34,6 +34,25 @@ function view() {
 beforeEach(() => { workspaceId = 'a'; generation = 0; gate = deferred<void>(); server.clear(); vi.clearAllMocks() })
 afterEach(clearWorkspaceResources)
 
+test('a pending member is locked and a late failure preserves another confirmed assignment', async () => {
+  queryClient.setQueryData(key, new Map())
+  const second = { ...member, id: 'second', name: 'Taylor' }
+  add.mockImplementationOnce(async () => { await gate.promise; throw new Error('First assignment failed') })
+  add.mockResolvedValueOnce(true)
+  const { actions } = view()
+  const pending = actions.add('item', member)
+  await actions.add('item', member)
+  await actions.remove('item', member.id)
+  await actions.add('item', second)
+  expect(add).toHaveBeenCalledTimes(2)
+  expect(remove).not.toHaveBeenCalled()
+  expect(view().state.assigneesMap.get('item')).toEqual([second])
+  gate.resolve()
+  await pending
+  expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn't add assignee" }))
+  expect(view().state.assigneesMap.get('item')).toEqual([second])
+})
+
 test.each(['add', 'remove'] as const)('a captured %s invalidates inactive A and return displays actual assignees, without touching B', async operation => {
   const initial = operation === 'add' ? {} : { item: [member] }
   server.set('a', initial)
@@ -41,7 +60,7 @@ test.each(['add', 'remove'] as const)('a captured %s invalidates inactive A and 
   const bKey = workspaceResourceKey('b', 'checklist-assignees:run')
   queryClient.setQueryData(bKey, new Map())
   const captured = view()
-  const pending = captured.actions[operation]('item', member.id)
+  const pending = operation === 'add' ? captured.actions.add('item', member) : captured.actions.remove('item', member.id)
   await settle()
   workspaceId = 'b'; generation += 1
   view()
@@ -62,7 +81,7 @@ test('a failed old workspace mutation invalidates its authority without feedback
   queryClient.setQueryData(key, new Map())
   add.mockImplementationOnce(async () => { await gate.promise; throw new Error('Late assignment failure') })
   const captured = view()
-  const pending = captured.actions.add('item', member.id)
+  const pending = captured.actions.add('item', member)
   await settle()
   workspaceId = 'b'; generation += 1
   view()
@@ -74,7 +93,7 @@ test('a failed old workspace mutation invalidates its authority without feedback
 
 test('old authenticated session settlement cannot invalidate or replace a new session cache', async () => {
   queryClient.setQueryData(key, new Map())
-  const pending = view().actions.add('item', member.id)
+  const pending = view().actions.add('item', member)
   await settle()
   clearWorkspaceResources()
   const replacement = new Map([['new-session-item', [member]]])
