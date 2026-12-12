@@ -31,6 +31,14 @@ describe("workspace, user and notification SDK clients", () => {
     ])
   })
 
+  test("checklist assignment reads explicitly request the roster alongside the item map", async () => {
+    const { transport, calls } = createTransport()
+    await createUsersClient(transport).checklistAssignees("run-1", "workspace-1")
+    expect(calls).toEqual([
+      { capability: "users", operation: "checklistAssignees", input: { checklistId: "run-1", includeMembers: true }, workspaceId: "workspace-1" },
+    ])
+  })
+
   test("profile and Telegram linking never accept caller-chosen actor IDs", async () => {
     const { transport, calls } = createTransport()
     const users = createUsersClient(transport)

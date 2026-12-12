@@ -54,11 +54,18 @@ suite("checklist roster in disposable PostgreSQL", () => {
     })
   }
 
+  function readAssignments(): Promise<{ members: Array<{ id: string }>; items: Record<string, Array<{ id: string }>> }> {
+    return invoke(users.checklistAssignees, { checklistId, includeMembers: true })
+  }
+
   test("assignment adds to roster, guarded removal and atomic clear work for delete-only roles", async () => {
     expect(await invoke<boolean>(checklists.addAssignee, { itemId, userId: memberIds[1] })).toBe(true)
-    let listing = await invoke<{ members: Array<{ id: string }>; items: Record<string, Array<{ id: string }>> }>(users.checklistAssignees, { checklistId })
+    let listing = await readAssignments()
     expect(listing.members.map(user => user.id)).toEqual([memberIds[1]])
     expect(listing.items[itemId]?.map(user => user.id)).toEqual([memberIds[1]])
+    await expect(invoke(users.checklistAssignees, { checklistId })).resolves.toEqual(listing.items)
+    await expect(invoke(users.checklistAssignees, { checklistId, includeMembers: false })).resolves.toEqual(listing.items)
+    await expect(invoke(users.checklistAssignees, { checklistId, includeMembers: "true" })).rejects.toThrow("Invalid includeMembers")
     expect((await pool!.query("SELECT event_type FROM public.item_activity WHERE item_kind='checklist' AND item_id=$1 AND event_type='member_added'", [checklistId])).rows).toHaveLength(1)
 
     await expect(invoke(checklists.removeMember, { checklistId, userId: memberIds[1] })).rejects.toThrow("Remove this member's item assignments first")
@@ -66,16 +73,17 @@ suite("checklist roster in disposable PostgreSQL", () => {
     await expect(invoke(checklists.addMember, { checklistId, userId: randomUUID() })).rejects.toThrow("User is not a workspace member")
 
     expect(await invoke<string[]>(checklists.clearAssignments, { checklistId })).toEqual([memberIds[1]])
-    listing = await invoke(users.checklistAssignees, { checklistId })
+    listing = await readAssignments()
     expect(listing.members.map(user => user.id)).toEqual([memberIds[1]])
     expect(listing.items).toEqual({})
+    await expect(invoke(users.checklistAssignees, { checklistId })).resolves.toEqual({})
     await invoke(checklists.removeMember, { checklistId, userId: memberIds[1] })
-    expect((await invoke(users.checklistAssignees, { checklistId })).members).toEqual([])
+    expect((await readAssignments()).members).toEqual([])
     expect((await pool!.query("SELECT event_type FROM public.item_activity WHERE item_kind='checklist' AND item_id=$1 AND event_type='member_removed'", [checklistId])).rows).toHaveLength(1)
 
     await invoke(checklists.addMember, { checklistId, userId: memberIds[2] })
     await pool!.query("DELETE FROM public.workspace_users WHERE workspace_id=$1 AND user_id=$2", [workspaceId, memberIds[2]])
-    expect((await invoke(users.checklistAssignees, { checklistId })).members).toEqual([])
+    expect((await readAssignments()).members).toEqual([])
   })
 
   test("a concurrent reset waits for an in-flight assignment and keeps its roster entry", async () => {
@@ -93,7 +101,7 @@ suite("checklist roster in disposable PostgreSQL", () => {
       await closeActor(first)
       await closeActor(second)
     }
-    const listing = await invoke<{ members: Array<{ id: string }>; items: Record<string, unknown> }>(users.checklistAssignees, { checklistId })
+    const listing = await readAssignments()
     expect(listing.items).toEqual({})
     expect(listing.members.map(member => member.id)).toEqual([userId])
   })
@@ -125,7 +133,7 @@ suite("checklist roster in disposable PostgreSQL", () => {
     ]))
     expect(reset.checklist.sections).toEqual([{ id: sectionId, name: "Room", items: [{ id: sectionItemId, label: "Section task", checked: false }] }])
     expect(reset.checklist.updatedAt).not.toBe(before.updatedAt)
-    const roster = (await invoke<{ members: Array<{ id: string }> }>(users.checklistAssignees, { checklistId })).members.map(user => user.id)
+    const roster = (await readAssignments()).members.map(user => user.id)
     expect(roster).toHaveLength(2)
     expect(roster).toEqual(expect.arrayContaining([memberIds[0], memberIds[1]]))
     const activity = await pool!.query<{ activity_session_id: string; event_type: string }>("SELECT activity_session_id,event_type FROM public.item_activity WHERE item_kind='checklist' AND item_id=$1 AND activity_session_id=$2", [checklistId, sessionId])

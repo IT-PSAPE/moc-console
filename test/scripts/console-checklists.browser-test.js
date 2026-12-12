@@ -114,7 +114,7 @@ async (page) => {
       const target = checklists.find(item => item.id === input.checklistId);
       const ids = [...target.items, ...target.sections.flatMap(section => section.items)].map(item => item.id);
       const items = Object.fromEntries(ids.filter(id => assignments.has(id)).map(id => [id, people.filter(member => member.id === assignments.get(id))]));
-      json = { members: input.checklistId === 'reuse' ? people.filter(member => roster.has(member.id)) : [user], items };
+      json = input.includeMembers === true ? { members: input.checklistId === 'reuse' ? people.filter(member => roster.has(member.id)) : [user], items } : items;
     }
     else if (key === 'discussion.listActivity' && input.itemId === 'reuse') {
       const events = Array.from({ length: 50 }, (_, index) => ({ type: 'item_completed', details: { label: 'Equipment check ' + (index + 1) }, changes: [{ field: 'checked', before: false, after: true }] }));

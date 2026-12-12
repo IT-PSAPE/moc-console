@@ -44,7 +44,7 @@ export function createUsersClient(transport: MocTransport) {
     requestAssignees: (requestId: string, workspaceId: string) =>
       transport.call<Array<User & { duty: string }>>("users", "requestAssignees", { requestId }, workspaceId),
     checklistAssignees: (checklistId: string, workspaceId: string) =>
-      transport.call<ChecklistAssignees>("users", "checklistAssignees", { checklistId }, workspaceId),
+      transport.call<ChecklistAssignees>("users", "checklistAssignees", { checklistId, includeMembers: true }, workspaceId),
     memberTypes: (workspaceId: string) => transport.call<MemberType[]>("users", "memberTypes", undefined, workspaceId),
     saveMemberType: (workspaceId: string, name: string, id: string | null) =>
       transport.call<void>("users", "saveMemberType", { name, id }, workspaceId),
