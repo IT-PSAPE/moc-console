@@ -3,13 +3,13 @@ import { Badge } from "@moc/ui/components/display/badge";
 import { MetaRow } from "@moc/ui/components/display/meta-row";
 import { Paragraph } from "@moc/ui/components/display/text";
 import type { VenueBooking } from "@moc/types/venues";
-import { deriveVenueBookingSeriesPhase, formatVenueRecurrenceEndLabel, formatVenueRecurrenceLabel, isOtherVenueBookingEvent, venueBookingEventLabel, venueBookingPhaseColor, venueBookingPhaseLabel } from "@moc/types/venues";
+import { deriveVenueBookingSeriesPhase, formatVenueRecurrenceLabel, formatVenueRecurrenceSummary, isOtherVenueBookingEvent, venueBookingEventLabel, venueBookingPhaseColor, venueBookingPhaseLabel } from "@moc/types/venues";
 import { formatDateTime } from "@moc/utils/date-format";
 import { formatDateTimeRange } from "@moc/utils/date-format-range";
 
 export function VenueBookingMetaFields({ booking, at }: { booking: VenueBooking; at: Date }) {
   const phase = deriveVenueBookingSeriesPhase(booking.status, booking.occurrences, at, booking);
-  const recurrenceEndLabel = formatVenueRecurrenceEndLabel(booking.recurrence);
+  const recurrenceSummary = formatVenueRecurrenceSummary(booking.recurrence, booking.occurrences.length);
 
   return (
     <div className="space-y-3">
@@ -30,7 +30,7 @@ export function VenueBookingMetaFields({ booking, at }: { booking: VenueBooking;
       <MetaRow icon={<Repeat />} label="Repeats">
         <div className="flex flex-col">
           <Paragraph.sm>{formatVenueRecurrenceLabel(booking.recurrence)}</Paragraph.sm>
-          {recurrenceEndLabel && <Paragraph.xs className="text-tertiary">{booking.occurrences.length} occurrences · {recurrenceEndLabel}</Paragraph.xs>}
+          {recurrenceSummary && <Paragraph.xs className="text-tertiary">{recurrenceSummary}</Paragraph.xs>}
         </div>
       </MetaRow>
       <MetaRow icon={<Hashtag />} label="Tracking code"><Paragraph.sm>{booking.trackingCode}</Paragraph.sm></MetaRow>
