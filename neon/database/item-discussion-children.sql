@@ -21,12 +21,12 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE before_row jsonb := CASE WHEN TG_OP<>'INSERT' THEN to_jsonb(OLD) ELSE '{}' END;
  after_row jsonb := CASE WHEN TG_OP<>'DELETE' THEN to_jsonb(NEW) ELSE '{}' END;
  child jsonb := CASE WHEN TG_OP='DELETE' THEN before_row ELSE after_row END;
- parent_row jsonb; previous_parent_row jsonb; parent uuid; workspace uuid; kind text := TG_ARGV[0];
+ parent_row jsonb; previous_parent_row jsonb; parent uuid; workspace uuid; kind text := TG_ARGV[0]; parent_item_label text;
  action text := TG_ARGV[3]; changes jsonb; details jsonb; label text; before_label text; after_label text;
 BEGIN
  parent := (child->>TG_ARGV[1])::uuid;
  IF TG_TABLE_NAME='checklist_item_assignees' THEN
-  SELECT to_jsonb(checklists),checklist_items.label INTO parent_row,label
+  SELECT to_jsonb(checklists),checklist_items.label INTO parent_row,parent_item_label
   FROM public.checklist_items JOIN public.checklists ON checklists.id=checklist_items.checklist_id
   WHERE checklist_items.id=parent;
  ELSE
@@ -78,7 +78,7 @@ BEGIN
   label := coalesce(after_label,before_label);
  END IF;
  details := jsonb_strip_nulls(jsonb_build_object('child_id',child->>'id','label',label,
-  'before_label',before_label,'after_label',after_label,
+  'item_label',parent_item_label,'before_label',before_label,'after_label',after_label,
   'user_id',child->>'user_id','equipment_id',child->>'equipment_id','duty',child->>'duty'));
  PERFORM moc_private.append_item_activity(workspace,kind,parent,action,changes,details,coalesce(parent_row->>'requested_by',parent_row->>'booked_by'));
  IF TG_TABLE_NAME='booking_items' AND EXISTS (SELECT 1 FROM public.equipment WHERE id=(child->>'equipment_id')::uuid AND workspace_id=workspace) THEN

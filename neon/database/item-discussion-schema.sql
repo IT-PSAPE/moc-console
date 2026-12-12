@@ -10,8 +10,10 @@ CREATE TABLE IF NOT EXISTS public.item_activity (
   changes jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(changes)='array'),
   details jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(details)='object'),
   operation_id text,
+  activity_session_id uuid,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE public.item_activity ADD COLUMN IF NOT EXISTS activity_session_id uuid;
 CREATE TABLE IF NOT EXISTS public.item_comments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id uuid NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,

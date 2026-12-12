@@ -25,8 +25,9 @@ BEGIN
   END IF;
  ELSIF selected_role='moc_public' THEN kind := 'requester'; name := nullif(btrim(p_requester),'');
  END IF;
- INSERT INTO public.item_activity(workspace_id,item_kind,item_id,actor_id,actor_kind,actor_name,event_type,changes,details,operation_id)
- VALUES(p_workspace,p_kind,p_item,actor,kind,name,p_event,p_changes,p_details,txid_current()::text);
+ INSERT INTO public.item_activity(workspace_id,item_kind,item_id,actor_id,actor_kind,actor_name,event_type,changes,details,operation_id,activity_session_id)
+ VALUES(p_workspace,p_kind,p_item,actor,kind,name,p_event,p_changes,p_details,txid_current()::text,
+  CASE WHEN p_kind='checklist' THEN nullif(current_setting('moc.activity_session_id',true),'')::uuid ELSE NULL END);
 END $$;
 REVOKE ALL ON FUNCTION moc_private.item_changes(jsonb,jsonb,text[]) FROM PUBLIC,moc_app,moc_public,moc_worker;
 REVOKE ALL ON FUNCTION moc_private.append_item_activity(uuid,text,uuid,text,jsonb,jsonb,text) FROM PUBLIC,moc_app,moc_public,moc_worker;

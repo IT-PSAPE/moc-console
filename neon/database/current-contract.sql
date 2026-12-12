@@ -1,6 +1,7 @@
 -- Ordered additive upgrades shared by fresh installs and legacy rehearsals.
 -- The caller owns the transaction.
 \ir item-discussion.sql
+\ir checklist-members.sql
 \ir booking-equipment.sql
 \ir booking-lifecycle.sql
 \ir equipment-versions.sql

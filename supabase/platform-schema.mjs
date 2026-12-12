@@ -27,6 +27,7 @@ function expandLegacy(file) {
     sql = replaceRequired(sql, workerAssertion, '  -- Supabase worker policies are asserted by verify-security.sql.');
   } else if (file === 'current-contract.sql') {
     sql = replaceRequired(sql, '\\ir booking-fulfillment.sql\n\\ir equipment-kits.sql\n', '');
+    sql = replaceRequired(sql, '\\ir checklist-members.sql\n', '');
   }
   return sql.replace(/^\\ir ([a-z0-9-]+\.sql)$/gm, (_, included) => expandLegacy(included));
 }
@@ -54,10 +55,11 @@ const currentContract = [
   expandLegacy('current-contract.sql'),
   read(platform, '202612060001-security.sql'),
 ];
-const bookingUpgrade = read(platform, '202612060002.sql')
-  .replace(/^\\ir \.\.\/\.\.\/neon\/database\/([a-z0-9-]+\.sql)$/gm, (_, included) => expandLegacy(included));
-const attendanceUpgrade = read(platform, '202612080001.sql');
-const upgradedContract = [bookingUpgrade, attendanceUpgrade, ...verify];
+const upgrades = ['202612060002.sql', '202612080001.sql', '202612120001.sql'].map((file) =>
+  read(platform, file)
+    .replace(/^\\ir \.\.\/\.\.\/neon\/database\/([a-z0-9-]+\.sql)$/gm, (_, included) => expandLegacy(included))
+);
+const upgradedContract = [...upgrades, ...verify];
 const phases = new Map([
   ['--apply', [...foundation, ...currentContract, ...upgradedContract]],
   ['--upgrade', upgradedContract],
