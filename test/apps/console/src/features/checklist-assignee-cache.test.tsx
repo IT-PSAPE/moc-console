@@ -9,6 +9,7 @@ import type { ResolvedAssignee } from '../../../../../apps/console/src/data/fetc
 
 let workspaceId = 'a'
 let generation = 0
+let permissions = { can_read: true, can_create: true, can_update: true, can_delete: true }
 let gate = deferred<void>()
 const member = { id: 'member', name: 'Alex', surname: 'Editor', email: 'a@example.test' } as ResolvedAssignee
 const server = new Map<string, Record<string, ResolvedAssignee[]>>()
@@ -18,15 +19,17 @@ const read = vi.fn(async (_checklist: string, workspace: string) => ({ items: se
 const addMember = vi.fn()
 const removeMember = vi.fn()
 const clearAssignments = vi.fn(async () => [member.id])
+const run = { id: 'run', kind: 'instance', name: 'Run', items: [{ id: 'item', label: 'Task', checked: true }], sections: [], createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' }
+const resetRun = vi.fn(async () => ({ checklist: { ...run, updatedAt: '2026-01-03T00:00:00Z', items: [{ ...run.items[0], checked: false }] }, userIds: [member.id] }))
 const finishUpdates = vi.fn(async () => undefined)
 function cached(items: Record<string, ResolvedAssignee[]> = {}, members: ResolvedAssignee[] = []) {
   return { members, items: new Map(Object.entries(items)) }
 }
 const toast = vi.fn()
-vi.mock('../../../../../apps/console/src/lib/moc-client', () => ({ moc: { checklists: { addAssignee: add, removeAssignee: remove, addMember, removeMember, clearAssignments }, users: { checklistAssignees: read } } }))
+vi.mock('../../../../../apps/console/src/lib/moc-client', () => ({ moc: { checklists: { addAssignee: add, removeAssignee: remove, addMember, removeMember, clearAssignments, resetRun }, users: { checklistAssignees: read } } }))
 vi.mock('../../../../../apps/console/src/data/current-workspace', () => ({ getCurrentWorkspaceId: async () => workspaceId, getCurrentWorkspaceGeneration: () => generation }))
 vi.mock('../../../../../apps/console/src/data/notify-assignment', () => ({ notifyChecklistItemAssignment: vi.fn() }))
-vi.mock('../../../../../apps/console/src/lib/workspace-context', () => ({ useWorkspace: () => ({ currentWorkspaceId: workspaceId, role: { can_read: true, can_create: true, can_delete: true } }) }))
+vi.mock('../../../../../apps/console/src/lib/workspace-context', () => ({ useWorkspace: () => ({ currentWorkspaceId: workspaceId, role: permissions }) }))
 vi.mock('@moc/ui/components/feedback/feedback-provider', () => ({ useFeedback: () => ({ toast }) }))
 const { useChecklistAssignees } = await import('../../../../../apps/console/src/features/checklists/use-checklist-assignees')
 const { fetchAssigneesByChecklistId } = await import('../../../../../apps/console/src/data/fetch-assignees')
@@ -38,7 +41,7 @@ function view() {
   if (!result) throw new Error('Checklist assignee hook did not render')
   return result as ReturnType<typeof useChecklistAssignees>
 }
-beforeEach(() => { workspaceId = 'a'; generation = 0; gate = deferred<void>(); server.clear(); vi.clearAllMocks() })
+beforeEach(() => { workspaceId = 'a'; generation = 0; permissions = { can_read: true, can_create: true, can_update: true, can_delete: true }; gate = deferred<void>(); server.clear(); vi.clearAllMocks() })
 afterEach(clearWorkspaceResources)
 
 test('a pending member is locked and a late failure preserves another confirmed assignment', async () => {
@@ -135,6 +138,34 @@ test('clearing all assignments keeps the team, invalidates personal work and use
   await settle()
   expect(removeMember).toHaveBeenCalledWith('run', member.id, 'a', 'open-session')
   expect(view().state.members).toEqual([])
+})
+
+test('resetting a run requires update and delete access, waits for pending checklist writes, publishes the canonical run, and invalidates each affected personal cache', async () => {
+  const personal = workspaceResourceKey('a', 'checklist-assignments:member')
+  queryClient.setQueryData(personal, ['item'])
+  queryClient.setQueryData(key, cached({ item: [member] }, [member]))
+  queryClient.setQueryData(workspaceResourceKey('a', 'checklists'), [run])
+  finishUpdates.mockRejectedValueOnce(new Error('Checklist save failed'))
+  await expect(view().actions.resetRun()).rejects.toThrow('Checklist save failed')
+  expect(resetRun).not.toHaveBeenCalled()
+  const latestRun = { ...run, updatedAt: '2026-01-02T00:01:00Z' }
+  queryClient.setQueryData(workspaceResourceKey('a', 'checklists'), [latestRun])
+  finishUpdates.mockResolvedValue(undefined)
+  await view().actions.resetRun()
+  expect(resetRun).toHaveBeenCalledExactlyOnceWith('run', latestRun.updatedAt, 'a', 'open-session')
+  expect(queryClient.getQueryData(workspaceResourceKey('a', 'checklists'))).toEqual([{ ...run, updatedAt: '2026-01-03T00:00:00Z', items: [{ ...run.items[0], checked: false }] }])
+  expect(queryClient.getQueryState(personal)?.isInvalidated).toBe(true)
+  expect(view().state.members).toEqual([member])
+  expect(view().state.assigneesMap.size).toBe(0)
+})
+
+test('a reset is unavailable without both update and delete permission', async () => {
+  permissions = { can_read: true, can_create: true, can_update: false, can_delete: true }
+  queryClient.setQueryData(key, cached({ item: [member] }, [member]))
+  const result = view()
+  expect(result.state.canReset).toBe(false)
+  await expect(result.actions.resetRun()).rejects.toThrow("Refresh this checklist before resetting it.")
+  expect(resetRun).not.toHaveBeenCalled()
 })
 
 test('adding a checklist member does not assign an item and links the open activity session', async () => {

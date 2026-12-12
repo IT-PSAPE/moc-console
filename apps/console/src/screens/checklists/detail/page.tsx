@@ -1,3 +1,4 @@
+import { ChecklistAssignees } from "@/features/checklists/checklist-assignees"
 import { ChecklistAddMenu } from "@/features/checklists/checklist-add-menu"
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { useDetailReturn } from "@/hooks/use-detail-return"
@@ -46,7 +47,8 @@ export function ChecklistDetailScreen() {
   }
 
   return (
-    <DetailPage>
+    <ChecklistAssignees.Root key={meta.activitySessionId} checklistId={checklist.kind === "instance" ? checklist.id : ""} activitySessionId={meta.activitySessionId}>
+      <DetailPage>
         <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
         <TopBarActions>
           {meta.canDelete && <Button.Icon aria-label="Delete checklist" variant="danger-secondary" icon={<Trash />} onClick={actions.openDelete} />}
@@ -69,16 +71,18 @@ export function ChecklistDetailScreen() {
           <Paragraph.sm className="min-w-0 flex-1 text-tertiary whitespace-normal break-words [overflow-wrap:anywhere]">
             {meta.canEdit ? <InlineEditableText value={checklist.description} onSave={actions.updateDescription} ariaLabel="Checklist description" allowEmpty wrap className="paragraph-sm text-tertiary w-full" placeholder="Add description" /> : checklist.description}
           </Paragraph.sm>
+          {checklist.kind === "instance" && <ChecklistAssignees.Reset checked={counts.checked} onUpdate={actions.update} />}
         </DetailPage.Section>
 
         <DetailPage.Section className="pb-6 pt-4">
-          <ChecklistEditorContent checklist={checklist} checked={counts.checked} activitySessionId={meta.activitySessionId} onUpdate={actions.update} addRequest={state.addRequest} onAddRequestDismiss={actions.dismissAdd} />
+          <ChecklistEditorContent checklist={checklist} onUpdate={actions.update} addRequest={state.addRequest} onAddRequestDismiss={actions.dismissAdd} />
         </DetailPage.Section>
 
         <DetailPage.Divider />
         <DetailPage.Section><ItemDiscussionPanel kind="checklist" itemId={checklist.id} /></DetailPage.Section>
 
         <ConfirmationDialog {...deleteDialog} />
-    </DetailPage>
+      </DetailPage>
+    </ChecklistAssignees.Root>
   )
 }

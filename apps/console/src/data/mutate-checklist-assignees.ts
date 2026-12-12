@@ -1,5 +1,6 @@
 import { moc } from "@/lib/moc-client";
 import { notifyChecklistItemAssignment } from "./notify-assignment";
+import type { Checklist } from "@moc/types/checklists";
 import { isCurrentWorkspaceCacheScope, type WorkspaceCacheScope } from "./workspace-cache-scope";
 import { invalidateWorkspaceScope } from "./workspace-entity-cache";
 
@@ -29,5 +30,16 @@ export async function changeChecklistAssignment(scope: WorkspaceCacheScope, chec
 export async function clearChecklistAssignments(scope: WorkspaceCacheScope, checklistId: string, activitySessionId: string): Promise<void> {
   if (!isCurrentWorkspaceCacheScope(scope)) throw new Error("Workspace access changed. Please try again.");
   const users = await moc.checklists.clearAssignments(checklistId, scope.workspaceId, activitySessionId);
-  for (const userId of users) invalidateWorkspaceScope(scope, assignedChecklistItemsResource(userId));
+  invalidatePersonalAssignments(scope, users);
+}
+
+export async function resetChecklistRun(scope: WorkspaceCacheScope, checklistId: string, expectedUpdatedAt: string, activitySessionId: string): Promise<{ checklist: Checklist; userIds: string[] }> {
+  if (!isCurrentWorkspaceCacheScope(scope)) throw new Error("Workspace access changed. Please try again.");
+  const result = await moc.checklists.resetRun(checklistId, expectedUpdatedAt, scope.workspaceId, activitySessionId);
+  invalidatePersonalAssignments(scope, result.userIds);
+  return result;
+}
+
+function invalidatePersonalAssignments(scope: WorkspaceCacheScope, userIds: string[]): void {
+  for (const userId of new Set(userIds)) invalidateWorkspaceScope(scope, assignedChecklistItemsResource(userId));
 }
