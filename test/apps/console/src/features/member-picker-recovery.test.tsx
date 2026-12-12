@@ -41,7 +41,7 @@ test('an initial member failure renders recovery instead of a false empty list a
 test('a failed refresh keeps available and assigned members visible alongside retry', async () => {
   setWorkspaceResourceData('workspace', 'members', [member])
   await loadWorkspaceResource('workspace', 'members', async () => { throw new Error('Offline') }, true).catch(() => undefined)
-  expect(picker().state.available).toEqual([member])
+  expect(picker().state.groups).toEqual([{ label: 'Members', members: [member] }])
   expect(picker().state.error?.message).toBe('Offline')
   expect(panel()).toContain('Alex')
   expect(panel()).toContain('Retry')
@@ -73,4 +73,14 @@ test('read-only callers retain the assigned list without mutation or irrelevant 
   expect(markup).not.toContain('Search members')
   expect(markup).not.toContain('Remove Alex Member')
   expect(markup).not.toContain('Retry')
+})
+
+test('preferred members lead the picker, without duplicates or members already assigned', () => {
+  const other = { ...member, id: 'other', name: 'Abby' }
+  const assigned = { ...member, id: 'assigned', name: 'Ben' }
+  setWorkspaceResourceData('workspace', 'members', [other, assigned, member])
+  const result = renderQueryHook(() => useMemberPicker({
+    assignees: [assigned], onAdd, preferred: { label: 'Checklist members', members: [assigned, member] },
+  }), queryClient)
+  expect(result.state.groups).toEqual([{ label: 'Checklist members', members: [member] }, { label: 'Other members', members: [other] }])
 })

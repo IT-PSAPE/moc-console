@@ -23,7 +23,7 @@ export function MemberPicker({ children, placement = 'bottom-end', ...props }: M
                     <Modal.Positioner>
                         <Modal.Panel>
                             <Modal.Header>
-                                <Label.md>{props.onAdd ? "Assign member" : "Assigned members"}</Label.md>
+                                <Label.md>{props.assignedLabel ?? (props.onAdd ? "Assign member" : "Assigned members")}</Label.md>
                             </Modal.Header>
                             <Modal.Content className="p-0">
                                 {panel}
