@@ -1,6 +1,7 @@
 import type { ActivityChange, ItemActivity, ItemComment, ItemKind } from '@moc/types/discussion'
 import { discussionDay, formatChangeValue, formatDiscussionActor, formatDiscussionTime, humanizeDiscussionValue } from './discussion-formatters'
 import type { ActivityChangeView, ActivityGroupView, ActivityLinkView, ActivityView, CommentView } from './discussion-types'
+import { formatChecklistSession } from './checklist-activity-formatters'
 
 const itemNames: Record<ItemKind, string> = { request: 'request', equipment: 'equipment item', booking: 'equipment booking', 'venue-booking': 'venue booking', checklist: 'checklist', stream: 'stream', meeting: 'meeting', broadcast: 'broadcast', 'scheduled-message': 'scheduled message' }
 const fieldNames: Record<string, string> = { due_at: 'Due date', scheduled_at: 'Scheduled for', assignees: 'Assignees', request_id: 'Linked request', requestId: 'Linked request', is_checked: 'Completed', expected_return_at: 'Expected return', checked_out_at: 'Planned checkout', actual_checked_out_at: 'Checked out', returned_at: 'Returned', body: 'Message', post_role: 'Message phase', follow_up_minutes: 'Follow-up delay (minutes)', send_on: 'Send time', occurrence_on: 'Occurrence date', attendance_groups: 'Attendance groups', attendee_ids: 'Attendees', items: 'Items', user_id: 'Member', title: 'Title', name: 'Name' }
@@ -47,6 +48,7 @@ function formatRelationValue(change: ActivityChange, activity: ItemActivity, sid
 }
 
 function formatActivity(activity: ItemActivity, now: number): ActivityView {
+    if (activity.type === 'checklist_session') return formatChecklistSession(activity, now)
     const changes = activity.changes.map(formatActivityChange)
     const links = bookingLinks(activity)
     const description = activity.type === 'booking_recorded' ? bookingDescription(activity) : typeof activity.details.description === 'string' ? activity.details.description : typeof activity.details.reason === 'string' ? activity.details.reason : !links.length && typeof activity.details.label === 'string' ? activity.details.label : typeof activity.details.requester_name === 'string' && activity.actor.kind === 'unknown' ? `Submitted by ${activity.details.requester_name}` : null

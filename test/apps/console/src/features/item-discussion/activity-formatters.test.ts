@@ -50,6 +50,19 @@ describe('item discussion formatting', () => {
         expect(rows[0].description).toContain('Added an assignee · Devon')
     })
 
+    test('checklist session summaries show action counts and expandable item details', () => {
+        const entry = { ...activity('session', '2026-10-26T11:00:00Z'), itemKind: 'checklist' as const, type: 'checklist_session', details: { counts: { item_completed: 8, assignee_added: 3, member_added: 2, member_removed: 1, item_updated: 1 }, events: [{ type: 'item_completed', details: { label: 'Set up stage' } }, { type: 'assignee_added', details: { label: 'Devon Smith', item_label: 'Confirm cables', after_label: 'Devon Smith' }, changes: [{ field: 'user_id', before: null, after: 'member-id' }] }, { type: 'member_added', details: { label: 'Morgan Lee' } }, { type: 'member_removed', details: { label: 'Taylor Reed' } }, { type: 'item_updated', details: { label: 'Confirm cables' }, changes: [{ field: 'label', before: 'Check cables', after: 'Confirm cables' }] }] } }
+        const row = groupItemActivity([entry], now)[0].items[0]
+        expect(row.action).toBe('completed 8 items · assigned 3 duties · added 2 members · removed 1 member · updated 1 task')
+        expect(row).toMatchObject({ expandable: true, changesLabel: 'View 5 changes' })
+        expect(row.description).toContain('Completed Set up stage')
+        expect(row.description).toContain('Assigned Devon Smith to Confirm cables')
+        expect(row.description).toContain('Added Morgan Lee to the checklist roster')
+        expect(row.description).toContain('Removed Taylor Reed from the checklist roster')
+        expect(row.changes).toHaveLength(1)
+        expect(row.changes).toContainEqual({ field: 'Task · Confirm cables · Name', before: 'Check cables', after: 'Confirm cables' })
+    })
+
     test.each(['user_id', 'equipment_id'])('uses independent snapshot labels when %s changes from A to B', field => {
         const entry = { ...activity('relation', '2026-10-26T11:00:00Z', [{ field, before: 'id-a', after: 'id-b' }]), details: { label: 'B', before_label: 'A', after_label: 'B' } }
         expect(groupItemActivity([entry], now)[0].items[0].changes[0]).toMatchObject({ before: 'A', after: 'B' })
