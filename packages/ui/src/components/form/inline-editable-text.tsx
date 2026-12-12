@@ -27,7 +27,7 @@ export function InlineEditableText({ value, onSave, renderField, className, plac
 
     if (state.isEditing) {
         const editor = (
-            <span ref={editorRef} className={cn('block min-w-0 max-w-full', className)}>
+            <span ref={editorRef} className={cn('block min-w-0 max-w-full rounded-sm focus-within:outline-1 focus-within:outline-offset-2 focus-within:outline-border-brand', className)}>
               <BaseInput
                 ref={inputRef}
                 type="text"
@@ -42,7 +42,7 @@ export function InlineEditableText({ value, onSave, renderField, className, plac
                 onBlur={actions.handleBlur}
                 onKeyDown={actions.handleKeyDown}
                 className={cn(
-                    'bg-transparent border-none outline-none p-0 m-0 w-full min-w-0 max-w-full',
+                    'bg-transparent border-none focus:!outline-none focus-visible:!outline-0 p-0 m-0 w-full min-w-0 max-w-full',
                     'font-[inherit] text-[inherit] leading-[inherit]',
                     className,
                 )}
