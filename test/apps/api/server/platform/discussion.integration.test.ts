@@ -14,7 +14,7 @@ import type { Equipment } from "@moc/types/equipment/equipment"
 const databaseUrl = process.env.MOC_TEST_DATABASE_URL
 const suite = databaseUrl ? describe : describe.skip
 const pool = databaseUrl ? new Pool({ connectionString: databaseUrl }) : null
-const workspaceId = randomUUID(), foreignWorkspaceId = randomUUID(), userId = randomUUID(), viewerId = randomUUID(), managerId = randomUUID()
+const workspaceId = randomUUID(), foreignWorkspaceId = randomUUID(), userId = randomUUID(), viewerId = randomUUID(), managerId = randomUUID(), otherUserId = randomUUID()
 const requestId = randomUUID(), foreignRequestId = randomUUID(), bookingId = randomUUID(), occurrenceId = randomUUID()
 const venueId = randomUUID(), venueBookingId = randomUUID()
 const target = { kind: "request", itemId: requestId }
@@ -27,12 +27,12 @@ suite("item discussion API against disposable PostgreSQL with production RLS", (
   beforeAll(async () => {
     if (!pool) return
     process.env.DATABASE_URL = databaseUrl
-    for (const id of [userId, viewerId, managerId]) {
+    for (const id of [userId, viewerId, managerId, otherUserId]) {
       await pool.query('INSERT INTO moc_auth."user" (id,name,email) VALUES ($1,\'Discussion\',$2)', [id, `${id}@example.test`])
       await pool.query("INSERT INTO public.users (id,name,surname,email) VALUES ($1,'Discussion','Author',$2)", [id, `${id}@example.test`])
     }
     for (const id of [workspaceId, foreignWorkspaceId]) await pool.query("INSERT INTO public.workspaces (id,name,slug) VALUES ($1,$2,$2)", [id, `discussion-${id}`])
-    for (const [id, role] of [[userId, "admin"], [viewerId, "viewer"]]) {
+    for (const [id, role] of [[userId, "admin"], [viewerId, "viewer"], [otherUserId, "admin"]]) {
       await pool.query("INSERT INTO public.workspace_users (workspace_id,user_id,role_id) SELECT $1,$2,id FROM public.roles WHERE name=$3", [workspaceId, id, role])
     }
     const roleId = randomUUID()
@@ -88,6 +88,46 @@ suite("item discussion API against disposable PostgreSQL with production RLS", (
     const events = [...first.items, ...second.items].filter((event) => event.type === "pagination")
     expect(events).toHaveLength(31)
     expect(new Set(events.map((event) => event.id)).size).toBe(31)
+  })
+
+  test("checklist sessions aggregate 55 saves per actor and paginate as indivisible rows", async () => {
+    const checklistId = randomUUID(), itemId = randomUUID(), sessionId = randomUUID()
+    await pool!.query("INSERT INTO public.checklists (id,workspace_id,name,description) VALUES ($1,$2,'Session history','')", [checklistId, workspaceId])
+    await pool!.query("INSERT INTO public.checklist_items (id,checklist_id,label,sort_order) VALUES ($1,$2,'Confirm stage setup',1)", [itemId, checklistId])
+    const updateInSession = async (actorId: string) => withActor({ userId: actorId, workspaceId, role: "moc_app" }, async (db) => {
+      await db.query("SELECT set_config('moc.activity_session_id',$1,true)", [sessionId])
+      await db.query("UPDATE public.checklist_items SET checked=NOT checked WHERE id=$1", [itemId])
+    })
+    for (let index = 0; index < 55; index++) await updateInSession(userId)
+    await updateInSession(otherUserId)
+    await pool!.query(`INSERT INTO public.item_activity(workspace_id,item_kind,item_id,event_type,created_at,details)
+      SELECT $1,'checklist',$2,'legacy_history','2099-01-01T00:00:00Z'::timestamptz,jsonb_build_object('label','Imported event '||number)
+      FROM generate_series(1,29) AS number`, [workspaceId, checklistId])
+
+    const input = { kind: "checklist", itemId: checklistId }
+    const first = await run<DiscussionPage<ItemActivity>>(operations.listActivity, input)
+    expect(first.items).toHaveLength(30)
+    expect(first.items.filter((event) => event.type === "checklist_session")).toHaveLength(1)
+    expect(first.nextCursor).not.toBeNull()
+    const second = await run<DiscussionPage<ItemActivity>>(operations.listActivity, { ...input, cursor: first.nextCursor })
+    const rows = [...first.items, ...second.items]
+    const sessions = rows.filter((event) => event.type === "checklist_session")
+    expect(sessions).toHaveLength(2)
+    expect(new Set(sessions.map((event) => event.actor.id))).toEqual(new Set([userId, otherUserId]))
+    expect(sessions.find((event) => event.actor.id === userId)?.details.counts).toEqual({ item_completed: 28, item_reopened: 27 })
+    expect(sessions.find((event) => event.actor.id === otherUserId)?.details.counts).toEqual({ item_reopened: 1 })
+    expect(rows.filter((event) => event.type === "legacy_history")).toHaveLength(29)
+    expect(rows.some((event) => event.type === "created")).toBe(true)
+
+    const raw = await pool!.query<{ total: number; actors: number; operations: number }>(`SELECT count(*)::int AS total,
+      count(DISTINCT actor_id)::int AS actors,count(DISTINCT operation_id)::int AS operations
+      FROM public.item_activity WHERE item_kind='checklist' AND item_id=$1 AND activity_session_id=$2`, [checklistId, sessionId])
+    expect(raw.rows[0]).toEqual({ total: 56, actors: 2, operations: 56 })
+
+    const emptyChecklistId = randomUUID()
+    await pool!.query("INSERT INTO public.checklists (id,workspace_id,name,description) VALUES ($1,$2,'Empty history','')", [emptyChecklistId, workspaceId])
+    await pool!.query("DELETE FROM public.item_activity WHERE item_kind='checklist' AND item_id=$1", [emptyChecklistId])
+    await expect(run<DiscussionPage<ItemActivity>>(operations.listActivity, { kind: "checklist", itemId: emptyChecklistId })).resolves.toEqual({ items: [], nextCursor: null })
   })
 
   test("legacy equipment bookings share activity pagination and use creation dates rather than future collection dates", async () => {

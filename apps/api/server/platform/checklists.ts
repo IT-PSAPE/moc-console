@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { deleteObservedRecord } from "./observed-delete.js"
 import { setRecordRequest } from "./record-request.js"
+import { checklistAssignmentOperations } from "./checklist-assignments.js"
 import { updateExistingChecklistStructure } from "./checklist-structure-updates.js"
 import { copyChecklist } from "@moc/utils/checklist-copy"
 import { withEntityCreationReceipt } from "./entity-creation-receipt.js"
@@ -239,20 +240,5 @@ export const operations: Record<string, PlatformOperation> = {
     if (!result.rows[0]) throw new Error("Checklist template not found")
     return result.rows[0].id
   } },
-  addAssignee: { permission: "can_create", run: async ({ db, workspaceId }, value) => {
-    const input = objectInput(value, ["itemId", "userId"])
-    const result = await db.query<{ id: string }>(`INSERT INTO checklist_item_assignees (checklist_item_id,user_id)
-      SELECT item.id,$3 FROM checklist_items AS item JOIN checklists AS checklist ON checklist.id=item.checklist_id
-      WHERE checklist.workspace_id=$1 AND item.id=$2 AND EXISTS (
-        SELECT 1 FROM workspace_users AS member WHERE member.workspace_id=$1 AND member.user_id=$3)
-      ON CONFLICT (checklist_item_id,user_id) DO NOTHING RETURNING id`, [workspaceId, uuidField(input, "itemId"), uuidField(input, "userId")])
-    return result.rows.length > 0
-  } },
-  removeAssignee: { permission: "can_delete", run: async ({ db, workspaceId }, value) => {
-    const input = objectInput(value, ["itemId", "userId"])
-    await db.query(`DELETE FROM checklist_item_assignees AS assignment USING checklist_items AS item, checklists AS checklist
-      WHERE assignment.checklist_item_id=item.id AND item.checklist_id=checklist.id AND checklist.workspace_id=$1
-      AND item.id=$2 AND assignment.user_id=$3`, [workspaceId, uuidField(input, "itemId"), uuidField(input, "userId")])
-    return null
-  } },
+  ...checklistAssignmentOperations,
 }

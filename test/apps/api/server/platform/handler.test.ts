@@ -70,6 +70,23 @@ describe('MoC platform boundary', () => {
     await createPlatformHandler({requests:{list:operation}},deps)({method:'POST',query:{capability:'requests'},headers,body:{operation:'list',input:{}}},sink)
     expect(result.code).toBe(200); expect(result.body).toEqual({actor:'550e8400-e29b-41d4-a716-446655440000',workspace:workspaceId});expect(calls).toEqual(['authenticate','authorize','moc_app'])
   })
+  test('scopes an optional checklist activity session to supported mutations and strips it before parsing', async () => {
+    const { dependencies: deps } = dependencies(); const { result, sink } = response()
+    const calls: Array<{ sql: string; values?: readonly unknown[] }> = []
+    const run = vi.fn(async (_context, input) => input)
+    deps.withActor = async (_actor, work) => work({ query: async (sql: string, values?: readonly unknown[]) => { calls.push({ sql, values }); return { rows: [] } } } as unknown as PoolClient)
+    const session = '550e8400-e29b-41d4-a716-446655440010'
+    await createPlatformHandler({ checklists: { save: { permission: 'can_update', run } } }, deps)({ method: 'POST', query: { capability: 'checklists' }, headers, body: { operation: 'save', input: { name: 'Event', activitySessionId: session } } }, sink)
+    expect(result.code).toBe(200)
+    expect(calls).toEqual([{ sql: "SELECT set_config('moc.activity_session_id',$1,true)", values: [session] }])
+    expect(run).toHaveBeenCalledWith(expect.anything(), { name: 'Event' })
+  })
+  test('rejects malformed checklist session ids during command parsing', async () => {
+    const { dependencies: deps, calls } = dependencies(); const { result, sink } = response()
+    await createPlatformHandler({ checklists: { save: { permission: 'can_update', run: vi.fn() } } }, deps)({ method: 'POST', query: { capability: 'checklists' }, headers, body: { operation: 'save', input: { activitySessionId: 'invalid' } } }, sink)
+    expect(result.code).toBe(400)
+    expect(calls).toEqual([])
+  })
   test('rejects foreign origins before reading sessions or executing an operation', async () => {
     const {dependencies:deps,calls}=dependencies();const {result,sink}=response()
     await createPlatformHandler({},deps)({method:'POST',headers:{origin:'https://attacker.test'},body:{operation:'list',input:{}}},sink)

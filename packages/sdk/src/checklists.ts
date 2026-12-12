@@ -10,12 +10,19 @@ type ChecklistsClient = {
   listAssignedItemIds(workspaceId: string): Promise<string[]>
   getById(id: string, workspaceId?: string): Promise<Checklist | undefined>
   getRelatedToRequest(workspaceId: string, requestId: string): Promise<RequestRelatedChecklist[]>
-  save(checklist: Checklist, workspaceId: string, expectedUpdatedAt?: string): Promise<Checklist>
+  save(checklist: Checklist, workspaceId: string, expectedUpdatedAt?: string, activitySessionId?: string): Promise<Checklist>
   create(checklist: Checklist, workspaceId: string): Promise<Checklist>
   delete(id: string, kind: Checklist["kind"], expectedUpdatedAt: string, workspaceId: string): Promise<void>
   createFromTemplate(templateId: string, overrides: CreateChecklistInstanceOverrides, workspaceId: string): Promise<string>
-  addAssignee(itemId: string, userId: string, workspaceId: string): Promise<boolean>
-  removeAssignee(itemId: string, userId: string, workspaceId: string): Promise<void>
+  addAssignee(itemId: string, userId: string, workspaceId: string, activitySessionId?: string): Promise<boolean>
+  removeAssignee(itemId: string, userId: string, workspaceId: string, activitySessionId?: string): Promise<void>
+  addMember(checklistId: string, userId: string, workspaceId: string, activitySessionId?: string): Promise<void>
+  removeMember(checklistId: string, userId: string, workspaceId: string, activitySessionId?: string): Promise<void>
+  clearAssignments(checklistId: string, workspaceId: string, activitySessionId?: string): Promise<string[]>
+}
+
+function sessionInput(activitySessionId?: string): { activitySessionId?: string } {
+  return activitySessionId ? { activitySessionId } : {}
 }
 
 export function createChecklistsClient(transport: MocTransport): ChecklistsClient {
@@ -33,11 +40,14 @@ export function createChecklistsClient(transport: MocTransport): ChecklistsClien
     listAssignedItemIds: (workspaceId) => call<string[]>("listAssignedItemIds", undefined, workspaceId),
     getById: (id, workspaceId) => call<Checklist | undefined>("getById", { id, workspaceId }, workspaceId),
     getRelatedToRequest: (workspaceId, requestId) => call<RequestRelatedChecklist[]>("getRelatedToRequest", { workspaceId, requestId }, workspaceId),
-    save: (checklist, workspaceId, expectedUpdatedAt) => call<Checklist>("save", { checklist, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}) }, workspaceId),
+    save: (checklist, workspaceId, expectedUpdatedAt, activitySessionId) => call<Checklist>("save", { checklist, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}), ...sessionInput(activitySessionId) }, workspaceId),
     create: (checklist, workspaceId) => call<Checklist>("create", { checklist }, workspaceId),
     delete: (id, kind, expectedUpdatedAt, workspaceId) => callVoid("delete", { id, kind, expectedUpdatedAt }, workspaceId),
     createFromTemplate: (templateId, overrides, workspaceId) => call<string>("createFromTemplate", { templateId, overrides }, workspaceId),
-    addAssignee: (itemId, userId, workspaceId) => call<boolean>("addAssignee", { itemId, userId }, workspaceId),
-    removeAssignee: (itemId, userId, workspaceId) => callVoid("removeAssignee", { itemId, userId }, workspaceId),
+    addAssignee: (itemId, userId, workspaceId, activitySessionId) => call<boolean>("addAssignee", { itemId, userId, ...sessionInput(activitySessionId) }, workspaceId),
+    removeAssignee: (itemId, userId, workspaceId, activitySessionId) => callVoid("removeAssignee", { itemId, userId, ...sessionInput(activitySessionId) }, workspaceId),
+    addMember: (checklistId, userId, workspaceId, activitySessionId) => callVoid("addMember", { checklistId, userId, ...sessionInput(activitySessionId) }, workspaceId),
+    removeMember: (checklistId, userId, workspaceId, activitySessionId) => callVoid("removeMember", { checklistId, userId, ...sessionInput(activitySessionId) }, workspaceId),
+    clearAssignments: (checklistId, workspaceId, activitySessionId) => call<string[]>("clearAssignments", { checklistId, ...sessionInput(activitySessionId) }, workspaceId),
   }
 }

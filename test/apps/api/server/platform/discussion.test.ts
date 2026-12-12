@@ -37,6 +37,17 @@ describe("item discussion platform", () => {
     expect(query.mock.calls[5][0]).toContain("FROM public.item_comments")
     expect(query.mock.calls[5][0]).not.toContain("UNION ALL")
   })
+  test("checklist sessions become one page row scoped by workspace, item and actor", async () => {
+    const checklist = { kind: "checklist", itemId: ITEM_ID }
+    const query = vi.fn(async (sql: string) => ({ rows: sql.includes("current_user_can") ? [{ allowed: true }] : sql.startsWith("SELECT id") ? [{ id: ITEM_ID }] : [] }))
+    await operations.listActivity.run(context(query), checklist)
+    const sql = query.mock.calls[2][0]
+    expect(sql).toContain("activity.activity_session_id IS NULL")
+    expect(sql).toContain("activity.activity_session_id IS NOT NULL")
+    expect(sql).toContain("GROUP BY activity.activity_session_id,activity.workspace_id,activity.item_kind,activity.item_id,activity.actor_id")
+    expect(sql).toContain("history.workspace_id=$1 AND history.item_kind=$2 AND history.item_id=$3")
+    expect(sql).toContain("LIMIT $6")
+  })
   test("reads only after resolving an item inside the verified workspace and preserves all changes", async () => {
     const query = vi.fn(async (sql: string) => ({ rows: sql.includes("current_user_can") ? [{ allowed: true }] : sql.startsWith("SELECT id") ? [{ id: ITEM_ID }] : [historyRow()] }))
     const result = await operations.listActivity.run(context(query), target) as DiscussionPage<ItemActivity>
