@@ -5,18 +5,25 @@ export const mobileSheetPositionerClassName = cn(
     'pointer-events-none !fixed !inset-0 !z-[9050] !flex !h-auto !w-auto !transform-none items-end justify-center outline-none',
 )
 
+// The handle already takes up space above Content. At a partial snap, the
+// drawer is translated down, so its scrollport must also lose that offset.
+export const mobileSheetListContentClassName =
+    'max-h-[calc(100%_-_var(--sheet-snap-offset))] overflow-hidden landscape:pb-[env(safe-area-inset-bottom)]'
+
 // Base UI supplies the live swipe, snap-point, and nested-drawer values used
 // here. Keeping the complete transform on the popup lets its gesture engine
 // interpolate between detents while recessing parent sheets natively.
 export const mobileDrawerStackPopupClassName = cn(
     'group/sheet [--sheet-peek:0.75rem] [--sheet-stack-step:0.04]',
+    // Base UI registers its snap offset as non-inheriting on the popup.
+    '[--sheet-snap-offset:var(--drawer-snap-point-offset,0px)]',
     '[--sheet-stack-progress:clamp(0,var(--drawer-swipe-progress),1)]',
     '[--sheet-stack-peek-offset:max(0px,calc((var(--nested-drawers)-var(--sheet-stack-progress))*var(--sheet-peek)))]',
     '[--sheet-stack-scale-base:max(0,calc(1-(var(--nested-drawers)*var(--sheet-stack-step))))]',
     '[--sheet-stack-scale:calc(var(--sheet-stack-scale-base)+(var(--sheet-stack-step)*var(--sheet-stack-progress)))]',
     '[--sheet-stack-shrink:calc(1-var(--sheet-stack-scale))]',
     '[--sheet-stack-height:max(0px,var(--drawer-frontmost-height,var(--drawer-height)))]',
-    '[--sheet-translate-y:calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)-var(--sheet-stack-peek-offset)-(var(--sheet-stack-shrink)*var(--sheet-stack-height)))]',
+    '[--sheet-translate-y:calc(var(--sheet-snap-offset)+var(--drawer-swipe-movement-y)-var(--sheet-stack-peek-offset)-(var(--sheet-stack-shrink)*var(--sheet-stack-height)))]',
     'data-[nested-drawer-open]:[--sheet-translate-y:calc(var(--drawer-swipe-movement-y)-var(--sheet-stack-peek-offset)-(var(--sheet-stack-shrink)*var(--sheet-stack-height)))]',
     '[transform:translateY(var(--sheet-translate-y))_scale(var(--sheet-stack-scale))]',
     'origin-[50%_100%] will-change-transform',

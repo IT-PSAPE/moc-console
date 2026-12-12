@@ -4,7 +4,7 @@ import { CaretDown as NavArrowDown, MagnifyingGlass as Search, X as Xmark } from
 import { createContext, Fragment, useContext, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
 import { Drawer } from '../overlays/drawer'
-import { mobileSheetPositionerClassName } from '../overlays/mobile-sheet'
+import { mobileSheetListContentClassName, mobileSheetPositionerClassName } from '../overlays/mobile-sheet'
 import { useOverlayStack } from '../overlays/overlay-provider'
 
 // A filterable select over `@base-ui/react/combobox`, in the same visual
@@ -277,9 +277,9 @@ function ComboboxContent({ children, className, empty = 'No matches', footer, se
                 <Drawer.Backdrop />
                 <BaseCombobox.Portal container={overlayState.rootElement ?? undefined}>
                     <BaseCombobox.Positioner className={mobileSheetPositionerClassName}>
-                        <Drawer.Panel aria-label={multiple ? 'Select options' : title} className="[--combobox-visible-content-height:calc(94dvh_-_var(--drawer-snap-point-offset,0px)_-_3rem)]">
-                            <Drawer.Content className="overflow-hidden !pb-0">
-                                <BaseCombobox.Popup className="flex min-h-0 max-h-[var(--combobox-visible-content-height)] flex-1 flex-col outline-none">
+                        <Drawer.Panel aria-label={multiple ? 'Select options' : title}>
+                            <Drawer.Content className={mobileSheetListContentClassName}>
+                                <BaseCombobox.Popup className="flex min-h-0 flex-1 flex-col outline-none">
                                     <div className="flex shrink-0 flex-col gap-3 border-b border-secondary px-4 pb-3">
                                         <span className="label-md text-primary">{multiple ? 'Select options' : title}</span>
                                         <BaseCombobox.InputGroup className={cn(fieldShell, 'flex-nowrap')}>
