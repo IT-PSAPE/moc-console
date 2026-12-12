@@ -5,12 +5,15 @@ import { HookRuntime, createMockReactModule } from '../../../broadcast/src/featu
 
 vi.doMock('react', () => ({ ...React, ...createMockReactModule() }))
 vi.stubGlobal('requestAnimationFrame', () => 0)
+vi.stubGlobal('cancelAnimationFrame', vi.fn())
 const { useInlineChecklistInput } = await import('../../../../../apps/console/src/features/checklists/use-inline-checklist-input')
 
 const onSubmit = vi.fn()
 const onDismiss = vi.fn()
 function type(value: string): ChangeEvent<HTMLInputElement> { return { target: { value } } as ChangeEvent<HTMLInputElement> }
-function key(name: string): KeyboardEvent { return { key: name } as KeyboardEvent }
+function key(name: string, isComposing = false): KeyboardEvent {
+  return { key: name, nativeEvent: { isComposing }, preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as KeyboardEvent
+}
 function setup(keepOpen: boolean) {
   const runtime = new HookRuntime(() => useInlineChecklistInput(onSubmit, onDismiss, keepOpen))
   runtime.render()
@@ -73,5 +76,15 @@ test('a single-entry input saves on Enter and ends', () => {
   runtime.rerender().actions.handleBlur()
   expect(onSubmit).toHaveBeenCalledExactlyOnceWith('Section')
   expect(onDismiss).toHaveBeenCalledTimes(1)
+  runtime.unmount()
+})
+
+test('Enter during text composition does not submit or dismiss the draft', () => {
+  const runtime = setup(true)
+  runtime.rerender().actions.handleChange(type('Draft'))
+  runtime.rerender().actions.handleKeyDown(key('Enter', true))
+  expect(runtime.rerender().state.value).toBe('Draft')
+  expect(onSubmit).not.toHaveBeenCalled()
+  expect(onDismiss).not.toHaveBeenCalled()
   runtime.unmount()
 })

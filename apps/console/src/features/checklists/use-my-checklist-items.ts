@@ -1,3 +1,4 @@
+import { useChecklistActivitySession } from "./use-checklist-activity-session"
 import type { Checklist, ChecklistItem } from "@moc/types/checklists"
 import { useEffect, useId, useLayoutEffect, useRef } from "react"
 import { fetchAssignedChecklistItemIds } from "@/data/fetch-checklists"
@@ -40,6 +41,7 @@ function groupAssignedItems(checklists: Checklist[], assignedIds: string[], sear
 }
 
 export function useMyChecklistItems(search: string) {
+    const activitySessionId = useChecklistActivitySession("mine")
     const { user } = useAuth()
     const { currentWorkspaceId } = useWorkspace()
     const { canEdit } = useChecklistPermissions()
@@ -104,7 +106,7 @@ export function useMyChecklistItems(search: string) {
         if (scope && active instanceof HTMLElement && row?.contains(active) && active.matches(":focus-visible")) {
             itemFocus.current = captureItemFocus(scope, active)
         }
-        void updateChecklist(runId, checklist => updateChecklistItem(checklist, itemId, item => ({ ...item, checked: true })))
+        void updateChecklist(runId, checklist => updateChecklistItem(checklist, itemId, item => ({ ...item, checked: true })), activitySessionId)
     }
 
     function retry(): void { void assignments.load(true) }

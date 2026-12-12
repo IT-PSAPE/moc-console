@@ -25,6 +25,9 @@ DECLARE
   missing_routines text[];
   invalid_role text;
 BEGIN
+  IF to_regclass('public.checklist_members') IS NOT NULL THEN
+    expected_tables := expected_tables || ARRAY['checklist_members'];
+  END IF;
   -- The import baseline preserves source layouts; current application schemas
   -- replace request-only history with shared item history after parity checks.
   IF to_regclass('public.item_activity') IS NOT NULL OR to_regclass('public.item_comments') IS NOT NULL THEN

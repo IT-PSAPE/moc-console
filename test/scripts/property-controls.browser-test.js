@@ -59,5 +59,23 @@ async (page) => {
  await page.getByRole('heading',{name:'January 2027',exact:true}).waitFor();
  await page.getByRole('button',{name:'External selection',exact:true}).click();
  await page.getByRole('heading',{name:'March 2027',exact:true}).waitFor();
+ const phone = await page.context().browser().newContext({
+  viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+ });
+ try {
+  const touch = await phone.newPage();
+  await touch.goto(page.url());
+  for (const label of ['Property select', 'Property combobox']) {
+   const trigger = touch.getByLabel(label, { exact: true }).first();
+   await trigger.tap();
+   const last = touch.getByRole('option', { name: 'Timezone 15', exact: true });
+   await last.scrollIntoViewIfNeeded();
+   const bottom = await last.evaluate(option => option.getBoundingClientRect().bottom - innerHeight);
+   if (bottom > 0) throw Error(label + ' last option clipped by ' + bottom + 'px');
+   await last.tap();
+   await last.waitFor({ state: 'hidden' });
+   if (!(await trigger.innerText()).includes('Timezone 15')) throw Error(label + ' did not accept the last option');
+  }
+ } finally { await phone.close(); }
  await page.evaluate(value=>localStorage.setItem('property-control-matrix-final',JSON.stringify(value)), {results,focus,association,sheet,calendar:'PASS'}); return {association,sheet,calendar:'PASS'};
 }

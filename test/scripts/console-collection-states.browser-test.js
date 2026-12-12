@@ -27,7 +27,7 @@ async (previousPage) => {
     'requests.listArchived': [archivedRequest], 'venueBookings.list': [venue], 'broadcasts.list': [broadcast],
     'users.withRoles': [{ ...user, role, memberTypeId: null }], 'notification-settings.telegramGroups': [group],
   };
-  const emptyOperations = new Set(['checklists.list', 'overview.scheduledMessages', 'requests.listAssignedIds', 'requests.listAssignees', 'streams.list', 'streams.listZoomMeetings', 'telegram.listGroups', 'users.all', 'users.checklistAssignees', 'users.invitations', 'users.memberTypes', 'users.requestAssignees', 'venues.list', 'venues.listEvents', 'notification-settings.templates']);
+  const emptyOperations = new Set(['checklists.list', 'overview.scheduledMessages', 'requests.listAssignedIds', 'requests.listAssignees', 'streams.list', 'streams.listZoomMeetings', 'telegram.listGroups', 'users.all', 'users.invitations', 'users.memberTypes', 'users.requestAssignees', 'venues.list', 'venues.listEvents', 'notification-settings.templates']);
   const missing = new Set();
   const pageErrors = [];
   const results = [];
@@ -60,6 +60,7 @@ async (previousPage) => {
     else if (key === 'notification-settings.get') json = { workspaceId, timezone: 'UTC', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
     else if (key === 'discussion.listComments' || key === 'discussion.listActivity') json = { items: [], nextCursor: null };
     else if (key === 'streams.getYouTubeConnection' || key === 'streams.getZoomConnection') json = null;
+    else if (key === 'users.checklistAssignees') json = { members: [], items: {} };
     else if (emptyCollections.has(key) || emptyOperations.has(key)) json = [];
     else if (includeDetailFixtures && operation === 'getById' && resource in detailFixtures) {
       json = [...seed[`${resource}.list`], detailFixtures[resource]].find(item => item.id === input.id) ?? null;
@@ -306,9 +307,11 @@ async (previousPage) => {
     await capture('venue-occurrence-filtered-1440');
     results.push('1440px Venue Bookings: legacy Calendar URL opens List, date filter matches recurring occurrences');
 
-    // Row state and attention scopes: the pending venue booking is two days out, so it names its phase and the approval it needs.
+    // Venue rows keep booking details compact; the phase is represented by its group header. This fixture is read-only for the manager role, so it exposes no approval action.
     await navigate('/venues?view=list');
-    await page.getByRole('button', { name: /^Studio venue series.*Booked.*Needs approval/s }).waitFor();
+    await page.getByText('Booked', { exact: true }).waitFor();
+    await record(venue.title).waitFor();
+    if (await page.getByRole('button', { name: 'Approve Studio venue series', exact: true }).count()) throw new Error('Read-only venue row exposed an approval action');
     await button('Attention').click();
     await page.waitForURL(url => url.searchParams.get('workView') === 'attention');
     await record(venue.title).waitFor();
@@ -320,7 +323,7 @@ async (previousPage) => {
     await resetFilters();
     await record(booking.title).waitFor();
     if (new URL(page.url()).searchParams.has('workView')) throw new Error('Reset left the Attention scope in the URL');
-    results.push('1440px Venue and Equipment bookings: phase and approval badges on rows, URL-backed Attention scope, Reset restores All');
+    results.push('1440px Venue bookings: phase group label, read-only approval access, URL-backed Attention scope, Reset restores All');
 
     includeDetailFixtures = true;
     const detailCases = [

@@ -25,7 +25,7 @@ export function MyChecklistItems({ search }: { search: string }) {
             return (
                 <ListItemCard.Root id={meta.itemRowId(item.id)} key={item.id} className="min-h-control-sm">
                     {meta.canEdit
-                        ? <Checkbox className="w-full min-w-0 [&>span]:[overflow-wrap:anywhere]" checked={item.checked} onChange={complete} disabled={Boolean(state.loadError)}>{item.label}</Checkbox>
+                        ? <Checkbox className="w-full min-w-0 items-center *:even:mt-0 [&>span]:[overflow-wrap:anywhere]" checked={item.checked} onChange={complete} disabled={Boolean(state.loadError)}>{item.label}</Checkbox>
                         : <Paragraph.sm className="min-w-0 [overflow-wrap:anywhere]">{item.label}</Paragraph.sm>}
                 </ListItemCard.Root>
             )

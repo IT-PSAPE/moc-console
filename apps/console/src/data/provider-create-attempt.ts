@@ -21,6 +21,9 @@ export class ProviderCreateOutcomeError extends CreatedRecordReviewError {
     this.attempt = attempt
     this.retryable = retryable
     this.reviewTitle = retryable ? "Creation needs confirmation" : "Review the provider outcome"
+    if (!retryable && attempt.provider === "youtube" && attempt.stage === "unconfirmed") {
+      this.reviewTitle = attempt.remoteIds.broadcastId ? "Check your broadcast setup" : "Check YouTube for your broadcast"
+    }
   }
 
   async resetAfterReview(): Promise<void> {

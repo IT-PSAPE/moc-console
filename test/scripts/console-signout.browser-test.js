@@ -54,7 +54,7 @@ async (page) => {
     else if (key === 'users.getPreferences') json = { defaultCalendarView: 'week', overviewItemKinds: ['request', 'equipment', 'venue', 'stream', 'message'] };
     else if (key === 'workspaces.directory') json = hasWorkspace ? { workspaces: [{ id: 'signout-workspace', name: 'Media team', slug: 'media-team', description: null }], memberships: [{ workspaceId: 'signout-workspace', userId: user.id, role }] } : { workspaces: [], memberships: [] };
     else if (key === 'requests.listCategories') json = [];
-    else if (key === 'users.checklistAssignees') json = {};
+    else if (key === 'users.checklistAssignees') json = { members: [], items: {} };
     else if (key === 'users.availableRoles') json = [role];
     else if (key === 'notification-settings.get') json = { workspaceId: 'signout-workspace', timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
     else if (empty.has(key)) json = [];

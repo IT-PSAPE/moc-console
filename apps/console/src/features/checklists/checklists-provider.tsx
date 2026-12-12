@@ -32,7 +32,8 @@ type ChecklistsContextValue = {
     loadChecklists: () => Promise<void>;
     retryChecklists: () => Promise<void>;
     createChecklist: (checklist: Checklist) => Promise<Checklist>;
-    updateChecklist: (id: string, update: ChecklistUpdate) => Promise<void>;
+    updateChecklist: (id: string, update: ChecklistUpdate, activitySessionId: string) => Promise<void>;
+    finishChecklistUpdates: (id: string) => Promise<void>;
     retryChecklist: (id: string) => Promise<void>;
     discardChecklistChanges: (id: string) => Promise<void>;
     createChecklistInstance: (template: Checklist, overrides?: CreateChecklistInstanceOverrides) => Promise<Checklist>;
@@ -130,8 +131,8 @@ export function ChecklistsProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ChecklistsContextValue>(() => ({
     state: { checklists, isLoadingChecklists, isInitialLoadingChecklists, checklistsError, checklistSaveErrors },
-    actions: { loadChecklists, retryChecklists, createChecklist, updateChecklist, retryChecklist, discardChecklistChanges, createChecklistInstance, createBlankChecklist, createChecklistTemplateFromRun, removeChecklist, refreshChecklist },
-  }), [checklists, checklistsError, checklistSaveErrors, createBlankChecklist, createChecklist, createChecklistInstance, createChecklistTemplateFromRun, discardChecklistChanges, isInitialLoadingChecklists, isLoadingChecklists, loadChecklists, removeChecklist, refreshChecklist, retryChecklist, retryChecklists, updateChecklist]);
+    actions: { loadChecklists, retryChecklists, createChecklist, updateChecklist, finishChecklistUpdates, retryChecklist, discardChecklistChanges, createChecklistInstance, createBlankChecklist, createChecklistTemplateFromRun, removeChecklist, refreshChecklist },
+  }), [checklists, checklistsError, checklistSaveErrors, createBlankChecklist, createChecklist, createChecklistInstance, createChecklistTemplateFromRun, discardChecklistChanges, finishChecklistUpdates, isInitialLoadingChecklists, isLoadingChecklists, loadChecklists, removeChecklist, refreshChecklist, retryChecklist, retryChecklists, updateChecklist]);
 
   return <ChecklistsContext.Provider value={value}>{children}</ChecklistsContext.Provider>;
 }

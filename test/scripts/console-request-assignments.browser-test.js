@@ -203,8 +203,17 @@ async (initialPage) => {
     if (await success.isVisible()) throw new Error('A failed assignment showed success.');
 
     writeMode = 'ok';
+    pendingPropertiesRead = new Promise(resolve => { finishRead = resolve; });
     await chooseMember.click();
-    await removeMember.waitFor();
+    try {
+      await removeMember.waitFor();
+      await manage.getByText('1 assignee', { exact: true }).waitFor();
+      if (!await removeMember.isDisabled() || await success.isVisible()) throw new Error('Pending assignment allowed a duplicate or showed success prematurely.');
+      await requestRow(page, 0).waitFor();
+    } finally {
+      finishRead();
+      pendingPropertiesRead = undefined;
+    }
     await success.waitFor();
     await requestRow(page, 0).waitFor({ state: 'hidden' });
     await manage.getByText('1 assignee', { exact: true }).waitFor();

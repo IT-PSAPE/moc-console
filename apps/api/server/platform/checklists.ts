@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { deleteObservedRecord } from "./observed-delete.js"
 import { setRecordRequest } from "./record-request.js"
+import { checklistAssignmentOperations, clearRunAssignments, lockRun } from "./checklist-assignments.js"
 import { updateExistingChecklistStructure } from "./checklist-structure-updates.js"
 import { copyChecklist } from "@moc/utils/checklist-copy"
 import { withEntityCreationReceipt } from "./entity-creation-receipt.js"
@@ -239,20 +240,26 @@ export const operations: Record<string, PlatformOperation> = {
     if (!result.rows[0]) throw new Error("Checklist template not found")
     return result.rows[0].id
   } },
-  addAssignee: { permission: "can_create", run: async ({ db, workspaceId }, value) => {
-    const input = objectInput(value, ["itemId", "userId"])
-    const result = await db.query<{ id: string }>(`INSERT INTO checklist_item_assignees (checklist_item_id,user_id)
-      SELECT item.id,$3 FROM checklist_items AS item JOIN checklists AS checklist ON checklist.id=item.checklist_id
-      WHERE checklist.workspace_id=$1 AND item.id=$2 AND EXISTS (
-        SELECT 1 FROM workspace_users AS member WHERE member.workspace_id=$1 AND member.user_id=$3)
-      ON CONFLICT (checklist_item_id,user_id) DO NOTHING RETURNING id`, [workspaceId, uuidField(input, "itemId"), uuidField(input, "userId")])
-    return result.rows.length > 0
-  } },
-  removeAssignee: { permission: "can_delete", run: async ({ db, workspaceId }, value) => {
-    const input = objectInput(value, ["itemId", "userId"])
-    await db.query(`DELETE FROM checklist_item_assignees AS assignment USING checklist_items AS item, checklists AS checklist
-      WHERE assignment.checklist_item_id=item.id AND item.checklist_id=checklist.id AND checklist.workspace_id=$1
-      AND item.id=$2 AND assignment.user_id=$3`, [workspaceId, uuidField(input, "itemId"), uuidField(input, "userId")])
-    return null
+  ...checklistAssignmentOperations,
+  resetRun: { permission: "can_update", run: async (context, value) => {
+    const input = objectInput(value, ["checklistId", "expectedUpdatedAt"])
+    const checklistId = uuidField(input, "checklistId")
+    const expectedUpdatedAt = stringField(input, "expectedUpdatedAt")
+    if (!Number.isFinite(Date.parse(expectedUpdatedAt))) throw new PlatformInputError("Invalid expectedUpdatedAt")
+    await lockRun(context, checklistId)
+    const existing = await context.db.query<{ id: string; matches: boolean }>(`SELECT id,updated_at=$3::timestamptz AS matches
+      FROM public.checklists WHERE workspace_id=$1 AND id=$2 FOR UPDATE`, [context.workspaceId, checklistId, expectedUpdatedAt])
+    if (!existing.rows[0]) throw new Error("Checklist not found")
+    if (!existing.rows[0].matches) throw Object.assign(new Error("This checklist changed elsewhere. Reload before resetting it."), { status: 409, code: "stale_checklist" })
+    const deletePermission = await context.db.query<{ allowed: boolean }>("SELECT moc_private.current_user_can($1::uuid,'can_delete') AS allowed", [context.workspaceId])
+    if (!deletePermission.rows[0]?.allowed) throw Object.assign(new Error("Insufficient permission"), { status: 403, code: "forbidden" })
+
+    await context.db.query("UPDATE public.checklist_items SET checked=false WHERE checklist_id=$1 AND checked=true", [checklistId])
+    const userIds = await clearRunAssignments(context, checklistId)
+    const updated = await context.db.query("UPDATE public.checklists SET updated_at=now() WHERE id=$1 AND workspace_id=$2", [checklistId, context.workspaceId])
+    if (updated.rowCount === 0) throw new Error("Checklist not found")
+    const checklist = await loadOne(context.db, context.workspaceId, checklistId)
+    if (!checklist) throw new Error("Checklist not found")
+    return { checklist, userIds }
   } },
 }

@@ -3,7 +3,7 @@ import { DAILY_QUOTE_IMAGE_MAX_SIZE_BYTES, DAILY_QUOTE_IMAGE_TYPES, type DailyQu
 import { Button } from '@moc/ui/components/controls/button'
 import { Card } from '@moc/ui/components/display/card'
 import { Table } from '@moc/ui/components/display/table'
-import { Badge } from '@moc/ui/components/display/badge'
+import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import { Label, Paragraph } from '@moc/ui/components/display/text'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { RetryNotification } from '@moc/ui/components/feedback/retry-notification'
@@ -29,7 +29,7 @@ export function DailyQuotesScreen() {
       <Table.Cell className="max-w-0 landscape:px-3">
         <Paragraph.sm className="line-clamp-3 whitespace-pre-wrap break-words text-primary landscape:line-clamp-none" title={quote.text}>{quote.text}</Paragraph.sm>
         {quote.attribution ? <Label.xs className="mt-1 block truncate text-tertiary" title={quote.attribution}>{quote.attribution}</Label.xs> : null}
-        {quote.id === state.todayQuoteId && quote.active ? <Badge color="green" label="Today" className="mt-2" /> : null}
+        {quote.id === state.todayQuoteId && quote.active ? <ListItemCard.Meta className="mt-2"><ListItemCard.MetaItem icon={<SunLight />}>Today</ListItemCard.MetaItem></ListItemCard.Meta> : null}
       </Table.Cell>
       <Table.Cell className="landscape:px-2"><Toggle checked={quote.active} onChange={actions.changeActiveFor(quote)} disabled={!meta.canManage || state.isSaving} aria-label={`Quote active: ${quote.text}`}><span className="landscape:hidden">{quote.active ? 'Active' : 'Inactive'}</span></Toggle></Table.Cell>
       <Table.Cell className="text-right landscape:px-2"><div className="flex items-center justify-end gap-1">

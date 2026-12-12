@@ -7,7 +7,7 @@ import { compareEntityVersions } from "../../../../../apps/console/src/data/enti
 import { advanceWorkspaceCacheSession, isCurrentWorkspaceCacheScope, type WorkspaceCacheScope } from "../../../../../apps/console/src/data/workspace-cache-scope";
 
 vi.doMock("react", () => ({ ...React, ...createMockReactModule() }));
-const saveChecklist = vi.fn<(checklist: Checklist, workspaceId?: string, expectedUpdatedAt?: string) => Promise<Checklist>>();
+const saveChecklist = vi.fn<(checklist: Checklist, workspaceId?: string, expectedUpdatedAt?: string, activitySessionId?: string) => Promise<Checklist>>();
 vi.doMock("../../../../../apps/console/src/data/mutate-checklists", () => ({ saveChecklist }));
 
 const unloadWarning = vi.fn();
@@ -47,8 +47,8 @@ test("rapid completions use the latest draft and ordered saves without reverting
   saveChecklist.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
   const { runtime } = createUpdates();
   const actions = runtime.render(undefined).actions;
-  const saving = actions.updateChecklist(original.id, toggleItem("a"));
-  void actions.updateChecklist(original.id, toggleItem("b"));
+  const saving = actions.updateChecklist(original.id, toggleItem("a"), "open-session");
+  void actions.updateChecklist(original.id, toggleItem("b"), "open-session");
   await settle();
   expect(saveChecklist).toHaveBeenCalledOnce();
   expect(saveChecklist.mock.calls[0][0].items.map(item => item.checked)).toEqual([true, false]);
@@ -73,7 +73,8 @@ test("failed saves retain all local actions through refresh and retry their capt
   saveChecklist.mockRejectedValueOnce(new Error("Connection lost"));
   const { runtime, refresh } = createUpdates();
   const actions = runtime.render(undefined).actions;
-  await actions.updateChecklist(original.id, toggleItem("a"));
+  await actions.updateChecklist(original.id, toggleItem("a"), "open-session");
+  await expect(actions.finishChecklistUpdates(original.id)).rejects.toThrow("Connection lost");
   refresh({ ...original, name: "Refreshed collection" });
   expect(runtime.rerender().state.checklists[0].items[0].checked).toBe(true);
   expect(runtime.rerender().state.errors.checklist.error.message).toBe("Connection lost");
@@ -88,7 +89,7 @@ test("failed saves retain all local actions through refresh and retry their capt
 test("an explicit discard reveals saved data and reloads after a conflict without silent replacement", async () => {
   saveChecklist.mockRejectedValueOnce(new Error("This checklist changed elsewhere"));
   const { runtime, refresh, reload } = createUpdates();
-  await runtime.render(undefined).actions.updateChecklist(original.id, toggleItem("a"));
+  await runtime.render(undefined).actions.updateChecklist(original.id, toggleItem("a"), "open-session");
   refresh({ ...original, name: "Another editor's changes", updatedAt: "remote-version" });
   expect(runtime.rerender().state.checklists[0].items[0].checked).toBe(true);
   await runtime.rerender().actions.discardChecklistChanges(original.id);
@@ -101,7 +102,7 @@ test("late saves remain in the captured workspace and cannot publish over anothe
   const pending = deferred<Checklist>();
   saveChecklist.mockReturnValueOnce(pending.promise);
   const { runtime, publish, switchWorkspace } = createUpdates();
-  const saving = runtime.render(undefined).actions.updateChecklist(original.id, toggleItem("a"));
+  const saving = runtime.render(undefined).actions.updateChecklist(original.id, toggleItem("a"), "open-session");
   await settle();
   switchWorkspace();
   runtime.rerender();
@@ -116,7 +117,7 @@ test("late saves remain in the captured workspace and cannot publish over anothe
 test("failed edits and their explicit recovery survive A to B to A without leaking into B", async () => {
   saveChecklist.mockRejectedValueOnce(new Error("Offline"));
   const { runtime, switchWorkspace, reload } = createUpdates();
-  await runtime.render().actions.updateChecklist(original.id, toggleItem("a"));
+  await runtime.render().actions.updateChecklist(original.id, toggleItem("a"), "open-session");
   switchWorkspace();
   expect(runtime.rerender().state.checklists).toEqual([]);
   expect(runtime.rerender().state.errors).toEqual({});
@@ -135,8 +136,8 @@ test("a held older acknowledgement preserves newer observed authority and rebase
   const first = deferred<Checklist>();
   saveChecklist.mockReturnValueOnce(first.promise).mockImplementationOnce(async value => ({ ...value, updatedAt: "2026-01-01T00:00:13.000000Z" }));
   const { runtime, refresh } = createUpdates();
-  const saving = runtime.render().actions.updateChecklist(original.id, toggleItem("a"));
-  void runtime.rerender().actions.updateChecklist(original.id, toggleItem("b"));
+  const saving = runtime.render().actions.updateChecklist(original.id, toggleItem("a"), "open-session");
+  void runtime.rerender().actions.updateChecklist(original.id, toggleItem("b"), "open-session");
   await settle();
   refresh({ ...original, description: "New canonical notes", updatedAt: "2026-01-01T00:00:12.000000Z", items: original.items.map(item => ({ ...item, checked: false })) });
   expect(runtime.rerender().state.checklists[0].description).toBe("New canonical notes");
@@ -152,8 +153,8 @@ test("a newer edit to the same queued field stops safely and retains the unresol
   const first = deferred<Checklist>();
   saveChecklist.mockReturnValueOnce(first.promise);
   const { runtime, refresh } = createUpdates();
-  const saving = runtime.render().actions.updateChecklist(original.id, toggleItem("a"));
-  void runtime.rerender().actions.updateChecklist(original.id, value => ({ ...value, name: "My queued name" }));
+  const saving = runtime.render().actions.updateChecklist(original.id, toggleItem("a"), "open-session");
+  void runtime.rerender().actions.updateChecklist(original.id, value => ({ ...value, name: "My queued name" }), "open-session");
   await settle();
   refresh({ ...original, name: "Another editor's name", updatedAt: "2026-01-01T00:00:12Z" });
   first.resolve({ ...saveChecklist.mock.calls[0][0], updatedAt: "2026-01-01T00:00:11Z" });
@@ -168,8 +169,8 @@ test("an old authenticated session cannot settle or send remaining queued intent
   const first = deferred<Checklist>();
   saveChecklist.mockReturnValueOnce(first.promise);
   const { runtime, publish, clearSession } = createUpdates();
-  const saving = runtime.render().actions.updateChecklist(original.id, toggleItem("a"));
-  void runtime.rerender().actions.updateChecklist(original.id, toggleItem("b"));
+  const saving = runtime.render().actions.updateChecklist(original.id, toggleItem("a"), "open-session");
+  void runtime.rerender().actions.updateChecklist(original.id, toggleItem("b"), "open-session");
   await settle();
   clearSession();
   runtime.rerender();
@@ -187,8 +188,8 @@ test("two queued intents finish in their captured workspace while another worksp
   const second = deferred<Checklist>();
   saveChecklist.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
   const { runtime, switchWorkspace } = createUpdates();
-  const saving = runtime.render().actions.updateChecklist(original.id, toggleItem("a"));
-  void runtime.rerender().actions.updateChecklist(original.id, toggleItem("b"));
+  const saving = runtime.render().actions.updateChecklist(original.id, toggleItem("a"), "open-session");
+  void runtime.rerender().actions.updateChecklist(original.id, toggleItem("b"), "open-session");
   await settle();
   switchWorkspace();
   expect(runtime.rerender().state.checklists).toEqual([]);
@@ -203,5 +204,26 @@ test("two queued intents finish in their captured workspace while another worksp
   switchWorkspace("workspace");
   expect(runtime.rerender().state.checklists[0].items.map(item => item.checked)).toEqual([true, true]);
   expect(unloadWarning).toHaveBeenLastCalledWith(false);
+  runtime.unmount();
+});
+
+test("combines rapid edits behind a pending save without absorbing edits from a later session", async () => {
+  const first = deferred<Checklist>();
+  saveChecklist.mockReturnValueOnce(first.promise).mockImplementation(async submitted => submitted);
+  const { runtime } = createUpdates();
+  const { updateChecklist } = runtime.render().actions;
+  const saving = updateChecklist(original.id, toggleItem("a"), "first");
+  for (let index = 0; index < 50; index++) {
+    void updateChecklist(original.id, run => ({ ...run, items: [...run.items, { id: String(index), checked: false, label: String(index) }] }), "first");
+  }
+  void updateChecklist(original.id, toggleItem("b"), "second");
+  await settle();
+  expect(saveChecklist).toHaveBeenCalledOnce();
+  first.resolve(saveChecklist.mock.calls[0][0]);
+  await saving;
+  expect(saveChecklist.mock.calls.map(call => call[3])).toEqual(["first", "first", "second"]);
+  expect(saveChecklist.mock.calls[1][0].items).toHaveLength(52);
+  expect(saveChecklist.mock.calls[1][0].items[1].checked).toBe(false);
+  expect(saveChecklist.mock.calls[2][0].items[1].checked).toBe(true);
   runtime.unmount();
 });

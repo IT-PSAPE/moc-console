@@ -8,9 +8,10 @@ import { ChecklistEditorContent } from '../../../../../apps/console/src/features
 
 const role = vi.hoisted(() => ({ can_create: true, can_read: true, can_update: true, can_delete: true }))
 vi.mock('../../../../../apps/console/src/lib/workspace-context', () => ({ useWorkspace: () => ({ role }) }))
+vi.mock('../../../../../apps/console/src/features/checklists/checklists-provider', () => ({ useChecklists: () => ({ state: { checklistSaveErrors: {} }, actions: {} }) }))
 beforeEach(() => { role.can_create = true; role.can_update = true; role.can_delete = true })
 
-test('checklist section collapse and rename render as separate named controls', () => {
+test('the whole section label toggles the accordion and its actions have a separate menu', () => {
   const markup = renderToStaticMarkup(
     <OverlayProvider><DndContext>
       <Accordion type="multiple" defaultValue={['section-1']}>
@@ -33,10 +34,10 @@ test('checklist section collapse and rename render as separate named controls', 
   )
 
   expect(markup).toContain('aria-label="Toggle section Lighting"')
-  expect(markup).toContain('aria-label="Edit Section name: Lighting"')
+  expect(markup).toMatch(/aria-label="Toggle section Lighting"[^>]*>[^]*?Lighting[^]*?<\/button>/)
+  expect(markup).not.toContain('Reorder section')
   expect(markup).toContain('aria-expanded="true"')
-  expect(markup).toContain('aria-label="Add item"')
-  expect(markup).toContain('aria-label="Delete section"')
+  expect(markup).toContain('aria-label="Section actions for Lighting"')
 
   let buttonDepth = 0
   for (const match of markup.matchAll(/<\/?button\b[^>]*>/g)) {

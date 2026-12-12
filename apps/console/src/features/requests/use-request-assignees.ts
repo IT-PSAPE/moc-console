@@ -4,6 +4,7 @@ import type { ResolvedAssignee } from "@/data/fetch-assignees";
 import { fetchAssigneesByRequestId, requestAssigneesResource } from "@/data/fetch-request-assignees";
 import { changeRequestAssignee } from "@/data/mutate-request-assignees";
 import { isCurrentWorkspaceCacheScope, type WorkspaceCacheScope } from "@/data/workspace-cache-scope";
+import { applyAssignment, assignmentUserId, usePendingAssignments, type AssignmentEdit } from "@/features/assignees/use-pending-assignments";
 import { formatAssigneeCount } from "@/features/assignees/format-assignee-count";
 import { useExclusiveTask } from "@/hooks/use-exclusive-task";
 import { dismissUndoFor, useUndoNotification } from "@/hooks/use-undo-notification";
@@ -42,7 +43,7 @@ export function useRequestAssignees(requestId: string, { enabled, isBusy }: UseR
   const fetcher = useCallback((workspaceId: string) => fetchAssigneesByRequestId(requestId, workspaceId), [requestId]);
   const resourceName = requestAssigneesResource(requestId);
   const resource = useWorkspaceResource({ emptyValue: emptyAssignees, fetcher, resource: resourceName, workspaceId: currentWorkspaceId, enabled: canRead && Boolean(requestId) });
-  const { cacheScope, load, data: assignees, error, isLoading, isFetching } = resource;
+  const { cacheScope, load, data: confirmed, error, isLoading, isFetching } = resource;
   const operation = useExclusiveTask(`${currentWorkspaceId ?? ""}:${resourceName}`);
   const isPending = operation.state.isPending || isBusy;
   const generation = getCurrentWorkspaceGeneration();
@@ -52,6 +53,8 @@ export function useRequestAssignees(requestId: string, { enabled, isBusy }: UseR
   const access: AssignmentAccess = { cacheScope, workspaceId: currentWorkspaceId, generation, requestId, canRead, canAdd, canRemove, version: accessVersion.current.value };
   const accessRef = useRef(access);
   accessRef.current = access;
+  const { pending, begin, finish } = usePendingAssignments(access.version);
+  const assignees = pending.reduce((current, entry) => applyAssignment(current, entry.edit), confirmed);
 
   useEffect(() => () => {
     for (const id of failureToastIds.current.values()) dismissToast(id);
@@ -88,8 +91,10 @@ export function useRequestAssignees(requestId: string, { enabled, isBusy }: UseR
     void load(true);
   }
 
-  async function change(userId: string, next: AssignmentChange, retrying = false, expected: AssignmentAccess = accessRef.current): Promise<void> {
-    const adding = next.kind === "add";
+  async function change(edit: AssignmentEdit, retrying = false, expected: AssignmentAccess = accessRef.current): Promise<void> {
+    const userId = assignmentUserId(edit);
+    const adding = edit.kind === "add";
+    const next: AssignmentChange = adding ? { kind: "add", duty: "" } : { kind: "remove" };
     const noticeKey = `${expected.workspaceId ?? "none"}:${expected.requestId}:${userId}`;
     const failureKey = `request-assignee:${noticeKey}:${adding ? "add" : "remove"}`;
     if (!isAccessCurrent(expected, next.kind)) {
@@ -101,6 +106,8 @@ export function useRequestAssignees(requestId: string, { enabled, isBusy }: UseR
 
     await operation.actions.run(async (signal) => {
       const canProceed = () => !signal.aborted && isAccessCurrent(expected, next.kind);
+      const entry = begin(requestId, edit);
+      if (!entry) return;
       try {
         if (!canProceed() || !expected.cacheScope) {
           dismissFailure(failureKey);
@@ -139,9 +146,11 @@ export function useRequestAssignees(requestId: string, { enabled, isBusy }: UseR
           description: getErrorMessage(failure, "Try again."),
           variant: "error",
           dedupeKey: failureKey,
-          retry: () => change(userId, next, true, expected),
+          retry: () => change(edit, true, expected),
         });
         failureToastIds.current.set(failureKey, id);
+      } finally {
+        finish(entry);
       }
     });
 
@@ -159,12 +168,12 @@ export function useRequestAssignees(requestId: string, { enabled, isBusy }: UseR
     }
   }
 
-  function addMember(userId: string): void {
-    if (canAdd) void change(userId, { kind: "add", duty: "" });
+  function addMember(member: ResolvedAssignee): void {
+    if (canAdd) void change({ kind: "add", member });
   }
 
   function removeMember(userId: string): void {
-    if (canRemove) void change(userId, { kind: "remove" });
+    if (canRemove) void change({ kind: "remove", userId });
   }
 
   const label = assignees.length ? formatAssigneeCount(assignees.length) : canAdd ? "Assign members…" : "No assignees";

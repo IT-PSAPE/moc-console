@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 
 /** Enter saves and, when `keepOpen`, stays for the next entry; Escape discards; leaving the field saves any text and ends. */
-export function useInlineChecklistInput(onSubmit: (value: string) => void, onDismiss: () => void, keepOpen: boolean) {
-  const [value, setValue] = useState("");
+export function useInlineChecklistInput(onSubmit: (value: string) => void, onDismiss: () => void, keepOpen: boolean, initialValue = "") {
+  const [value, setValue] = useState(initialValue);
   const inputRef = useRef<HTMLInputElement>(null);
   const dismissedRef = useRef(false);
 
   useEffect(() => {
-    requestAnimationFrame(() => inputRef.current?.focus());
+    const frame = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   function dismiss() {
@@ -27,6 +31,9 @@ export function useInlineChecklistInput(onSubmit: (value: string) => void, onDis
   }
 
   function handleKeyDown(event: KeyboardEvent) {
+    if (event.nativeEvent.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
+    event.preventDefault();
+    event.stopPropagation();
     if (event.key === "Enter") submit();
     if (event.key === "Escape") dismiss();
   }

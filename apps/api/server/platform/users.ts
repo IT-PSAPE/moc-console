@@ -187,16 +187,31 @@ export const operations: Record<string, PlatformOperation> = {
   checklistAssignees: {
     permission: "can_read",
     async run(context, input) {
-      const record = objectInput(input, ["checklistId"])
-      const result = await context.db.query<UserRow & { checklist_item_id: string }>(
-        `SELECT u.${USER_FIELDS.split(", ").join(", u.")}, a.checklist_item_id FROM public.checklist_item_assignees a
+      const record = objectInput(input, ["checklistId", "includeMembers"])
+      const checklistId = uuidField(record, "checklistId")
+      if (record.includeMembers !== undefined && typeof record.includeMembers !== "boolean") throw new PlatformInputError("Invalid includeMembers")
+      const includeMembers = record.includeMembers === true
+      const result = await context.db.query<UserRow & { checklist_item_id: string | null; is_member: boolean }>(
+        `SELECT * FROM (SELECT u.${USER_FIELDS.split(", ").join(", u.")}, NULL::uuid AS checklist_item_id, true AS is_member
+         FROM public.checklist_members cm JOIN public.checklists c ON c.id=cm.checklist_id
+         JOIN public.users u ON u.id=cm.user_id WHERE $3::boolean AND c.id=$1 AND c.workspace_id=$2
+         UNION ALL
+         SELECT u.${USER_FIELDS.split(", ").join(", u.")}, a.checklist_item_id, false AS is_member FROM public.checklist_item_assignees a
          JOIN public.checklist_items i ON i.id = a.checklist_item_id JOIN public.checklists c ON c.id = i.checklist_id
-         JOIN public.users u ON u.id = a.user_id WHERE c.id = $1 AND c.workspace_id = $2 ORDER BY a.checklist_item_id, lower(u.name), lower(u.surname)`,
-        [uuidField(record, "checklistId"), context.workspaceId],
+         JOIN public.users u ON u.id = a.user_id WHERE c.id = $1 AND c.workspace_id = $2) AS assignees
+         ORDER BY checklist_item_id NULLS FIRST, lower(name), lower(surname), email`,
+        [checklistId, context.workspaceId, includeMembers],
       )
+      const members = new Map<string, User>()
       const resultByItem = new Map<string, User[]>()
-      for (const row of result.rows) resultByItem.set(row.checklist_item_id, [...(resultByItem.get(row.checklist_item_id) ?? []), mapUser(row)])
-      return Object.fromEntries(resultByItem)
+      for (const row of result.rows) {
+        const user = mapUser(row)
+        if (row.is_member) members.set(user.id, user)
+        if (row.checklist_item_id) resultByItem.set(row.checklist_item_id, [...(resultByItem.get(row.checklist_item_id) ?? []), user])
+      }
+      // Open tabs from before the roster rollout read the response directly by item ID.
+      const items = Object.fromEntries(resultByItem)
+      return includeMembers ? { members: [...members.values()], items } : items
     },
   },
   memberTypes: {

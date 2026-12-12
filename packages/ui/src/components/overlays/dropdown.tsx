@@ -3,7 +3,7 @@ import { cn } from '@moc/utils/cn'
 import { createContext, useContext, useRef, useState, type ComponentProps, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
 import { Drawer } from './drawer'
-import { mobileSheetPositionerClassName } from './mobile-sheet'
+import { mobileSheetListContentClassName, mobileSheetPositionerClassName } from './mobile-sheet'
 import { useOverlayStack } from './overlay-provider'
 import { Check } from '../../icons'
 import { Paragraph } from '../display/text'
@@ -123,7 +123,7 @@ function DropdownPanel({ children, className, ...props }: HTMLAttributes<HTMLDiv
                 <Menu.Portal container={overlayState.rootElement ?? undefined}>
                     <Menu.Positioner className={mobileSheetPositionerClassName}>
                         <Drawer.Panel aria-label={props['aria-label'] ?? (props['aria-labelledby'] ? undefined : 'Actions')} aria-labelledby={props['aria-labelledby']}>
-                            <Drawer.Content className="gap-0 overflow-hidden p-0">
+                            <Drawer.Content className={cn('gap-0 p-0', mobileSheetListContentClassName)}>
                                 <Menu.Popup className={cn('min-h-0 flex-1 overflow-y-auto p-1 outline-none', className)} {...props}>
                                     {children}
                                 </Menu.Popup>

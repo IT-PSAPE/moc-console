@@ -146,10 +146,10 @@ describe("checklist platform operations", () => {
   })
 
   test("preserves checklist item assignments as idempotent inserts", async () => {
-    let sql = ""
+    const statements: string[] = []
     const context = makeContext(async (text) => {
-      sql = text
-      return { rows: [] }
+      statements.push(text)
+      return { rows: text.includes("pg_advisory_xact_lock") ? [{ member: true }] : [] }
     })
 
     const inserted = await operations.addAssignee.run(context, {
@@ -157,8 +157,9 @@ describe("checklist platform operations", () => {
       userId: "00000000-0000-4000-8000-000000000002",
     })
 
-    expect(sql).toContain("ON CONFLICT (checklist_item_id,user_id) DO NOTHING RETURNING id")
-    expect(sql).toContain("member.workspace_id=$1 AND member.user_id=$3")
+    expect(statements[0]).toContain("pg_advisory_xact_lock")
+    expect(statements[0]).toContain("m.workspace_id=$1 AND m.user_id=$3")
+    expect(statements[1]).toContain("ON CONFLICT (checklist_item_id,user_id) DO NOTHING RETURNING id")
     expect(inserted).toBe(false)
     expect(operations.addAssignee.permission).toBe("can_create")
   })

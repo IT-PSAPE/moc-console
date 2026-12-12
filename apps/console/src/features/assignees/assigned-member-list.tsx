@@ -9,11 +9,12 @@ import type { MouseEvent } from "react";
 type AssignedMemberListProps = {
   assignees: (RequestAssigneeSummary & { duty?: string })[];
   isPending?: boolean;
+  pendingIds?: ReadonlySet<string>;
   onRemove?: (userId: string) => void;
   emptyLabel?: string;
 };
 
-export function AssignedMemberList({ assignees, onRemove, emptyLabel, isPending }: AssignedMemberListProps) {
+export function AssignedMemberList({ assignees, onRemove, emptyLabel, isPending, pendingIds }: AssignedMemberListProps) {
   function handleRemove(event: MouseEvent<HTMLButtonElement>) {
     const userId = event.currentTarget.dataset.userId;
     if (userId) onRemove?.(userId);
@@ -28,8 +29,8 @@ export function AssignedMemberList({ assignees, onRemove, emptyLabel, isPending 
         <ListItemCard.Root key={assignee.id} className="flex-nowrap px-0" role="listitem">
           <ListItemCard.Leading><UserAvatar size="sm" user={assignee} /></ListItemCard.Leading>
           <ListItemCard.Content className="basis-0">
-            <ListItemCard.Title className="whitespace-normal wrap-anywhere">{assignee.name} {assignee.surname}</ListItemCard.Title>
-            {assignee.duty ? <ListItemCard.Subtitle className="whitespace-normal wrap-anywhere">{assignee.duty}</ListItemCard.Subtitle> : null}
+            <ListItemCard.Title>{assignee.name} {assignee.surname}</ListItemCard.Title>
+            {assignee.duty ? <ListItemCard.Meta><ListItemCard.MetaItem>{assignee.duty}</ListItemCard.MetaItem></ListItemCard.Meta> : null}
           </ListItemCard.Content>
           {onRemove && <ListItemCard.Trailing className="@max-[36rem]/row:basis-auto @max-[36rem]/row:justify-end">
             <Button.Icon
@@ -37,7 +38,7 @@ export function AssignedMemberList({ assignees, onRemove, emptyLabel, isPending 
               icon={<Xmark />}
               variant="ghost"
               size="sm"
-              disabled={isPending}
+              disabled={isPending || pendingIds?.has(assignee.id)}
               data-user-id={assignee.id}
               onClick={handleRemove}
             />

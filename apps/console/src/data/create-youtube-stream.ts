@@ -9,6 +9,7 @@ import { finishYouTubeCreation } from "./youtube-create-metadata"
 import type { CreateStreamParams, StreamMutationResult } from "./create-stream-types"
 import { ProviderRequestError } from "@/lib/provider-request-error"
 import { MocApiError } from "@moc/sdk"
+import { youtubeWatchUrl } from "@moc/utils/youtube-broadcast"
 
 // YouTube requires a future timestamp, even when an operator wants to start immediately.
 const IMMEDIATE_START_LEAD_MS = 60_000
@@ -57,7 +58,7 @@ export async function createStream(params: CreateStreamParams, requestedWorkspac
       thumbnail_url: completed.thumbnailUrl, privacy_status: status.privacyStatus ?? params.privacyStatus,
       is_for_kids: status.selfDeclaredMadeForKids ?? params.isForKids,
       scheduled_start_time: snippet.scheduledStartTime ?? resolvedStartTime,
-      stream_status: "created", stream_url: `https://www.youtube.com/watch?v=${broadcast.id}`,
+      stream_status: "created", stream_url: youtubeWatchUrl(broadcast.id),
       stream_key: ingestion.cdn?.ingestionInfo?.streamName ?? null, ingestion_url: ingestion.cdn?.ingestionInfo?.ingestionAddress ?? null,
       category_id: completed.metadata?.categoryId ?? null, tags: completed.metadata?.tags ?? [], pending_metadata: completed.pendingMetadata,
       latency_preference: details.latencyPreference ?? params.latencyPreference,

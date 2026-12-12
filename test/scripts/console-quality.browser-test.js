@@ -111,7 +111,7 @@ async (page) => {
       json = bookings[0];
     }
     else if (key === 'users.availableRoles') json = [role];
-    else if (key === 'users.checklistAssignees') json = {};
+    else if (key === 'users.checklistAssignees') json = { members: [], items: {} };
     else if (key === 'discussion.listComments' || key === 'discussion.listActivity') json = { items: [], nextCursor: null };
     else if (key === 'notification-settings.get') json = { workspaceId: 'audit-workspace', timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
     else if (key === 'streams.getYouTubeConnection' || key === 'streams.getZoomConnection') json = null;
@@ -183,8 +183,9 @@ async (page) => {
   const toggle = page.getByRole('button', { name: 'Toggle section Before service', exact: true });
   await toggle.click();
   if (await toggle.getAttribute('aria-expanded') !== 'false') throw new Error('Section did not collapse');
-  await page.getByRole('button', { name: 'Edit Section name: Before service', exact: true }).click();
-  const sectionName = page.getByRole('textbox', { name: 'Section name: Before service', exact: true });
+  await page.getByRole('button', { name: 'Section actions for Before service', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Rename section', exact: true }).click();
+  const sectionName = page.getByRole('textbox', { name: 'Checklist section name', exact: true });
   await sectionName.fill('Camera preparation');
   await sectionName.press('Enter');
   const renamedToggle = page.getByRole('button', { name: 'Toggle section Camera preparation', exact: true });

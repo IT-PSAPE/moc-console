@@ -19,7 +19,7 @@ export const fixture = {
   insertedId: '',
   currentStream: null as Stream | null,
   currentMeeting: null as ZoomMeeting | null,
-  failYouTubeStreamCreation: false,
+  youtubeRejection: null as { path: '/liveBroadcasts' | '/liveStreams'; status: number; code?: string; error: string } | null,
   failYouTubeCleanup: false,
 }
 
@@ -46,7 +46,10 @@ const fetchImpl: typeof fetch = async (input, options) => {
     if (gate) await gate
     if (!call.workspaceId) return Response.json({ error: 'Missing workspace context' }, { status: 400 })
     const path = providerPath(url)
-    if (fixture.failYouTubeStreamCreation && path === '/liveStreams' && call.method === 'POST') return Response.json({ code: 'reauth_required', error: 'Reconnect YouTube' }, { status: 401 })
+    if (fixture.youtubeRejection?.path === path && call.method === 'POST') {
+      const { code, error, status } = fixture.youtubeRejection
+      return Response.json({ code, error }, { status })
+    }
     if (fixture.failYouTubeCleanup && path === '/liveBroadcasts' && call.method === 'DELETE') return Response.json({ code: 'upstream_failed', error: 'Cleanup unavailable' }, { status: 502 })
     if (path === '/videoCategories') return Response.json({ items: [{ id: '22', snippet: { title: 'People', assignable: true } }] })
     if (path === '/playlistItems' && call.method === 'GET') return Response.json({ items: [] })
@@ -129,7 +132,7 @@ export function resetProviderFixture(): void {
   fixture.insertedId = ''
   fixture.currentStream = null
   fixture.currentMeeting = null
-  fixture.failYouTubeStreamCreation = false
+  fixture.youtubeRejection = null
   fixture.failYouTubeCleanup = false
 }
 

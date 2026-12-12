@@ -8,7 +8,10 @@ export type PlatformCommand = {
   operation: string
   input: unknown
   workspaceId: string
+  activitySessionId?: string
 }
+
+const checklistSessionOperations = new Set(["save", "addAssignee", "removeAssignee", "addMember", "removeMember", "clearAssignments", "resetRun"])
 
 export function parseCommand(request: ApiRequest): PlatformCommand {
   let body = request.body
@@ -41,5 +44,14 @@ export function parseCommand(request: ApiRequest): PlatformCommand {
     throw new PlatformInputError("Workspace context does not match input")
   }
   const workspace = headerWorkspace ?? inputWorkspace
-  return { capability, operation, input, workspaceId: workspace ? uuidField({ workspace }, "workspace") : "" }
+  const workspaceId = workspace ? uuidField({ workspace }, "workspace") : ""
+  if (capability === "checklists" && checklistSessionOperations.has(operation)
+      && input && typeof input === "object" && !Array.isArray(input) && Object.hasOwn(input, "activitySessionId")) {
+    const record = input as Record<string, unknown>
+    const activitySessionId = uuidField(record, "activitySessionId").toLowerCase()
+    const payload = { ...record }
+    delete payload.activitySessionId
+    return { capability, operation, input: payload, workspaceId, activitySessionId }
+  }
+  return { capability, operation, input, workspaceId }
 }

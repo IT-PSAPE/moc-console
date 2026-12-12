@@ -5,8 +5,12 @@ import { followUpMinutes, type NewMessageDraft } from './scheduled-message-paylo
 import { notifyDestinationKey } from '@moc/types/streams/notify-destination'
 import { attendanceFollowUp, rescheduleDateInput, scheduledRescheduleField, type ScheduledRescheduleField } from './scheduled-timestamps'
 
+export type ScheduledMessageOccurrenceIssue = { label: string; tone: 'error' | 'warning' }
+
 export type ScheduledMessageOccurrenceView = ScheduledOccurrence & {
     label: string
+    sendOnLabel: string
+    issue: ScheduledMessageOccurrenceIssue | null
     summary: string
     canManage: boolean
     canReschedule: boolean
@@ -38,15 +42,20 @@ function toOccurrenceView(occurrence: ScheduledOccurrence, snapshot: ScheduledSn
     const schedule = snapshot.schedules.find(item => item.id === occurrence.schedule_id)
     const timezone = schedule?.timezone ?? snapshot.workspaceTimezone ?? DEFAULT_TIMEZONE
     const sendOn = formatDateTime(occurrence.send_on, { timeZone: timezone })
-    const summary = [
-        sendOn,
+    const syncProblems = [
         occurrence.state === 'sent' && occurrence.synced_revision < occurrence.revision ? 'Telegram update pending' : '',
         occurrence.last_sync_error ?? '',
-    ].filter(Boolean).join(' · ')
+    ].filter(Boolean)
+    const problems = occurrence.state === 'unknown' ? ['Delivery unknown', ...syncProblems] : syncProblems
+    const failed = occurrence.state === 'unknown' || Boolean(occurrence.last_sync_error)
+    const issue = problems.length ? { label: problems.join(' · '), tone: failed ? 'error' as const : 'warning' as const } : null
+    const summary = [sendOn, ...syncProblems].join(' · ')
     const canManage = !occurrence.legacy_closed && ['scheduled', 'sent'].includes(occurrence.state)
     return {
         ...occurrence,
         label: scheduledMessageLabel(occurrence.body),
+        sendOnLabel: sendOn,
+        issue,
         summary,
         canManage,
         canReschedule: scheduledRescheduleField(occurrence, snapshot) !== null,

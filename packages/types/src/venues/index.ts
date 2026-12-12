@@ -5,7 +5,7 @@ export type { VenueBookingStatus, VenueBookingPhase } from "./status.js";
 export type { VenueBooking, VenueBookingSlot } from "./venue-booking.js";
 export { venueBookingEventLabel, isOtherVenueBookingEvent } from "./venue-booking.js";
 export type { VenueBookingOccurrence, VenueRecurrence, VenueRecurrenceEnd, VenueRecurrenceFrequency } from "./recurrence.js";
-export { formatVenueRecurrenceEndLabel, formatVenueRecurrenceLabel, getVenueBookingSeriesBounds } from "./recurrence.js";
+export { formatVenueRecurrenceEndLabel, formatVenueRecurrenceLabel, formatVenueRecurrenceSummary, getVenueBookingSeriesBounds } from "./recurrence.js";
 export { deriveVenueBookingPhase, deriveVenueBookingSeriesPhase } from "./phase.js";
 export {
   VENUE_SLOT_MINUTES,

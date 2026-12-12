@@ -8,7 +8,7 @@ import type { ChecklistUpdate } from "./checklist-types";
 import { rebaseChecklistChanges } from "./rebase-checklist-changes";
 import { useBeforeUnloadWarning } from "@moc/ui/hooks/use-before-unload-warning";
 
-type CapturedUpdate = { before: Checklist; after: Checklist };
+type CapturedUpdate = { before: Checklist; after: Checklist; activitySessionId: string };
 type PendingChecklist = {
   scope: WorkspaceCacheScope;
   base: Checklist;
@@ -24,10 +24,11 @@ type ChecklistUpdateOptions = {
   reload: (force?: boolean) => Promise<void>;
 };
 
-function replay(entry: PendingChecklist, base: Checklist): { draft: Checklist; conflict: boolean } {
+function replay(entry: PendingChecklist, base: Checklist, limit = entry.updates.length): { draft: Checklist; conflict: boolean } {
   let draft = base;
   let conflict = false;
-  for (const update of entry.updates) {
+  for (let index = 0; index < limit; index++) {
+    const update = entry.updates[index];
     const result = rebaseChecklistChanges(update.before, update.after, draft);
     draft = result.checklist;
     conflict ||= result.conflict;
@@ -51,18 +52,24 @@ export function useChecklistUpdates({ checklists, workspaceId, settle, reload }:
   const flush = useCallback((id: string, entry: PendingChecklist): Promise<void> => {
     if (entry.promise) return entry.promise;
     entry.error = null;
+    // Capture the leading edit immediately. Later edits can join the next
+    // write while this one is in flight, without delaying the first save.
+    let batchSize = 1;
     const promise = Promise.resolve().then(async () => {
       try {
         while (store.active && isCurrentWorkspaceCacheScope(entry.scope) && entry.updates.length) {
           const rebased = replay(entry, entry.base);
           entry.draft = rebased.draft;
           if (rebased.conflict) throw new Error("This checklist changed elsewhere. Your changes are kept here. Discard and reload to review the saved version.");
-          const submitted = rebaseChecklistChanges(entry.updates[0].before, entry.updates[0].after, entry.base).checklist;
-          const saved = await saveChecklist(submitted, entry.scope.workspaceId, entry.base.updatedAt);
+          const { activitySessionId } = entry.updates[0];
+          const submitted = batchSize === entry.updates.length ? rebased.draft : replay(entry, entry.base, batchSize).draft;
+          const saved = await saveChecklist(submitted, entry.scope.workspaceId, entry.base.updatedAt, activitySessionId);
           if (!store.active || !isCurrentWorkspaceCacheScope(entry.scope)) return;
           const canonical = settle(entry.scope, saved);
           if (canonical === undefined) return;
-          entry.updates.shift();
+          entry.updates.splice(0, batchSize);
+          batchSize = 1;
+          while (batchSize < entry.updates.length && entry.updates[batchSize].activitySessionId === entry.updates[0].activitySessionId) batchSize++;
           if (canonical === null) {
             if (entry.updates.length) throw new Error("This checklist was removed elsewhere. Your remaining changes are kept here until you discard and reload.");
             break;
@@ -84,7 +91,7 @@ export function useChecklistUpdates({ checklists, workspaceId, settle, reload }:
     return promise;
   }, [notify, settle, store]);
 
-  const updateChecklist = useCallback((id: string, update: ChecklistUpdate): Promise<void> => {
+  const updateChecklist = useCallback((id: string, update: ChecklistUpdate, activitySessionId: string): Promise<void> => {
     if (!workspaceId) return Promise.resolve();
     let entry = entries.get(id);
     if (!entry) {
@@ -97,7 +104,7 @@ export function useChecklistUpdates({ checklists, workspaceId, settle, reload }:
     const base = observed && compareEntityVersions(observed, entry.base) > 0 ? observed : entry.base;
     const before = replay(entry, base).draft;
     entry.draft = update(before);
-    entry.updates.push({ before, after: entry.draft });
+    entry.updates.push({ before, after: entry.draft, activitySessionId });
     notify();
     return flush(id, entry);
   }, [checklists, entries, flush, notify, workspaceId]);
@@ -114,7 +121,11 @@ export function useChecklistUpdates({ checklists, workspaceId, settle, reload }:
     notify();
     await reload(true);
   }, [entries, notify, reload]);
-  const finishChecklistUpdates = useCallback(async (id: string): Promise<void> => { await entries.get(id)?.promise; }, [entries]);
+  const finishChecklistUpdates = useCallback(async (id: string): Promise<void> => {
+    const entry = entries.get(id);
+    await entry?.promise;
+    if (entry?.error) throw entry.error;
+  }, [entries]);
   const forgetChecklist = useCallback((id: string): void => { entries.delete(id); notify(); }, [entries, notify]);
 
   const errors: Record<string, { error: Error; isSaving: boolean }> = {};

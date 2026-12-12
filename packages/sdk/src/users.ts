@@ -5,6 +5,7 @@ import type { MocTransport } from "./transport"
 export type CalendarView = "day" | "week" | "month" | "agenda"
 export type OverviewItemKind = "request" | "equipment" | "venue" | "stream" | "message"
 export type UserPreferences = { defaultCalendarView: CalendarView; overviewItemKinds: OverviewItemKind[] }
+export type ChecklistAssignees = { members: User[]; items: Record<string, User[]> }
 
 export type UserWithRole = User & {
   workspaceIds: string[]
@@ -43,7 +44,7 @@ export function createUsersClient(transport: MocTransport) {
     requestAssignees: (requestId: string, workspaceId: string) =>
       transport.call<Array<User & { duty: string }>>("users", "requestAssignees", { requestId }, workspaceId),
     checklistAssignees: (checklistId: string, workspaceId: string) =>
-      transport.call<Record<string, User[]>>("users", "checklistAssignees", { checklistId }, workspaceId),
+      transport.call<ChecklistAssignees>("users", "checklistAssignees", { checklistId, includeMembers: true }, workspaceId),
     memberTypes: (workspaceId: string) => transport.call<MemberType[]>("users", "memberTypes", undefined, workspaceId),
     saveMemberType: (workspaceId: string, name: string, id: string | null) =>
       transport.call<void>("users", "saveMemberType", { name, id }, workspaceId),

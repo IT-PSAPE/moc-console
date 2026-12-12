@@ -1,8 +1,6 @@
-import { Badge } from '@moc/ui/components/display/badge'
 import { Button } from '@moc/ui/components/controls/button'
-import { Paragraph } from '@moc/ui/components/display/text'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
-import { Link } from '@moc/ui/icons'
+import { Link, LockSimple } from '@moc/ui/icons'
 import type { TelegramGroup, TelegramGroupTopic } from '@/data/fetch-telegram-groups'
 
 type TelegramTopicRowProps = {
@@ -18,10 +16,9 @@ export function TelegramTopicRow({ group, topic, onOpenConnect }: TelegramTopicR
 
     return (
         <ListItemCard.Root className="flex-nowrap py-3">
-            <ListItemCard.Content className="flex-row flex-wrap items-center justify-start gap-2">
-                <ListItemCard.Title className="whitespace-normal break-words">{topic.name || '(unnamed)'}</ListItemCard.Title>
-                {topic.threadId !== null && <Paragraph.xs className="text-quaternary">#{topic.threadId}</Paragraph.xs>}
-                {topic.closed && <Badge label="closed" color="gray" variant="outline" />}
+            <ListItemCard.Content>
+                <ListItemCard.Title>{topic.name || '(unnamed)'}</ListItemCard.Title>
+                {topic.closed && <ListItemCard.Meta><ListItemCard.MetaItem icon={<LockSimple />}>Closed</ListItemCard.MetaItem></ListItemCard.Meta>}
             </ListItemCard.Content>
             <Button.Icon
                 size="sm"

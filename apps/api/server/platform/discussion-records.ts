@@ -30,6 +30,49 @@ export const DISCUSSION_SELECT = `history.*,
 export const DISCUSSION_ACTOR_JOIN = "LEFT JOIN public.users AS actor ON actor.id = history.actor_id"
 export const DISCUSSION_PAGE_SIZE = 30
 
+// Aggregate before applying the history cursor. Untagged history keeps its
+// original rows. A shared session ID never combines two different actors.
+export const CHECKLIST_ACTIVITY_SOURCE = `(
+    WITH source_rows AS (
+      SELECT activity.*,CASE WHEN activity.actor_id IS NULL THEN 'name:'||coalesce(activity.actor_name,'') ELSE 'id:'||activity.actor_id::text END AS actor_key
+      FROM public.item_activity AS activity
+      WHERE activity.workspace_id=$1 AND activity.item_kind=$2 AND activity.item_id=$3
+        AND activity.activity_session_id IS NOT NULL
+    ), event_counts AS (
+      SELECT workspace_id,item_kind,item_id,actor_id,actor_kind,actor_key,activity_session_id,event_type,count(*) AS count
+      FROM source_rows GROUP BY workspace_id,item_kind,item_id,actor_id,actor_kind,actor_key,activity_session_id,event_type
+    ), session_counts AS (
+      SELECT workspace_id,item_kind,item_id,actor_id,actor_kind,actor_key,activity_session_id,
+        jsonb_object_agg(event_type,count) AS counts
+      FROM event_counts GROUP BY workspace_id,item_kind,item_id,actor_id,actor_kind,actor_key,activity_session_id
+    ), sessions AS (
+      SELECT md5(concat_ws(':',activity.activity_session_id::text,activity.actor_key,activity.actor_kind))::uuid AS id,
+        activity.workspace_id,activity.item_kind,activity.item_id,
+        activity.actor_id,activity.actor_kind,(array_agg(activity.actor_name ORDER BY activity.created_at DESC,activity.id DESC))[1] AS actor_name,
+        'checklist_session'::text AS event_type,
+        '[]'::jsonb AS changes,
+        jsonb_build_object('counts',counts.counts,
+          'events',jsonb_agg(jsonb_build_object('type',activity.event_type,'details',activity.details,'changes',activity.changes,
+            'created_at',activity.created_at) ORDER BY activity.created_at,activity.id)) AS details,
+        NULL::text AS operation_id,max(activity.created_at) AS created_at
+      FROM source_rows activity
+      JOIN session_counts counts ON counts.workspace_id=activity.workspace_id AND counts.item_kind=activity.item_kind
+        AND counts.item_id=activity.item_id AND counts.actor_id IS NOT DISTINCT FROM activity.actor_id
+        AND counts.actor_kind=activity.actor_kind AND counts.actor_key=activity.actor_key
+        AND counts.activity_session_id=activity.activity_session_id
+      GROUP BY activity.activity_session_id,activity.workspace_id,activity.item_kind,activity.item_id,activity.actor_id,
+        activity.actor_kind,activity.actor_key,counts.counts
+    ), combined AS (
+      SELECT activity.id,activity.workspace_id,activity.item_kind,activity.item_id,activity.actor_id,activity.actor_kind,
+        activity.actor_name,activity.event_type,activity.changes,activity.details,activity.operation_id,activity.created_at
+      FROM public.item_activity AS activity
+      WHERE activity.workspace_id=$1 AND activity.item_kind=$2 AND activity.item_id=$3
+        AND activity.activity_session_id IS NULL
+      UNION ALL
+      SELECT * FROM sessions
+    ) SELECT * FROM combined
+  )`
+
 // Existing booking records predate the audit trail. Include them in the same
 // cursor window, unless the equipment already has the recorded booking link.
 export const EQUIPMENT_ACTIVITY_SOURCE = `(

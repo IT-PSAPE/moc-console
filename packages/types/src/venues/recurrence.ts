@@ -42,6 +42,13 @@ export function formatVenueRecurrenceEndLabel(recurrence: VenueRecurrence | null
   return `Until ${recurrence.end.date}`;
 }
 
+/** How many times a series runs and when it stops. A series that ends after a count already says how many, so the count isn't repeated. */
+export function formatVenueRecurrenceSummary(recurrence: VenueRecurrence | null, occurrenceCount: number): string | null {
+  const endLabel = formatVenueRecurrenceEndLabel(recurrence);
+  if (!endLabel || recurrence?.end?.type === "count") return endLabel;
+  return `${occurrenceCount} ${occurrenceCount === 1 ? "occurrence" : "occurrences"} · ${endLabel}`;
+}
+
 export function getVenueBookingSeriesBounds(occurrences: VenueBookingOccurrence[], fallbackStartsAt: string, fallbackEndsAt: string): { startsAt: string; endsAt: string } {
   return {
     startsAt: occurrences[0]?.startsAt ?? fallbackStartsAt,

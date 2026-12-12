@@ -1,19 +1,18 @@
-import type { ComponentType, MouseEvent } from "react";
-import { useDroppable } from "@dnd-kit/core";
-import { CaretDown as NavArrowDown, Plus, Trash } from '@moc/ui/icons';
+import type { ComponentType } from "react";
+import type { ChecklistItem, ChecklistSection } from "@moc/types/checklists";
+import { CaretRight, DotsThree } from "@moc/ui/icons";
 import { Button } from "@moc/ui/components/controls/button";
 import { Accordion } from "@moc/ui/components/display/accordion";
-import { Paragraph } from "@moc/ui/components/display/text";
-import { InlineEditableText } from "@moc/ui/components/form/inline-editable-text";
-import type { ChecklistItem, ChecklistSection } from "@moc/types/checklists";
-import { DraggableCheckRow } from "./draggable-check-row";
-import { DraggableSectionHandle } from "./draggable-section-handle";
-import { DropIndicatorLine } from "./drop-indicator-line";
+import { Dropdown } from "@moc/ui/components/overlays/dropdown";
+import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog";
+import { cn } from "@moc/utils/cn";
+import { ChecklistItemRows } from "./checklist-item-rows";
 import { DroppableZone } from "./droppable-zone";
 import { InlineItemInput } from "./inline-item-input";
-import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog";
-import { useState } from "react";
+import { InlineSectionInput } from "./inline-section-input";
 import { useChecklistPermissions } from "./use-checklist-permissions";
+import { useChecklistRowDrag } from "./use-checklist-row-drag";
+import { useChecklistSection } from "./use-checklist-section";
 
 type SectionRowProps = {
   section: ChecklistSection;
@@ -32,58 +31,58 @@ type SectionRowProps = {
 };
 
 export function SectionRow({ section, onToggle, onAddItem, onRenameItem, onDeleteItem, onRenameSection, onDeleteSection, activeItemId, overItemId, isAddingItem, onRequestAddItem, onDismissAdd, itemSlot }: SectionRowProps) {
-  const { setNodeRef } = useDroppable({ id: `section:${section.id}` });
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const { ref, bindings, isDragging, isOver } = useChecklistRowDrag(`section:${section.id}`, `section-target:${section.id}`);
+  const { state, actions, meta } = useChecklistSection(section, activeItemId);
   const { canCreate, canDelete } = useChecklistPermissions();
-  const checkedCount = section.items.filter((item) => item.checked).length;
-  const activeIndex = activeItemId ? section.items.findIndex((item) => `item:${item.id}` === activeItemId) : -1;
-  function renameSection(name: string) { onRenameSection(section.id, name); }
-  function requestAdd(event: MouseEvent) { event.stopPropagation(); onRequestAddItem(section.id); }
-  function openDeleteSection(event: MouseEvent) { event.stopPropagation(); setDeleteOpen(true); }
-  function deleteSection() { onDeleteSection(section.id); }
-  function addItem(label: string) { onAddItem(section.id, label); }
+  function renameSection(name: string): void { onRenameSection(section.id, name); }
+  function requestAdd(): void { onRequestAddItem(section.id); }
+  function deleteSection(): void { onDeleteSection(section.id); }
+  function addItem(label: string): void { onAddItem(section.id, label); }
 
   return (
-    <div ref={setNodeRef}>
-      <Accordion.Item value={section.id} className="border-b border-secondary">
-        <div className="group/section relative flex items-center gap-2 pt-4 pb-2">
-          <DraggableSectionHandle sectionId={section.id} />
-          <Accordion.Trigger aria-label={`Toggle section ${section.name}`} className="flex h-control-sm w-8 items-center justify-center rounded-lg transition-colors hover:bg-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand landscape:h-control-lg landscape:w-11">
-            <NavArrowDown className="size-4 shrink-0 text-tertiary transition-transform group-data-[panel-open]:rotate-180" />
-          </Accordion.Trigger>
-          <InlineEditableText value={section.name} onSave={renameSection} ariaLabel={`Section name: ${section.name}`} wrap className="label-sm min-w-0 flex-1 text-left" />
-          <Paragraph.xs className="shrink-0 text-tertiary">{checkedCount}/{section.items.length}</Paragraph.xs>
-          {canCreate && <Button.Icon aria-label="Add item" variant="ghost" size="sm" icon={<Plus />} className="shrink-0 text-tertiary" onClick={requestAdd} />}
-          {canDelete && <Button.Icon aria-label="Delete section" variant="ghost" size="sm" icon={<Trash />} className="shrink-0 text-quaternary" onClick={openDeleteSection} />}
+    <>
+      <Accordion.Item value={section.id} className={cn("border-b border-secondary py-1", isDragging && "opacity-30")}>
+        <div ref={ref} {...bindings} className={cn("group/section flex min-w-0 items-center gap-2 rounded-sm hover:bg-secondary", isOver && !isDragging && "ring-1 ring-inset ring-border-brand")}>
+          <div className="min-w-0 flex-1">
+            {state.renaming ? (
+              <InlineSectionInput initialValue={section.name} onSubmit={renameSection} onDismiss={actions.finishRename} />
+            ) : (
+              <Accordion.Trigger aria-label={`Toggle section ${section.name}`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" className="flex min-h-control cursor-grab select-none items-center gap-2 rounded-sm landscape:min-h-control-lg">
+                <CaretRight aria-hidden="true" className="size-4 shrink-0 text-tertiary transition-transform group-data-[panel-open]:rotate-90" />
+                <span className="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere]">{section.name}</span>
+                <span className="paragraph-xs shrink-0 text-tertiary">{meta.checkedCount}/{section.items.length}</span>
+              </Accordion.Trigger>
+            )}
+          </div>
+          <div data-checklist-action className="shrink-0">
+            <Dropdown placement="bottom-end">
+              <Dropdown.Trigger>
+                <Button.Icon aria-label={`Section actions for ${section.name}`} variant="ghost" size="sm" icon={<DotsThree />} className="text-tertiary" />
+              </Dropdown.Trigger>
+              <Dropdown.Panel>
+                {canCreate && <Dropdown.Item onSelect={requestAdd}>Add item</Dropdown.Item>}
+                <Dropdown.Item onSelect={actions.startRename}>Rename section</Dropdown.Item>
+                {canDelete && <Dropdown.Item onSelect={actions.requestDelete}>Delete section</Dropdown.Item>}
+              </Dropdown.Panel>
+            </Dropdown>
+          </div>
         </div>
-
         <Accordion.Content>
-          <DroppableZone id={`container:${section.id}`} className="flex min-h-[2rem] flex-col">
-            {section.items.map((item, index) => {
-              const itemDndId = `item:${item.id}`;
-              const isOverTarget = overItemId === itemDndId && activeItemId && activeItemId !== itemDndId;
-              const showAbove = isOverTarget && activeIndex > index;
-              const showBelow = isOverTarget && (activeIndex < index || activeIndex === -1);
-              return (
-                <div key={item.id} className="relative">
-                  {showAbove && <DropIndicatorLine />}
-                  <DraggableCheckRow item={item} onToggle={onToggle} onRename={onRenameItem} onDelete={onDeleteItem} itemSlot={itemSlot} />
-                  {showBelow && <DropIndicatorLine />}
-                </div>
-              );
-            })}
-            {isAddingItem && <InlineItemInput onSubmit={addItem} onDismiss={onDismissAdd} />}
+          <DroppableZone id={`container:${section.id}`} className="flex flex-col">
+            <ChecklistItemRows items={section.items} activeId={activeItemId} overId={overItemId} activeIndex={meta.activeIndex} onToggle={onToggle} onRename={onRenameItem} onDelete={onDeleteItem} itemSlot={itemSlot}>
+              {isAddingItem && <InlineItemInput onSubmit={addItem} onDismiss={onDismissAdd} />}
+            </ChecklistItemRows>
           </DroppableZone>
         </Accordion.Content>
       </Accordion.Item>
       <ConfirmationDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
+        open={state.deleteOpen}
+        onOpenChange={actions.setDeleteOpen}
         title="Delete section?"
         description={`Items in “${section.name}” will be kept and moved to the top of this checklist.`}
         confirmLabel="Delete section"
         onConfirm={deleteSection}
       />
-    </div>
+    </>
   );
 }

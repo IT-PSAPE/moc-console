@@ -1,9 +1,8 @@
-import { Badge } from "@moc/ui/components/display/badge"
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
-import { streamStatusColor, streamStatusLabel } from "@moc/types/streams/stream-constants"
+import { streamStatusLabel } from "@moc/types/streams/stream-constants"
 import type { Stream } from "@moc/types/streams/stream"
 import { formatDateTime } from "@moc/utils/date-format"
-import { Calendar } from '@moc/ui/icons'
+import { Calendar, Radio } from '@moc/ui/icons'
 import { ResponsiveDetailAction } from "@/features/responsive-detail-action"
 import { routes } from "@/screens/console-routes"
 import { StreamProviderIcon } from "./stream-provider-icon"
@@ -13,6 +12,9 @@ type StreamListItemProps = {
   onSelect: (stream: Stream) => void
 }
 
+// The provider is named because YouTube streams and Zoom meetings share one list.
+// "Scheduled" is the default state and is implied by the date, so only the
+// states that differ from it are spelled out.
 export function StreamListItem({ stream, onSelect }: StreamListItemProps) {
   function handleActivate() {
     onSelect(stream)
@@ -24,14 +26,12 @@ export function StreamListItem({ stream, onSelect }: StreamListItemProps) {
       onActivate={handleActivate}
     >
       <ListItemCard.Root>
-        <ListItemCard.Leading>
-          <StreamProviderIcon provider="youtube" className="size-full object-cover" />
-        </ListItemCard.Leading>
         <ListItemCard.Content>
-          <ListItemCard.Title wrap>{stream.title}</ListItemCard.Title>
+          <ListItemCard.Title>{stream.title}</ListItemCard.Title>
           <ListItemCard.Meta>
-            <ListItemCard.MetaItem wrap icon={<Calendar />}>{formatDateTime(stream.scheduledStartTime, { fallback: "No schedule" })}</ListItemCard.MetaItem>
-            <Badge dot color={streamStatusColor[stream.streamStatus]} label={streamStatusLabel[stream.streamStatus]} />
+            <ListItemCard.MetaItem icon={<StreamProviderIcon provider="youtube" decorative />}>YouTube</ListItemCard.MetaItem>
+            <ListItemCard.MetaItem icon={<Calendar />}>{formatDateTime(stream.scheduledStartTime, { fallback: "No schedule" })}</ListItemCard.MetaItem>
+            {stream.streamStatus !== "created" && <ListItemCard.MetaItem icon={<Radio />}>{streamStatusLabel[stream.streamStatus]}</ListItemCard.MetaItem>}
           </ListItemCard.Meta>
         </ListItemCard.Content>
       </ListItemCard.Root>

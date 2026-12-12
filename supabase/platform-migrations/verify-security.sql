@@ -65,5 +65,15 @@ BEGIN
   THEN
     RAISE EXCEPTION 'Platform migration 202612080001 is incomplete';
   END IF;
+
+  IF NOT EXISTS (SELECT FROM moc_migrations.applied WHERE version = '202612120001')
+    OR to_regclass('public.checklist_members') IS NULL
+    OR NOT EXISTS (SELECT FROM pg_catalog.pg_attribute
+      WHERE attrelid = 'public.item_activity'::regclass AND attname = 'activity_session_id' AND NOT attisdropped)
+    OR NOT EXISTS (SELECT FROM pg_catalog.pg_trigger
+      WHERE tgrelid = 'public.checklist_item_assignees'::regclass AND tgname = 'checklist_assignee_adds_roster_member' AND tgenabled <> 'D')
+  THEN
+    RAISE EXCEPTION 'Platform migration 202612120001 is incomplete';
+  END IF;
 END;
 $verify$;

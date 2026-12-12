@@ -1,18 +1,16 @@
-import { useCallback, useState } from "react";
-import { KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
-import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { useCallback, useState, type KeyboardEvent } from "react";
+import { MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
 import type { Checklist, ChecklistItem, ChecklistSection } from "@moc/types/checklists";
 import { randomId } from "@moc/utils/random-id";
 import { useUndoNotification } from "@/hooks/use-undo-notification";
 import { findItem, findItemPosition, removeItemFrom, restoreItemAt, updateChecklistItem } from "./checklist-helpers";
-import { moveChecklistContent } from "./checklist-movement";
+import { adjacentChecklistTarget, moveChecklistContent } from "./checklist-movement";
 import type { ChecklistAddRequest, ChecklistUpdate } from "./checklist-types";
-import { useChecklistPermissions } from "./use-checklist-permissions";
 
 export function useChecklistContent(checklist: Checklist, onUpdate: (update: ChecklistUpdate) => void, addRequest: ChecklistAddRequest, onAddRequestDismiss?: () => void) {
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 7 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 280, tolerance: 8 } }),
   );
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -20,7 +18,6 @@ export function useChecklistContent(checklist: Checklist, onUpdate: (update: Che
   const [expandedSections, setExpandedSections] = useState<string[]>(() => checklist.sections.map(section => section.id));
   const currentAdd = addRequest ?? localAdd;
   const notifyUndo = useUndoNotification();
-  const { canCreate, canEdit } = useChecklistPermissions();
 
   const dismissAdd = useCallback(() => {
     setLocalAdd(null);
@@ -65,10 +62,35 @@ export function useChecklistContent(checklist: Checklist, onUpdate: (update: Che
       return section ? { ...current, items: [...current.items, ...section.items], sections: current.sections.filter(entry => entry.id !== sectionId) } : current;
     });
   }
-  function requestAddTop() { setLocalAdd({ type: "item", target: "top" }); }
-  function requestAddInSection(sectionId: string) {
+  function expandSection(sectionId: string): void {
     setExpandedSections(current => current.includes(sectionId) ? current : [...current, sectionId]);
+  }
+
+  function requestAddInSection(sectionId: string): void {
+    expandSection(sectionId);
     setLocalAdd({ type: "item", target: sectionId });
+  }
+
+  function moveByKeyboard(event: KeyboardEvent<HTMLDivElement>): void {
+    if (!event.altKey || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !target.matches("button[aria-keyshortcuts]")) return;
+    const id = target.closest<HTMLElement>("[data-checklist-row]")?.dataset.checklistRow;
+    if (!id) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const over = adjacentChecklistTarget(checklist, id, event.key === "ArrowDown" ? 1 : -1);
+    if (!over) return;
+    const destination = over.startsWith("item:") ? findItemPosition(checklist, over.slice(5))?.containerId
+      : over.startsWith("container:") ? over.slice(10) : null;
+    if (destination && destination !== "top") expandSection(destination);
+    onUpdate(current => moveChecklistContent(current, id, over));
+    const list = event.currentTarget;
+    requestAnimationFrame(() => {
+      const rows = list.querySelectorAll<HTMLElement>("[data-checklist-row]");
+      const moved = Array.from(rows).find(row => row.dataset.checklistRow === id);
+      moved?.querySelector<HTMLElement>("button[aria-keyshortcuts]")?.focus();
+    });
   }
 
   const startDrag = useCallback((event: DragStartEvent) => setActiveId(String(event.active.id)), []);
@@ -92,7 +114,7 @@ export function useChecklistContent(checklist: Checklist, onUpdate: (update: Che
 
   return {
     state: { activeId, currentAdd, expandedSections, overId },
-    actions: { addSection, addSectionItem, addTopItem, cancelDrag, deleteItem, deleteSection, dismissAdd, dragOver, endDrag, renameItem, renameSection, requestAddInSection, requestAddTop, setExpandedSections, startDrag, toggle },
-    meta: { activeItem, activeSection, canAddInline: canCreate && canEdit, hasSections: checklist.sections.length > 0, isEmpty: checklist.items.length === 0 && checklist.sections.length === 0, sensors, topActiveIndex },
+    actions: { addSection, addSectionItem, addTopItem, cancelDrag, deleteItem, deleteSection, dismissAdd, dragOver, endDrag, renameItem, renameSection, moveByKeyboard, requestAddInSection, setExpandedSections, startDrag, toggle },
+    meta: { activeItem, activeSection, hasSections: checklist.sections.length > 0, sensors, topActiveIndex },
   };
 }

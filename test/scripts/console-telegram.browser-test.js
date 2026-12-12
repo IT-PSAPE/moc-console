@@ -28,7 +28,7 @@ async (page) => {
     else if (key === 'workspaces.directory') json = { workspaces, memberships: workspaces.map(workspace => ({ workspaceId: workspace.id, userId: user.id, role })) };
     else if (key === 'users.availableRoles') json = [role];
     else if (key === 'users.withRoles') json = workspaceId === workspaces[0].id ? [member] : [];
-    else if (key === 'users.checklistAssignees') json = {};
+    else if (key === 'users.checklistAssignees') json = { members: [], items: {} };
     else if (key === 'telegram.scheduled.snapshot') json = { workspaceTimezone: 'UTC', schedules: [], occurrences: [], groups: [], memberTypes: [], members: [] };
     else if (key === 'notification-settings.telegramGroups') json = workspaceId === workspaces[0].id ? [{ ...group, workspaceId }] : [];
     else if (key === 'notification-settings.routesForTarget' || key === 'notification-settings.routesForUser') { targetReads.push({ key, workspaceId, input }); json = []; }

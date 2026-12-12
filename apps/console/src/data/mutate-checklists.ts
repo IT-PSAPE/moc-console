@@ -15,10 +15,10 @@ export type CreateBlankChecklistInput = {
   scheduledAt?: string;
 };
 
-export async function saveChecklist(checklist: Checklist, capturedWorkspaceId?: string, expectedUpdatedAt?: string): Promise<Checklist> {
+export async function saveChecklist(checklist: Checklist, capturedWorkspaceId?: string, expectedUpdatedAt?: string, activitySessionId?: string): Promise<Checklist> {
   const workspaceId = capturedWorkspaceId ?? await getCurrentWorkspaceId();
   try {
-    return await moc.checklists.save(checklist, workspaceId, expectedUpdatedAt);
+    return await moc.checklists.save(checklist, workspaceId, expectedUpdatedAt, activitySessionId);
   } catch (error) {
     const current = await fetchChecklistById(checklist.id, workspaceId).catch(() => undefined);
     const sameContent = current?.kind === checklist.kind && current.name === checklist.name && current.description === checklist.description

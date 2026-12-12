@@ -4,11 +4,12 @@ import { getCurrentWorkspaceId } from "./current-workspace"
 
 // duty is request-only: checklist-item assignment carries no duty label.
 export type ResolvedAssignee = User & { duty?: string }
+export type ChecklistAssignments = { members: ResolvedAssignee[]; items: Map<string, ResolvedAssignee[]> }
 
-export async function fetchAssigneesByChecklistId(checklistId: string, capturedWorkspaceId?: string): Promise<Map<string, ResolvedAssignee[]>> {
+export async function fetchAssigneesByChecklistId(checklistId: string, capturedWorkspaceId?: string): Promise<ChecklistAssignments> {
   const workspaceId = capturedWorkspaceId ?? await getCurrentWorkspaceId()
-  const result = await moc.users.checklistAssignees(checklistId, workspaceId)
-  return new Map(Object.entries(result))
+  const { members, items } = await moc.users.checklistAssignees(checklistId, workspaceId)
+  return { members, items: new Map(Object.entries(items)) }
 }
 
 export async function fetchAllUsers(workspaceId?: string): Promise<User[]> {

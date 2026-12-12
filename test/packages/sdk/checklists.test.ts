@@ -35,4 +35,23 @@ describe("checklists SDK", () => {
 
     await expect(client.addAssignee("item-1", "user-1", "workspace-1")).resolves.toBe(true)
   })
+
+  test("sends reset version and activity session to the reset operation", async () => {
+    const calls: Array<{ operation: string; input: unknown; workspaceId?: string }> = []
+    const response = { checklist: { id: "run-1" }, userIds: ["user-1"] }
+    const transport = {
+      call: async <T>(_capability: string, operation: string, input?: unknown, workspaceId?: string) => {
+        calls.push({ operation, input, workspaceId })
+        return response as T
+      },
+    } as MocTransport
+    const client = createChecklistsClient(transport)
+
+    await expect(client.resetRun("run-1", "2026-10-04T07:00:00.000Z", "workspace-1", "session-1")).resolves.toBe(response)
+    expect(calls).toEqual([{
+      operation: "resetRun",
+      input: { checklistId: "run-1", expectedUpdatedAt: "2026-10-04T07:00:00.000Z", activitySessionId: "session-1" },
+      workspaceId: "workspace-1",
+    }])
+  })
 })

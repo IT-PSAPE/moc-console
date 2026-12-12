@@ -74,7 +74,10 @@ export function createPlatformHandler(registry: PlatformRegistry, dependencies: 
         userId: userId || null,
         workspaceId: command.workspaceId || null,
         role: operation.permission === "public" ? "moc_public" : "moc_app",
-      }, async (db) => operation.run({ db, userId, workspaceId: command.workspaceId }, command.input))
+      }, async (db) => {
+        if (command.activitySessionId) await db.query("SELECT set_config('moc.activity_session_id',$1,true)", [command.activitySessionId])
+        return operation.run({ db, userId, workspaceId: command.workspaceId }, command.input)
+      })
       if (operation.afterCommit) result = await operation.afterCommit({ userId, workspaceId: command.workspaceId }, result)
       response.status(200).json(result ?? null)
     } catch (error) {
