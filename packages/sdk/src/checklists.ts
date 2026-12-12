@@ -19,6 +19,7 @@ type ChecklistsClient = {
   addMember(checklistId: string, userId: string, workspaceId: string, activitySessionId?: string): Promise<void>
   removeMember(checklistId: string, userId: string, workspaceId: string, activitySessionId?: string): Promise<void>
   clearAssignments(checklistId: string, workspaceId: string, activitySessionId?: string): Promise<string[]>
+  resetRun(checklistId: string, expectedUpdatedAt: string, workspaceId: string, activitySessionId: string): Promise<{ checklist: Checklist; userIds: string[] }>
 }
 
 function sessionInput(activitySessionId?: string): { activitySessionId?: string } {
@@ -49,5 +50,6 @@ export function createChecklistsClient(transport: MocTransport): ChecklistsClien
     addMember: (checklistId, userId, workspaceId, activitySessionId) => callVoid("addMember", { checklistId, userId, ...sessionInput(activitySessionId) }, workspaceId),
     removeMember: (checklistId, userId, workspaceId, activitySessionId) => callVoid("removeMember", { checklistId, userId, ...sessionInput(activitySessionId) }, workspaceId),
     clearAssignments: (checklistId, workspaceId, activitySessionId) => call<string[]>("clearAssignments", { checklistId, ...sessionInput(activitySessionId) }, workspaceId),
+    resetRun: (checklistId, expectedUpdatedAt, workspaceId, activitySessionId) => call<{ checklist: Checklist; userIds: string[] }>("resetRun", { checklistId, expectedUpdatedAt, activitySessionId }, workspaceId),
   }
 }

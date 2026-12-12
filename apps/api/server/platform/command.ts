@@ -11,7 +11,7 @@ export type PlatformCommand = {
   activitySessionId?: string
 }
 
-const checklistSessionOperations = new Set(["save", "addAssignee", "removeAssignee", "addMember", "removeMember", "clearAssignments"])
+const checklistSessionOperations = new Set(["save", "addAssignee", "removeAssignee", "addMember", "removeMember", "clearAssignments", "resetRun"])
 
 export function parseCommand(request: ApiRequest): PlatformCommand {
   let body = request.body

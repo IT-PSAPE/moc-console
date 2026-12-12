@@ -17,6 +17,8 @@ suite("checklist roster in disposable PostgreSQL", () => {
   let checklistId: string
   let itemId: string
   let deleteOnlyRoleId: string
+  let updateDeleteRoleId: string
+  let updateOnlyRoleId: string
 
   beforeAll(async () => {
     if (!pool) return
@@ -27,23 +29,29 @@ suite("checklist roster in disposable PostgreSQL", () => {
     checklistId = randomUUID()
     itemId = randomUUID()
     deleteOnlyRoleId = randomUUID()
+    updateDeleteRoleId = randomUUID()
+    updateOnlyRoleId = randomUUID()
     await pool.query("INSERT INTO public.checklists (id,workspace_id,name,description) VALUES ($1,$2,'Roster','')", [checklistId, workspaceId])
     await pool.query("INSERT INTO public.checklist_items (id,checklist_id,label,sort_order) VALUES ($1,$2,'Unlock',1)", [itemId, checklistId])
     await pool.query("INSERT INTO public.roles (id,name,can_read,can_create,can_delete) VALUES ($1,$2,true,true,true)", [deleteOnlyRoleId, `checklist-delete-${deleteOnlyRoleId}`])
+    await pool.query("INSERT INTO public.roles (id,name,can_read,can_update,can_delete) VALUES ($1,$2,true,true,true),($3,$4,true,true,false)", [updateDeleteRoleId, `checklist-reset-${updateDeleteRoleId}`, updateOnlyRoleId, `checklist-update-${updateOnlyRoleId}`])
     await pool.query("UPDATE public.workspace_users SET role_id=$3 WHERE workspace_id=$1 AND user_id=$2", [workspaceId, memberIds[0], deleteOnlyRoleId])
   })
 
   afterAll(async () => {
     if (!pool) return
     await pool.query("DELETE FROM public.workspaces WHERE id=$1", [workspaceId])
+    await pool.query("DELETE FROM public.roles WHERE id=ANY($1::uuid[])", [[deleteOnlyRoleId, updateDeleteRoleId, updateOnlyRoleId]])
     await pool.query('DELETE FROM moc_auth."user" WHERE id=ANY($1::uuid[])', [memberIds])
-    await pool.query("DELETE FROM public.roles WHERE id=$1", [deleteOnlyRoleId])
     await pool.end()
   })
 
-  async function invoke<T>(operation: PlatformOperation, input: unknown): Promise<T> {
+  async function invoke<T>(operation: PlatformOperation, input: unknown, activitySessionId?: string): Promise<T> {
     const actorId = memberIds[0]
-    return withActor({ userId: actorId, workspaceId, role: "moc_app" }, async db => operation.run({ db, userId: actorId, workspaceId }, input) as Promise<T>)
+    return withActor({ userId: actorId, workspaceId, role: "moc_app" }, async db => {
+      if (activitySessionId) await db.query("SELECT set_config('moc.activity_session_id',$1,true)", [activitySessionId])
+      return operation.run({ db, userId: actorId, workspaceId }, input) as Promise<T>
+    })
   }
 
   test("assignment adds to roster, guarded removal and atomic clear work for delete-only roles", async () => {
@@ -88,5 +96,41 @@ suite("checklist roster in disposable PostgreSQL", () => {
     const listing = await invoke<{ members: Array<{ id: string }>; items: Record<string, unknown> }>(users.checklistAssignees, { checklistId })
     expect(listing.items).toEqual({})
     expect(listing.members.map(member => member.id)).toEqual([userId])
+  })
+
+  test("resetRun rejects stale versions and resets progress plus assignments as one grouped operation", async () => {
+    await pool!.query("UPDATE public.workspace_users SET role_id=$3 WHERE workspace_id=$1 AND user_id=$2", [workspaceId, memberIds[0], updateDeleteRoleId])
+    const sectionId = randomUUID()
+    const sectionItemId = randomUUID()
+    const resetItemId = randomUUID()
+    await pool!.query("INSERT INTO public.checklist_sections (id,checklist_id,name,sort_order) VALUES ($1,$2,'Room',1)", [sectionId, checklistId])
+    await pool!.query("INSERT INTO public.checklist_items (id,checklist_id,section_id,label,checked,sort_order) VALUES ($1,$2,NULL,'Top level',true,1),($3,$2,$4,'Section task',true,1)", [resetItemId, checklistId, sectionItemId, sectionId])
+    await pool!.query("INSERT INTO public.checklist_item_assignees (checklist_item_id,user_id) VALUES ($1,$2)", [resetItemId, memberIds[1]])
+    const before = await invoke<{ updatedAt: string }>(checklists.getById, { id: checklistId })
+    const sessionId = randomUUID()
+
+    await pool!.query("UPDATE public.workspace_users SET role_id=$3 WHERE workspace_id=$1 AND user_id=$2", [workspaceId, memberIds[0], updateOnlyRoleId])
+    await expect(invoke(checklists.resetRun, { checklistId, expectedUpdatedAt: before.updatedAt })).rejects.toMatchObject({ status: 403, code: "forbidden" })
+    expect((await pool!.query("SELECT checked FROM public.checklist_items WHERE id=$1", [resetItemId])).rows[0].checked).toBe(true)
+    expect((await pool!.query("SELECT 1 FROM public.checklist_item_assignees WHERE checklist_item_id=$1 AND user_id=$2", [resetItemId, memberIds[1]])).rows).toHaveLength(1)
+    await pool!.query("UPDATE public.workspace_users SET role_id=$3 WHERE workspace_id=$1 AND user_id=$2", [workspaceId, memberIds[0], updateDeleteRoleId])
+
+    const reset = await invoke<{ checklist: { updatedAt: string; items: Array<{ id: string; checked: boolean }>; sections: Array<{ id: string; items: Array<{ id: string; checked: boolean }> }> }; userIds: string[] }>(
+      checklists.resetRun, { checklistId, expectedUpdatedAt: before.updatedAt }, sessionId,
+    )
+    expect(reset.userIds).toEqual([memberIds[1]])
+    expect(reset.checklist.items).toEqual(expect.arrayContaining([
+      { id: itemId, label: "Unlock", checked: false },
+      { id: resetItemId, label: "Top level", checked: false },
+    ]))
+    expect(reset.checklist.sections).toEqual([{ id: sectionId, name: "Room", items: [{ id: sectionItemId, label: "Section task", checked: false }] }])
+    expect(reset.checklist.updatedAt).not.toBe(before.updatedAt)
+    const roster = (await invoke<{ members: Array<{ id: string }> }>(users.checklistAssignees, { checklistId })).members.map(user => user.id)
+    expect(roster).toHaveLength(2)
+    expect(roster).toEqual(expect.arrayContaining([memberIds[0], memberIds[1]]))
+    const activity = await pool!.query<{ activity_session_id: string; event_type: string }>("SELECT activity_session_id,event_type FROM public.item_activity WHERE item_kind='checklist' AND item_id=$1 AND activity_session_id=$2", [checklistId, sessionId])
+    expect(activity.rows.map(row => row.event_type)).toEqual(expect.arrayContaining(["item_reopened", "assignee_removed"]))
+    expect(activity.rows.every(row => row.activity_session_id === sessionId)).toBe(true)
+    await expect(invoke(checklists.resetRun, { checklistId, expectedUpdatedAt: before.updatedAt })).rejects.toMatchObject({ status: 409, code: "stale_checklist" })
   })
 })
