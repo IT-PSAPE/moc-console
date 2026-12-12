@@ -7,21 +7,27 @@ export function assignedChecklistItemsResource(userId: string): string {
   return `checklist-assignments:${userId}`;
 }
 
-export async function addChecklistItemAssignee(checklistItemId: string, userId: string, scope: WorkspaceCacheScope): Promise<void> {
+export async function changeChecklistAssignment(scope: WorkspaceCacheScope, checklistId: string, itemId: string | null, userId: string, action: "add" | "remove", activitySessionId: string): Promise<void> {
+  if (!isCurrentWorkspaceCacheScope(scope)) throw new Error("Workspace access changed. Please try again.");
+  const { workspaceId } = scope;
+  if (itemId === null) {
+    const mutate = action === "add" ? moc.checklists.addMember : moc.checklists.removeMember;
+    return mutate(checklistId, userId, workspaceId, activitySessionId);
+  }
   try {
-    if (!isCurrentWorkspaceCacheScope(scope)) throw new Error("Workspace access changed. Please try again.");
-    const created = await moc.checklists.addAssignee(checklistItemId, userId, scope.workspaceId);
-    if (created && isCurrentWorkspaceCacheScope(scope)) notifyChecklistItemAssignment(checklistItemId, userId);
+    if (action === "add") {
+      const created = await moc.checklists.addAssignee(itemId, userId, workspaceId, activitySessionId);
+      if (created && isCurrentWorkspaceCacheScope(scope)) notifyChecklistItemAssignment(itemId, userId);
+    } else {
+      await moc.checklists.removeAssignee(itemId, userId, workspaceId, activitySessionId);
+    }
   } finally {
     invalidateWorkspaceScope(scope, assignedChecklistItemsResource(userId));
   }
 }
 
-export async function removeChecklistItemAssignee(checklistItemId: string, userId: string, scope: WorkspaceCacheScope): Promise<void> {
-  try {
-    if (!isCurrentWorkspaceCacheScope(scope)) throw new Error("Workspace access changed. Please try again.");
-    await moc.checklists.removeAssignee(checklistItemId, userId, scope.workspaceId);
-  } finally {
-    invalidateWorkspaceScope(scope, assignedChecklistItemsResource(userId));
-  }
+export async function clearChecklistAssignments(scope: WorkspaceCacheScope, checklistId: string, activitySessionId: string): Promise<void> {
+  if (!isCurrentWorkspaceCacheScope(scope)) throw new Error("Workspace access changed. Please try again.");
+  const users = await moc.checklists.clearAssignments(checklistId, scope.workspaceId, activitySessionId);
+  for (const userId of users) invalidateWorkspaceScope(scope, assignedChecklistItemsResource(userId));
 }

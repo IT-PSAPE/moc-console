@@ -77,7 +77,7 @@ async (page) => {
     else if (key === 'dailyQuotes.getDaily') json = { quote: null, date: '2026-11-18', timezone: 'Africa/Johannesburg', overridden: false };
     else if (key === 'requests.listCategories') json = [{ id: 'video', key: 'video', name: 'Video', description: null, active: true }];
     else if (key === 'users.availableRoles') json = [role];
-    else if (key === 'users.checklistAssignees') json = {};
+    else if (key === 'users.checklistAssignees') json = { members: [], items: {} };
 
     else if (key === 'notification-settings.get') json = { workspaceId: 'race-workspace', timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
     else if (key === 'streams.getYouTubeConnection' || key === 'streams.getZoomConnection') json = null;

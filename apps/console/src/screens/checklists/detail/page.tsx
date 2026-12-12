@@ -1,3 +1,4 @@
+import { ChecklistAddMenu } from "@/features/checklists/checklist-add-menu"
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { useDetailReturn } from "@/hooks/use-detail-return"
 import { Link } from "react-router-dom"
@@ -5,22 +6,18 @@ import { routes } from "@/screens/console-routes"
 import { TopBarActions } from "@/features/topbar"
 import { Button } from "@moc/ui/components/controls/button"
 import { Badge } from "@moc/ui/components/display/badge"
-import { Card } from "@moc/ui/components/display/card"
 import { Header } from "@moc/ui/components/display/header"
-import { Label, Paragraph } from "@moc/ui/components/display/text"
+import { Paragraph } from "@moc/ui/components/display/text"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
 import { InlineEditableText } from "@moc/ui/components/form/inline-editable-text"
 import { Page } from "@moc/ui/components/layout/page"
 import { DetailPage } from "@moc/ui/components/layout/detail-page"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
-import { Dropdown } from "@moc/ui/components/overlays/dropdown"
-import { Files as MultiplePagesPlus, FolderPlus, ListChecks as TaskList, Plus, PlusSquare, Trash } from '@moc/ui/icons'
+import { Files as MultiplePagesPlus, ListChecks as TaskList, Plus, Trash } from '@moc/ui/icons'
 import { useChecklistDetail } from "./use-checklist-detail"
 import { ChecklistEditorContent } from "@/features/checklists/checklist-editor-content"
-import { RequestLinkField } from "@/features/request-links/request-link-field"
 import { ResourceLoadError } from "@/components/feedback/resource-load-error"
 import { DetailLoading } from "@/components/feedback/detail-loading"
-import { ChecklistSaveError } from "@/features/checklists/checklist-save-error"
 
 export function ChecklistDetailScreen() {
   const back = useDetailReturn(`/${routes.checklists}`, "Back to checklists")
@@ -54,15 +51,11 @@ export function ChecklistDetailScreen() {
         <TopBarActions>
           {meta.canDelete && <Button.Icon aria-label="Delete checklist" variant="danger-secondary" icon={<Trash />} onClick={actions.openDelete} />}
           {meta.canCreate && checklist.kind === "instance" && <Button.Icon aria-label="Save as checklist template" variant="secondary" icon={<MultiplePagesPlus />} onClick={actions.createTemplate} disabled={state.isCreatingTemplate} />}
-          {meta.canEdit && meta.canCreate && <Dropdown placement="bottom">
-            <Dropdown.Trigger>
+          {meta.canEdit && meta.canCreate && (
+            <ChecklistAddMenu onAddItem={actions.addItem} onAddSection={actions.addSection}>
               <Button.Icon aria-label="Add checklist content" variant="secondary" icon={<Plus />} />
-            </Dropdown.Trigger>
-            <Dropdown.Panel>
-              <Dropdown.Item onSelect={actions.addItem}><PlusSquare className="size-4" />Item</Dropdown.Item>
-              <Dropdown.Item onSelect={actions.addSection}><FolderPlus className="size-4" />Section</Dropdown.Item>
-            </Dropdown.Panel>
-          </Dropdown>}
+            </ChecklistAddMenu>
+          )}
         </TopBarActions>
 
         <DetailPage.Header>
@@ -78,20 +71,8 @@ export function ChecklistDetailScreen() {
           </Paragraph.sm>
         </DetailPage.Section>
 
-        {checklist.kind === "instance" && (
-          <DetailPage.Section className="pb-0 pt-4">
-            <RequestLinkField kind="checklist" id={checklist.id} />
-          </DetailPage.Section>
-        )}
-
-        <DetailPage.Divider className="my-6" />
-
-        <DetailPage.Section className="pb-8">
-          <ChecklistSaveError checklistId={checklist.id} />
-          <Label.sm className="block pb-3 text-primary">Items</Label.sm>
-          <Card className="px-5 landscape:px-2">
-            <ChecklistEditorContent checklist={checklist} onUpdate={actions.update} addRequest={state.addRequest} onAddRequestDismiss={actions.dismissAdd} />
-          </Card>
+        <DetailPage.Section className="pb-6 pt-4">
+          <ChecklistEditorContent checklist={checklist} checked={counts.checked} activitySessionId={meta.activitySessionId} onUpdate={actions.update} addRequest={state.addRequest} onAddRequestDismiss={actions.dismissAdd} />
         </DetailPage.Section>
 
         <DetailPage.Divider />

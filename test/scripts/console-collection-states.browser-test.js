@@ -27,7 +27,7 @@ async (previousPage) => {
     'requests.listArchived': [archivedRequest], 'venueBookings.list': [venue], 'broadcasts.list': [broadcast],
     'users.withRoles': [{ ...user, role, memberTypeId: null }], 'notification-settings.telegramGroups': [group],
   };
-  const emptyOperations = new Set(['checklists.list', 'overview.scheduledMessages', 'requests.listAssignedIds', 'requests.listAssignees', 'streams.list', 'streams.listZoomMeetings', 'telegram.listGroups', 'users.all', 'users.checklistAssignees', 'users.invitations', 'users.memberTypes', 'users.requestAssignees', 'venues.list', 'venues.listEvents', 'notification-settings.templates']);
+  const emptyOperations = new Set(['checklists.list', 'overview.scheduledMessages', 'requests.listAssignedIds', 'requests.listAssignees', 'streams.list', 'streams.listZoomMeetings', 'telegram.listGroups', 'users.all', 'users.invitations', 'users.memberTypes', 'users.requestAssignees', 'venues.list', 'venues.listEvents', 'notification-settings.templates']);
   const missing = new Set();
   const pageErrors = [];
   const results = [];
@@ -60,6 +60,7 @@ async (previousPage) => {
     else if (key === 'notification-settings.get') json = { workspaceId, timezone: 'UTC', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
     else if (key === 'discussion.listComments' || key === 'discussion.listActivity') json = { items: [], nextCursor: null };
     else if (key === 'streams.getYouTubeConnection' || key === 'streams.getZoomConnection') json = null;
+    else if (key === 'users.checklistAssignees') json = { members: [], items: {} };
     else if (emptyCollections.has(key) || emptyOperations.has(key)) json = [];
     else if (includeDetailFixtures && operation === 'getById' && resource in detailFixtures) {
       json = [...seed[`${resource}.list`], detailFixtures[resource]].find(item => item.id === input.id) ?? null;

@@ -49,7 +49,7 @@ async (page) => {
     else if (key === 'streams.getZoomConnection') json = connections.zoom.get(workspaceId) ?? null;
     else if (key === 'streams.upsertZoomMeetings') json = null;
     else if (key === 'users.availableRoles') json = [role];
-    else if (key === 'users.checklistAssignees') json = {};
+    else if (key === 'users.checklistAssignees') json = { members: [], items: {} };
     else if (key === 'notification-settings.get') json = { workspaceId, timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
     else if (key === 'dailyQuotes.getDaily') json = { quote: null, date: '2026-11-19', timezone: 'Africa/Johannesburg', overridden: false };
     else if (empty.has(key)) json = [];

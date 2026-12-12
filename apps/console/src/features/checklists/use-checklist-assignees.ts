@@ -1,17 +1,19 @@
 import { useWorkspaceCacheLifecycle } from '@/hooks/use-workspace-cache-lifecycle'
 import { useCallback, useEffect, useRef } from "react";
-import { fetchAssigneesByChecklistId, type ResolvedAssignee } from "@/data/fetch-assignees";
-import { addChecklistItemAssignee, removeChecklistItemAssignee } from "@/data/mutate-checklist-assignees";
+import { fetchAssigneesByChecklistId, type ChecklistAssignments, type ResolvedAssignee } from "@/data/fetch-assignees";
+import { changeChecklistAssignment, clearChecklistAssignments } from "@/data/mutate-checklist-assignees";
 import { useWorkspaceResource } from "@/hooks/use-workspace-resource";
 import { useWorkspace } from "@/lib/workspace-context";
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider";
 import { getErrorMessage } from "@moc/utils/get-error-message";
 import { getCurrentWorkspaceGeneration } from "@/data/current-workspace";
 import { isCurrentWorkspaceCacheScope, type WorkspaceCacheScope } from "@/data/workspace-cache-scope";
-import { applyAssignment, assignmentUserId, usePendingAssignments, type AssignmentEdit } from "@/features/assignees/use-pending-assignments";
+import { assignmentUserId, usePendingAssignments, type AssignmentEdit } from "@/features/assignees/use-pending-assignments";
 import { useTaskLifetime } from "@/hooks/use-task-lifetime";
+import { applyChecklistAssignment, rosterKey } from "./checklist-assignments";
+import { useExclusiveTask } from "@/hooks/use-exclusive-task";
 
-const emptyAssigneesMap = new Map<string, ResolvedAssignee[]>();
+const emptyAssignments: ChecklistAssignments = { items: new Map(), members: [] };
 
 type ChecklistAssigneeAccess = {
   checklistId: string;
@@ -28,7 +30,7 @@ function hasSameScope(left: WorkspaceCacheScope | null, right: WorkspaceCacheSco
   return Boolean(left && right && left.workspaceId === right.workspaceId && left.session === right.session && left.revision === right.revision);
 }
 
-export function useChecklistAssignees(checklistId: string) {
+export function useChecklistAssignees(checklistId: string, activitySessionId: string, finishUpdates: (id: string) => Promise<void>) {
   const { currentWorkspaceId, role } = useWorkspace();
   const { generation } = useWorkspaceCacheLifecycle();
   const canRead = role?.can_read === true;
@@ -37,20 +39,22 @@ export function useChecklistAssignees(checklistId: string) {
   const lifetime = useTaskLifetime(`checklist-assignees:${currentWorkspaceId ?? ""}:${checklistId}`);
   const { toast, dismissToast } = useFeedback();
   const failureToastIds = useRef(new Map<string, string>());
-  const fetcher = useCallback((workspaceId: string) => workspaceId ? fetchAssigneesByChecklistId(checklistId, workspaceId) : Promise.resolve(emptyAssigneesMap), [checklistId]);
-  const resource = useWorkspaceResource({ emptyValue: emptyAssigneesMap, fetcher, resource: `checklist-assignees:${checklistId}`, workspaceId: currentWorkspaceId, enabled: Boolean(checklistId) });
+  const fetcher = useCallback((workspaceId: string) => workspaceId ? fetchAssigneesByChecklistId(checklistId, workspaceId) : Promise.resolve(emptyAssignments), [checklistId]);
+  const resource = useWorkspaceResource({ emptyValue: emptyAssignments, fetcher, resource: `checklist-assignees:${checklistId}`, workspaceId: currentWorkspaceId, enabled: canRead && Boolean(checklistId) });
   const { invalidate, updateData, cacheScope, data: confirmed, error, isFetching, isLoading, load } = resource;
-  const accessKey = JSON.stringify([checklistId, currentWorkspaceId, cacheScope?.workspaceId, cacheScope?.session, cacheScope?.revision, generation, canRead, canCreate, canDelete]);
+  const accessKey = JSON.stringify([checklistId, activitySessionId, currentWorkspaceId, cacheScope?.workspaceId, cacheScope?.session, cacheScope?.revision, generation, canRead, canCreate, canDelete]);
   const accessVersion = useRef({ key: accessKey, value: 0 });
   if (accessVersion.current.key !== accessKey) accessVersion.current = { key: accessKey, value: accessVersion.current.value + 1 };
   const access: ChecklistAssigneeAccess = { checklistId, workspaceId: currentWorkspaceId, cacheScope, generation, canRead, canCreate, canDelete, version: accessVersion.current.value };
   const accessRef = useRef(access);
   accessRef.current = access;
   const { pending, begin, finish } = usePendingAssignments(access.version);
-  const assigneesMap = new Map(confirmed);
+  const clearing = useExclusiveTask(accessKey);
+  const clearingVersion = useRef<number | null>(null);
+  let assignments = confirmed;
   const pendingIds = new Map<string, Set<string>>();
   for (const { entityId, userId, edit } of pending) {
-    assigneesMap.set(entityId, applyAssignment(assigneesMap.get(entityId) ?? [], edit));
+    assignments = applyChecklistAssignment(assignments, entityId, edit);
     const ids = pendingIds.get(entityId) ?? new Set<string>();
     ids.add(userId);
     pendingIds.set(entityId, ids);
@@ -68,22 +72,26 @@ export function useChecklistAssignees(checklistId: string) {
     failureToastIds.current.delete(key);
   }, [dismissToast]);
 
+  function canMutate(expected: ChecklistAssigneeAccess, adding: boolean): boolean {
+    const latest = accessRef.current;
+    return expected.version === latest.version && expected.canRead && latest.canRead
+      && (adding ? expected.canCreate && latest.canCreate : expected.canDelete && latest.canDelete)
+      && expected.checklistId === latest.checklistId && expected.workspaceId !== null && expected.workspaceId === latest.workspaceId
+      && hasSameScope(expected.cacheScope, latest.cacheScope)
+      && expected.generation === latest.generation && expected.generation === getCurrentWorkspaceGeneration()
+      && Boolean(expected.cacheScope && isCurrentWorkspaceCacheScope(expected.cacheScope));
+  }
+
   const change = useCallback(async (itemId: string, edit: AssignmentEdit, retrying = false, expected: ChecklistAssigneeAccess = accessRef.current): Promise<void> => {
     const task = lifetime.start();
     const userId = assignmentUserId(edit);
     const isAdding = edit.kind === "add";
-    const title = isAdding ? "Couldn't add assignee" : "Couldn't remove assignee";
+    const target = itemId === rosterKey ? "checklist member" : "assignee";
+    const title = `Couldn't ${isAdding ? "add" : "remove"} ${target}`;
     const failureKey = `checklist-assignee:${expected.workspaceId ?? "none"}:${expected.checklistId}:${itemId}:${userId}:${title}`;
-    const canChange = isAdding ? expected.canCreate : expected.canDelete;
-    const isAllowed = () => {
-      const latest = accessRef.current;
-      const latestPermission = isAdding ? latest.canCreate : latest.canDelete;
-      return !task.signal.aborted && expected.version === latest.version && expected.canRead && latest.canRead && canChange && latestPermission
-        && expected.checklistId === latest.checklistId && expected.workspaceId !== null && expected.workspaceId === latest.workspaceId
-        && hasSameScope(expected.cacheScope, latest.cacheScope)
-        && expected.generation === latest.generation && expected.generation === getCurrentWorkspaceGeneration()
-        && Boolean(expected.cacheScope && isCurrentWorkspaceCacheScope(expected.cacheScope));
-    };
+    function isAllowed(): boolean {
+      return !task.signal.aborted && canMutate(expected, isAdding) && clearingVersion.current !== expected.version;
+    }
     if (!expected.cacheScope || !isAllowed()) {
       lifetime.finish(task);
       dismissFailure(failureKey);
@@ -95,10 +103,14 @@ export function useChecklistAssignees(checklistId: string) {
       return;
     }
     try {
-      const mutate = isAdding ? addChecklistItemAssignee : removeChecklistItemAssignee;
-      await mutate(itemId, userId, expected.cacheScope);
+      // An item created moments ago may still be waiting for its first save.
+      if (itemId !== rosterKey && isAdding) await finishUpdates(expected.checklistId);
+      // Closing the editor may stop its UI work while the save finishes.
+      // Complete the accepted write only if its workspace and permissions still match.
+      if (!canMutate(expected, isAdding) || clearingVersion.current === expected.version) return;
+      await changeChecklistAssignment(expected.cacheScope, expected.checklistId, itemId === rosterKey ? null : itemId, userId, edit.kind, activitySessionId);
       if (isAllowed()) {
-        updateData(current => new Map(current).set(itemId, applyAssignment(current.get(itemId) ?? [], edit)));
+        updateData(current => applyChecklistAssignment(current, itemId, edit));
         dismissFailure(failureKey);
       }
     } catch (error) {
@@ -118,7 +130,37 @@ export function useChecklistAssignees(checklistId: string) {
       invalidate();
       lifetime.finish(task);
     }
-  }, [begin, dismissFailure, finish, invalidate, lifetime, toast, updateData]);
+  }, [activitySessionId, begin, dismissFailure, finish, finishUpdates, invalidate, lifetime, toast, updateData]);
+
+  async function clearAssignments(): Promise<void> {
+    const captured = access;
+    await clearing.actions.run(async signal => {
+      if (!captured.cacheScope || !canMutate(captured, false) || pending.length) throw new Error("Refresh this checklist before clearing assignments.");
+      clearingVersion.current = captured.version;
+      try {
+        await clearChecklistAssignments(captured.cacheScope, captured.checklistId, activitySessionId);
+        if (!signal.aborted && canMutate(captured, false)) {
+          updateData(current => ({ ...current, items: new Map() }));
+          for (const key of failureToastIds.current.keys()) dismissFailure(key);
+        }
+      } finally {
+        if (clearingVersion.current === captured.version) clearingVersion.current = null;
+        invalidate();
+      }
+    });
+  }
+
+  function addMember(member: ResolvedAssignee): void {
+    void change(rosterKey, { kind: "add", member });
+  }
+
+  function removeMember(userId: string): void {
+    if ([...assignments.items.values()].some(assignees => assignees.some(person => person.id === userId))) {
+      toast({ title: "Remove their item assignments first", variant: "error" });
+      return;
+    }
+    void change(rosterKey, { kind: "remove", userId });
+  }
 
   const add = useCallback((itemId: string, member: ResolvedAssignee) => change(itemId, { kind: "add", member }), [change]);
   const remove = useCallback((itemId: string, userId: string) => change(itemId, { kind: "remove", userId }), [change]);
@@ -126,12 +168,18 @@ export function useChecklistAssignees(checklistId: string) {
 
   return {
     state: {
-      assigneesMap,
+      assigneesMap: assignments.items,
+      members: assignments.members,
+      memberLabel: assignments.members.length ? `${assignments.members.length} ${assignments.members.length === 1 ? "member" : "members"}` : canCreate ? "Add members…" : "No members",
+      memberPendingIds: new Set(pending.map(entry => entry.userId)),
+      isClearing: clearing.state.isPending,
+      canClear: canDelete && !isLoading && !error && !pending.length && !clearing.state.isPending && assignments.items.size > 0,
       pendingIds,
       error: error ? getErrorMessage(error, "Could not load checklist assignees.") : null,
       isFetching,
       isLoading,
     },
-    actions: { add, remove, retry },
+    actions: { add, remove, retry, clearAssignments, addMember: canCreate ? addMember : undefined, removeMember: canDelete ? removeMember : undefined },
+    meta: { activitySessionId },
   };
 }

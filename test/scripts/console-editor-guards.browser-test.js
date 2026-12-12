@@ -126,7 +126,7 @@ async (page) => {
       json = bookings[0];
     }
     else if (key === 'users.availableRoles') json = [role];
-    else if (key === 'users.checklistAssignees') json = {};
+    else if (key === 'users.checklistAssignees') json = { members: [], items: {} };
     else if (key === 'discussion.listComments' || key === 'discussion.listActivity') json = { items: [], nextCursor: null };
     else if (key === 'notification-settings.get') json = { workspaceId: 'audit-workspace', timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
     else if (key === 'streams.getYouTubeConnection' || key === 'streams.getZoomConnection') json = null;

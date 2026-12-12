@@ -51,7 +51,7 @@ async (page) => {
     else if (key === 'requests.listCategories') json = [{ id: 'video', key: 'video', name: 'Video', description: null, active: true }];
     else if (key === 'checklists.list') json = [checklist];
     else if (key === 'checklists.getById') json = checklist;
-    else if (key === 'users.checklistAssignees') json = {};
+    else if (key === 'users.checklistAssignees') json = { members: [], items: {} };
     else if (key === 'notification-settings.get') json = { workspaceId, timezone: 'Africa/Johannesburg', dateFormat: 'day-month-year-time', autoArchiveCompletedRequestsDays: 7, autoArchiveReturnedBookingsDays: 7 };
     else if (key === 'streams.getYouTubeConnection' || key === 'streams.getZoomConnection') json = null;
     else if (key === 'streams.list') json = [stream];
