@@ -27,12 +27,22 @@ async function createResource<T extends { id: string }>(path: string, body: unkn
     if (!result.id) throw new Error("YouTube did not return the created resource identity")
   } catch (error) {
     const message = error instanceof Error ? error.message : "YouTube did not confirm the creation outcome"
-    if (definitive(error)) {
+    // Only a typed quota rejection proves the POST was refused. A generic
+    // gateway response still needs review, even if it has the same status.
+    const rateLimited = error instanceof ProviderRequestError && error.status === 429 && error.code === "rate_limited"
+    if (rateLimited || definitive(error)) {
       await checkpointProviderCreateAttempt(attempt, { stage: "remote", operation: null, message }).catch(() => undefined)
+      if (rateLimited && !attempt.remoteIds.broadcastId) {
+        await checkpointProviderCreateAttempt(attempt, { stage: "ready", message: null }).catch(() => undefined)
+      }
       throw error
     }
-    await checkpointProviderCreateAttempt(attempt, { stage: "unconfirmed", message: `${message}. The request may have succeeded. Review YouTube before starting another creation.` }).catch(() => undefined)
-    throw new ProviderCreateOutcomeError(attempt.message ?? message, attempt, false)
+    const guidance = key === "broadcastId"
+      ? "Check the title and start time on YouTube. Only start a new request if the broadcast is missing."
+      : "Your broadcast was created, but stream setup is unconfirmed. Check it in YouTube Studio before creating another."
+    const reviewMessage = `${message.replace(/[.!]+$/, "")}. ${guidance}`
+    await checkpointProviderCreateAttempt(attempt, { stage: "unconfirmed", message: reviewMessage }).catch(() => undefined)
+    throw new ProviderCreateOutcomeError(reviewMessage, attempt, false)
   }
   attempt.remoteIds[key] = result.id
   try {

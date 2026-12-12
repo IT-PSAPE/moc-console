@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { RefObject } from "react"
-import type { YouTubeBroadcastSyncRow } from "@moc/utils/youtube-broadcast"
+import { youtubeWatchUrl, type YouTubeBroadcastSyncRow } from "@moc/utils/youtube-broadcast"
+import { useCopyFeedback } from "@/hooks/use-copy-feedback"
 import { getErrorMessage } from "@moc/utils/get-error-message"
 import { formatDateTime } from "@moc/utils/date-format"
 import { fetchYouTubeBroadcastReview } from "@/data/fetch-youtube-broadcast-review"
 import { useWorkspace } from "@/lib/workspace-context"
 
 type ReviewScope = { id: string; provider: string | null; workspaceId: string | null; generation: string | null } | null
-export type YouTubeBroadcastReviewItem = { id: string; title: string; lifecycle: string; scheduledAt: string; studioHref: string }
+export type YouTubeBroadcastReviewItem = { id: string; title: string; lifecycle: string; scheduledAt: string; studioHref: string; watchHref: string }
 type ReviewState = {
   scope: string
   isOpen: boolean
@@ -36,12 +37,14 @@ function toReviewItem(broadcast: YouTubeBroadcastSyncRow): YouTubeBroadcastRevie
     title: broadcast.snippet.title || "Untitled broadcast",
     lifecycle: lifecycleLabel(broadcast.status.lifeCycleStatus),
     scheduledAt: formatDateTime(broadcast.snippet.scheduledStartTime ?? null, { fallback: "No schedule" }),
+    watchHref: youtubeWatchUrl(broadcast.id),
     studioHref: `https://studio.youtube.com/video/${encodeURIComponent(broadcast.id)}/edit`,
   }
 }
 
 export function useYouTubeBroadcastReview(reviewScope: ReviewScope, enabled: boolean, panelRef: RefObject<HTMLElement | null>, triggerRef: RefObject<HTMLButtonElement | null>) {
   const { currentWorkspaceId } = useWorkspace()
+  const copied = useCopyFeedback<string>()
   const baseScope = `${enabled}:${currentWorkspaceId ?? ""}:${reviewScope?.id ?? ""}:${reviewScope?.workspaceId ?? ""}:${reviewScope?.generation ?? ""}`
   const [scopeKey, setScopeKey] = useState(baseScope)
   const [state, setState] = useState<ReviewState>(() => emptyState(scopeKey))
@@ -61,10 +64,17 @@ export function useYouTubeBroadcastReview(reviewScope: ReviewScope, enabled: boo
   const visible = state.scope === scopeKey ? state : emptyState(scopeKey)
 
   useEffect(() => {
-    if (!visible.isOpen) return
-    panelRef.current?.scrollIntoView({ block: "nearest" })
-    panelRef.current?.focus()
-  }, [panelRef, scopeKey, visible.isOpen])
+    if (!enabled || !reviewScope?.id) return
+    if (visible.isOpen) {
+      panelRef.current?.focus({ preventScroll: true })
+    } else {
+      triggerRef.current?.scrollIntoView({ block: "center" })
+    }
+  }, [enabled, panelRef, reviewScope?.id, scopeKey, triggerRef, visible.isOpen])
+
+  useEffect(() => {
+    if (visible.isOpen) panelRef.current?.scrollIntoView({ block: "start" })
+  }, [panelRef, visible.isOpen, visible.isLoading])
 
   const load = useCallback(async () => {
     const requestScope = scopeKey
@@ -93,9 +103,13 @@ export function useYouTubeBroadcastReview(reviewScope: ReviewScope, enabled: boo
     triggerRef.current?.focus()
   }, [scopeKey, triggerRef])
 
+  function copyLink(broadcast: YouTubeBroadcastReviewItem): void {
+    void copied.actions.copy(broadcast.watchHref, broadcast.id)
+  }
+
   return {
-    state: visible,
-    actions: { open: load, retry: load, close },
+    state: { ...visible, copiedId: copied.state.copiedField },
+    actions: { open: load, retry: load, close, copyLink },
     meta: { studioHref: visible.channelId ? `https://studio.youtube.com/channel/${encodeURIComponent(visible.channelId)}/videos/live` : "https://studio.youtube.com" },
   }
 }

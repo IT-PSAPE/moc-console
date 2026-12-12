@@ -36,8 +36,38 @@ test.each([null, '2030-01-03T06:50:00.000Z'])('sends a future broadcast start an
   else expect(Date.parse(snippet.scheduledStartTime)).toBeGreaterThan(before + 1_000)
 })
 
+test.each(['/liveBroadcasts', '/liveStreams'] as const)('a rejected quota request at %s can resume without recreating a known broadcast', async path => {
+  fixture.youtubeRejection = { path, status: 429, code: 'rate_limited', error: 'Wait and try again.' }
+  await expect(createStream(streamParams, WORKSPACE_A)).rejects.toMatchObject(path === '/liveBroadcasts'
+    ? { status: 429, code: 'rate_limited' }
+    : { retryable: true, attempt: { remoteIds: { broadcastId: 'broadcast-a' } } })
+  expect(fixture.attempts.get(`${WORKSPACE_A}:youtube`)?.stage).toBe(path === '/liveBroadcasts' ? 'ready' : 'remote')
+  fixture.youtubeRejection = null
+  const { stream } = await createStream(streamParams, WORKSPACE_A)
+  expect(stream.streamUrl).toBe('https://www.youtube.com/watch?v=broadcast-a')
+  expect(scopedCalls().filter(call => call.method === 'POST' && call.path.includes('/liveBroadcasts?'))).toHaveLength(path === '/liveBroadcasts' ? 2 : 1)
+  expect(scopedCalls().some(call => call.method === 'DELETE')).toBe(false)
+})
+
+test.each([
+  { path: '/liveBroadcasts', status: 502, code: 'upstream_failed', error: 'YouTube is temporarily unavailable' },
+  { path: '/liveStreams', status: 502, code: 'upstream_failed', error: 'YouTube is temporarily unavailable' },
+  { path: '/liveBroadcasts', status: 429, error: 'Unknown gateway response' },
+] as const)('an uncertain $path response ($status) requires review and never replays the POST', async rejection => {
+  fixture.youtubeRejection = rejection
+  const known = rejection.path === '/liveStreams'
+  await expect(createStream(streamParams, WORKSPACE_A)).rejects.toMatchObject({
+    retryable: false,
+    message: expect.stringContaining(known ? 'Your broadcast was created' : 'Check the title and start time'),
+    attempt: { stage: 'unconfirmed', operation: known ? 'streamId' : 'broadcastId' },
+  })
+  await expect(createStream(streamParams, WORKSPACE_A)).rejects.toMatchObject({ retryable: false })
+  expect(scopedCalls().filter(call => call.method === 'POST' && call.path.includes('/api/youtube/'))).toHaveLength(known ? 2 : 1)
+  expect(scopedCalls().some(call => call.method === 'DELETE')).toBe(false)
+})
+
 test('typed provider failures survive a failed cleanup so the consumer can require reconnection', async () => {
-  fixture.failYouTubeStreamCreation = true
+  fixture.youtubeRejection = { path: '/liveStreams', status: 401, code: 'reauth_required', error: 'Reconnect YouTube' }
   fixture.failYouTubeCleanup = true
   const failure = await createStream(streamParams, WORKSPACE_A).catch((error: unknown) => error)
   expect(failure).toBeInstanceOf(ProviderRequestError)

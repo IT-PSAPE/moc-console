@@ -1,13 +1,9 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { ResolvedAssignee } from "@/data/fetch-assignees";
 import { Alert } from "@moc/ui/components/feedback/alert";
 import { Button } from "@moc/ui/components/controls/button";
 import { useChecklistAssignees } from "./use-checklist-assignees";
 
-type ChecklistAssigneesContextValue = {
-  state: { assigneesMap: Map<string, ResolvedAssignee[]>; error: string | null; isFetching: boolean; isLoading: boolean };
-  actions: { add: (itemId: string, userId: string) => Promise<void>; remove: (itemId: string, userId: string) => Promise<void>; retry: () => void };
-};
+type ChecklistAssigneesContextValue = ReturnType<typeof useChecklistAssignees>;
 
 const ChecklistAssigneesContext = createContext<ChecklistAssigneesContextValue | null>(null);
 

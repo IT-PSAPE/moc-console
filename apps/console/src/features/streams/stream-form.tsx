@@ -111,10 +111,11 @@ export function StreamForm({ open, onOpenChange, onSubmit, stream, preset, initi
           />
         </Accordion>
         </Fieldset>
-        <YouTubeBroadcastReview isOpen={youtubeReview.state.isOpen} isLoading={youtubeReview.state.isLoading} error={youtubeReview.state.error} channelTitle={youtubeReview.state.channelTitle} broadcasts={youtubeReview.state.broadcasts} studioHref={youtubeReview.meta.studioHref} panelRef={reviewPanelRef} onRetry={youtubeReview.actions.retry} onClose={youtubeReview.actions.close} />
+        {state.creation.canReset && feedback}
+        <YouTubeBroadcastReview isOpen={youtubeReview.state.isOpen} isLoading={youtubeReview.state.isLoading} error={youtubeReview.state.error} channelTitle={youtubeReview.state.channelTitle} broadcasts={youtubeReview.state.broadcasts} studioHref={youtubeReview.meta.studioHref} panelRef={reviewPanelRef} copiedId={youtubeReview.state.copiedId} onCopyLink={youtubeReview.actions.copyLink} onRetry={youtubeReview.actions.retry} onClose={youtubeReview.actions.close} />
       </Modal.Content>
 
-      <Modal.Footer feedback={feedback}>
+      <Modal.Footer feedback={state.creation.canReset ? null : feedback}>
         <Button variant="secondary" onClick={actions.requestClose}>Cancel</Button>
         <Button type="submit" disabled={!meta.canSubmit}>{submitLabel}</Button>
       </Modal.Footer>

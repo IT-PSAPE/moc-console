@@ -47,6 +47,10 @@ export type StreamUpsertRow = {
   generation?: string
 } & Partial<YouTubeStreamDetails>
 
+export function youtubeWatchUrl(broadcastId: string): string {
+  return `https://www.youtube.com/watch?v=${encodeURIComponent(broadcastId)}`
+}
+
 function mapLifecycleStatus(status: string): StreamStatus {
   if (status === "complete") return "complete"
   if (status === "live" || status === "liveStarting") return "live"
@@ -70,7 +74,7 @@ export function toStreamUpsertRow(broadcast: YouTubeBroadcastSyncRow, workspaceI
     actual_start_time: broadcast.snippet.actualStartTime ?? null,
     actual_end_time: broadcast.snippet.actualEndTime ?? null,
     stream_status: mapLifecycleStatus(broadcast.status.lifeCycleStatus),
-    stream_url: `https://www.youtube.com/watch?v=${broadcast.id}`,
+    stream_url: youtubeWatchUrl(broadcast.id),
     ...(details.enableDvr !== undefined ? { enable_dvr: details.enableDvr } : {}),
     ...(details.enableEmbed !== undefined ? { enable_embed: details.enableEmbed } : {}),
     ...(details.enableAutoStart !== undefined ? { enable_auto_start: details.enableAutoStart } : {}),

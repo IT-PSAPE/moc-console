@@ -279,7 +279,7 @@ async (page) => {
       await page.goto(origin + '/streams?create=stream');
       const title = page.getByRole('textbox', { name: 'Stream title', exact: true });
       await title.waitFor();
-      await page.getByRole('alert').filter({ hasText: 'Review the provider outcome' }).waitFor();
+      await page.getByRole('alert').filter({ hasText: 'Check YouTube for your broadcast' }).waitFor();
       const reviewButton = page.getByRole('button', { name: 'Review YouTube', exact: true });
       await reviewButton.waitFor();
       const submit = page.getByRole('button', { name: 'Create stream', exact: true });
@@ -309,6 +309,20 @@ async (page) => {
     await reviewPanel.getByText('Ready', { exact: true }).waitFor();
     const reviewText = await reviewPanel.innerText();
     if (!reviewText.includes('18 Dec 2030') || !reviewText.includes('19 Dec 2030')) throw Error('YouTube review omitted the broadcast schedule: ' + reviewText);
+    const copyLink = reviewPanel.getByRole('button', { name: 'Copy link for Recovery upcoming broadcast', exact: true });
+    await page.waitForFunction(() => {
+      const button = document.querySelector('[aria-label="Copy link for Recovery upcoming broadcast"]');
+      if (!button) return false;
+      const rect = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.copiedStreamLink = value; } } });
+    });
+    await copyLink.click();
+    const copied = await page.evaluate(() => window.copiedStreamLink);
+    if (copied !== 'https://www.youtube.com/watch?v=upcoming-review-broadcast') throw Error('Review copied the wrong broadcast link');
+    if (!await page.getByRole('button', { name: 'Create stream', exact: true }).isDisabled()) throw Error('Copying a link cleared the pending review');
     const studioLinks = await reviewPanel.getByRole('link', { name: 'Open in Studio', exact: true }).evaluateAll(links => links.map(link => link.getAttribute('href')));
     if (!studioLinks.includes('https://studio.youtube.com/video/active-review-broadcast/edit') || !studioLinks.includes('https://studio.youtube.com/video/upcoming-review-broadcast/edit')) throw Error('YouTube review omitted broadcast Studio links: ' + JSON.stringify(studioLinks));
     const channelLink = reviewPanel.getByRole('link', { name: 'Open YouTube Studio', exact: true });
@@ -324,7 +338,7 @@ async (page) => {
     assertReviewWasReadOnly(preflight.callStart, preflightRequestStart);
     await page.screenshot({ path: 'output/playwright/form-recovery-youtube-preflight-320.png' });
     await page.getByRole('button', { name: 'Start new request after review', exact: true }).click();
-    await page.getByRole('alert').filter({ hasText: 'Review the provider outcome' }).waitFor({ state: 'hidden' });
+    await page.getByRole('alert').filter({ hasText: 'Check YouTube for your broadcast' }).waitFor({ state: 'hidden' });
     if (await preflight.title.inputValue() !== 'Retained YouTube preflight draft') throw Error('Reviewed reset discarded the YouTube draft');
     if (!calls.slice(preflight.callStart).includes('streams.acknowledgeProviderCreateAttempt')) throw Error('Reviewed reset did not acknowledge the existing YouTube attempt');
     results.push({ name: 'youtube-preflight-review-reset', width: 320, retained: await preflight.title.inputValue(), activeAndUpcomingRead: true });
@@ -390,7 +404,7 @@ async (page) => {
       }
       const submit = page.getByRole('button', { name: provider === 'youtube' ? 'Create stream' : 'Schedule meeting', exact: true });
       await submit.click();
-      await page.getByRole('alert').filter({ hasText: 'Review the provider outcome' }).waitFor();
+      await page.getByRole('alert').filter({ hasText: provider === 'youtube' ? 'Check YouTube for your broadcast' : 'Review the provider outcome' }).waitFor();
       if (!(await submit.isDisabled())) throw Error(provider + ' allows blind replay after an unconfirmed create');
       if (provider === 'youtube') {
         await page.getByRole('button', { name: 'Review YouTube', exact: true }).waitFor();
