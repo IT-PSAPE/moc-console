@@ -92,6 +92,7 @@ export async function createStream(params: CreateStreamParams, requestedWorkspac
   }
   const saved = await fetchStreamById(attempt.localId, workspaceId).catch(() => undefined) ?? mapLocalStreamPayload(payload)
   await checkpointProviderCreateAttempt(attempt, { stage: "complete", message: null }).catch(() => undefined)
-  await notifyStreamCreated(saved.id, attempt.notifyDestinations == null ? notifyDestinations : undefined)
+  // The insert queues delivery; an immediate dispatch must not hold up the saved result.
+  void notifyStreamCreated(saved.id, attempt.notifyDestinations == null ? notifyDestinations : undefined)
   return { stream: saved, thumbnailError, reconciliationWarning }
 }
