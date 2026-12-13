@@ -183,6 +183,83 @@ async (page) => {
     } catch (error) { throw Error(name + '@' + await page.evaluate(() => innerWidth) + ': ' + error.message); }
     finally { await page.unroute('**/api/**', handler); }
   }
+  async function verifyProviderCreate(provider, width) {
+    const isYouTube = provider === 'youtube';
+    const subject = `Created ${provider} at ${width}px`;
+    const saveOperation = isYouTube ? 'streams.insertStream' : 'streams.insertZoomMeeting';
+    const getOperation = isYouTube ? 'streams.get' : 'streams.getZoomMeeting';
+    const createRoute = isYouTube ? '/api/youtube/v3/liveBroadcasts POST' : '/api/zoom/v2/users/me/meetings POST';
+    const notificationRoute = `/api/notifications/internal/${isYouTube ? 'stream' : 'meeting'}-created POST`;
+    const requested = Promise.withResolvers();
+    const notification = Promise.withResolvers();
+    let attempt, saved, inserts = 0, providerCreates = 0;
+    const handler = async route => {
+      const key = routeKey(route);
+      const method = route.request().method();
+      const input = method === 'POST' ? route.request().postDataJSON()?.input : undefined;
+      if (key === 'streams.beginProviderCreateAttempt') {
+        attempt = { ...input, workspaceId, stage: 'ready', operation: null, remoteIds: {}, message: null, revision: 1 };
+        return route.fulfill({ json: attempt });
+      }
+      if (key === 'streams.checkpointProviderCreateAttempt') {
+        attempt = { ...attempt, ...input, revision: attempt.revision + 1 };
+        return route.fulfill({ json: attempt });
+      }
+      if (key === 'streams.acknowledgeProviderCreateAttempt') return route.fulfill({ json: null });
+      if (key === getOperation && input?.id === attempt?.localId) return route.fulfill({ json: saved ?? null });
+      if (key === saveOperation) {
+        inserts++;
+        saved = isYouTube ? { ...stream, id: input.record.id, title: subject } : { ...meeting, id: input.record.id, topic: subject, providerDetailsVerified: true };
+        return route.fulfill({ json: null });
+      }
+      if (key === createRoute) {
+        providerCreates++;
+        const body = route.request().postDataJSON();
+        const record = isYouTube ? { ...body, id: 'yb1' } : { ...body, id: 12345, password: '123', join_url: meeting.joinUrl };
+        return route.fulfill({ json: record });
+      }
+      if (isYouTube && key === '/api/youtube/v3/liveStreams POST') return route.fulfill({ json: { id: 'ys1' } });
+      if (isYouTube && key === '/api/youtube/v3/liveBroadcasts/bind POST') return route.fulfill({ json: {} });
+      if (isYouTube && key === '/api/youtube/v3/videos GET') return route.fulfill({ json: { items: [{ id: 'yb1', etag: 'video-etag', snippet: { title: subject, categoryId: '22', tags: [] } }] } });
+      if (isYouTube && key === '/api/youtube/v3/videos PUT') return route.fulfill({ json: { ...route.request().postDataJSON(), etag: 'updated-video-etag' } });
+      if (key !== notificationRoute) return route.fallback();
+      requested.resolve();
+      await notification.promise;
+      return route.fulfill({ status: 503, json: { error: 'Notification dispatch unavailable' } });
+    };
+    await page.setViewportSize({ width, height: 820 });
+    await page.route('**/api/**', handler);
+    try {
+      await page.goto(origin + '/streams');
+      await page.getByRole('button', { name: 'New stream', exact: true }).click();
+      if (!isYouTube) await page.getByRole('tab', { name: 'Zoom', exact: true }).click();
+      const title = page.getByRole('textbox', { name: isYouTube ? 'Stream title' : 'Meeting topic', exact: true });
+      await title.fill(subject);
+      if (!isYouTube) {
+        await page.getByRole('textbox', { name: 'Start date', exact: true }).fill('2030-12-18');
+        await page.getByRole('textbox', { name: 'Start time', exact: true }).fill('12:00');
+      }
+      const submit = page.getByRole('button', { name: isYouTube ? 'Create stream' : 'Schedule meeting', exact: true });
+      const dispatch = page.waitForRequest(request => routeKey({ request: () => request }) === notificationRoute, { timeout: 7000 });
+      await Promise.all([submit.click(), dispatch]);
+      await requested.promise;
+      try { await title.waitFor({ state: 'hidden', timeout: 3000 }); }
+      catch { throw Error(`${provider} kept the create dialog open after saving while notification was pending at ${width}px`); }
+      await page.getByRole('region', { name: 'Notifications', exact: true }).getByText(isYouTube ? 'Stream created' : 'Meeting scheduled', { exact: true }).waitFor({ timeout: 4000 });
+      const createdRow = page.getByText(subject, { exact: true }).first();
+      await createdRow.waitFor({ timeout: 4000 });
+      const deliveryFailure = page.waitForResponse(response => routeKey({ request: () => response.request() }) === notificationRoute && response.status() === 503, { timeout: 4000 });
+      notification.resolve();
+      await deliveryFailure;
+      await settle();
+      if (await title.isVisible() || !await createdRow.isVisible()) throw Error(`${provider} lost its confirmed result after the notification failed`);
+      if (inserts !== 1 || providerCreates !== 1) throw Error(`${provider} created more or fewer than one record`);
+      results.push({ name: provider + '-create-completes-with-notification-pending', width, inserts, providerCreates });
+    } finally {
+      notification.resolve();
+      await page.unroute('**/api/**', handler);
+    }
+  }
   async function verifyProviderEdit(kind, width) {
     const isStream = kind === 'stream';
     const original = isStream ? stream : meeting;
@@ -509,6 +586,10 @@ async (page) => {
       results.push({ name: provider + '-unconfirmed-reviewed-reset', width: 320, blindReplayBlocked: true, retained: await title.inputValue() });
     }
     if (reviewedResets !== 3 || calls.some(key => /^\/api\/(youtube|zoom)\/.* POST$/.test(key))) throw Error('Provider review/reset created an unreviewed remote resource');
+    failStreamSync = false;
+    for (const width of [1280, 320]) {
+      for (const provider of ['youtube', 'zoom']) await verifyProviderCreate(provider, width);
+    }
   } finally { await touch.detach(); }
   if (missing.length || pageErrors.length) throw Error(JSON.stringify({ missing, pageErrors }));
   return { results, missing, pageErrors };

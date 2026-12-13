@@ -87,7 +87,7 @@ async function createZoomMeetingWithinOperation(params: CreateMeetingParams, wor
     if (saved) {
       if (String(saved.zoomMeetingId) !== attempt.remoteIds.meetingId) throw new ProviderCreateOutcomeError('The saved meeting identity differs from this creation. Review it before continuing.', attempt, false)
       await checkpointProviderCreateAttempt(attempt, { stage: 'complete', operation: null, message: null })
-      await notifyMeetingCreated(saved.id, legacyDestinations).catch(() => undefined)
+      void notifyMeetingCreated(saved.id, legacyDestinations)
       return meetingForCapturedConnection(saved, generation)
     }
   }
@@ -137,7 +137,7 @@ async function createZoomMeetingWithinOperation(params: CreateMeetingParams, wor
     try { persisted = await fetchZoomMeetingById(attempt.localId, workspaceId); readConfirmed = true } catch { /* Absence is not established by a failed read. */ }
     if (persisted) {
       await checkpointProviderCreateAttempt(attempt, { stage: 'complete', operation: null, message: null })
-      await notifyMeetingCreated(persisted.id, legacyDestinations).catch(() => undefined)
+      void notifyMeetingCreated(persisted.id, legacyDestinations)
       return meetingForCapturedConnection(persisted, generation)
     }
     const rejected = error instanceof MocApiError && error.status >= 400 && error.status < 500 && ![408, 409, 429].includes(error.status)
@@ -153,7 +153,8 @@ async function createZoomMeetingWithinOperation(params: CreateMeetingParams, wor
   }
   const saved = await fetchZoomMeetingById(attempt.localId, workspaceId).catch(() => undefined) ?? meeting
   await checkpointProviderCreateAttempt(attempt, { stage: 'complete', operation: null, message: null }).catch(() => undefined)
-  await notifyMeetingCreated(saved.id, legacyDestinations).catch(() => undefined)
+  // The insert queues delivery; an immediate dispatch must not hold up the saved result.
+  void notifyMeetingCreated(saved.id, legacyDestinations)
   return meetingForCapturedConnection(saved, generation)
 }
 

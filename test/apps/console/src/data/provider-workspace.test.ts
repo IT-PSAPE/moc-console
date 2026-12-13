@@ -81,6 +81,27 @@ test('a newly recurring Zoom meeting explicitly requests no recurrence end', asy
   expect(call?.body?.recurrence).toEqual({ type: 2, repeat_interval: 2, weekly_days: '2,4', end_times: 0 })
 })
 
+test.each([
+  { provider: 'youtube', entity: 'stream', create: async () => (await createStream(streamParams, WORKSPACE_A)).stream },
+  { provider: 'zoom', entity: 'meeting', create: () => createZoomMeeting(meetingParams, WORKSPACE_A) },
+])('$provider confirms the saved record while notification delivery is still pending', async ({ provider, entity, create }) => {
+  const notification = Promise.withResolvers<void>()
+  fixture.notificationGate = notification.promise
+  let saved: Stream | ZoomMeeting | undefined
+  const creating = create().then(record => { saved = record })
+  try {
+    await vi.waitFor(() => {
+      expect(fixture.calls.some(call => call.path.endsWith(`/${entity}-created`))).toBe(true)
+    })
+    expect(fixture.insertedId).toBeTruthy()
+    expect(fixture.attempts.get(`${WORKSPACE_A}:${provider}`)?.stage).toBe('complete')
+    await vi.waitFor(() => expect(saved?.id).toBe(fixture.insertedId), { timeout: 500 })
+  } finally {
+    notification.resolve()
+    await creating
+  }
+})
+
 test('YouTube create pins provider helpers, local persistence and confirmation reads across a workspace switch', async () => {
   const release = holdNextProviderRequest()
   const creating = createStream(streamParams)

@@ -13,6 +13,7 @@ export const fixture = {
   selectedWorkspace: WORKSPACE_A,
   calls: [] as Call[],
   providerGate: null as Promise<void> | null,
+  notificationGate: null as Promise<void> | null,
   failInsert: false,
   confirmedInsert: false,
   failNextStreamUpdate: false,
@@ -113,7 +114,10 @@ const fetchImpl: typeof fetch = async (input, options) => {
     if (operation === 'list' || operation === 'listZoomMeetings') return Response.json([])
     return Response.json(null)
   }
-  if (url.pathname.startsWith('/api/notifications/')) return Response.json({ ok: true, attempted: 1, dispatched: 1, failed: 0, pendingRetry: 0 })
+  if (url.pathname.startsWith('/api/notifications/')) {
+    if (fixture.notificationGate) await fixture.notificationGate
+    return Response.json({ ok: true, attempted: 1, dispatched: 1, failed: 0, pendingRetry: 0 })
+  }
   throw new Error(`Unexpected test API call ${url.pathname}`)
 }
 
@@ -126,6 +130,7 @@ export function resetProviderFixture(): void {
   fixture.selectedWorkspace = WORKSPACE_A
   fixture.calls = []
   fixture.providerGate = null
+  fixture.notificationGate = null
   fixture.failInsert = false
   fixture.confirmedInsert = false
   fixture.failNextStreamUpdate = false
