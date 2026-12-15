@@ -3,35 +3,44 @@ import { getCurrentWorkspaceId } from "./current-workspace"
 import { fetchStreamById } from "./fetch-streams"
 import { insertLocalStream, mapLocalStreamPayload, type LocalStreamInsertPayload } from "./stream-local"
 import { notifyStreamCreated } from "./notify-event"
-import { ensureYouTubeResources, cleanupYouTubeAttempt } from "./youtube-create-resources"
-import { createProviderCreateAttempt, prepareProviderCreateAttempt, checkpointProviderCreateAttempt, providerCreateFingerprint, providerCreateBlobFingerprint, ProviderCreateOutcomeError } from "./provider-create-attempt"
+import { ensureYouTubeResources, cleanupYouTubeAttempt, isYouTubeRejection, releaseRejectedYouTubeAttempt } from "./youtube-create-resources"
+import { createProviderCreateAttempt, prepareProviderCreateAttempt, checkpointProviderCreateAttempt, noteProviderCreateFailure, providerCreateFingerprint, ProviderCreateOutcomeError } from "./provider-create-attempt"
+import { youtubeCreateDraft } from "./provider-create-draft"
+import { reconcileUnconfirmedYouTubeCreate } from "./find-unconfirmed-youtube-broadcast"
 import { finishYouTubeCreation } from "./youtube-create-metadata"
 import type { CreateStreamParams, StreamMutationResult } from "./create-stream-types"
-import { ProviderRequestError } from "@/lib/provider-request-error"
 import { MocApiError } from "@moc/sdk"
 import { youtubeWatchUrl } from "@moc/utils/youtube-broadcast"
+import { assertNoProviderCreateIssues, youtubeCreateIssues } from "@/utils/provider-create-validation"
 
 // YouTube requires a future timestamp, even when an operator wants to start immediately.
 const IMMEDIATE_START_LEAD_MS = 60_000
 
 export async function createStream(params: CreateStreamParams, requestedWorkspaceId?: string): Promise<StreamMutationResult> {
+  const attempt = params.createAttempt ?? createProviderCreateAttempt()
+  // Check what can be checked here before anything is saved or sent. A half-created broadcast must stay finishable.
+  assertNoProviderCreateIssues(youtubeCreateIssues(params), Object.keys(attempt.remoteIds).length ? ["scheduledStartTime"] : [])
   const workspaceId = requestedWorkspaceId ?? await getCurrentWorkspaceId()
   const session = await moc.auth.getSession()
   if (!session?.user) throw new Error("Not authenticated")
   const connection = await moc.streams.getYouTubeConnection(workspaceId)
   if (!connection) throw new Error("YouTube is not connected for this workspace")
-  const attempt = params.createAttempt ?? createProviderCreateAttempt()
-  const { createAttempt: ignoredAttempt, thumbnail, notifyDestinations, ...intent } = params
-  void ignoredAttempt
-  const thumbnailBytes = thumbnail ? await providerCreateBlobFingerprint(thumbnail.blob) : null
-  const fingerprint = await providerCreateFingerprint({ ...intent, thumbnailBytes })
-  await prepareProviderCreateAttempt(attempt, "youtube", workspaceId, connection.generation, fingerprint, notifyDestinations)
+  // A teammate may have finished this saved creation from Streams while this form stayed open.
+  const finished = attempt.revision > 0 && !["persisting", "complete"].includes(attempt.stage) ? await fetchStreamById(attempt.localId, workspaceId).catch(() => undefined) : undefined
+  if (finished) return { stream: finished, thumbnailError: null, reconciliationWarning: finished.pendingMetadata?.message ?? null }
+  const { notifyDestinations } = params
+  const draft = youtubeCreateDraft(params)
+  const fingerprint = await providerCreateFingerprint(draft)
+  await prepareProviderCreateAttempt(attempt, "youtube", workspaceId, connection.generation, fingerprint, notifyDestinations, draft)
   const previous = await fetchStreamById(attempt.localId, workspaceId).catch(() => undefined)
   if (previous) {
-    if (previous.youtubeBroadcastId !== attempt.remoteIds.broadcastId) throw new ProviderCreateOutcomeError("The saved creation belongs to another broadcast. Review Streams before retrying.", attempt, false)
+    if (previous.youtubeBroadcastId !== attempt.remoteIds.broadcastId) throw new ProviderCreateOutcomeError("The saved creation belongs to another broadcast. Review Streams before retrying.", attempt)
+    if (attempt.stage !== "persisting" && attempt.stage !== "complete") await checkpointProviderCreateAttempt(attempt, { stage: "persisting", operation: null, message: null }).catch(() => undefined)
     await checkpointProviderCreateAttempt(attempt, { stage: "complete", message: null }).catch(() => undefined)
     return { stream: previous, thumbnailError: null, reconciliationWarning: previous.pendingMetadata?.message ?? null }
   }
+  const adopted = await reconcileUnconfirmedYouTubeCreate(attempt, params.title)
+  if (adopted) return { stream: adopted, thumbnailError: null, reconciliationWarning: adopted.pendingMetadata?.message ?? null }
   const resolvedStartTime = params.scheduledStartTime || new Date(Date.now() + IMMEDIATE_START_LEAD_MS).toISOString()
   const broadcastBody = {
     snippet: { title: params.title, description: params.description || "", scheduledStartTime: resolvedStartTime },
@@ -68,27 +77,32 @@ export async function createStream(params: CreateStreamParams, requestedWorkspac
     }
   } catch (error) {
     if (error instanceof ProviderCreateOutcomeError) throw error
-    if (!localSaveWasAttempted && error instanceof ProviderRequestError && error.status >= 400 && error.status < 500 && ![408,409,429].includes(error.status)) {
-      const cleaned = await cleanupYouTubeAttempt(attempt).catch(() => false)
-      throw new ProviderRequestError(cleaned ? error.message : `${error.message} Cleanup could not remove every created YouTube resource. Review the provider outcome.`, error.code, error.status)
+    // A refusal keeps the creation saved and ready for Retry, after anything YouTube made is removed.
+    if (!localSaveWasAttempted && isYouTubeRejection(error)) {
+      await releaseRejectedYouTubeAttempt(attempt, error)
+      throw error
     }
-    if (Object.keys(attempt.remoteIds).length) throw new ProviderCreateOutcomeError(error instanceof Error ? error.message : "Retry to finish the known YouTube creation.", attempt, true)
+    const message = error instanceof Error ? error.message : "Retry to finish the known YouTube creation."
+    await noteProviderCreateFailure(attempt, message)
+    if (Object.keys(attempt.remoteIds).length) throw new ProviderCreateOutcomeError(message, attempt)
     throw error
   }
-  try { await checkpointProviderCreateAttempt(attempt, { stage: "persisting", operation: null }) }
-  catch { throw new ProviderCreateOutcomeError("YouTube created this stream, but its save receipt could not be confirmed. Retry to save the same stream.", attempt, true) }
+  try { await checkpointProviderCreateAttempt(attempt, { stage: "persisting", operation: null, message: null }) }
+  catch { throw new ProviderCreateOutcomeError("YouTube created this stream, but the save did not finish. Retry to save the same stream.", attempt) }
   try {
     await insertLocalStream(payload, connection.generation)
   } catch (error) {
     let confirmedAbsent = false
     const persisted = await fetchStreamById(attempt.localId, workspaceId).then((row) => { confirmedAbsent = !row; return row }).catch(() => undefined)
     if (persisted?.youtubeBroadcastId === payload.youtube_broadcast_id) {
-      await checkpointProviderCreateAttempt(attempt, { stage: "complete" }).catch(() => undefined)
+      await checkpointProviderCreateAttempt(attempt, { stage: "complete", message: null }).catch(() => undefined)
       return { stream: persisted, thumbnailError, reconciliationWarning }
     }
     const rejected = error instanceof MocApiError && error.status >= 400 && error.status < 500 && ![408,409,429].includes(error.status)
-    if (rejected && confirmedAbsent && await cleanupYouTubeAttempt(attempt).catch(() => false)) throw error
-    throw new ProviderCreateOutcomeError("YouTube created this stream, but its local save could not be confirmed. Retry to reconcile the same stream; its provider resources have been kept.", attempt, true)
+    if (rejected && confirmedAbsent && await cleanupYouTubeAttempt(attempt, error.message).catch(() => false)) throw error
+    const message = "YouTube created this stream, but the save did not finish. Retry to save the same stream."
+    await noteProviderCreateFailure(attempt, message)
+    throw new ProviderCreateOutcomeError(message, attempt)
   }
   const saved = await fetchStreamById(attempt.localId, workspaceId).catch(() => undefined) ?? mapLocalStreamPayload(payload)
   await checkpointProviderCreateAttempt(attempt, { stage: "complete", message: null }).catch(() => undefined)

@@ -11,6 +11,7 @@ const { createZoomMeeting, updateZoomMeeting } = await import('../../../../../ap
 const { syncZoomMeetings } = await import('../../../../../apps/console/src/data/zoom-meeting-sync')
 const { fetchZoomMeetings } = await import('../../../../../apps/console/src/data/fetch-zoom')
 const { createProviderCreateAttempt, ProviderCreateOutcomeError } = await import('../../../../../apps/console/src/data/provider-create-attempt')
+const { fetchPendingProviderCreations, retryProviderCreation } = await import('../../../../../apps/console/src/data/retry-provider-creation')
 const { syncWorkspaceZoomMeetings } = await import('../../../../../apps/api/server/streams/zoom-meeting-sync')
 const { zoomSyncStore } = await import('../../../../../apps/api/server/streams/zoom-sync-store')
 const { runStreamSync } = await import('../../../../../apps/api/server/streams/run-stream-sync')
@@ -131,7 +132,7 @@ suite('Zoom canonical provider details through Console, actor API and PostgreSQL
     const { selected, fallback } = await registerProviderNotificationRoutes(pool!, fixture.workspaceId, 'meeting.created')
     const attempt = createProviderCreateAttempt()
     fixture.loseInsertAck = true; fixture.failRecoveryRead = true
-    await expect(createZoomMeeting({ ...params, createAttempt: attempt, notifyDestinations: [selected] }, fixture.workspaceId)).rejects.toMatchObject({ name: 'ProviderCreateOutcomeError', retryable: true })
+    await expect(createZoomMeeting({ ...params, createAttempt: attempt, notifyDestinations: [selected] }, fixture.workspaceId)).rejects.toMatchObject({ name: 'ProviderCreateOutcomeError', attempt: { stage: 'persisting' } })
     expect(attempt.remoteIds.meetingId).toBeTruthy()
     expect(posts()).toBe(1); expect(deletes()).toBe(0); expect(fixture.remote.size).toBe(1)
     expect((await pool?.query('SELECT id FROM public.zoom_meetings WHERE workspace_id=$1', [fixture.workspaceId]))?.rowCount).toBe(1)
@@ -139,9 +140,11 @@ suite('Zoom canonical provider details through Console, actor API and PostgreSQL
       const key = 'meeting.created:' + attempt.localId
       expect(await processOutboxEvent(key)).toMatchObject({ dispatched: 1 })
       fixture.failRecoveryRead = false
-      const reopened = createProviderCreateAttempt()
-      const saved = await createZoomMeeting({ ...params, createAttempt: reopened }, fixture.workspaceId)
-      expect(saved.id).toBe(attempt.localId); expect(reopened.remoteIds).toEqual(attempt.remoteIds)
+      const [pending] = await fetchPendingProviderCreations(fixture.workspaceId)
+      const retried = await retryProviderCreation(pending)
+      if (retried.provider !== 'zoom') throw new Error('Expected a meeting')
+      const saved = retried.meeting
+      expect(saved.id).toBe(attempt.localId); expect(pending.remoteIds).toEqual(attempt.remoteIds)
       expect(await announceMeetingCreated({ workspaceId: fixture.workspaceId, meetingId: saved.id, topic: saved.topic, joinUrl: saved.joinUrl, startTime: saved.startTime, destinations: [fallback], telegramActor: { source: 'unknown' } })).toMatchObject({ attempted: 0 })
       const outbox = await pool!.query('SELECT payload FROM public.notification_outbox WHERE event_key=$1', [key])
       expect(outbox.rows).toMatchObject([{ payload: { destinations: [selected] } }])
@@ -200,19 +203,30 @@ suite('Zoom canonical provider details through Console, actor API and PostgreSQL
     expect(posts()).toBe(1)
   })
 
-  test('an unconfirmed external POST blocks ordinary replay across reload until explicit review', async () => {
+  test('an unconfirmed external POST stays saved and a retry adopts the meeting Zoom already made', async () => {
     fixture.unknownPost = true
     const attempt = createProviderCreateAttempt()
     let failure: unknown
     try { await createZoomMeeting({ ...params, createAttempt: attempt }, fixture.workspaceId) } catch (error) { failure = error }
     expect(failure).toBeInstanceOf(ProviderCreateOutcomeError)
-    expect(failure).toMatchObject({ retryable: false, attempt: { stage: 'unconfirmed' } })
-    await expect(createZoomMeeting({ ...params, createAttempt: createProviderCreateAttempt() }, fixture.workspaceId)).rejects.toMatchObject({ retryable: false })
-    expect(posts()).toBe(1); expect(fixture.remote.size).toBe(1); expect(deletes()).toBe(0)
+    expect(failure).toMatchObject({ message: "Zoom didn't respond. Retry checks Zoom before creating it again.", attempt: { stage: 'unconfirmed' } })
+    expect((await fetchPendingProviderCreations(fixture.workspaceId))).toMatchObject([{ id: attempt.id, stage: 'unconfirmed', draft: { topic: 'Canonical meeting' } }])
     fixture.unknownPost = false
-    await (failure as InstanceType<typeof ProviderCreateOutcomeError>).resetAfterReview()
+    const [pending] = await fetchPendingProviderCreations(fixture.workspaceId)
+    const result = await retryProviderCreation(pending)
+    expect(result).toMatchObject({ provider: 'zoom', meeting: { topic: 'Canonical meeting' } })
+    expect(posts()).toBe(1); expect(fixture.remote.size).toBe(1); expect(deletes()).toBe(0)
+    expect(await fetchZoomMeetings(fixture.workspaceId)).toHaveLength(1)
+    expect(await fetchPendingProviderCreations(fixture.workspaceId)).toEqual([])
+  })
+
+  test('an unconfirmed POST that Zoom never made is created again on retry', async () => {
+    fixture.unknownPost = true
+    const attempt = createProviderCreateAttempt()
+    await expect(createZoomMeeting({ ...params, createAttempt: attempt }, fixture.workspaceId)).rejects.toBeInstanceOf(ProviderCreateOutcomeError)
+    fixture.remote.clear(); fixture.unknownPost = false
     await createZoomMeeting({ ...params, createAttempt: attempt }, fixture.workspaceId)
-    expect(posts()).toBe(2)
+    expect(posts()).toBe(2); expect(fixture.remote.size).toBe(1); expect(await fetchZoomMeetings(fixture.workspaceId)).toHaveLength(1)
   })
 
   test.each(['weekly', 'monthly'] as const)('blank %s days are sent explicitly and stored as the provider accepts them', async recurrenceType => {

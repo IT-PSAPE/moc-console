@@ -14,13 +14,14 @@ import { EditMeetingModal } from "./edit-meeting-modal"
 import { StreamsFilterDrawer } from "./streams-filter-drawer"
 import { StreamListDetail } from "./stream-list-detail"
 import { EditStreamModal } from "./edit-stream-modal"
+import { PendingCreationsList } from "./pending-creations-list"
 import { StreamsList } from "./streams-list"
 import { useStreamsCollection } from "./use-streams-collection"
 import { providerFailureTitle } from "@/lib/provider-request-error"
 
 export function StreamsCollection() {
   const { state, actions, meta } = useStreamsCollection()
-  const { youtube, zoom } = meta
+  const { youtube, zoom, pending } = meta
   const filtered = state.searchQuery.trim().length > 0 || meta.hasActiveFilters
   const collectionState = meta.isConnected ? meta.listEntries : null
 
@@ -109,6 +110,20 @@ export function StreamsCollection() {
         ) : null}
         {zoom.state.syncError && !zoom.meta.needsReauth ? (
           <Alert variant="error" title={providerFailureTitle("Zoom", zoom.meta.providerFailure, "Zoom sync failed")} description={zoom.state.syncError} action={<Button variant="secondary" disabled={zoom.state.isSyncing} onClick={handleRetryZoomSync}>Retry sync</Button>} />
+        ) : null}
+        {pending.meta.isVisible ? (
+          <PendingCreationsList
+            items={pending.state.items}
+            retryingId={pending.state.retryingId}
+            isBusy={pending.meta.isBusy}
+            dismissTarget={pending.state.dismissTarget}
+            dismissOpen={pending.state.dismissOpen}
+            dismissError={pending.state.dismissError}
+            onRetry={pending.actions.retry}
+            onDismiss={pending.actions.requestDismiss}
+            onDismissOpenChange={pending.actions.setDismissOpen}
+            onConfirmDismiss={pending.actions.confirmDismiss}
+          />
         ) : null}
         {meta.isInitialLoading ? <Page.ContentLoading /> : <Decision value={meta.isConnected ? collectionState : null}>
           <Decision.Empty>

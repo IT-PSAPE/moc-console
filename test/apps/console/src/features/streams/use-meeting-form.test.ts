@@ -2,6 +2,7 @@ import * as React from 'react'
 import { expect, test, vi } from 'vitest'
 import type { ZoomMeeting } from '@moc/types/streams/zoom'
 import { HookRuntime, createMockReactModule } from '../../../../broadcast/src/features/test-hook-runtime'
+import { ProviderCreateValidationError } from '../../../../../../apps/console/src/utils/provider-create-validation'
 
 vi.doMock('@moc/ui/components/feedback/feedback-provider', () => ({ useFeedback: () => ({ toast: vi.fn() }) }))
 vi.doMock('../../../../../../apps/console/src/lib/workspace-context', () => ({ useWorkspace: () => ({ currentWorkspaceId: 'workspace' }) }))
@@ -178,5 +179,53 @@ test('clearing every weekday blocks submit with an inline error until one is cho
   expect(runtime.rerender().state.recurrenceDaysError).toBe('Choose at least one day.')
   runtime.rerender().actions.changeRecurrenceWeekdays(['3'])
   expect(runtime.rerender().state.recurrenceDaysError).toBeUndefined()
+  runtime.unmount()
+})
+
+function creator(onSubmit = vi.fn()) {
+  const runtime = new HookRuntime((props: { open: boolean }) => useMeetingForm({ ...props, onSubmit, onOpenChange: vi.fn() }))
+  runtime.render({ open: true })
+  runtime.rerender()
+  return runtime
+}
+
+test('a past start time is caught before anything is sent and clears when the start changes', async () => {
+  const onSubmit = vi.fn()
+  const runtime = creator(onSubmit)
+  runtime.rerender().actions.changeTopic(textChange('Weekly sync'))
+  runtime.rerender().actions.setStartTime('2020-01-01T09:00')
+  await runtime.rerender().actions.submit()
+  expect(onSubmit).not.toHaveBeenCalled()
+  expect(runtime.rerender().state).toMatchObject({ startTimeError: 'Choose a future start time.', canSubmit: true, saveError: null })
+  runtime.rerender().actions.setStartTime('2099-01-01T09:00')
+  expect(runtime.rerender().state.startTimeError).toBeUndefined()
+  await runtime.rerender().actions.submit()
+  expect(onSubmit).toHaveBeenCalledOnce()
+  runtime.unmount()
+})
+
+test('a long topic and description are reported under their fields without sending', async () => {
+  const onSubmit = vi.fn()
+  const runtime = creator(onSubmit)
+  runtime.rerender().actions.changeTopic(textChange('t'.repeat(201)))
+  runtime.rerender().actions.changeDescription({ target: { value: 'd'.repeat(2001) } } as React.ChangeEvent<HTMLTextAreaElement>)
+  runtime.rerender().actions.setStartTime('2099-01-01T09:00')
+  await runtime.rerender().actions.submit()
+  expect(onSubmit).not.toHaveBeenCalled()
+  expect(runtime.rerender().state).toMatchObject({ topicError: 'Use 200 characters or fewer.', descriptionError: 'Use a shorter description.' })
+  runtime.unmount()
+})
+
+test('a validation rejection from the save lands on its field instead of a save error and keeps the form open', async () => {
+  const onSubmit = vi.fn().mockRejectedValue(new ProviderCreateValidationError([{ field: 'startTime', message: 'Choose a future start time.' }]))
+  const onOpenChange = vi.fn()
+  const runtime = new HookRuntime((props: { open: boolean }) => useMeetingForm({ ...props, onSubmit, onOpenChange }))
+  runtime.render({ open: true })
+  runtime.rerender().actions.changeTopic(textChange('Weekly sync'))
+  runtime.rerender().actions.setStartTime('2099-01-01T09:00')
+  await runtime.rerender().actions.submit()
+  expect(onSubmit).toHaveBeenCalledOnce()
+  expect(runtime.rerender().state).toMatchObject({ startTimeError: 'Choose a future start time.', saveError: null })
+  expect(onOpenChange).not.toHaveBeenCalled()
   runtime.unmount()
 })

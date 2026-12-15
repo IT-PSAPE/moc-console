@@ -8,6 +8,7 @@ import { notifyMeetingCreated } from './notify-event'
 import { getZoomMeetingsToVerify, isCurrentOrUpcomingMeeting } from './zoom-meeting-reconciliation'
 import { queueZoomMeetingOperation } from './zoom-meeting-operation-queue'
 import { fetchZoomConnection, fetchZoomMeetings } from './fetch-zoom'
+import { listUpcomingZoomMeetings } from './list-upcoming-zoom-meetings'
 
 type MeetingLookup = { status: 'present'; meeting: ZoomProviderMeeting } | { status: 'absent' | 'unknown' }
 
@@ -38,16 +39,7 @@ export async function syncZoomMeetingsWithinOperation(workspaceId: string): Prom
   // The exact local versions are captured before provider I/O.
   const existing = await fetchZoomMeetings(workspaceId)
   const tracked = new Map(existing.map(meeting => [meeting.zoomMeetingId, meeting]))
-  const summaries: ZoomProviderMeeting[] = []
-  let pageToken: string | undefined
-  do {
-    const suffix = pageToken ? `&next_page_token=${encodeURIComponent(pageToken)}` : ''
-    const response = await zoomApiFetch(`/users/me/meetings?type=upcoming&page_size=300${suffix}`, { workspaceId, generation })
-    if (!response.ok) throw await providerRequestError(response, 'Failed to fetch Zoom meetings')
-    const page = await response.json() as { meetings?: ZoomProviderMeeting[]; next_page_token?: string }
-    summaries.push(...(page.meetings ?? []))
-    pageToken = page.next_page_token
-  } while (pageToken)
+  const summaries = await listUpcomingZoomMeetings(workspaceId, generation)
   const candidates = new Set(summaries.map(meeting => meeting.id))
   const localRows = existing.map(meeting => ({ id: meeting.id, zoom_meeting_id: meeting.zoomMeetingId, recurrence_type: meeting.recurrenceType, start_time: meeting.startTime }))
   for (const missing of getZoomMeetingsToVerify(localRows, candidates)) candidates.add(missing.zoomMeetingId)

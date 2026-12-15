@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Stream } from '@moc/types/streams/stream'
 import type { ZoomMeeting } from '@moc/types/streams/zoom'
 import { ProviderRequestError } from '../../../../../apps/console/src/lib/provider-request-error'
-import { fixture, fixtureMoc, holdNextProviderRequest, resetProviderFixture, scopedCalls, WORKSPACE_A, WORKSPACE_B } from './provider-workspace-fixture'
+import { fixture, fixtureMoc, holdNextProviderRequest, resetProviderFixture, savedAttempt, scopedCalls, WORKSPACE_A, WORKSPACE_B } from './provider-workspace-fixture'
 
 vi.doMock('../../../../../apps/console/src/lib/moc-client', () => ({ moc: fixtureMoc }))
 vi.doMock('../../../../../apps/console/src/data/current-workspace', () => ({ getCurrentWorkspaceId: async () => fixture.selectedWorkspace }))
@@ -11,6 +11,7 @@ const { createZoomMeeting, updateZoomMeeting, deleteZoomMeeting, deleteLocalZoom
 const { fetchCategories, fetchPlaylists } = await import('../../../../../apps/console/src/data/fetch-streams')
 const { uploadThumbnail } = await import('../../../../../apps/console/src/lib/youtube-api')
 const { queueZoomMeetingOperation } = await import('../../../../../apps/console/src/data/zoom-meeting-operation-queue')
+const { createProviderCreateAttempt } = await import('../../../../../apps/console/src/data/provider-create-attempt')
 
 const streamParams: Parameters<typeof createStream>[0] = {
   title: 'Workspace A', description: '', privacyStatus: 'unlisted', isForKids: false, scheduledStartTime: null,
@@ -36,14 +37,14 @@ test.each([null, '2030-01-03T06:50:00.000Z'])('sends a future broadcast start an
   else expect(Date.parse(snippet.scheduledStartTime)).toBeGreaterThan(before + 1_000)
 })
 
-test.each(['/liveBroadcasts', '/liveStreams'] as const)('a rejected quota request at %s can resume without recreating a known broadcast', async path => {
+test.each(['/liveBroadcasts', '/liveStreams'] as const)('a rejected quota request at %s stays saved and resumes without recreating a known broadcast', async path => {
   fixture.youtubeRejection = { path, status: 429, code: 'rate_limited', error: 'Wait and try again.' }
-  await expect(createStream(streamParams, WORKSPACE_A)).rejects.toMatchObject(path === '/liveBroadcasts'
-    ? { status: 429, code: 'rate_limited' }
-    : { retryable: true, attempt: { remoteIds: { broadcastId: 'broadcast-a' } } })
-  expect(fixture.attempts.get(`${WORKSPACE_A}:youtube`)?.stage).toBe(path === '/liveBroadcasts' ? 'ready' : 'remote')
+  const attempt = createProviderCreateAttempt()
+  await expect(createStream({ ...streamParams, createAttempt: attempt }, WORKSPACE_A)).rejects.toMatchObject({ status: 429, code: 'rate_limited' })
+  expect(savedAttempt('youtube')).toMatchObject({ stage: path === '/liveBroadcasts' ? 'ready' : 'remote', message: 'Wait and try again.', draft: { title: 'Workspace A' } })
+  if (path === '/liveStreams') expect(savedAttempt('youtube')?.remoteIds).toEqual({ broadcastId: 'broadcast-a' })
   fixture.youtubeRejection = null
-  const { stream } = await createStream(streamParams, WORKSPACE_A)
+  const { stream } = await createStream({ ...streamParams, createAttempt: attempt }, WORKSPACE_A)
   expect(stream.streamUrl).toBe('https://www.youtube.com/watch?v=broadcast-a')
   expect(scopedCalls().filter(call => call.method === 'POST' && call.path.includes('/liveBroadcasts?'))).toHaveLength(path === '/liveBroadcasts' ? 2 : 1)
   expect(scopedCalls().some(call => call.method === 'DELETE')).toBe(false)
@@ -53,17 +54,25 @@ test.each([
   { path: '/liveBroadcasts', status: 502, code: 'upstream_failed', error: 'YouTube is temporarily unavailable' },
   { path: '/liveStreams', status: 502, code: 'upstream_failed', error: 'YouTube is temporarily unavailable' },
   { path: '/liveBroadcasts', status: 429, error: 'Unknown gateway response' },
-] as const)('an uncertain $path response ($status) requires review and never replays the POST', async rejection => {
+] as const)('an uncertain $path response ($status) saves the creation as unconfirmed and never deletes anything', async rejection => {
   fixture.youtubeRejection = rejection
   const known = rejection.path === '/liveStreams'
-  await expect(createStream(streamParams, WORKSPACE_A)).rejects.toMatchObject({
-    retryable: false,
-    message: expect.stringContaining(known ? 'Your broadcast was created' : 'Check the title and start time'),
+  const attempt = createProviderCreateAttempt()
+  await expect(createStream({ ...streamParams, createAttempt: attempt }, WORKSPACE_A)).rejects.toMatchObject({
+    name: 'ProviderCreateOutcomeError',
+    message: known ? "YouTube didn't confirm the stream setup. Retry to finish it." : "YouTube didn't respond. Retry checks YouTube before creating it again.",
     attempt: { stage: 'unconfirmed', operation: known ? 'streamId' : 'broadcastId' },
   })
-  await expect(createStream(streamParams, WORKSPACE_A)).rejects.toMatchObject({ retryable: false })
-  expect(scopedCalls().filter(call => call.method === 'POST' && call.path.includes('/api/youtube/'))).toHaveLength(known ? 2 : 1)
+  expect(savedAttempt('youtube')).toMatchObject({ stage: 'unconfirmed', draft: { title: 'Workspace A' } })
   expect(scopedCalls().some(call => call.method === 'DELETE')).toBe(false)
+})
+
+test('a definitive rejection after a broadcast exists removes it and keeps the creation saved and ready', async () => {
+  fixture.youtubeRejection = { path: '/liveStreams', status: 403, code: 'forbidden', error: 'YouTube refused the stream setup' }
+  await expect(createStream(streamParams, WORKSPACE_A)).rejects.toMatchObject({ status: 403, code: 'forbidden' })
+  expect(savedAttempt('youtube')).toMatchObject({ stage: 'ready', remoteIds: {}, message: 'YouTube refused the stream setup' })
+  expect(scopedCalls().filter(call => call.method === 'DELETE')).toHaveLength(1)
+  expect(scopedCalls().some(call => call.body?.operation === 'acknowledgeProviderCreateAttempt')).toBe(false)
 })
 
 test('typed provider failures survive a failed cleanup so the consumer can require reconnection', async () => {
@@ -72,7 +81,7 @@ test('typed provider failures survive a failed cleanup so the consumer can requi
   const failure = await createStream(streamParams, WORKSPACE_A).catch((error: unknown) => error)
   expect(failure).toBeInstanceOf(ProviderRequestError)
   expect(failure).toMatchObject({ code: 'reauth_required', status: 401, needsConnection: true })
-  expect((failure as Error).message).toContain('Cleanup could not remove every created YouTube resource')
+  expect(savedAttempt('youtube')).toMatchObject({ stage: 'remote', remoteIds: { broadcastId: 'broadcast-a' }, message: 'Reconnect YouTube' })
 })
 
 test('a newly recurring Zoom meeting explicitly requests no recurrence end', async () => {
@@ -94,7 +103,7 @@ test.each([
       expect(fixture.calls.some(call => call.path.endsWith(`/${entity}-created`))).toBe(true)
     })
     expect(fixture.insertedId).toBeTruthy()
-    expect(fixture.attempts.get(`${WORKSPACE_A}:${provider}`)?.stage).toBe('complete')
+    expect(savedAttempt(provider as 'youtube' | 'zoom')?.stage).toBe('complete')
     await vi.waitFor(() => expect(saved?.id).toBe(fixture.insertedId), { timeout: 500 })
   } finally {
     notification.resolve()
@@ -121,7 +130,7 @@ test('YouTube keeps known resources in their originating workspace after an ambi
   const release = holdNextProviderRequest()
   fixture.failInsert = true
   const creating = createStream(streamParams)
-  const rejected = expect(creating).rejects.toThrow('local save could not be confirmed')
+  const rejected = expect(creating).rejects.toThrow('the save did not finish')
   await vi.waitFor(() => expect(scopedCalls().some(call => /youtube|zoom/.test(call.path) && call.method === 'POST')).toBe(true))
   fixture.selectedWorkspace = WORKSPACE_B
   release()
@@ -143,7 +152,7 @@ test('Zoom keeps known resources in the selected workspace after an ambiguous lo
   fixture.failInsert = true
   const release = holdNextProviderRequest()
   const creating = createZoomMeeting(meetingParams)
-  const rejected = expect(creating).rejects.toThrow('local save is unconfirmed')
+  const rejected = expect(creating).rejects.toThrow('the save did not finish')
   await vi.waitFor(() => expect(scopedCalls().some(call => call.method === 'POST' && call.path.includes('users%2Fme%2Fmeetings'))).toBe(true))
   fixture.selectedWorkspace = WORKSPACE_B
   release()

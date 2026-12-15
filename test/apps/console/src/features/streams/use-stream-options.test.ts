@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 import type { YouTubeCategory, YouTubePlaylist } from "@moc/types/streams/stream"
 import { HookRuntime, createMockReactModule } from "../../../../broadcast/src/features/test-hook-runtime"
 import { ProviderCreateOutcomeError } from "../../../../../../apps/console/src/data/provider-create-attempt"
+import { ProviderCreateValidationError } from "../../../../../../apps/console/src/utils/provider-create-validation"
 import { ProviderRequestError } from "../../../../../../apps/console/src/lib/provider-request-error"
 
 const retryCategories = vi.fn()
@@ -108,23 +109,25 @@ test("pending stream submission rejects changes from stale action handlers", asy
 })
 
 
-test("an uncertain provider create cannot become a fresh retry after closing and reopening", async () => {
+test("a provider failure shows its message, keeps Create available, and resumes the same saved creation after reopening", async () => {
+  const ids: string[] = []
   const submit = vi.fn(async (params: import("../../../../../../apps/console/src/features/streams/use-stream-form").StreamFormData) => {
+    ids.push(params.createAttempt!.id)
     params.createAttempt!.stage = "unconfirmed"
-    throw new ProviderCreateOutcomeError("Review YouTube before another creation.", params.createAttempt!)
+    throw new ProviderCreateOutcomeError("YouTube did not answer.", params.createAttempt!)
   })
   const runtime = new HookRuntime((open: boolean) => useStreamForm({ open, onOpenChange: vi.fn(), onSubmit: submit }))
   runtime.render(true)
   runtime.rerender().actions.update('title', "Possibly created")
   await runtime.rerender().actions.handleSubmit()
-  expect(runtime.rerender().meta.canSubmit).toBe(false)
-  expect(runtime.rerender().state.saveError?.title).toBe("Review the provider outcome")
+  expect(runtime.rerender().meta.canSubmit).toBe(true)
+  expect(runtime.rerender().state.saveError).toMatchObject({ title: "Couldn't create stream", description: "YouTube did not answer." })
   runtime.render(false)
   runtime.render(true)
-  runtime.rerender().actions.update('title', "Do not blindly recreate")
+  runtime.rerender().actions.update('title', "Try again")
   await runtime.rerender().actions.handleSubmit()
-  expect(submit).toHaveBeenCalledOnce()
-  expect(runtime.rerender().state.creation.canReset).toBe(true)
+  expect(submit).toHaveBeenCalledTimes(2)
+  expect(ids[0]).toBe(ids[1])
   runtime.unmount()
 })
 
@@ -136,7 +139,7 @@ test('known provider IDs retain the same form attempt on ordinary local-commit r
     if (ids.length === 1) {
       attempt.stage = 'persisting'
       attempt.remoteIds.broadcastId = 'existing-provider-broadcast'
-      throw new ProviderCreateOutcomeError('The local save needs retry', attempt, true)
+      throw new ProviderCreateOutcomeError('The local save needs retry', attempt)
     }
     attempt.stage = 'complete'
   })
@@ -148,5 +151,52 @@ test('known provider IDs retain the same form attempt on ordinary local-commit r
   await runtime.rerender().actions.handleSubmit()
   expect(ids).toHaveLength(2)
   expect(ids[0]).toBe(ids[1])
+  runtime.unmount()
+})
+
+test("a past start time or a title with brackets is caught before anything is sent, per field, and clears on edit", async () => {
+  const submit = vi.fn()
+  const runtime = new HookRuntime(() => useStreamForm({ open: true, onOpenChange: vi.fn(), onSubmit: submit }))
+  runtime.render(undefined)
+  runtime.rerender().actions.update("title", "Bad <title>")
+  runtime.rerender().actions.update("scheduledStartTime", "2020-01-01T09:00")
+  await runtime.rerender().actions.handleSubmit()
+  expect(submit).not.toHaveBeenCalled()
+  expect(runtime.rerender().state).toMatchObject({ titleError: "Remove < and > from the title.", startTimeError: "Choose a future start time.", saveError: null })
+  expect(runtime.rerender().meta.canSubmit).toBe(true)
+  runtime.rerender().actions.update("title", "Fine title")
+  runtime.rerender().actions.update("scheduledStartTime", "2099-01-01T09:00")
+  expect(runtime.rerender().state).toMatchObject({ titleError: undefined, startTimeError: undefined })
+  await runtime.rerender().actions.handleSubmit()
+  expect(submit).toHaveBeenCalledOnce()
+  runtime.unmount()
+})
+
+test("description and tag problems are reported under their fields", async () => {
+  const submit = vi.fn()
+  const runtime = new HookRuntime(() => useStreamForm({ open: true, onOpenChange: vi.fn(), onSubmit: submit }))
+  runtime.render(undefined)
+  runtime.rerender().actions.update("title", "Service")
+  runtime.rerender().actions.update("description", "x".repeat(5001))
+  for (let index = 0; index < 60; index++) {
+    runtime.rerender().actions.update("tagInput", `tag-number-${index}`)
+    runtime.rerender().actions.handleTagInputBlur()
+  }
+  await runtime.rerender().actions.handleSubmit()
+  expect(submit).not.toHaveBeenCalled()
+  expect(runtime.rerender().state).toMatchObject({ descriptionError: "Use a shorter description.", tagsError: "Use fewer tags." })
+  runtime.unmount()
+})
+
+test("a validation rejection from the save lands on its field, not as a save error, and the form stays open", async () => {
+  const submit = vi.fn().mockRejectedValue(new ProviderCreateValidationError([{ field: "scheduledStartTime", message: "Choose a future start time." }]))
+  const onOpenChange = vi.fn()
+  const runtime = new HookRuntime(() => useStreamForm({ open: true, onOpenChange, onSubmit: submit }))
+  runtime.render(undefined)
+  runtime.rerender().actions.update("title", "Service")
+  await runtime.rerender().actions.handleSubmit()
+  expect(submit).toHaveBeenCalledOnce()
+  expect(runtime.rerender().state).toMatchObject({ startTimeError: "Choose a future start time.", saveError: null })
+  expect(onOpenChange).not.toHaveBeenCalled()
   runtime.unmount()
 })

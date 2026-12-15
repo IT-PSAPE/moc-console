@@ -13,6 +13,7 @@ type StreamBasicFieldsProps = {
   title: string
   titleError?: string
   description: string
+  descriptionError?: string
   scheduledStartTime: string
   startTimeError?: string
   privacyStatus: StreamPrivacy
@@ -20,7 +21,7 @@ type StreamBasicFieldsProps = {
   onUpdate: UpdateStreamField
 }
 
-export function StreamBasicFields({ title, titleError, description, scheduledStartTime, startTimeError, privacyStatus, isForKids, onUpdate }: StreamBasicFieldsProps) {
+export function StreamBasicFields({ title, titleError, description, descriptionError, scheduledStartTime, startTimeError, privacyStatus, isForKids, onUpdate }: StreamBasicFieldsProps) {
   const fieldId = useId()
   const titleId = `${fieldId}-title`
   const descriptionId = `${fieldId}-description`
@@ -68,6 +69,7 @@ export function StreamBasicFields({ title, titleError, description, scheduledSta
           onChange={handleDescriptionChange}
           rows={3}
         />
+        {descriptionError ? <FormField.Error>{descriptionError}</FormField.Error> : null}
       </FormField>
 
       <DateTimeFields

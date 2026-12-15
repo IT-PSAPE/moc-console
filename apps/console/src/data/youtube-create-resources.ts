@@ -11,8 +11,17 @@ export type CreatedBroadcast = {
 }
 export type CreatedIngestion = { id: string; cdn?: { ingestionInfo?: { streamName?: string; ingestionAddress?: string } } }
 
-function definitive(error: unknown): boolean {
-  return error instanceof ProviderRequestError && error.status >= 400 && error.status < 500 && ![408,409,429].includes(error.status)
+const UNCONFIRMED_MESSAGES = {
+  broadcastId: "YouTube didn't respond. Retry checks YouTube before creating it again.",
+  streamId: "YouTube didn't confirm the stream setup. Retry to finish it.",
+} as const
+
+/** True when YouTube proved it refused the request: a client error, or its typed quota rejection. */
+export function isYouTubeRejection(error: unknown): error is ProviderRequestError {
+  if (!(error instanceof ProviderRequestError)) return false
+  // A generic 429 from a gateway proves nothing; only the typed quota rejection does.
+  if (error.status === 429) return error.code === "rate_limited"
+  return error.status >= 400 && error.status < 500 && ![408, 409].includes(error.status)
 }
 
 async function createResource<T extends { id: string }>(path: string, body: unknown, key: "broadcastId" | "streamId", attempt: ProviderCreateAttempt): Promise<T> {
@@ -26,29 +35,17 @@ async function createResource<T extends { id: string }>(path: string, body: unkn
     result = await response.json() as T
     if (!result.id) throw new Error("YouTube did not return the created resource identity")
   } catch (error) {
-    const message = error instanceof Error ? error.message : "YouTube did not confirm the creation outcome"
-    // Only a typed quota rejection proves the POST was refused. A generic
-    // gateway response still needs review, even if it has the same status.
-    const rateLimited = error instanceof ProviderRequestError && error.status === 429 && error.code === "rate_limited"
-    if (rateLimited || definitive(error)) {
-      await checkpointProviderCreateAttempt(attempt, { stage: "remote", operation: null, message }).catch(() => undefined)
-      if (rateLimited && !attempt.remoteIds.broadcastId) {
-        await checkpointProviderCreateAttempt(attempt, { stage: "ready", message: null }).catch(() => undefined)
-      }
-      throw error
-    }
-    const guidance = key === "broadcastId"
-      ? "Check the title and start time on YouTube. Only start a new request if the broadcast is missing."
-      : "Your broadcast was created, but stream setup is unconfirmed. Check it in YouTube Studio before creating another."
-    const reviewMessage = `${message.replace(/[.!]+$/, "")}. ${guidance}`
-    await checkpointProviderCreateAttempt(attempt, { stage: "unconfirmed", message: reviewMessage }).catch(() => undefined)
-    throw new ProviderCreateOutcomeError(reviewMessage, attempt, false)
+    // A refusal is settled by the caller, which also removes anything already created.
+    if (isYouTubeRejection(error)) throw error
+    const message = UNCONFIRMED_MESSAGES[key]
+    await checkpointProviderCreateAttempt(attempt, { stage: "unconfirmed", message }).catch(() => undefined)
+    throw new ProviderCreateOutcomeError(message, attempt)
   }
   attempt.remoteIds[key] = result.id
   try {
     await checkpointProviderCreateAttempt(attempt, { stage: "remote", operation: null, remoteIds: { ...attempt.remoteIds } })
   } catch {
-    throw new ProviderCreateOutcomeError("YouTube created the resource, but its receipt could not be confirmed. Retry to save the known resource.", attempt, true)
+    throw new ProviderCreateOutcomeError("YouTube created it, but the save did not finish. Retry to finish it.", attempt)
   }
   return result
 }
@@ -57,7 +54,7 @@ async function readResource<T>(path: string, attempt: ProviderCreateAttempt): Pr
   const response = await youtubeApiFetch(path, { workspaceId: attempt.workspaceId!, generation: attempt.generation! })
   if (!response.ok) throw await providerRequestError(response, "Failed to confirm the known YouTube resource")
   const data = await response.json() as { items?: T[] }
-  if (!data.items?.[0]) throw new Error("The known YouTube resource is unavailable. Review its provider outcome before starting another creation.")
+  if (!data.items?.[0]) throw new Error("The known YouTube resource is unavailable.")
   return data.items[0]
 }
 
@@ -73,8 +70,8 @@ export async function ensureYouTubeResources(attempt: ProviderCreateAttempt, bro
   return { broadcast, ingestion }
 }
 
-/** Called only after a definitive local precommit rejection and confirmed absence. */
-export async function cleanupYouTubeAttempt(attempt: ProviderCreateAttempt): Promise<boolean> {
+/** Removes what YouTube created and returns the creation to ready, keeping it saved with the reason. */
+export async function cleanupYouTubeAttempt(attempt: ProviderCreateAttempt, message: string | null = null): Promise<boolean> {
   for (const [key, path] of [["broadcastId", "liveBroadcasts"], ["streamId", "liveStreams"]] as const) {
     const id = attempt.remoteIds[key]
     if (!id) continue
@@ -83,6 +80,23 @@ export async function cleanupYouTubeAttempt(attempt: ProviderCreateAttempt): Pro
       if (!response.ok && response.status !== 404) return false
     } catch { return false }
   }
-  await checkpointProviderCreateAttempt(attempt, { stage: "ready", operation: null, remoteIds: {}, message: null })
+  await checkpointProviderCreateAttempt(attempt, { stage: "ready", operation: null, remoteIds: {}, message })
   return true
+}
+
+/**
+ * After YouTube refused a creation: removes any resources it made and leaves
+ * the creation saved as ready with the reason. A quota refusal says nothing
+ * about what exists, and a failed cleanup cannot prove it, so in those cases
+ * the known ids stay and Retry finishes the creation instead.
+ */
+export async function releaseRejectedYouTubeAttempt(attempt: ProviderCreateAttempt, error: ProviderRequestError): Promise<void> {
+  const message = error.message
+  if (attempt.stage === "creating") await checkpointProviderCreateAttempt(attempt, { stage: "remote", operation: null, message })
+  if (error.status === 429 && Object.keys(attempt.remoteIds).length) {
+    await checkpointProviderCreateAttempt(attempt, { stage: "remote", operation: null, message }).catch(() => undefined)
+    return
+  }
+  const cleaned = await cleanupYouTubeAttempt(attempt, message).catch(() => false)
+  if (!cleaned) await checkpointProviderCreateAttempt(attempt, { stage: "remote", operation: null, message }).catch(() => undefined)
 }

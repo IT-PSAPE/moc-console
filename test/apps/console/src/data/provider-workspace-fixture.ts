@@ -22,6 +22,12 @@ export const fixture = {
   currentMeeting: null as ZoomMeeting | null,
   youtubeRejection: null as { path: '/liveBroadcasts' | '/liveStreams'; status: number; code?: string; error: string } | null,
   failYouTubeCleanup: false,
+  zoomRejection: null as { status: number; code: string; error: string } | null,
+  listedBroadcasts: [] as Record<string, unknown>[],
+  listedMeetings: [] as Record<string, unknown>[],
+  failProviderList: false,
+  localStreams: [] as Stream[],
+  localMeetings: [] as ZoomMeeting[],
 }
 
 function providerPath(url: URL): string {
@@ -51,13 +57,15 @@ const fetchImpl: typeof fetch = async (input, options) => {
       const { code, error, status } = fixture.youtubeRejection
       return Response.json({ code, error }, { status })
     }
+    if (fixture.zoomRejection && path === '/users/me/meetings' && call.method === 'POST') return Response.json({ code: fixture.zoomRejection.code, error: fixture.zoomRejection.error }, { status: fixture.zoomRejection.status })
+    if (fixture.failProviderList && call.method === 'GET' && (path === '/users/me/meetings' || (path === '/liveBroadcasts' && url.searchParams.has('broadcastStatus')))) return Response.json({ code: 'upstream_failed', error: 'Provider list unavailable' }, { status: 502 })
     if (fixture.failYouTubeCleanup && path === '/liveBroadcasts' && call.method === 'DELETE') return Response.json({ code: 'upstream_failed', error: 'Cleanup unavailable' }, { status: 502 })
     if (path === '/videoCategories') return Response.json({ items: [{ id: '22', snippet: { title: 'People', assignable: true } }] })
     if (path === '/playlistItems' && call.method === 'GET') return Response.json({ items: [] })
     if (path === '/playlists') return Response.json({ items: [{ id: 'playlist-a', snippet: { title: 'Workspace A' }, contentDetails: { itemCount: 2 } }] })
     if (path === '/liveBroadcasts' && call.method === 'POST') { fixture.youtubeBroadcast = { id: 'broadcast-a', ...body }; return Response.json(fixture.youtubeBroadcast) }
     if (path === '/liveStreams' && call.method === 'POST') return Response.json({ id: 'ingestion-a', cdn: { ingestionInfo: {} } })
-    if (path === '/liveBroadcasts' && url.searchParams.has('broadcastStatus')) return Response.json({ items: [] })
+    if (path === '/liveBroadcasts' && url.searchParams.has('broadcastStatus')) return Response.json({ items: url.searchParams.get('broadcastStatus') === 'upcoming' ? fixture.listedBroadcasts : [] })
     if (path === '/liveBroadcasts' && call.method === 'PUT') { fixture.youtubeBroadcast = { ...(fixture.youtubeBroadcast ?? {}), ...body }; return Response.json(fixture.youtubeBroadcast) }
     if (path === '/liveBroadcasts' && call.method === 'GET' && fixture.youtubeBroadcast) return Response.json({ items: [{ etag: 'broadcast-version', contentDetails: { boundStreamId: 'ingestion-a' }, ...fixture.youtubeBroadcast }] })
     if (path === '/liveBroadcasts' && call.method === 'GET') return Response.json({ items: [{ etag: 'broadcast-version', contentDetails: { boundStreamId: 'ingestion-a' }, snippet: { title: 'Workspace A', description: '', scheduledStartTime: '2099-01-01T12:00:00Z', thumbnails: {} }, status: { privacyStatus: 'unlisted', selfDeclaredMadeForKids: false } }] })
@@ -72,7 +80,7 @@ const fetchImpl: typeof fetch = async (input, options) => {
       if(call.method==='PATCH') fixture.zoomProviderMeeting={...detail,...body} as ZoomProviderMeeting
       return call.method==='PATCH'?Response.json({}):Response.json(detail)
     }
-    if (path === '/users/me/meetings') return Response.json({ meetings: [] })
+    if (path === '/users/me/meetings') return Response.json({ meetings: fixture.listedMeetings })
     return Response.json({})
   }
   if (url.pathname === '/api/platform/streams') {
@@ -82,21 +90,21 @@ const fetchImpl: typeof fetch = async (input, options) => {
     const command = body?.input as Record<string, unknown>
     if (operation === 'getYouTubeConnection') return Response.json({ id: 'youtube-connection', generation: 'youtube-generation', workspaceId: call.workspaceId })
     if (operation === 'beginProviderCreateAttempt') {
-      const key = `${call.workspaceId}:${command.provider}`
-      let attempt = fixture.attempts.get(key)
+      let attempt = fixture.attempts.get(String(command.id))
       if (!attempt) {
-        attempt = { ...command, workspaceId: call.workspaceId, stage: 'ready', remoteIds: {}, message: null, operation: null, revision: 1 } as ProviderCreateAttempt
-        fixture.attempts.set(key, attempt)
+        const now = new Date().toISOString()
+        attempt = { ...command, workspaceId: call.workspaceId, stage: 'ready', remoteIds: {}, message: null, operation: null, revision: 1, draft: command.draft ?? null, createdBy: 'member', createdByName: null, createdAt: now, updatedAt: now } as ProviderCreateAttempt
+        fixture.attempts.set(attempt.id, attempt)
       }
       return Response.json(attempt)
     }
     if (operation === 'checkpointProviderCreateAttempt') {
-      const key = `${call.workspaceId}:${command.provider}`
-      const attempt = fixture.attempts.get(key)!
-      Object.assign(attempt, command, { revision: attempt.revision + 1 })
+      const attempt = fixture.attempts.get(String(command.id))!
+      Object.assign(attempt, command, { revision: attempt.revision + 1, updatedAt: new Date().toISOString() })
       return Response.json(attempt)
     }
-    if (operation === 'acknowledgeProviderCreateAttempt') { fixture.attempts.delete(`${call.workspaceId}:${command.provider}`); return Response.json(null) }
+    if (operation === 'acknowledgeProviderCreateAttempt') { const attempt = fixture.attempts.get(String(command.id)); if (attempt) attempt.stage = 'reviewed'; return Response.json(null) }
+    if (operation === 'listProviderCreateAttempts') return Response.json([...fixture.attempts.values()].filter(attempt => attempt.stage !== 'complete' && attempt.stage !== 'reviewed'))
     if (operation === 'listYouTubePlaylists') return Response.json([{ id: 'playlist-a', title: 'Workspace A', itemCount: 2 }])
     if (operation === 'insertStream' || operation === 'insertZoomMeeting') {
       fixture.insertedId = (command.record as { id: string }).id
@@ -111,7 +119,8 @@ const fetchImpl: typeof fetch = async (input, options) => {
     if ((operation === 'get' || operation === 'getZoomMeeting') && fixture.confirmedInsert && fixture.insertedId) {
       return Response.json({ id: fixture.insertedId, workspaceId: WORKSPACE_A, youtubeBroadcastId: 'broadcast-a', zoomMeetingId: 101 })
     }
-    if (operation === 'list' || operation === 'listZoomMeetings') return Response.json([])
+    if (operation === 'list') return Response.json(fixture.localStreams)
+    if (operation === 'listZoomMeetings') return Response.json(fixture.localMeetings)
     return Response.json(null)
   }
   if (url.pathname.startsWith('/api/notifications/')) {
@@ -139,6 +148,21 @@ export function resetProviderFixture(): void {
   fixture.currentMeeting = null
   fixture.youtubeRejection = null
   fixture.failYouTubeCleanup = false
+  fixture.zoomRejection = null
+  fixture.listedBroadcasts = []
+  fixture.listedMeetings = []
+  fixture.failProviderList = false
+  fixture.localStreams = []
+  fixture.localMeetings = []
+}
+
+/** The saved creation a provider's flow most recently stored in this fixture. */
+export function savedAttempt(provider: 'youtube' | 'zoom'): ProviderCreateAttempt | undefined {
+  return [...fixture.attempts.values()].filter(attempt => attempt.provider === provider).at(-1)
+}
+
+export function providerCreates(path: string): number {
+  return scopedCalls().filter(call => call.method === 'POST' && call.path.includes(path)).length
 }
 
 export function holdNextProviderRequest(): () => void {

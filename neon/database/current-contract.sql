@@ -37,4 +37,5 @@
 \ir equipment-kits.sql
 \ir request-category-management.sql
 \ir workspace-invitation-roles.sql
+\ir team-provider-creations.sql
 \ir verify-final-state.sql

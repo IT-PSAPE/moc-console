@@ -11,7 +11,9 @@ import { formatUtcIsoForDateTimeInput, validatedDateTimeInputToUtcIso } from "@m
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import type { ThumbnailStatus } from "./stream-thumbnail-field";
 import type { ProviderCreateAttempt } from "@moc/types/streams/provider-create-attempt";
-import { useYouTubeProviderCreateDraft } from "./use-youtube-provider-create-draft";
+import { youtubeCreateIssues } from "@/utils/provider-create-validation";
+import { useProviderCreateDraft } from "./use-provider-create-draft";
+import { useProviderCreateIssues } from "./use-provider-create-issues";
 import { useStreamOptions } from "./use-stream-options";
 
 export type StreamFormData = {
@@ -70,14 +72,13 @@ type UseStreamFormOptions = {
   onSubmit: (params: StreamFormData) => Promise<void> | void;
   stream?: Stream | null;
   preset?: StreamPreset | null;
-  reviewCreateAttemptOnOpen?: boolean;
 };
 
 function fileNameFromUrl(url: string, fallback: string) {
   return url.split("/").pop() || fallback;
 }
 
-export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, initialTitle, initialScheduledAt, reviewCreateAttemptOnOpen = true }: UseStreamFormOptions) {
+export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, initialTitle, initialScheduledAt }: UseStreamFormOptions) {
   const isEditing = Boolean(stream);
   const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { currentWorkspaceId } = useWorkspace();
@@ -127,15 +128,18 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   const [discardChangesOpen, setDiscardChangesOpen] = useState(false);
   const thumbReady = !thumbSelection || (thumbStatus === "ready" && thumbBlob !== null);
   const chosenStartTime = useMemo(() => scheduledStartTime ? validatedDateTimeInputToUtcIso(scheduledStartTime, browserTimeZone) : null, [scheduledStartTime, browserTimeZone]);
-  const startTimeError = scheduledStartTime && !chosenStartTime ? "Choose a valid date and time in your browser timezone." : undefined;
-  const titleError = submitAttempted && !title.trim() ? "Enter a title." : undefined;
-  const validSubmit = !startTimeError && !isSubmitting && thumbReady;
+  const issues = useProviderCreateIssues();
+  const invalidStartTimeError = scheduledStartTime && !chosenStartTime ? "Choose a valid date and time in your browser timezone." : undefined;
+  const startTimeError = invalidStartTimeError ?? issues.meta.messageFor("scheduledStartTime");
+  const titleError = issues.meta.messageFor("title") ?? (submitAttempted && !title.trim() ? "Enter a title." : undefined);
+  const canSubmit = !invalidStartTimeError && !isSubmitting && thumbReady;
   const feedback = useSaveFeedback({ save: persistSubmit, discard: discardChanges, scope: taskScope, errorTitle: isEditing ? "Couldn't update stream" : "Couldn't create stream", errorMessage: "The stream could not be saved." });
 
-  const creation = useYouTubeProviderCreateDraft(`${currentWorkspaceId}:${user?.id}:youtube:${stream?.id ?? "create"}`, feedback.state.cause, feedback.actions.clear, currentWorkspaceId, open && !isEditing && reviewCreateAttemptOnOpen);
-  const canSubmit = validSubmit && !creation.meta.blocksSubmit && !creation.state.isReviewing;
+  const creation = useProviderCreateDraft(`${currentWorkspaceId}:${user?.id}:youtube:${stream?.id ?? "create"}`);
 
-  async function persistSubmit(params: StreamFormData): Promise<void> { await onSubmit(params); }
+  async function persistSubmit(params: StreamFormData): Promise<void> {
+    try { await onSubmit(params); } catch (error) { if (!issues.actions.reject(error)) throw error; }
+  }
 
   useEffect(() => {
     submittingRef.current = null;
@@ -158,6 +162,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
     setThumbnailMode("file");
     setCategoryId(stream?.pendingMetadata?.categoryId ?? reset?.categoryId ?? null);
     setTags(stream?.pendingMetadata?.tags ?? reset?.tags ?? []);
+    issues.actions.reset();
     setTagInput("");
     setPlaylistId(reset?.playlistId ?? null);
     setLatencyPreference(reset?.latencyPreference ?? "normal");
@@ -240,7 +245,6 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   }
 
   function discardChanges() {
-    creation.actions.retainReview();
     resetForm();
     setDiscardChangesOpen(false);
     onOpenChange(false);
@@ -260,6 +264,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   function update<Key extends keyof StreamFormFields>(field: Key, value: StreamFormFields[Key]): void {
     if (submittingRef.current) return;
     setters[field](value);
+    if (field === "title" || field === "description" || field === "scheduledStartTime") issues.actions.clear(field);
     setIsDirty(true);
   }
 
@@ -312,6 +317,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
     const tag = value.trim();
     if (!tag || tags.includes(tag)) return;
     setTags((current) => [...current, tag]);
+    issues.actions.clear("tags");
     setTagInput("");
     setIsDirty(true);
   }
@@ -319,6 +325,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   function handleRemoveTag(tag: string) {
     if (submittingRef.current) return;
     setTags((current) => current.filter((currentTag) => currentTag !== tag));
+    issues.actions.clear("tags");
     setIsDirty(true);
   }
 
@@ -333,6 +340,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
       handleAddTag(tagInput);
     } else if (event.key === "Backspace" && !tagInput && tags.length > 0) {
       setTags((current) => current.slice(0, -1));
+      issues.actions.clear("tags");
       setIsDirty(true);
     }
   }
@@ -345,9 +353,15 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
 
   async function handleSubmit() {
     if (submittingRef.current) return;
-    if (!title.trim()) {
-      setSubmitAttempted(true);
-      return;
+    if (isEditing) {
+      if (!title.trim()) {
+        setSubmitAttempted(true);
+        return;
+      }
+    } else {
+      const found = youtubeCreateIssues({ title, description, scheduledStartTime: chosenStartTime, tags }, Date.now());
+      issues.actions.set(found);
+      if (found.length) return;
     }
     if (!canSubmit) return;
     const controller = tasks.start();
@@ -366,7 +380,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
         categoryId, tags, latencyPreference, enableDvr, enableEmbed, enableAutoStart, enableAutoStop,
         playlistId, savePreset, thumbnail, notifyDestinations, createAttempt: isEditing ? undefined : creation.attempt.current, signal: controller.signal, originalStream: originalStream.current ?? undefined,
       });
-      if (!saved || controller.signal.aborted) return;
+      if (issues.actions.takeRejection() || !saved || controller.signal.aborted) return;
       if (!isEditing) await creation.actions.complete();
       if (controller.signal.aborted) return;
       resetForm();
@@ -383,16 +397,15 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
 
   return {
     state: {
-      title, titleError, description, privacyStatus, isForKids, scheduledStartTime, startTimeError, savePreset, notifyDestinations,
+      title, titleError, description, descriptionError: issues.meta.messageFor("description"), tagsError: issues.meta.messageFor("tags"), privacyStatus, isForKids, scheduledStartTime, startTimeError, savePreset, notifyDestinations,
       thumbSelection, thumbName, thumbStatus, thumbError, thumbPreviewUrl, thumbnailUrlInput, thumbnailMode,
       categoryId, tags, tagInput, playlistId, latencyPreference, enableDvr, enableEmbed, enableAutoStart,
-      enableAutoStop, options, isSubmitting, discardChangesOpen, saveError: feedback.state.error ?? creation.state.reviewError, creation: { ...creation.state, ...creation.meta },
+      enableAutoStop, options, isSubmitting, discardChangesOpen, saveError: feedback.state.error,
     },
     actions: {
       update, requestClose, discardChanges: feedback.actions.discard, cancelDiscardChanges, handleFileSelect,
       handleThumbnailUrlConfirm, handleThumbnailFilesChange, clearThumbnail, handleRemoveTag, handleTagInputBlur, handleTagKeyDown,
-      handleSavePresetChange, handleSubmit, resetAfterReview: creation.actions.resetAfterReview,
-      retryPriorAttemptCheck: creation.actions.retryPriorAttemptCheck,
+      handleSavePresetChange, handleSubmit
     },
     meta: { isEditing, canSubmit, isDirty, stream },
   };

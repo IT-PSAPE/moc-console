@@ -58,9 +58,9 @@ export const providerFetch:typeof fetch=async(input,options)=>{
     const raw=options?.body?new TextDecoder().decode(options.body as ArrayBuffer):null
     const body=raw?JSON.parse(raw) as Record<string,unknown>:null
     fixture.calls.push({path,method,body})
-    if(path==='/users/me/meetings'&&method==='GET') return Response.json({meetings:[...fixture.remote.values()].map(row=>({id:row.id,type:row.type,topic:row.topic,agenda:row.agenda?.slice(0,250),start_time:row.start_time,duration:row.duration,timezone:row.timezone}))})
+    if(path==='/users/me/meetings'&&method==='GET') return Response.json({meetings:[...fixture.remote.values()].map(row=>({id:row.id,type:row.type,topic:row.topic,agenda:row.agenda?.slice(0,250),start_time:row.start_time,duration:row.duration,timezone:row.timezone,created_at:(row as ZoomProviderMeeting&{created_at?:string}).created_at}))})
     if(path==='/users/me/meetings'&&method==='POST') {
-        const id=fixture.nextId++;const created={...body,id,join_url:`https://zoom.example.test/j/${id}`,password:'canonical-pass',settings:{waiting_room:false,mute_upon_entry:false,continuous_meeting_chat:{enable:true}},start_url:'https://zoom.example.test/host-secret'} as unknown as ZoomProviderMeeting
+        const id=fixture.nextId++;const created={...body,id,join_url:`https://zoom.example.test/j/${id}`,password:'canonical-pass',settings:{waiting_room:false,mute_upon_entry:false,continuous_meeting_chat:{enable:true}},start_url:'https://zoom.example.test/host-secret',created_at:new Date().toISOString()} as unknown as ZoomProviderMeeting
         fixture.remote.set(id,created)
         if(fixture.unknownPost) return Response.json({error:'Unknown accepted outcome'},{status:504})
         return Response.json(fixture.partialPost?{id,join_url:created.join_url}:created)

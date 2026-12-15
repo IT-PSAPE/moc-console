@@ -30,7 +30,7 @@ async (page) => {
     'requests.listAssignedIds': [],
     'requests.listAssignees': {},
     'streams.list': [],
-    'streams.listZoomMeetings': [],
+    'streams.listZoomMeetings': [], 'streams.listProviderCreateAttempts': [],
     'streams.getYouTubeConnection': null,
     'streams.getZoomConnection': null,
     'checklists.list': [],

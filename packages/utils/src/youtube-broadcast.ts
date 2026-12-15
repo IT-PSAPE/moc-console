@@ -8,6 +8,8 @@ export type YouTubeBroadcastSyncRow = {
     title: string
     description?: string
     thumbnails?: { default?: { url?: string } }
+    /** When the broadcast was added to the channel's schedule. */
+    publishedAt?: string
     scheduledStartTime?: string | null
     actualStartTime?: string | null
     actualEndTime?: string | null

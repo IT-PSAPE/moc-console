@@ -7,7 +7,9 @@ import { useTaskLifetime } from "@/hooks/use-task-lifetime";
 import { useSaveFeedback } from "@/hooks/use-save-feedback";
 import { useWorkspace } from "@/lib/workspace-context";
 import { useAuth } from "@/lib/auth-context";
+import { zoomCreateIssues } from "@/utils/provider-create-validation";
 import { useProviderCreateDraft } from "./use-provider-create-draft";
+import { useProviderCreateIssues } from "./use-provider-create-issues";
 import { canonicalZoomRecurrence } from "@moc/utils/zoom-recurrence";
 import { editableValueMatches } from "@/utils/editable-changes";
 import { joinZoomWeekdays, parseZoomWeekdays, zoomWeekdayOfStart } from "./zoom-weekdays";
@@ -74,15 +76,15 @@ export function useMeetingForm({ meeting, open, onOpenChange, onSubmit, initialT
   const isEditing = Boolean(meeting);
   const chosenStartTime = useMemo(() => draft.startTime ? validatedDateTimeInputToUtcIso(draft.startTime, draft.timezone) : null, [draft.startTime, draft.timezone]);
   const invalidStartTimeError = draft.startTime && !chosenStartTime ? "Choose a valid date and time in the meeting timezone." : undefined;
-  const startTimeError = invalidStartTimeError ?? (submitAttempted && !draft.startTime ? "Choose a start date and time." : undefined);
-  const topicError = submitAttempted && !draft.topic.trim() ? "Enter a topic." : undefined;
+  const issues = useProviderCreateIssues();
+  const startTimeError = invalidStartTimeError ?? issues.meta.messageFor("startTime") ?? (submitAttempted && !draft.startTime ? "Choose a start date and time." : undefined);
+  const topicError = issues.meta.messageFor("topic") ?? (submitAttempted && !draft.topic.trim() ? "Enter a topic." : undefined);
   const weekdaysMissing = draft.recurrenceType === "weekly" && !draft.recurrenceDays;
   const recurrenceDaysError = submitAttempted && weekdaysMissing ? "Choose at least one day." : undefined;
-  const validSubmit = !isSubmitting;
+  const canSubmit = !isSubmitting;
   const hasChanges = !editableValueMatches(draft, baseline.current.draft);
   const feedback = useSaveFeedback({ save: persistSubmit, discard: close, scope, errorTitle: isEditing ? "Couldn't update meeting" : "Couldn't schedule meeting", errorMessage: "The meeting could not be saved." });
-  const creation = useProviderCreateDraft(`${currentWorkspaceId}:${user?.id}:zoom:${meeting?.id ?? "create"}`, feedback.state.cause, feedback.actions.clear);
-  const canSubmit = validSubmit && !creation.meta.blocksSubmit && !creation.state.isReviewing;
+  const creation = useProviderCreateDraft(`${currentWorkspaceId}:${user?.id}:zoom:${meeting?.id ?? "create"}`);
 
   useEffect(() => { pendingSubmit.current = null; setIsSubmitting(false); }, [scope]);
 
@@ -124,16 +126,17 @@ export function useMeetingForm({ meeting, open, onOpenChange, onSubmit, initialT
   function update<K extends keyof MeetingDraft>(field: K, value: MeetingDraft[K]) {
     if (pendingSubmit.current || (meeting?.providerDetailsVerified === false && field !== "topic" && field !== "description")) return;
     setDraft((current) => ({ ...current, [field]: value }));
+    if (field === "topic" || field === "description" || field === "startTime") issues.actions.clear(field);
   }
 
   function close() {
-    creation.actions.retainReview();
     pendingSubmit.current?.abort();
     pendingSubmit.current = null;
     setDraft(baseline.current.draft);
     setIsSubmitting(false);
     setDiscardChangesOpen(false);
     setSubmitAttempted(false);
+    issues.actions.reset();
     onOpenChange(false);
   }
 
@@ -164,6 +167,10 @@ export function useMeetingForm({ meeting, open, onOpenChange, onSubmit, initialT
   }
 
   async function persistSubmit(chosenStartTime: string): Promise<void> {
+    try { await submitDraft(chosenStartTime); } catch (error) { if (!issues.actions.reject(error)) throw error; }
+  }
+
+  async function submitDraft(chosenStartTime: string): Promise<void> {
     const startTime = draft.startTime === baseline.current.draft.startTime && draft.timezone === baseline.current.draft.timezone && baseline.current.meeting?.startTime
       ? baseline.current.meeting.startTime : chosenStartTime;
     const previous = baseline.current.draft;
@@ -181,7 +188,9 @@ export function useMeetingForm({ meeting, open, onOpenChange, onSubmit, initialT
 
   async function submit() {
     if (pendingSubmit.current) return;
-    if (!draft.topic.trim() || !chosenStartTime || weekdaysMissing) {
+    const found = isEditing ? [] : zoomCreateIssues({ topic: draft.topic, description: draft.description, startTime: chosenStartTime }, Date.now());
+    if (!isEditing) issues.actions.set(found);
+    if (found.length || !draft.topic.trim() || !chosenStartTime || weekdaysMissing) {
       setSubmitAttempted(true);
       return;
     }
@@ -192,6 +201,7 @@ export function useMeetingForm({ meeting, open, onOpenChange, onSubmit, initialT
     setIsSubmitting(true);
     try {
       const saved = await feedback.actions.save(chosenStartTime);
+      if (issues.actions.takeRejection()) return;
       if (saved && pendingSubmit.current === submission) {
         if (!isEditing) await creation.actions.complete();
         if (pendingSubmit.current === submission) feedback.actions.discard();
@@ -206,8 +216,8 @@ export function useMeetingForm({ meeting, open, onOpenChange, onSubmit, initialT
   }
 
   return {
-    state: { ...draft, recurrenceWeekdays: parseZoomWeekdays(draft.recurrenceDays), startTimeError, topicError, recurrenceDaysError, canSubmit, isSubmitting, discardChangesOpen, saveError: feedback.state.error ?? creation.state.reviewError, creation: { ...creation.state, ...creation.meta } },
-    actions: { cancelDiscardChanges, changeContinuousChat, changeDescription, changeDuration, changeMuteOnEntry, changeRecurrenceDays, changeRecurrenceType, changeRecurrenceWeekdays, changeTimezone, changeTopic, changeWaitingRoom, close: feedback.actions.discard, requestClose, setNotifyDestinations: (value: NotifyDestination[]) => update("notifyDestinations", value), setStartTime: (value: string) => update("startTime", value), resetAfterReview: creation.actions.resetAfterReview, submit },
+    state: { ...draft, recurrenceWeekdays: parseZoomWeekdays(draft.recurrenceDays), startTimeError, topicError, descriptionError: issues.meta.messageFor("description"), recurrenceDaysError, canSubmit, isSubmitting, discardChangesOpen, saveError: feedback.state.error },
+    actions: { cancelDiscardChanges, changeContinuousChat, changeDescription, changeDuration, changeMuteOnEntry, changeRecurrenceDays, changeRecurrenceType, changeRecurrenceWeekdays, changeTimezone, changeTopic, changeWaitingRoom, close: feedback.actions.discard, requestClose, setNotifyDestinations: (value: NotifyDestination[]) => update("notifyDestinations", value), setStartTime: (value: string) => update("startTime", value), submit },
     meta: { isEditing, isDirty: hasChanges, requiresProviderRefresh: meeting?.providerDetailsVerified === false, title: isEditing ? "Edit meeting" : "Schedule meeting", submitLabel: isSubmitting ? (isEditing ? "Updating…" : "Scheduling…") : (isEditing ? "Update meeting" : "Schedule meeting") },
   };
 }

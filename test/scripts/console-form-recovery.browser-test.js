@@ -12,34 +12,21 @@ async (page) => {
   const membership={workspaceId,userId:user.id,role};
   const invitations=[{id:'rec-invite',email:'pending@example.test',createdAt:'2026-11-18T00:00:00Z',expiresAt:'2030-01-01T00:00:00Z',role:{id:'viewer',name:'Viewer'}}];
   let partialInviteNext=false;
-  let reviewedResets = 0;
-  let failStreamSync = false;
-  let youtubeReviewMode = 'success';
-  let unconfirmedYouTubeAttempt = null;
-  const youtubeReviewRequests = [];
+  let pendingAttempts = [];
+  const acknowledged = [];
   let profile={...user,avatarUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',telegramChatId:'987654',currentDuty:'Camera',statusMessage:'Ready'};
   const stream={id:'rec-stream',workspaceId,youtubeBroadcastId:'yb1',youtubeStreamId:'ys1',title:'Recovery stream',description:'Existing stream description',thumbnailUrl:null,privacyStatus:'unlisted',isForKids:false,scheduledStartTime:'2030-12-18T10:00:00Z',actualStartTime:null,actualEndTime:null,streamStatus:'created',streamUrl:'https://example.test/watch',streamKey:'key',ingestionUrl:'rtmp://example.test',categoryId:'22',tags:[],latencyPreference:'normal',enableDvr:true,enableEmbed:true,enableAutoStart:false,enableAutoStop:false,playlistId:null,createdBy:user.id,createdAt:'2026-11-18T00:00:00Z',updatedAt:'2026-11-18T00:00:00.123456Z'};
   const meeting={id:'rec-meeting',workspaceId,zoomMeetingId:12345,topic:'Recovery meeting',description:'Existing meeting description',meetingType:'scheduled',startTime:'2030-12-18T10:00:00Z',duration:60,timezone:'Africa/Johannesburg',joinUrl:'https://example.test/join',password:'123',recurrenceType:'none',recurrenceInterval:null,recurrenceDays:null,waitingRoom:true,muteOnEntry:true,continuousChat:false,createdBy:user.id,createdAt:'2026-11-18T00:00:00Z',updatedAt:'2026-11-18T00:00:00.123456Z'};
   const venue={id:'rec-venue',name:'Main Hall',description:null,active:true};
   const venueBooking={id:'rec-venue-booking',workspaceId,venueId:venue.id,venueName:venue.name,venueDescription:null,eventId:null,eventName:null,eventOther:'Recovery event',trackingCode:'REC123',title:'Recovery venue booking',requestedBy:'Production team',status:'auto',startsAt:'2030-12-18T10:00:00Z',endsAt:'2030-12-18T12:00:00Z',recurrence:null,occurrences:[],cancelledAt:null,cancelledBy:null,cancelReason:null,approvedAt:null,approvedBy:null,rejectedAt:null,rejectedBy:null,createdAt:'2026-11-18T00:00:00Z',updatedAt:'2026-11-18T00:00:00Z'};
   const empty=new Set(['requests.list','requests.listArchived','requests.listAssignedIds', 'requests.listAssignees','requests.listCategories','checklists.list','bookings.list','equipment.list','venues.listEvents','overview.scheduledMessages','users.all','users.requestAssignees','users.invitations','users.memberTypes','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
-  const streamSyncOperations=new Set(['streams.upsertStreams','streams.upsertZoomMeetings','streams.hydrateYouTubeBroadcasts','streams.deleteStreamsByBroadcastIds','streams.beginProviderCreateAttempt']);
   function canonicalPath(raw){const url=new URL(raw);return url.pathname.endsWith('/_proxy')?url.pathname.slice(0,-7)+'/'+(url.searchParams.get('providerPath')||'').split('?')[0].replace(/^\//,''):url.pathname;}
   function routeKey(route){const path=canonicalPath(route.request().url());return path.startsWith('/api/platform/')?path.split('/').pop()+'.'+route.request().postDataJSON().operation:path+' '+route.request().method();}
   await page.route('**/api/**',async route=>{
     const path=canonicalPath(route.request().url());const key=routeKey(route);calls.push(key);let json;
     if(path==='/api/auth/get-session')json={session:{id:'rec-session',userId:user.id,expiresAt:'2099-01-01T00:00:00Z'},user};
     else if(path.startsWith('/api/youtube/v3/')){
-      const requestUrl = new URL(route.request().url());
-      const broadcastStatus = requestUrl.searchParams.get('broadcastStatus');
-      youtubeReviewRequests.push({method:route.request().method(),path,query:requestUrl.search, generation:route.request().headers()['x-moc-integration-generation'] ?? null});
-      if(path.endsWith('/channels'))json={items:[{id:youtubeReviewMode==='wrong-channel'?'channel-other':'channel1'}]};
-      else if(path.endsWith('/liveBroadcasts') && broadcastStatus){
-        if(youtubeReviewMode==='error' && broadcastStatus==='active')return route.fulfill({status:503,json:{error:{code:'unavailable',message:'Broadcast review temporarily unavailable.'}}});
-        if(youtubeReviewMode==='empty')json={items:[]};
-        else if(broadcastStatus==='active')json={items:[{id:'active-review-broadcast',snippet:{title:'Recovery active broadcast',scheduledStartTime:'2030-12-18T10:00:00Z'},status:{privacyStatus:'unlisted',lifeCycleStatus:'live'},contentDetails:{}}]};
-        else json={items:[{id:'upcoming-review-broadcast',snippet:{title:'Recovery upcoming broadcast',scheduledStartTime:'2030-12-19T10:00:00Z'},status:{privacyStatus:'unlisted',lifeCycleStatus:'ready'},contentDetails:{}}]};
-      }
+      if(path.endsWith('/channels'))json={items:[{id:'channel1'}]};
       else if(path.endsWith('/liveBroadcasts'))json={items:[{id:'yb1',etag:'etag-1',snippet:{title:stream.title,description:stream.description,scheduledStartTime:stream.scheduledStartTime},status:{privacyStatus:stream.privacyStatus,selfDeclaredMadeForKids:false,lifeCycleStatus:'ready'},contentDetails:{boundStreamId:'ys1'}}]};
       else if(path.endsWith('/videos'))json={items:[{id:'yb1',snippet:{title:stream.title,description:stream.description,categoryId:'22',tags:[]},status:{privacyStatus:'unlisted',selfDeclaredMadeForKids:false}}]};
       else if(path.endsWith('/videoCategories'))json={items:[{id:'22',snippet:{title:'People & Blogs'}}]};
@@ -67,16 +54,14 @@ async (page) => {
     else if(key==='dailyQuotes.list')json=[];
     else if(key==='streams.list')json=[stream];
     else if(key==='streams.listYouTubePlaylists')json=[];
-    else if(key==='streams.upsertStreams' && failStreamSync)return route.fulfill({status:503,json:{error:{code:'unavailable',message:'Sync temporarily unavailable.'}}});
     else if(key==='streams.upsertStreams'||key==='streams.upsertZoomMeetings')json=null;
       else if(key==='streams.getStream'||key==='streams.get')json=stream;
       else if(key==='streams.hydrateYouTubeBroadcasts')json=(route.request().postDataJSON().input.ids ?? []).filter(id=>id==='yb1').map(()=>({youtube_broadcast_id:'yb1',youtube_stream_id:'ys1',stream_key:'key',ingestion_url:'rtmp://example.test',category_id:'22',tags:[],playlist_id:null}));
     else if(key==='streams.listZoomMeetings')json=[meeting];
     else if(key==='streams.getZoomMeeting')json=meeting;
-    else if(key==='streams.beginProviderCreateAttempt')json={...route.request().postDataJSON().input,workspaceId,stage:'unconfirmed',operation:'fixture-create',remoteIds:{},message:'The earlier provider request needs review before another creation.',revision:1};
-    else if(key==='streams.acknowledgeProviderCreateAttempt'){reviewedResets++;if(unconfirmedYouTubeAttempt?.id===route.request().postDataJSON().input.id)unconfirmedYouTubeAttempt=null;json=null;}
-    else if(key==='streams.getUnconfirmedYouTubeCreateAttempt')json=unconfirmedYouTubeAttempt;
-    else if(key==='streams.getYouTubeConnection')json={id:'yt',workspaceId,channelId:'channel1',channelTitle:'Recovery',connectedBy:user.id,createdAt:'2026-11-01T00:00:00Z',tokenExpiresAt:'2099-01-01T00:00:00Z',status:'active',generation:youtubeReviewMode==='generation-mismatch'?'changed-generation':'fixture-generation',presets:null};
+    else if(key==='streams.acknowledgeProviderCreateAttempt'){const id=route.request().postDataJSON().input.id;acknowledged.push(id);pendingAttempts=pendingAttempts.filter(attempt=>attempt.id!==id);json=null;}
+    else if(key==='streams.listProviderCreateAttempts')json=pendingAttempts;
+    else if(key==='streams.getYouTubeConnection')json={id:'yt',workspaceId,channelId:'channel1',channelTitle:'Recovery',connectedBy:user.id,createdAt:'2026-11-01T00:00:00Z',tokenExpiresAt:'2099-01-01T00:00:00Z',status:'active',generation:'fixture-generation',presets:null};
     else if(key==='streams.getZoomConnection')json={id:'zoom',workspaceId,zoomUserId:'zu',email:user.email,displayName:'Recovery',connectedBy:user.id,createdAt:'2026-11-01T00:00:00Z',status:'active',generation:'fixture-generation'};
     else if(key==='venues.list')json=[venue];
     else if(key==='venueBookings.list')json=[venueBooking];
@@ -436,157 +421,122 @@ async (page) => {
       if(await page.getByRole('region',{name:'Notifications',exact:true}).getByText("Couldn't send invitation",{exact:true}).count())throw Error('Partial invitation delivery was shown as a transient failure');
       await page.screenshot({path:'output/playwright/form-recovery-invitation-partial.png'});
     }
-    async function openYouTubePreflight(mode) {
-      youtubeReviewMode = mode;
-      unconfirmedYouTubeAttempt = { id:'preflight-attempt',localId:'preflight-local',provider:'youtube',workspaceId,generation:'fixture-generation',fingerprint:'preflight-fingerprint',notifyDestinations:[],stage:'unconfirmed',operation:'fixture-create',remoteIds:{},message:'The earlier YouTube request needs review before another creation.',revision:1 };
+    async function verifyPendingCreations(width) {
+      const stamp = '2026-12-15T10:00:00Z';
+      const base = { workspaceId, generation: 'fixture-generation', fingerprint: 'pending-fingerprint', notifyDestinations: [], operation: null, remoteIds: {}, revision: 1, createdAt: stamp, updatedAt: stamp };
+      const youtubeDraft = { title: 'Pending teammate stream', description: '', privacyStatus: 'unlisted', isForKids: false, scheduledStartTime: '2030-12-18T10:00:00Z', categoryId: '22', tags: [], latencyPreference: 'normal', enableDvr: true, enableEmbed: true, enableAutoStart: false, enableAutoStop: false, playlistId: null };
+      const teammate = { ...base, id: 'pending-teammate', localId: 'pending-teammate-local', provider: 'youtube', stage: 'ready', message: 'YouTube did not answer.', draft: youtubeDraft, createdBy: 'rec-teammate', createdByName: 'Sam Teammate' };
+      const own = { ...base, id: 'pending-own', localId: 'pending-own-local', provider: 'zoom', stage: 'ready', message: 'Zoom did not answer.', draft: { topic: 'Pending own meeting', description: '', startTime: '2030-12-19T09:00:00Z', duration: 45, timezone: 'UTC', recurrenceType: 'none', recurrenceInterval: null, recurrenceDays: null, waitingRoom: true, muteOnEntry: true, continuousChat: false }, createdBy: user.id, createdByName: 'Recovery Reviewer' };
+      const busy = { ...base, id: 'pending-busy', localId: 'pending-busy-local', provider: 'youtube', stage: 'creating', message: null, updatedAt: new Date().toISOString(), draft: { ...youtubeDraft, title: 'Pending busy stream' }, createdBy: 'rec-teammate', createdByName: 'Sam Teammate' };
+      let saved, inserts = 0, providerCreates = 0;
       const callStart = calls.length;
-      const requestStart = youtubeReviewRequests.length;
-      await page.goto(origin + '/streams?create=stream');
-      const title = page.getByRole('textbox', { name: 'Stream title', exact: true });
-      await title.waitFor();
-      await page.getByRole('alert').filter({ hasText: 'Check YouTube for your broadcast' }).waitFor();
-      const reviewButton = page.getByRole('button', { name: 'Review YouTube', exact: true });
-      await reviewButton.waitFor();
-      const submit = page.getByRole('button', { name: 'Create stream', exact: true });
-      if (!await submit.isDisabled()) throw Error('YouTube preflight allows submission before the provider outcome is reviewed');
-      if (!calls.slice(callStart).includes('streams.getUnconfirmedYouTubeCreateAttempt')) throw Error('YouTube preflight did not load the saved unconfirmed attempt');
-      const prematureWrites = calls.slice(callStart).filter(key => streamSyncOperations.has(key) || /\/api\/youtube\/v3\/.* (POST|PUT|PATCH|DELETE)$/.test(key));
-      if (prematureWrites.length) throw Error('Opening YouTube preflight performed a sync or provider write: ' + prematureWrites.join(', '));
-      const prematureBroadcastReads = youtubeReviewRequests.slice(requestStart).filter(request => request.path.endsWith('/channels') || request.path.endsWith('/liveBroadcasts'));
-      if (prematureBroadcastReads.length) throw Error('Opening YouTube preflight read provider broadcasts before explicit review: ' + JSON.stringify(prematureBroadcastReads));
-      return { callStart, title, reviewButton };
+      const group = page.getByRole('region', { name: 'Pending creations', exact: true });
+      const retryHandler = async route => {
+        const key = routeKey(route);
+        const method = route.request().method();
+        const input = method === 'POST' ? route.request().postDataJSON()?.input : undefined;
+        if (key === 'streams.beginProviderCreateAttempt') return route.fulfill({ json: { ...teammate, ...input, workspaceId } });
+        if (key === 'streams.checkpointProviderCreateAttempt') return route.fulfill({ json: { ...teammate, ...input, workspaceId, revision: input.revision + 1 } });
+        if (key === 'streams.get' && input?.id === teammate.localId) return route.fulfill({ json: saved ?? null });
+        if (key === 'streams.insertStream') {
+          inserts++;
+          saved = { ...stream, id: input.record.id, title: youtubeDraft.title };
+          return route.fulfill({ json: null });
+        }
+        if (key === '/api/youtube/v3/liveBroadcasts POST') {
+          providerCreates++;
+          return route.fulfill({ json: { ...route.request().postDataJSON(), id: 'yb1' } });
+        }
+        if (key === '/api/youtube/v3/liveStreams POST') return route.fulfill({ json: { id: 'ys1' } });
+        if (key === '/api/youtube/v3/liveBroadcasts/bind POST') return route.fulfill({ json: {} });
+        if (key === '/api/youtube/v3/videos GET') return route.fulfill({ json: { items: [{ id: 'yb1', etag: 'video-etag', snippet: { title: youtubeDraft.title, categoryId: '22', tags: [] } }] } });
+        if (key === '/api/youtube/v3/videos PUT') return route.fulfill({ json: { ...route.request().postDataJSON(), etag: 'updated-video-etag' } });
+        return route.fallback();
+      };
+      async function assertFitsViewport() {
+        const overflow = await page.evaluate(() => {
+          const wide = document.documentElement.scrollWidth - innerWidth;
+          const clipped = Array.from(document.querySelectorAll('button')).filter(button => button.textContent.trim() && button.getBoundingClientRect().width && (button.getBoundingClientRect().left < 0 || button.getBoundingClientRect().right > innerWidth)).map(button => button.textContent.trim());
+          return { wide, clipped };
+        });
+        if (overflow.wide > 0 || overflow.clipped.length) throw Error(`Pending creations overflow the ${width}px viewport: ${JSON.stringify(overflow)}`);
+      }
+
+      await page.setViewportSize({ width, height: 844 });
+      pendingAttempts = [teammate, own, busy];
+      acknowledged.length = 0;
+      await page.route('**/api/**', retryHandler);
+      try {
+        await page.goto(origin + '/streams');
+        await group.waitFor();
+        await group.getByText('Pending teammate stream', { exact: true }).waitFor();
+        await group.getByText('Pending own meeting', { exact: true }).waitFor();
+        const groupText = await group.innerText();
+        if (!groupText.includes('Sam Teammate')) throw Error('A creation from another member does not say who started it: ' + groupText);
+        if (groupText.includes('Recovery Reviewer')) throw Error('The viewer\'s own creation is labelled with their own name: ' + groupText);
+        if (!groupText.includes('YouTube') || !groupText.includes('Zoom') || !groupText.includes('18 Dec 2030')) throw Error('A pending creation omits its provider or start time: ' + groupText);
+        await group.getByText('Creating…', { exact: true }).waitFor();
+        if (await group.getByText('Not created', { exact: true }).count() !== 2) throw Error('Failed creations are not marked Not created');
+        const buttons = group.getByRole('button', { name: 'Retry', exact: true });
+        if (await buttons.count() !== 3 || await group.locator('button:disabled', { hasText: 'Retry' }).count() !== 1) throw Error('Only the creation in progress should have Retry disabled');
+        await assertFitsViewport();
+        await page.screenshot({ path: `output/playwright/form-recovery-pending-creations-${width}.png` });
+
+        await group.getByRole('button', { name: 'Dismiss', exact: true }).nth(1).click();
+        const dialog = page.getByRole('alertdialog', { name: 'Dismiss this creation?', exact: true });
+        await dialog.getByText('Pending own meeting', { exact: false }).waitFor();
+        await dialog.getByRole('button', { name: 'Dismiss', exact: true }).click();
+        await dialog.waitFor({ state: 'hidden' });
+        await group.getByText('Pending own meeting', { exact: true }).waitFor({ state: 'hidden' });
+        if (!acknowledged.includes(own.id)) throw Error('Dismiss did not acknowledge the saved creation');
+        if (calls.slice(callStart).some(key => /^\/api\/(youtube|zoom)\/.* POST$/.test(key))) throw Error('Dismiss created something on the provider');
+
+        pendingAttempts = pendingAttempts.filter(attempt => attempt.id !== busy.id);
+        await group.getByRole('button', { name: 'Retry', exact: true }).first().click();
+        await page.getByRole('region', { name: 'Notifications', exact: true }).getByText('Stream created', { exact: true }).waitFor();
+        await group.waitFor({ state: 'hidden' });
+        if (providerCreates !== 1 || inserts !== 1 || !acknowledged.includes(teammate.id)) throw Error(`Retry did not finish the saved creation once: ${JSON.stringify({ providerCreates, inserts, acknowledged })}`);
+        await page.getByText('Pending teammate stream', { exact: true }).first().waitFor();
+        results.push({ name: 'pending-creations-retry-dismiss', width, providerCreates, inserts, acknowledged: [...acknowledged] });
+      } finally {
+        await page.unroute('**/api/**', retryHandler);
+      }
+
+      const viewerHandler = async route => routeKey(route) === 'workspaces.directory'
+        ? route.fulfill({ json: { workspaces: [workspace], memberships: [{ ...membership, role: viewerRole }] } })
+        : route.fallback();
+      const viewerStart = calls.length;
+      pendingAttempts = [teammate];
+      await page.route('**/api/**', viewerHandler);
+      try {
+        await page.goto(origin + '/streams');
+        await page.getByText('Recovery stream', { exact: true }).first().waitFor();
+        await settle();
+        if (await group.count()) throw Error('A member who cannot create sees pending creations');
+        if (calls.slice(viewerStart).includes('streams.listProviderCreateAttempts')) throw Error('A member who cannot create loaded pending creations');
+        results.push({ name: 'pending-creations-hidden-from-viewers', width });
+      } finally {
+        await page.unroute('**/api/**', viewerHandler);
+      }
     }
-    function assertReviewWasReadOnly(callStart, requestStart) {
-      const writes = calls.slice(callStart).filter(key => streamSyncOperations.has(key) || /\/api\/youtube\/v3\/.* (POST|PUT|PATCH|DELETE)$/.test(key));
-      const requests = youtubeReviewRequests.slice(requestStart);
-      if (writes.length || requests.some(request => request.method !== 'GET')) throw Error('YouTube review performed a sync or provider mutation: ' + JSON.stringify({ writes, requests }));
-    }
-    await page.setViewportSize({ width: 320, height: 844 });
-    const preflight = await openYouTubePreflight('success');
-    const preflightRequestStart = youtubeReviewRequests.length;
-    await preflight.title.fill('Retained YouTube preflight draft');
-    await preflight.reviewButton.click();
-    const reviewPanel = page.getByRole('region', { name: 'YouTube broadcast review', exact: true });
-    await reviewPanel.getByText('Reviewing Recovery', { exact: true }).waitFor();
-    await reviewPanel.getByText('Recovery active broadcast', { exact: true }).waitFor();
-    await reviewPanel.getByText('Recovery upcoming broadcast', { exact: true }).waitFor();
-    await reviewPanel.getByText('Live', { exact: true }).waitFor();
-    await reviewPanel.getByText('Ready', { exact: true }).waitFor();
-    const reviewText = await reviewPanel.innerText();
-    if (!reviewText.includes('18 Dec 2030') || !reviewText.includes('19 Dec 2030')) throw Error('YouTube review omitted the broadcast schedule: ' + reviewText);
-    const copyLink = reviewPanel.getByRole('button', { name: 'Copy link for Recovery upcoming broadcast', exact: true });
-    await page.waitForFunction(() => {
-      const button = document.querySelector('[aria-label="Copy link for Recovery upcoming broadcast"]');
-      if (!button) return false;
-      const rect = button.getBoundingClientRect();
-      return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
-    });
-    await page.evaluate(() => {
-      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.copiedStreamLink = value; } } });
-    });
-    await copyLink.click();
-    const copied = await page.evaluate(() => window.copiedStreamLink);
-    if (copied !== 'https://www.youtube.com/watch?v=upcoming-review-broadcast') throw Error('Review copied the wrong broadcast link');
-    if (!await page.getByRole('button', { name: 'Create stream', exact: true }).isDisabled()) throw Error('Copying a link cleared the pending review');
-    const studioLinks = await reviewPanel.getByRole('link', { name: 'Open in Studio', exact: true }).evaluateAll(links => links.map(link => link.getAttribute('href')));
-    if (!studioLinks.includes('https://studio.youtube.com/video/active-review-broadcast/edit') || !studioLinks.includes('https://studio.youtube.com/video/upcoming-review-broadcast/edit')) throw Error('YouTube review omitted broadcast Studio links: ' + JSON.stringify(studioLinks));
-    const channelLink = reviewPanel.getByRole('link', { name: 'Open YouTube Studio', exact: true });
-    if (await channelLink.getAttribute('href') !== 'https://studio.youtube.com/channel/channel1/videos/live') throw Error('YouTube review linked to the wrong channel Studio page');
-    const reviewRequests = youtubeReviewRequests.slice(preflightRequestStart);
-    const channelsRequest = reviewRequests.find(request => request.path.endsWith('/channels'));
-    if (!channelsRequest || channelsRequest.method !== 'GET' || !channelsRequest.query.includes('mine=true') || channelsRequest.generation !== 'fixture-generation') throw Error('YouTube review did not verify the authenticated channel with the saved connection generation');
-    for (const status of ['active', 'upcoming']) {
-      const request = reviewRequests.find(item => item.path.endsWith('/liveBroadcasts') && new URLSearchParams(item.query).get('broadcastStatus') === status);
-      if (!request || request.method !== 'GET' || new URLSearchParams(request.query).get('broadcastType') !== 'all' || request.generation !== 'fixture-generation') throw Error('YouTube review did not read ' + status + ' broadcasts with the saved connection generation');
-    }
-    if (reviewRequests.filter(request => request.path.endsWith('/liveBroadcasts')).length !== 2) throw Error('Explicit YouTube review issued unexpected extra broadcast reads: ' + JSON.stringify(reviewRequests));
-    assertReviewWasReadOnly(preflight.callStart, preflightRequestStart);
-    await page.screenshot({ path: 'output/playwright/form-recovery-youtube-preflight-320.png' });
-    await page.getByRole('button', { name: 'Start new request after review', exact: true }).click();
-    await page.getByRole('alert').filter({ hasText: 'Check YouTube for your broadcast' }).waitFor({ state: 'hidden' });
-    if (await preflight.title.inputValue() !== 'Retained YouTube preflight draft') throw Error('Reviewed reset discarded the YouTube draft');
-    if (!calls.slice(preflight.callStart).includes('streams.acknowledgeProviderCreateAttempt')) throw Error('Reviewed reset did not acknowledge the existing YouTube attempt');
-    results.push({ name: 'youtube-preflight-review-reset', width: 320, retained: await preflight.title.inputValue(), activeAndUpcomingRead: true });
-
-    const failedReview = await openYouTubePreflight('error');
-    let failedRequestStart = youtubeReviewRequests.length;
-    await failedReview.reviewButton.click();
-    const failedPanel = page.getByRole('region', { name: 'YouTube broadcast review', exact: true });
-    await failedPanel.getByRole('alert').filter({ hasText: "Couldn't review YouTube broadcasts" }).waitFor();
-    const retryReview = failedPanel.getByRole('button', { name: 'Retry review', exact: true });
-    youtubeReviewMode = 'success';
-    await retryReview.click();
-    await failedPanel.getByText('Reviewing Recovery', { exact: true }).waitFor();
-    assertReviewWasReadOnly(failedReview.callStart, failedRequestStart);
-
-    const emptyReview = await openYouTubePreflight('empty');
-    const emptyRequestStart = youtubeReviewRequests.length;
-    await emptyReview.reviewButton.click();
-    const emptyPanel = page.getByRole('region', { name: 'YouTube broadcast review', exact: true });
-    await emptyPanel.getByText('No active or upcoming broadcasts were returned.', { exact: false }).waitFor();
-    await emptyPanel.getByText(/cannot confirm whether an earlier broadcast was completed or removed/i).waitFor();
-    assertReviewWasReadOnly(emptyReview.callStart, emptyRequestStart);
-
-    const changedConnection = await openYouTubePreflight('generation-mismatch');
-    const changedRequestStart = youtubeReviewRequests.length;
-    await changedConnection.reviewButton.click();
-    const changedPanel = page.getByRole('region', { name: 'YouTube broadcast review', exact: true });
-    await changedPanel.getByRole('alert').filter({ hasText: 'The YouTube connection changed after this request started.' }).waitFor();
-    if (await changedPanel.getByRole('link', { name: 'Open YouTube Studio', exact: true }).getAttribute('href') !== 'https://studio.youtube.com') throw Error('Changed YouTube connection did not link to generic Studio');
-    assertReviewWasReadOnly(changedConnection.callStart, changedRequestStart);
-
-    const wrongChannel = await openYouTubePreflight('wrong-channel');
-    const wrongChannelRequestStart = youtubeReviewRequests.length;
-    await wrongChannel.reviewButton.click();
-    const wrongChannelPanel = page.getByRole('region', { name: 'YouTube broadcast review', exact: true });
-    await wrongChannelPanel.getByRole('alert').filter({ hasText: 'does not match this workspace connection' }).waitFor();
-    if (youtubeReviewRequests.slice(wrongChannelRequestStart).some(request => request.path.endsWith('/liveBroadcasts'))) throw Error('YouTube review queried broadcasts after the authenticated channel did not match');
-    assertReviewWasReadOnly(wrongChannel.callStart, wrongChannelRequestStart);
-    const closeCallStart = calls.length;
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await wrongChannel.title.waitFor({ state: 'hidden' });
-    await settle();
-    await page.waitForTimeout(300);
-    const syncAfterClose = calls.slice(closeCallStart).filter(key => streamSyncOperations.has(key));
-    const providerSyncReadsAfterClose = calls.slice(closeCallStart).filter(key => /^\/api\/(youtube\/v3\/(liveBroadcasts|channels)|zoom\/v2\/).* GET$/.test(key));
-    if (syncAfterClose.length || providerSyncReadsAfterClose.length) throw Error('Closing the unresolved direct-link preflight started provider sync: ' + JSON.stringify({ syncAfterClose, providerSyncReadsAfterClose }));
-    if (!unconfirmedYouTubeAttempt) throw Error('Closing the preflight unexpectedly cleared the unresolved YouTube receipt');
-    results.push({ name: 'youtube-unresolved-close-defers-sync', width: 320, receiptRetained: true, noSync: true });
-    unconfirmedYouTubeAttempt = null;
-    youtubeReviewMode = 'success';
-
-    for (const provider of ['youtube', 'zoom']) {
-      failStreamSync = provider === 'youtube';
+    for (const width of [1280, 390, 320]) await verifyPendingCreations(width);
+    async function verifyPastStartIsCaughtLocally() {
+      const callStart = calls.length;
+      await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(origin + '/streams');
-      if (failStreamSync) await page.getByRole('alert').filter({hasText:'YouTube sync failed'}).waitFor();
       await page.getByRole('button', { name: 'New stream', exact: true }).click();
-      const title = page.getByRole('textbox', { name: provider === 'youtube' ? 'Stream title' : 'Meeting topic', exact: true });
-      if (provider === 'zoom') await page.getByRole('tab', { name: 'Zoom', exact: true }).click();
-      await title.fill('Review this ' + provider + ' creation');
-      if (provider === 'zoom') {
-        await page.getByRole('textbox', { name: 'Start date', exact: true }).fill('2030-12-18');
-        await page.getByRole('textbox', { name: 'Start time', exact: true }).fill('12:00');
-      }
-      const submit = page.getByRole('button', { name: provider === 'youtube' ? 'Create stream' : 'Schedule meeting', exact: true });
-      await submit.click();
-      await page.getByRole('alert').filter({ hasText: provider === 'youtube' ? 'Check YouTube for your broadcast' : 'Review the provider outcome' }).waitFor();
-      if (!(await submit.isDisabled())) throw Error(provider + ' allows blind replay after an unconfirmed create');
-      if (provider === 'youtube') {
-        await page.getByRole('button', { name: 'Review YouTube', exact: true }).waitFor();
-      } else {
-        const review = page.getByRole('link', { name: 'Review streams', exact: true });
-        if (await review.getAttribute('href') !== '/streams') throw Error(provider + ' creation has no actionable review destination');
-      }
-      await page.screenshot({ path: `output/playwright/form-recovery-${provider}-unconfirmed-320.png` });
-      const reset = page.getByRole('button', { name: 'Start new request after review', exact: true });
-      await reset.click();
-      await reset.waitFor({ state: 'hidden' });
-      await submit.and(page.locator('button:enabled')).waitFor();
-      if (await title.inputValue() !== 'Review this ' + provider + ' creation') throw Error(provider + ' explicit reviewed reset lost the next draft');
-      results.push({ name: provider + '-unconfirmed-reviewed-reset', width: 320, blindReplayBlocked: true, retained: await title.inputValue() });
+      await page.getByRole('textbox', { name: 'Stream title', exact: true }).fill('Starts in the past');
+      await page.getByRole('textbox', { name: 'Scheduled start date', exact: true }).fill('2020-01-01');
+      await page.getByRole('textbox', { name: 'Scheduled start time', exact: true }).fill('09:00');
+      await page.getByRole('button', { name: 'Create stream', exact: true }).click();
+      await page.getByText('Choose a future start time.', { exact: true }).waitFor();
+      if (await page.getByRole('button', { name: 'Create stream', exact: true }).isDisabled()) throw Error('A past start time silently disabled Create');
+      const sent = calls.slice(callStart).filter(key => /^\/api\/youtube\/.* POST$/.test(key) || key === 'streams.beginProviderCreateAttempt');
+      if (sent.length) throw Error('A past start time was sent before it was checked: ' + sent.join(', '));
+      results.push({ name: 'past-start-caught-before-sending' });
     }
-    if (reviewedResets !== 3 || calls.some(key => /^\/api\/(youtube|zoom)\/.* POST$/.test(key))) throw Error('Provider review/reset created an unreviewed remote resource');
-    failStreamSync = false;
+    await verifyPastStartIsCaughtLocally();
+    pendingAttempts = [];
     for (const width of [1280, 320]) {
       for (const provider of ['youtube', 'zoom']) await verifyProviderCreate(provider, width);
     }

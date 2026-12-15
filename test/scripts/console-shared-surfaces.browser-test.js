@@ -57,6 +57,7 @@ async (page) => {
     else if (key === 'streams.list') json = [stream];
     else if (key === 'streams.get') json = stream;
     else if (key === 'streams.listZoomMeetings') json = [meeting];
+    else if (key === 'streams.listProviderCreateAttempts') json = [];
     else if (key === 'streams.getZoomMeeting') json = meeting;
     else if (key === 'telegram.scheduled.snapshot') json = snapshot;
     else if (key === 'discussion.listComments' || key === 'discussion.listActivity') return route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Discussion service is temporarily unavailable.' } } });

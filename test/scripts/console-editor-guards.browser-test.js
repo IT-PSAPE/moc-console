@@ -38,7 +38,7 @@ async (page) => {
   const workspaceWrites = [];
   let rejectWorkspaceUpdate = false;
   let workspaceUpdatePause;
-  const empty = new Set(['requests.listArchived','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings','overview.scheduledMessages','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
+  const empty = new Set(['requests.listArchived','venues.list','venues.listEvents','venueBookings.list','streams.list','streams.listZoomMeetings', 'streams.listProviderCreateAttempts','overview.scheduledMessages','users.withRoles','users.invitations','users.memberTypes','broadcasts.list','telegram.listGroups','notification-settings.templates','notification-settings.telegramGroups']);
   await page.unrouteAll({behavior:'wait'});
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
