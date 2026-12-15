@@ -123,6 +123,7 @@ async (page) => {
     else if(key==='streams.list')json=[stream];
     else if(key==='streams.getStream'||key==='streams.get')json=stream;
     else if(key==='streams.listZoomMeetings')json=[meeting];
+    else if(key==='streams.listProviderCreateAttempts')json=[];
     else if(key==='streams.getZoomMeeting')json=meeting;
     else if(key==='streams.getYouTubeConnection')json={id:'yt',workspaceId,channelId:'channel1',channelTitle:'Recovery',connectedBy:user.id,createdAt:'2026-11-01T00:00:00Z',tokenExpiresAt:'2099-01-01T00:00:00Z',status:'active',presets:null};
     else if(key==='streams.getZoomConnection')json={id:'zoom',workspaceId,zoomUserId:'zu',email:user.email,displayName:'Recovery',connectedBy:user.id,createdAt:'2026-11-01T00:00:00Z',status:'active'};

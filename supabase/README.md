@@ -48,7 +48,7 @@ PGSERVICE=moc-staging psql --no-psqlrc --single-transaction \
   --set ON_ERROR_STOP=1 --file=supabase/provision-storage-buckets.sql
 ```
 
-The bootstrap applies versions `202612060001` through `202612120001` in one transaction, including the
+The bootstrap applies versions `202612060001` through `202612150001` in one transaction, including the
 request-links, discussion, bookings, scheduling, broadcast, storage metadata
 and invitation migrations. It records the version after the schema is in place,
 refuses an already-populated application database, and checks tables, functions,
@@ -61,7 +61,7 @@ and then `--verify` using the same explicit target and migration owner. Version
 `202612060002` adds equipment kits, booking substitutions and partial-checkout
 records. Version `202612080001` adds event-based scheduling. Version `202612120001`
 adds checklist members, backfills existing assignees and supports editing sessions
-in activity history. Apply these upgrades before deploying the API that uses them.
+in activity history. Version `202612150001` saves provider creations with their form values and shares them with members who can create; it clears earlier per-person receipts. Apply these upgrades before deploying the API that uses them.
 
 The compiler reads the reviewed SQL from `neon/database` to avoid two diverging
 copies of the same domain schema. It changes worker access from cluster-wide

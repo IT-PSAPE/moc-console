@@ -2,33 +2,21 @@ import type { ProviderCreateAttempt, ProviderCreateStage } from "@moc/types/stre
 import type { NotifyDestination } from "@moc/types/streams"
 import { moc } from "@/lib/moc-client"
 import { randomId } from "@moc/utils/random-id"
-import { CreatedRecordReviewError } from "@/utils/created-record-review-error"
 
 export type { ProviderCreateAttempt } from "@moc/types/streams/provider-create-attempt"
 
 export function createProviderCreateAttempt(): ProviderCreateAttempt {
-  return { id: randomId(), localId: randomId(), provider: null, workspaceId: null, generation: null, fingerprint: null, notifyDestinations: null, stage: "ready", operation: null, remoteIds: {}, message: null, revision: 0 }
+  return { id: randomId(), localId: randomId(), provider: null, workspaceId: null, generation: null, fingerprint: null, notifyDestinations: null, stage: "ready", operation: null, remoteIds: {}, message: null, revision: 0, draft: null, createdBy: null, createdByName: null, createdAt: null, updatedAt: null }
 }
 
-export class ProviderCreateOutcomeError extends CreatedRecordReviewError {
+/** A creation that is saved but not finished; the attempt says where it stopped. */
+export class ProviderCreateOutcomeError extends Error {
   readonly attempt: ProviderCreateAttempt
-  readonly retryable: boolean
-  readonly reviewTitle: string
 
-  constructor(message: string, attempt: ProviderCreateAttempt, retryable = attempt.stage === "persisting" || attempt.stage === "remote") {
-    super(message, "/streams")
+  constructor(message: string, attempt: ProviderCreateAttempt) {
+    super(message)
     this.name = "ProviderCreateOutcomeError"
     this.attempt = attempt
-    this.retryable = retryable
-    this.reviewTitle = retryable ? "Creation needs confirmation" : "Review the provider outcome"
-    if (!retryable && attempt.provider === "youtube" && attempt.stage === "unconfirmed") {
-      this.reviewTitle = attempt.remoteIds.broadcastId ? "Check your broadcast setup" : "Check YouTube for your broadcast"
-    }
-  }
-
-  async resetAfterReview(): Promise<void> {
-    await acknowledgeProviderCreateAttempt(this.attempt)
-    Object.assign(this.attempt, createProviderCreateAttempt())
   }
 }
 
@@ -38,29 +26,31 @@ function normalized(value: unknown): unknown {
   return value
 }
 
-async function digestFingerprint(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes)
+export async function providerCreateFingerprint(value: unknown): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(normalized(value))))
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
-export async function providerCreateFingerprint(value: unknown): Promise<string> {
-  return digestFingerprint(new TextEncoder().encode(JSON.stringify(normalized(value))))
+function beginAttempt(attempt: ProviderCreateAttempt, provider: "youtube" | "zoom", workspaceId: string, generation: string, fingerprint: string, notifyDestinations: NotifyDestination[], draft: Record<string, unknown> | null): Promise<ProviderCreateAttempt> {
+  return moc.streams.beginProviderCreateAttempt({ id: attempt.id, localId: attempt.localId, provider, generation, fingerprint, notifyDestinations, draft }, workspaceId)
 }
 
-export async function providerCreateBlobFingerprint(blob: Blob): Promise<string> {
-  return digestFingerprint(await blob.arrayBuffer())
-}
-
-export async function prepareProviderCreateAttempt(attempt: ProviderCreateAttempt, provider: "youtube" | "zoom", workspaceId: string, generation: string, fingerprint: string, notifyDestinations: NotifyDestination[] = [], legacyFingerprint?: string): Promise<void> {
+/** Saves the form values before any provider call, or resumes the saved creation with this id. */
+export async function prepareProviderCreateAttempt(attempt: ProviderCreateAttempt, provider: "youtube" | "zoom", workspaceId: string, generation: string, fingerprint: string, notifyDestinations: NotifyDestination[] = [], draft: Record<string, unknown> | null = null): Promise<void> {
   const known = { id: attempt.id, remoteIds: { ...attempt.remoteIds } }
-  const stored = await moc.streams.beginProviderCreateAttempt({ id: attempt.id, localId: attempt.localId, provider, generation, fingerprint, notifyDestinations }, workspaceId)
+  let stored = await beginAttempt(attempt, provider, workspaceId, generation, fingerprint, notifyDestinations, draft)
+  if (stored.stage === "reviewed" || stored.generation !== generation || stored.fingerprint !== fingerprint) {
+    // The form changed after an earlier try. A creation the provider never saw is dropped; any other stays saved for Retry.
+    if (stored.stage !== "reviewed" && stored.stage !== "unconfirmed" && Object.keys(stored.remoteIds).length === 0) await acknowledgeProviderCreateAttempt(stored).catch(() => undefined)
+    Object.assign(attempt, createProviderCreateAttempt())
+    stored = await beginAttempt(attempt, provider, workspaceId, generation, fingerprint, notifyDestinations, draft)
+  }
   Object.assign(attempt, stored)
-  const matchesLegacy = stored.notifyDestinations == null && stored.fingerprint === legacyFingerprint
-  if (stored.generation !== generation || (stored.fingerprint !== fingerprint && !matchesLegacy)) throw new ProviderCreateOutcomeError("An earlier creation is awaiting review. Review its provider outcome before starting a different creation.", attempt, false)
-  if (known.id === stored.id && Object.keys(known.remoteIds).some((key) => !stored.remoteIds[key as keyof typeof stored.remoteIds])) {
+  // Ids this page knows but the save missed are restored; a refused creation's released ids stay released.
+  if (known.id === stored.id && stored.stage !== "ready" && Object.keys(known.remoteIds).some((key) => !stored.remoteIds[key as keyof typeof stored.remoteIds])) {
     await checkpointProviderCreateAttempt(attempt, { stage: "remote", operation: null, remoteIds: { ...stored.remoteIds, ...known.remoteIds } })
   }
-  if (attempt.stage === "creating" || attempt.stage === "unconfirmed") throw new ProviderCreateOutcomeError(attempt.message ?? "The provider may have accepted the earlier request. Review Streams and the provider before starting another creation.", attempt, false)
+  if (attempt.stage === "creating") throw new ProviderCreateOutcomeError("This creation is already in progress. Try again in a minute.", attempt)
 }
 
 export async function checkpointProviderCreateAttempt(attempt: ProviderCreateAttempt, change: { stage: ProviderCreateStage; operation?: string | null; remoteIds?: ProviderCreateAttempt["remoteIds"]; message?: string | null }): Promise<void> {
@@ -68,6 +58,17 @@ export async function checkpointProviderCreateAttempt(attempt: ProviderCreateAtt
   if (!attempt.workspaceId || !attempt.provider || !attempt.generation) throw new Error("Creation attempt is not prepared")
   const stored = await moc.streams.checkpointProviderCreateAttempt({ id: attempt.id, provider: attempt.provider, generation: attempt.generation, revision: attempt.revision, stage: attempt.stage, operation: attempt.operation, remoteIds: attempt.remoteIds, message: attempt.message }, attempt.workspaceId)
   Object.assign(attempt, stored)
+}
+
+/** Records why a saved creation stopped without moving it, so the team sees the reason. */
+export async function noteProviderCreateFailure(attempt: ProviderCreateAttempt, message: string): Promise<void> {
+  await checkpointProviderCreateAttempt(attempt, { stage: attempt.stage === "creating" ? "unconfirmed" : attempt.stage, message }).catch(() => undefined)
+}
+
+/** Keeps a creation the provider refused saved and retryable: no provider ids, with the reason. */
+export async function settleRejectedProviderCreateAttempt(attempt: ProviderCreateAttempt, message: string): Promise<void> {
+  if (attempt.stage === "creating") await checkpointProviderCreateAttempt(attempt, { stage: "remote", operation: null, message })
+  await checkpointProviderCreateAttempt(attempt, { stage: "ready", operation: null, remoteIds: {}, message })
 }
 
 export async function acknowledgeProviderCreateAttempt(attempt: ProviderCreateAttempt): Promise<void> {

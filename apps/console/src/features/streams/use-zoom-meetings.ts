@@ -1,4 +1,5 @@
 import { ProviderCreateOutcomeError } from "@/data/provider-create-attempt"
+import { ProviderCreateValidationError } from "@/utils/provider-create-validation"
 import { useCallback, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { createZoomMeeting, deleteZoomMeeting, syncZoomMeetings, updateZoomMeeting, type CreateMeetingParams } from "@/data/mutate-zoom"
@@ -94,7 +95,7 @@ export function useZoomMeetings(searchQuery: string, syncOnEntry: boolean) {
         : { title: "Meeting scheduled", variant: "success" })
     } catch (error) {
       if (controller.signal.aborted) throw controller.signal.reason
-      if (error instanceof ProviderCreateOutcomeError) throw error
+      if (error instanceof ProviderCreateOutcomeError || error instanceof ProviderCreateValidationError) throw error
       const message = actionableErrorMessage(error, "The meeting could not be scheduled.")
       throw new Error(message)
     } finally { finishTask(controller) }

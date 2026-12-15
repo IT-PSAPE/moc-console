@@ -31,22 +31,23 @@ const YOUTUBE_VALIDATION_ISSUES: Readonly<Record<string, ProviderValidationIssue
   invalidLatencyPreferenceOptions: "latency_preference",
 }
 
-function youtubeValidationIssue(body: string): ProviderValidationIssue | null {
+/** YouTube's machine-readable error reasons, such as "backendError"; never free text. */
+function youtubeErrorReasons(body: string): string[] {
   try {
     const payload = JSON.parse(body) as {
       error?: {
         errors?: Array<{ reason?: unknown }>
       }
     }
-    for (const error of payload.error?.errors ?? []) {
-      if (typeof error.reason === "string" && Object.hasOwn(YOUTUBE_VALIDATION_ISSUES, error.reason)) {
-        return YOUTUBE_VALIDATION_ISSUES[error.reason]
-      }
-    }
+    return (payload.error?.errors ?? []).flatMap((error) => typeof error.reason === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(error.reason) ? [error.reason] : [])
   } catch {
-    return null
+    return []
   }
-  return null
+}
+
+function youtubeValidationIssue(body: string): ProviderValidationIssue | null {
+  const reason = youtubeErrorReasons(body).find((value) => Object.hasOwn(YOUTUBE_VALIDATION_ISSUES, value))
+  return reason ? YOUTUBE_VALIDATION_ISSUES[reason] : null
 }
 
 async function classifyYouTubeFailure(response: ProviderResponse): Promise<ProviderUpstreamError> {
@@ -64,6 +65,15 @@ async function classifyYouTubeFailure(response: ProviderResponse): Promise<Provi
     return new ProviderUpstreamError("invalid_request", youtubeValidationIssue(body))
   }
   return new ProviderUpstreamError("failed")
+}
+
+/**
+ * Records what YouTube actually returned when the Console can only say
+ * "temporarily unavailable". Reads the body, which classification left unread.
+ */
+async function logUnclassifiedFailure(response: ProviderResponse, method: string, path: string): Promise<void> {
+  const reasons = youtubeErrorReasons(await response.text().catch(() => ""))
+  console.error(JSON.stringify({ event: "youtube.upstream.failed", method, path: path.split("?", 1)[0], status: response.status, reasons }))
 }
 
 function buildRequestInit(body: Buffer | undefined, contentType: string | null | undefined, method: string, accessToken: string, ifMatch?: string | null): RequestInit {
@@ -95,6 +105,10 @@ export async function proxyYouTubeApiRequest({ body, contentType, ifMatch, metho
   }
 
   await checkIntegrationGeneration("youtube", workspaceId, generation)
-  if (!providerResponse.ok) throw await classifyYouTubeFailure(providerResponse)
+  if (!providerResponse.ok) {
+    const failure = await classifyYouTubeFailure(providerResponse)
+    if (failure.kind === "failed") await logUnclassifiedFailure(providerResponse, method, path)
+    throw failure
+  }
   return providerResponse
 }

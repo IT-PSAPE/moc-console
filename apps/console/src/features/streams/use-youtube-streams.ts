@@ -1,4 +1,5 @@
 import { ProviderCreateOutcomeError } from "@/data/provider-create-attempt"
+import { ProviderCreateValidationError } from "@/utils/provider-create-validation"
 import { createStreamPreset } from "./stream-preset"
 import { useCallback, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -116,7 +117,7 @@ export function useYouTubeStreams(searchQuery: string, syncOnEntry: boolean) {
         : { title: "Stream created", variant: "success" })
     } catch (error) {
       if (controller.signal.aborted) throw controller.signal.reason
-      if (error instanceof ProviderCreateOutcomeError) throw error
+      if (error instanceof ProviderCreateOutcomeError || error instanceof ProviderCreateValidationError) throw error
       const message = actionableErrorMessage(error, "The stream could not be created.")
       throw new Error(message)
     } finally {

@@ -9,7 +9,7 @@ export type StreamRecord = Record<string, unknown>
 
 export function createStreamsClient(transport: MocTransport) {
   return {
-    beginProviderCreateAttempt(input: Pick<ProviderCreateAttempt, "id" | "localId" | "provider" | "generation" | "fingerprint"> & Partial<Pick<ProviderCreateAttempt, "notifyDestinations">>, workspaceId: string) {
+    beginProviderCreateAttempt(input: Pick<ProviderCreateAttempt, "id" | "localId" | "provider" | "generation" | "fingerprint"> & Partial<Pick<ProviderCreateAttempt, "notifyDestinations" | "draft">>, workspaceId: string) {
       return transport.call<ProviderCreateAttempt>("streams", "beginProviderCreateAttempt", input, workspaceId)
     },
     checkpointProviderCreateAttempt(input: Pick<ProviderCreateAttempt, "id" | "provider" | "generation" | "revision" | "stage" | "operation" | "remoteIds" | "message">, workspaceId: string) {
@@ -18,8 +18,8 @@ export function createStreamsClient(transport: MocTransport) {
     acknowledgeProviderCreateAttempt(id: string, provider: "youtube" | "zoom", workspaceId: string): Promise<void> {
       return transport.call("streams", "acknowledgeProviderCreateAttempt", { id, provider }, workspaceId)
     },
-    getUnconfirmedYouTubeCreateAttempt(workspaceId: string): Promise<ProviderCreateAttempt | null> {
-      return transport.call<ProviderCreateAttempt | null>("streams", "getUnconfirmedYouTubeCreateAttempt", {}, workspaceId)
+    listProviderCreateAttempts(workspaceId: string): Promise<ProviderCreateAttempt[]> {
+      return transport.call<ProviderCreateAttempt[]>("streams", "listProviderCreateAttempts", {}, workspaceId)
     },
     hydrateYouTubeBroadcasts(ids: string[], workspaceId: string, generation: string) {
       return transport.call<YouTubeStreamDetails[]>("streams", "hydrateYouTubeBroadcasts", { ids, generation }, workspaceId)

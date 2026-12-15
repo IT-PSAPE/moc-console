@@ -11,6 +11,7 @@ vi.doMock('../../../../../apps/console/src/data/notify-event',()=>({notifyStream
 const { createStream,updateStream }=await import('../../../../../apps/console/src/data/mutate-streams')
 const { syncStreamsFromYouTube }=await import('../../../../../apps/console/src/data/youtube-broadcast-sync')
 const { createProviderCreateAttempt,prepareProviderCreateAttempt,checkpointProviderCreateAttempt,ProviderCreateOutcomeError }=await import('../../../../../apps/console/src/data/provider-create-attempt')
+const { dismissProviderCreation,fetchPendingProviderCreations,retryProviderCreation }=await import('../../../../../apps/console/src/data/retry-provider-creation')
 const { syncWorkspaceYouTubeBroadcasts }=await import('../../../../../apps/api/server/streams/youtube-broadcast-sync')
 const { youTubeSyncStore }=await import('../../../../../apps/api/server/streams/youtube-sync-store')
 const { fetchChannelPlaylists }=await import('../../../../../apps/console/src/lib/youtube-api')
@@ -93,14 +94,16 @@ suite('YouTube canonical source, role API, provider boundary and PostgreSQL',()=
  test('a dispatcher can claim the selected destination after commit despite missing acknowledgement, readback and form state',async()=>{
   const { selected, fallback } = await registerProviderNotificationRoutes(pool!, fixture.workspaceId, 'stream.created')
   fixture.loseInsertAck=true;fixture.failReads=true;const attempt=createProviderCreateAttempt()
-  await expect(createStream({...params,createAttempt:attempt,notifyDestinations:[selected, selected]},fixture.workspaceId)).rejects.toMatchObject({name:'ProviderCreateOutcomeError',retryable:true})
+  await expect(createStream({...params,createAttempt:attempt,notifyDestinations:[selected, selected]},fixture.workspaceId)).rejects.toMatchObject({name:'ProviderCreateOutcomeError',attempt:{stage:'persisting',remoteIds:{broadcastId:expect.any(String)}}})
   expect(posts('/liveBroadcasts')).toBe(1);expect(posts('/liveStreams')).toBe(1);expect(fixture.calls.some(call=>call.method==='DELETE')).toBe(false)
   expect((await pool!.query('SELECT id FROM public.streams WHERE workspace_id=$1',[fixture.workspaceId])).rows).toHaveLength(1)
   await withTelegramCapture(async deliveries => {
    const key = 'stream.created:' + attempt.localId
    expect(await processOutboxEvent(key)).toMatchObject({ dispatched: 1 })
    fixture.failReads=false
-   const replay=await createStream({...params,createAttempt:createProviderCreateAttempt()},fixture.workspaceId)
+   const [pending]=await fetchPendingProviderCreations(fixture.workspaceId)
+   const replay=await retryProviderCreation(pending)
+   if(replay.provider!=='youtube')throw new Error('Expected a stream')
    const saved = replay.stream
    expect(saved.id).toBe(attempt.localId);expect(posts('/liveBroadcasts')).toBe(1);expect(posts('/liveStreams')).toBe(1);expect(await list()).toHaveLength(1)
    expect(await announceStreamCreated({ workspaceId: fixture.workspaceId, streamId: saved.id, title: saved.title, streamUrl: saved.streamUrl, scheduledStartTime: saved.scheduledStartTime, destinations: [fallback], telegramActor: { source: 'unknown' } })).toMatchObject({ attempted: 0 })
@@ -135,18 +138,47 @@ suite('YouTube canonical source, role API, provider boundary and PostgreSQL',()=
    expect(deliveries).toEqual([selected, fallback])
   })
  })
- test.each(['broadcast','ingestion'])('unknown accepted %s POST blocks an edited retry and preserves explicit review',async resource=>{
-  fixture.unknownPost=resource;let failure:unknown
-  try{await createStream(params,fixture.workspaceId)}catch(error){failure=error}
-  expect(failure).toBeInstanceOf(ProviderCreateOutcomeError);expect(failure).toMatchObject({retryable:false,attempt:{stage:'unconfirmed'}})
-  await expect(createStream({...params,title:'Edited after uncertain outcome'},fixture.workspaceId)).rejects.toMatchObject({retryable:false})
-  expect(posts('/liveBroadcasts')).toBe(1);expect(posts('/liveStreams')).toBe(resource==='broadcast'?0:1);expect(fixture.calls.some(call=>call.method==='DELETE')).toBe(false)
+ test.each(['broadcast','ingestion'])('unknown accepted %s POST stays saved as unconfirmed and a retry finishes it without a duplicate broadcast',async resource=>{
+  fixture.unknownPost=resource;const attempt=createProviderCreateAttempt();let failure:unknown
+  try{await createStream({...params,createAttempt:attempt},fixture.workspaceId)}catch(error){failure=error}
+  expect(failure).toBeInstanceOf(ProviderCreateOutcomeError)
+  expect(failure).toMatchObject({message:resource==='broadcast'?"YouTube didn't respond. Retry checks YouTube before creating it again.":"YouTube didn't confirm the stream setup. Retry to finish it.",attempt:{stage:'unconfirmed'}})
+  expect((await pool!.query('SELECT stage,draft FROM public.provider_create_attempts WHERE id=$1',[attempt.id])).rows[0]).toMatchObject({stage:'unconfirmed',draft:{title:'Created title',tags:['desired-tag']}})
+  fixture.unknownPost=''
+  const result=await createStream({...params,createAttempt:attempt},fixture.workspaceId)
+  expect(result.stream.title).toBe('Created title');expect(attempt.stage).toBe('complete')
+  expect(posts('/liveBroadcasts')).toBe(1);expect(posts('/liveStreams')).toBe(resource==='broadcast'?1:2);expect(fixture.calls.some(call=>call.method==='DELETE')).toBe(false)
+  expect(await list()).toHaveLength(1);expect(fixture.broadcasts.size).toBe(1)
  })
- test('a definite precommit rejection and confirmed compensation allow an edited intent with fresh identities',async()=>{
+ test('a different member finds an unconfirmed creation, retries it from its saved values and finishes it once',async()=>{
+  fixture.unknownPost='broadcast';const attempt=createProviderCreateAttempt()
+  await expect(createStream({...params,createAttempt:attempt},fixture.workspaceId)).rejects.toBeInstanceOf(ProviderCreateOutcomeError)
+  fixture.unknownPost='';fixture.actorId=fixture.otherUserId
+  const [pending]=await fetchPendingProviderCreations(fixture.workspaceId)
+  expect(pending).toMatchObject({id:attempt.id,stage:'unconfirmed',createdBy:fixture.userId,createdByName:'YT Repair',draft:{title:'Created title'}})
+  const result=await retryProviderCreation(pending)
+  expect(result).toMatchObject({provider:'youtube',stream:{title:'Created title',createdBy:fixture.otherUserId},warning:null})
+  expect(posts('/liveBroadcasts')).toBe(1);expect(fixture.broadcasts.size).toBe(1);expect(await list()).toHaveLength(1)
+  expect(await fetchPendingProviderCreations(fixture.workspaceId)).toEqual([])
+  expect((await pool!.query('SELECT stage FROM public.provider_create_attempts WHERE id=$1',[attempt.id])).rows[0]).toEqual({stage:'reviewed'})
+ })
+ test('a retry finds a broadcast Console already saved and closes the creation without a new record',async()=>{
+  fixture.unknownPost='broadcast';const attempt=createProviderCreateAttempt()
+  await expect(createStream({...params,createAttempt:attempt},fixture.workspaceId)).rejects.toBeInstanceOf(ProviderCreateOutcomeError)
+  fixture.unknownPost='';const [adopted]=await syncStreamsFromYouTube(fixture.workspaceId)
+  expect(await list()).toHaveLength(1)
+  const [pending]=await fetchPendingProviderCreations(fixture.workspaceId)
+  const result=await retryProviderCreation(pending)
+  expect(result).toMatchObject({provider:'youtube',stream:{id:adopted.id}})
+  expect(posts('/liveBroadcasts')).toBe(1);expect(await list()).toHaveLength(1)
+  expect((await pool!.query('SELECT stage FROM public.provider_create_attempts WHERE id=$1',[attempt.id])).rows[0]).toEqual({stage:'reviewed'})
+ })
+ test('a definite precommit rejection and confirmed compensation keep the creation saved, and an edit starts a fresh one',async()=>{
   fixture.rejectInsert=true;const attempt=createProviderCreateAttempt()
   const previous={id:attempt.id,localId:attempt.localId}
   await expect(createStream({...params,createAttempt:attempt},fixture.workspaceId)).rejects.toMatchObject({status:400})
-  expect(attempt).toMatchObject({stage:'ready',remoteIds:{}});expect(fixture.broadcasts.size).toBe(0);expect(fixture.ingestions.size).toBe(0)
+  expect(attempt).toMatchObject({stage:'ready',remoteIds:{},message:'Definite rejection'});expect(fixture.broadcasts.size).toBe(0);expect(fixture.ingestions.size).toBe(0)
+  expect((await pool!.query('SELECT stage,message,draft FROM public.provider_create_attempts WHERE id=$1',[previous.id])).rows[0]).toMatchObject({stage:'ready',message:'Definite rejection',draft:{title:'Created title'}})
   fixture.rejectInsert=false;const edited={...params,title:'Edited after rejection'};await createStream({...edited,createAttempt:attempt},fixture.workspaceId)
   expect(attempt.id).not.toBe(previous.id);expect(attempt.localId).not.toBe(previous.localId);expect(attempt.stage).toBe('complete')
   const oldReceipt=(await pool!.query('SELECT stage,remote_ids FROM public.provider_create_attempts WHERE id=$1',[previous.id])).rows[0]
@@ -155,55 +187,57 @@ suite('YouTube canonical source, role API, provider boundary and PostgreSQL',()=
   expect(await list()).toMatchObject([{title:'Edited after rejection'}]);expect(fixture.broadcasts.size).toBe(1);expect(fixture.ingestions.size).toBe(1)
   expect(posts('/liveBroadcasts')).toBe(2);expect(posts('/liveStreams')).toBe(2)
  })
- test('concurrent edited retries of a compensated receipt converge on one provider creation',async()=>{
+ test('a rejected creation can be retried unchanged by any member',async()=>{
   fixture.rejectInsert=true;const attempt=createProviderCreateAttempt()
   await expect(createStream({...params,createAttempt:attempt},fixture.workspaceId)).rejects.toMatchObject({status:400})
-  fixture.rejectInsert=false
-  const edited={...params,title:'Concurrent edited retry'}
-  const copy=(value:typeof attempt)=>({...value,remoteIds:{...value.remoteIds}})
-  const results=await Promise.allSettled([
-   createStream({...edited,createAttempt:copy(attempt)},fixture.workspaceId),
-   createStream({...edited,createAttempt:copy(attempt)},fixture.workspaceId),
-  ])
+  fixture.rejectInsert=false;fixture.actorId=fixture.otherUserId
+  const [pending]=await fetchPendingProviderCreations(fixture.workspaceId)
+  expect(pending).toMatchObject({id:attempt.id,stage:'ready',message:'Definite rejection'})
+  await retryProviderCreation(pending)
+  expect(await list()).toMatchObject([{title:'Created title'}]);expect(await fetchPendingProviderCreations(fixture.workspaceId)).toEqual([])
+ })
+ test('two tabs submitting the same saved creation converge on one broadcast',async()=>{
+  const first=createProviderCreateAttempt();const second={...first,remoteIds:{}}
+  const results=await Promise.allSettled([createStream({...params,createAttempt:first},fixture.workspaceId),createStream({...params,createAttempt:second},fixture.workspaceId)])
   expect(results.some(result=>result.status==='fulfilled')).toBe(true)
-  expect(await list()).toMatchObject([{title:'Concurrent edited retry'}]);expect(fixture.broadcasts.size).toBe(1);expect(fixture.ingestions.size).toBe(1)
-  expect(posts('/liveBroadcasts')).toBe(2);expect(posts('/liveStreams')).toBe(2)
-  const receipts=(await pool!.query("SELECT stage,count(*)::int AS count FROM public.provider_create_attempts WHERE workspace_id=$1 GROUP BY stage",[fixture.workspaceId])).rows
-  expect(receipts).toEqual(expect.arrayContaining([expect.objectContaining({stage:'reviewed',count:1}),expect.objectContaining({stage:'complete',count:1})]))
+  expect(posts('/liveBroadcasts')).toBe(1);expect(fixture.broadcasts.size).toBe(1);expect(await list()).toHaveLength(1)
  })
- test('a fresh ready receipt cannot be replaced by another tab with a different draft',async()=>{
-  const first={id:randomUUID(),localId:randomUUID(),provider:'youtube',generation:fixture.generation,fingerprint:'first-intent'}
-  const second={id:randomUUID(),localId:randomUUID(),provider:'youtube',generation:fixture.generation,fingerprint:'second-intent'}
-  const [firstResult,secondResult]=await Promise.all([
-   runPlatform('beginProviderCreateAttempt',first) as Promise<{id:string;localId:string;fingerprint:string;stage:string;revision:number}>,
-   runPlatform('beginProviderCreateAttempt',second) as Promise<{id:string;localId:string;fingerprint:string;stage:string;revision:number}>,
-  ])
-  expect(firstResult.id).toBe(secondResult.id);expect(firstResult.localId).toBe(secondResult.localId)
-  expect(firstResult).toMatchObject({stage:'ready',revision:1});expect(['first-intent','second-intent']).toContain(firstResult.fingerprint)
-  const changed=await runPlatform('beginProviderCreateAttempt',{id:firstResult.id,localId:firstResult.localId,provider:'youtube',generation:fixture.generation,fingerprint:'edited-intent'}) as typeof firstResult
-  expect(changed).toEqual(firstResult)
-  const receipts=(await pool!.query("SELECT id,local_id,fingerprint,stage,revision FROM public.provider_create_attempts WHERE workspace_id=$1",[fixture.workspaceId])).rows
-  expect(receipts).toEqual([expect.objectContaining({id:firstResult.id,local_id:firstResult.localId,fingerprint:firstResult.fingerprint,stage:'ready',revision:1})])
+ test('concurrent begins of one creation share a row and different creations never block each other',async()=>{
+  const input={id:randomUUID(),localId:randomUUID(),provider:'youtube',generation:fixture.generation,fingerprint:'first-intent'}
+  const [one,two]=await Promise.all([runPlatform('beginProviderCreateAttempt',input),runPlatform('beginProviderCreateAttempt',{...input,fingerprint:'other-intent'})]) as Array<{id:string;fingerprint:string;stage:string;revision:number}>
+  expect(one).toEqual(two);expect(one).toMatchObject({id:input.id,stage:'ready',revision:1});expect(['first-intent','other-intent']).toContain(one.fingerprint)
+  const other=await runPlatform('beginProviderCreateAttempt',{id:randomUUID(),localId:randomUUID(),provider:'youtube',generation:fixture.generation,fingerprint:'second-intent',draft:{title:'Second'}}) as {id:string;draft:{title:string}}
+  expect(other.id).not.toBe(input.id);expect(other.draft).toEqual({title:'Second'})
+  expect((await pool!.query("SELECT count(*)::int AS count FROM public.provider_create_attempts WHERE workspace_id=$1",[fixture.workspaceId])).rows[0]).toEqual({count:2})
  })
- test('current user lookup returns only an outstanding YouTube receipt until it is reviewed',async()=>{
-  expect(await fixtureMoc.streams.getUnconfirmedYouTubeCreateAttempt(fixture.workspaceId)).toBeNull()
+ test('a creation that never reported back becomes unconfirmed on its next open, and finished ones leave the list',async()=>{
+  const completed=createProviderCreateAttempt()
+  await createStream({...params,createAttempt:completed},fixture.workspaceId)
+  expect(completed.stage).toBe('complete');expect(await fetchPendingProviderCreations(fixture.workspaceId)).toEqual([])
+  const idle={id:randomUUID(),localId:randomUUID()}
+  await pool!.query("INSERT INTO public.provider_create_attempts(id,local_id,workspace_id,created_by,provider,generation,fingerprint,stage,updated_at,draft) VALUES($1,$2,$3,$4,'youtube',$5,'abandoned-draft','ready',now()-interval '5 minutes','{\"title\":\"Abandoned\"}')",[idle.id,idle.localId,fixture.workspaceId,fixture.userId,fixture.generation])
+  await pool!.query("UPDATE public.provider_create_attempts SET stage='creating',revision=revision+1,updated_at=now()-interval '5 minutes' WHERE id=$1",[idle.id])
+  const reopened=await runPlatform('beginProviderCreateAttempt',{...idle,provider:'youtube',generation:fixture.generation,fingerprint:'abandoned-draft'}) as {id:string;stage:string;message:string}
+  expect(reopened).toMatchObject({id:idle.id,stage:'unconfirmed',message:"The earlier request didn't finish."})
+  expect(await fetchPendingProviderCreations(fixture.workspaceId)).toMatchObject([{id:idle.id,stage:'unconfirmed',draft:{title:'Abandoned'}}])
+ })
+ test('the saved creations list is visible to members who can create, workspace-scoped, and dismissable by any of them',async()=>{
+  expect(await fixtureMoc.streams.listProviderCreateAttempts(fixture.workspaceId)).toEqual([])
   const attempt=createProviderCreateAttempt()
-  await prepareProviderCreateAttempt(attempt,'youtube',fixture.workspaceId,fixture.generation,'lookup-fingerprint')
+  await prepareProviderCreateAttempt(attempt,'youtube',fixture.workspaceId,fixture.generation,'lookup-fingerprint',[],{title:'Listed'})
   await checkpointProviderCreateAttempt(attempt,{stage:'creating',operation:'broadcastId'})
-  expect(await fixtureMoc.streams.getUnconfirmedYouTubeCreateAttempt(fixture.workspaceId)).toMatchObject({id:attempt.id,workspaceId:fixture.workspaceId,provider:'youtube',stage:'creating'})
-  await checkpointProviderCreateAttempt(attempt,{stage:'unconfirmed',message:'Review YouTube before starting another creation.'})
-  const unconfirmed=await fixtureMoc.streams.getUnconfirmedYouTubeCreateAttempt(fixture.workspaceId)
-  expect(unconfirmed).toMatchObject({id:attempt.id,stage:'unconfirmed',revision:attempt.revision})
+  await checkpointProviderCreateAttempt(attempt,{stage:'unconfirmed',message:"YouTube didn't respond. Retry checks YouTube before creating it again."})
   await pool!.query("INSERT INTO public.provider_create_attempts(id,local_id,workspace_id,created_by,provider,generation,fingerprint,stage) VALUES($1,$2,$3,$4,'zoom',$5,'zoom-fingerprint','unconfirmed')",[randomUUID(),randomUUID(),fixture.workspaceId,fixture.userId,fixture.generation])
-  expect(await fixtureMoc.streams.getUnconfirmedYouTubeCreateAttempt(fixture.workspaceId)).toMatchObject({id:attempt.id,provider:'youtube'})
-  fixture.actorId=fixture.viewerId
-  await expect(fixtureMoc.streams.getUnconfirmedYouTubeCreateAttempt(fixture.workspaceId)).rejects.toMatchObject({status:403})
+  expect(await fixtureMoc.streams.listProviderCreateAttempts(fixture.workspaceId)).toHaveLength(2)
   fixture.actorId=fixture.otherUserId
-  expect(await fixtureMoc.streams.getUnconfirmedYouTubeCreateAttempt(fixture.workspaceId)).toBeNull()
+  expect(await fixtureMoc.streams.listProviderCreateAttempts(fixture.workspaceId)).toHaveLength(2)
+  fixture.actorId=fixture.viewerId
+  await expect(fixtureMoc.streams.listProviderCreateAttempts(fixture.workspaceId)).rejects.toMatchObject({status:403})
   fixture.actorId=fixture.userId
-  expect(await fixtureMoc.streams.getUnconfirmedYouTubeCreateAttempt(fixture.otherWorkspaceId)).toBeNull()
-  await fixtureMoc.streams.acknowledgeProviderCreateAttempt(attempt.id,'youtube',fixture.workspaceId)
-  expect(await fixtureMoc.streams.getUnconfirmedYouTubeCreateAttempt(fixture.workspaceId)).toBeNull()
+  expect(await fixtureMoc.streams.listProviderCreateAttempts(fixture.otherWorkspaceId)).toEqual([])
+  fixture.actorId=fixture.otherUserId
+  await dismissProviderCreation(attempt)
+  expect(await fixtureMoc.streams.listProviderCreateAttempts(fixture.workspaceId)).toHaveLength(1)
   expect((await pool!.query('SELECT stage FROM public.provider_create_attempts WHERE id=$1',[attempt.id])).rows[0]).toEqual({stage:'reviewed'})
   expect(fixture.calls).toEqual([])
  })
@@ -242,9 +276,10 @@ suite('YouTube canonical source, role API, provider boundary and PostgreSQL',()=
   await expect(fixtureMoc.streams.checkpointProviderCreateAttempt({...receiptInput(),revision:attempt.revision-1,stage:'persisting'},fixture.workspaceId)).rejects.toMatchObject({status:409})
   await expect(fixtureMoc.streams.checkpointProviderCreateAttempt({...receiptInput(),remoteIds:{broadcastId:'replacement'},stage:'remote'},fixture.workspaceId)).rejects.toBeTruthy()
   await expect(fixtureMoc.streams.checkpointProviderCreateAttempt({...receiptInput(),stage:'persisting',generation:randomUUID()},fixture.workspaceId)).rejects.toMatchObject({status:409})
-  for(const [actor,workspace] of [[fixture.otherUserId,fixture.workspaceId],[fixture.userId,fixture.otherWorkspaceId],[fixture.viewerId,fixture.workspaceId]]){
+  for(const [actor,workspace] of [[fixture.userId,fixture.otherWorkspaceId],[fixture.viewerId,fixture.workspaceId]]){
    const result=await withActor({userId:actor,workspaceId:workspace,role:'moc_app'},db=>db.query('SELECT * FROM public.provider_create_attempts WHERE id=$1',[attempt.id]));expect(result.rows).toEqual([])
   }
+  const teammate=await withActor({userId:fixture.otherUserId,workspaceId:fixture.workspaceId,role:'moc_app'},db=>db.query('SELECT id FROM public.provider_create_attempts WHERE id=$1',[attempt.id]));expect(teammate.rows).toHaveLength(1)
   await expect(withActor({userId:fixture.userId,workspaceId:fixture.workspaceId,role:'moc_app'},db=>db.query('UPDATE public.provider_create_attempts SET local_id=$2,revision=revision+1 WHERE id=$1',[attempt.id,randomUUID()]))).rejects.toMatchObject({code:'23514'})
   const receipt=(await pool!.query('SELECT * FROM public.provider_create_attempts WHERE id=$1',[attempt.id])).rows[0]
   expect(JSON.stringify(receipt)).not.toMatch(/fixture-access-secret|fixture-refresh-secret|streamName|ingestionAddress/)

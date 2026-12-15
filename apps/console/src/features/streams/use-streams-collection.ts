@@ -7,12 +7,13 @@ import { useQueryText } from "@/hooks/use-query-text"
 import type { CreateStreamTab } from "./create-stream-drafts-context"
 import { createStreamListEntries } from "./stream-list-entry"
 import { useStreamListDetail } from "./stream-list-detail"
+import { usePendingCreations } from "./use-pending-creations"
 import { useYouTubeStreams } from "./use-youtube-streams"
 import { useZoomMeetings } from "./use-zoom-meetings"
 
 export function useStreamsCollection() {
   const [searchQuery, setSearchQuery] = useQueryText()
-  const [createOpen, setCreateOpen] = useState(false)
+  const [createOpen, setCreateOpenState] = useState(false)
   const [deferSyncForVisit, setDeferSyncForVisit] = useState(false)
   const [createTab, setCreateTab] = useState<CreateStreamTab | undefined>(undefined)
   const [filterOpen, setFilterOpen] = useState(false)
@@ -20,9 +21,11 @@ export function useStreamsCollection() {
   const [searchParams] = useSearchParams()
   const intent = searchParams.get("create")
   // A collection sync can import and announce broadcasts. Defer it while a
-  // direct link opens the creation dialog to review an earlier request.
+  // direct link opens the creation dialog.
   const hasCreateIntent = intent === "stream" || intent === "meeting"
   const syncOnEntry = !createOpen && !hasCreateIntent && !deferSyncForVisit
+  const pending = usePendingCreations()
+  const refreshPending = pending.actions.refresh
   const youtube = useYouTubeStreams(searchQuery, syncOnEntry)
   const zoom = useZoomMeetings(searchQuery, syncOnEntry)
   const listEntries = useMemo(
@@ -43,27 +46,32 @@ export function useStreamsCollection() {
   const openStreamDetail = detail.actions.selectStream
   const openMeetingDetail = detail.actions.selectMeeting
 
+  const setCreateOpen = useCallback((open: boolean) => {
+    setCreateOpenState(open)
+    if (!open) void refreshPending()
+  }, [refreshPending])
   const openCreate = useCallback(() => {
     setCreateTab(undefined)
-    setCreateOpen(true)
+    setCreateOpenState(true)
   }, [])
   const openCreateStream = useCallback(() => {
     setDeferSyncForVisit(true)
     setCreateTab('youtube')
-    setCreateOpen(true)
+    setCreateOpenState(true)
   }, [])
   const openCreateMeeting = useCallback(() => {
     setDeferSyncForVisit(true)
     setCreateTab('zoom')
-    setCreateOpen(true)
+    setCreateOpenState(true)
   }, [])
   const openFilters = useCallback(() => setFilterOpen(true), [])
   const syncConnected = useCallback(async () => {
     const tasks: Promise<void>[] = []
     if (youtube.meta.isConnected && youtube.meta.canSync) tasks.push(syncYouTube())
     if (zoom.meta.isConnected && zoom.meta.canSync) tasks.push(syncZoom())
+    tasks.push(refreshPending())
     await Promise.all(tasks)
-  }, [syncYouTube, syncZoom, youtube.meta.canSync, youtube.meta.isConnected, zoom.meta.canSync, zoom.meta.isConnected])
+  }, [refreshPending, syncYouTube, syncZoom, youtube.meta.canSync, youtube.meta.isConnected, zoom.meta.canSync, zoom.meta.isConnected])
 
   useCreateIntent({ stream: youtubeAvailable ? openCreateStream : undefined, meeting: zoomAvailable ? openCreateMeeting : undefined }, !isInitialLoading)
 
@@ -82,6 +90,7 @@ export function useStreamsCollection() {
       listEntries,
       youtube,
       zoom,
+      pending,
       youtubeAvailable,
       zoomAvailable,
       canCreate: youtubeAvailable || zoomAvailable,

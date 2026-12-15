@@ -41,7 +41,7 @@ async (initialPage) => {
     'venues.listEvents': [],
     'venueBookings.list': [],
     'streams.list': [],
-    'streams.listZoomMeetings': [],
+    'streams.listZoomMeetings': [], 'streams.listProviderCreateAttempts': [],
     'streams.getYouTubeConnection': null,
     'streams.getZoomConnection': null,
     'overview.scheduledMessages': [],

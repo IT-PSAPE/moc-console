@@ -14,6 +14,7 @@ type StreamOptionsSectionProps = {
   categoryId: string | null
   tags: string[]
   tagInput: string
+  tagsError?: string
   playlistId: string | null
   options: ReturnType<typeof useStreamOptions>
   onUpdate: UpdateStreamField
@@ -22,7 +23,7 @@ type StreamOptionsSectionProps = {
   onRemoveTag: (tag: string) => void
 }
 
-export function StreamOptionsSection({ categoryId, tags, tagInput, playlistId, options, onUpdate, onTagKeyDown, onTagBlur, onRemoveTag }: StreamOptionsSectionProps) {
+export function StreamOptionsSection({ categoryId, tags, tagInput, tagsError, playlistId, options, onUpdate, onTagKeyDown, onTagBlur, onRemoveTag }: StreamOptionsSectionProps) {
   function handleCategoryChange(value: string | null) {
     onUpdate('categoryId', value || null)
   }
@@ -80,6 +81,7 @@ export function StreamOptionsSection({ categoryId, tags, tagInput, playlistId, o
                 className="min-w-[80px] flex-1"
               />
             </div>
+            {tagsError ? <FormField.Error>{tagsError}</FormField.Error> : null}
           </FormField>
 
           {/* Playlist */}

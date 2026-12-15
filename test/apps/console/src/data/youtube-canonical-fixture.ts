@@ -68,7 +68,7 @@ export const providerFetch:typeof fetch=async(input,options)=>{
  }
  if(path==='/liveBroadcasts/bind'){const id=url.searchParams.get('id')!,current=fixture.broadcasts.get(id)!;current.contentDetails={...current.contentDetails,boundStreamId:url.searchParams.get('streamId')!};return Response.json(current)}
  if(path==='/liveBroadcasts'){
-  if(method==='POST'){const id=`broadcast-${++fixture.next}`;seedBroadcast(id,'');const current={...fixture.broadcasts.get(id),...body,id} as YouTubeBroadcastSyncRow&{etag:string};fixture.broadcasts.set(id,current);return fixture.unknownPost==='broadcast'?Response.json({error:'Unknown accepted outcome'},{status:504}):Response.json(current)}
+  if(method==='POST'){const id=`broadcast-${++fixture.next}`;seedBroadcast(id,'');const base=fixture.broadcasts.get(id)!;const current={...base,...body,id,snippet:{...base.snippet,...(body?.snippet as object),publishedAt:new Date().toISOString()},status:{...base.status,...(body?.status as object)}} as YouTubeBroadcastSyncRow&{etag:string};fixture.broadcasts.set(id,current);return fixture.unknownPost==='broadcast'?Response.json({error:'Unknown accepted outcome'},{status:504}):Response.json(current)}
   const id=String(body?.id??url.searchParams.get('id')),current=fixture.broadcasts.get(id)
   if(method==='DELETE'){fixture.broadcasts.delete(id);return new Response(null,{status:204})}
   if(method==='PUT'){if(match!==current?.etag)return Response.json({error:'Broadcast changed'},{status:412});const updated={...current,...body} as YouTubeBroadcastSyncRow&{etag:string};fixture.broadcasts.set(id,updated);return Response.json(updated)}

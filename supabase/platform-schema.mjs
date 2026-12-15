@@ -28,6 +28,7 @@ function expandLegacy(file) {
   } else if (file === 'current-contract.sql') {
     sql = replaceRequired(sql, '\\ir booking-fulfillment.sql\n\\ir equipment-kits.sql\n', '');
     sql = replaceRequired(sql, '\\ir checklist-members.sql\n', '');
+    sql = replaceRequired(sql, '\\ir team-provider-creations.sql\n', '');
   }
   return sql.replace(/^\\ir ([a-z0-9-]+\.sql)$/gm, (_, included) => expandLegacy(included));
 }
@@ -55,7 +56,7 @@ const currentContract = [
   expandLegacy('current-contract.sql'),
   read(platform, '202612060001-security.sql'),
 ];
-const upgrades = ['202612060002.sql', '202612080001.sql', '202612120001.sql'].map((file) =>
+const upgrades = ['202612060002.sql', '202612080001.sql', '202612120001.sql', '202612150001.sql'].map((file) =>
   read(platform, file)
     .replace(/^\\ir \.\.\/\.\.\/neon\/database\/([a-z0-9-]+\.sql)$/gm, (_, included) => expandLegacy(included))
 );

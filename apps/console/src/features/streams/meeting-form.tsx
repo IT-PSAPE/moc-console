@@ -1,4 +1,3 @@
-import { ProviderCreateRecovery } from "./provider-create-recovery"
 import { Button } from "@moc/ui/components/controls/button"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
@@ -51,13 +50,13 @@ export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitl
 
   const recurrenceTypes = Object.keys(zoomRecurrenceLabel) as ZoomRecurrenceType[]
 
-  const feedback = <ProviderCreateRecovery error={state.saveError} resetError={state.creation.error} reviewHref={state.creation.reviewHref} canReset={state.creation.canReset} isReviewing={state.creation.isReviewing} onReset={actions.resetAfterReview} />
+  const feedback = state.saveError ? <Alert title={state.saveError.title} description={state.saveError.description} variant="error" /> : null
 
   return (
     <>
       <Modal.Form onSubmit={actions.submit}>
       <Modal.Content aria-busy={state.isSubmitting}>
-        <Fieldset disabled={state.isSubmitting || state.creation.isReviewing}>
+        <Fieldset disabled={state.isSubmitting}>
         <FormField label="Topic" htmlFor="meeting-topic" required>
           <Input id="meeting-topic" aria-label="Meeting topic" name="meeting-topic" autoComplete="off" value={state.topic} onChange={actions.changeTopic} />
           {state.topicError ? <FormField.Error>{state.topicError}</FormField.Error> : null}
@@ -65,6 +64,7 @@ export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitl
 
         <FormField label="Description" htmlFor="meeting-description" optional>
           <TextArea id="meeting-description" aria-label="Meeting description" name="meeting-description" value={state.description} onChange={actions.changeDescription} placeholder="Meeting agenda…" rows={3} />
+          {state.descriptionError ? <FormField.Error>{state.descriptionError}</FormField.Error> : null}
         </FormField>
 
         {meta.requiresProviderRefresh && <Alert title="Refresh Zoom details before changing meeting settings" description="Close this form and refresh meetings to load the verified schedule and settings. Topic and description can still be edited." variant="warning" />}
@@ -120,7 +120,7 @@ export function MeetingForm({ open, onOpenChange, onSubmit, meeting, initialTitl
         <Button variant="primary" type="submit" disabled={!state.canSubmit}>{meta.submitLabel}</Button>
       </Modal.Footer>
       </Modal.Form>
-      <UnsavedChangesDialog open={state.discardChangesOpen} onSave={actions.submit} onDiscard={actions.close} onCancel={actions.cancelDiscardChanges} isSaving={state.isSubmitting} feedback={feedback} />
+      <UnsavedChangesDialog open={state.discardChangesOpen} onSave={actions.submit} onDiscard={actions.close} onCancel={actions.cancelDiscardChanges} isSaving={state.isSubmitting} error={state.saveError} />
     </>
   )
 }

@@ -75,5 +75,13 @@ BEGIN
   THEN
     RAISE EXCEPTION 'Platform migration 202612120001 is incomplete';
   END IF;
+
+  IF NOT EXISTS (SELECT FROM moc_migrations.applied WHERE version = '202612150001')
+    OR NOT EXISTS (SELECT FROM pg_catalog.pg_attribute
+      WHERE attrelid = 'public.provider_create_attempts'::regclass AND attname = 'draft' AND NOT attisdropped)
+    OR to_regclass('public.provider_create_attempts_unfinished') IS NOT NULL
+  THEN
+    RAISE EXCEPTION 'Platform migration 202612150001 is incomplete';
+  END IF;
 END;
 $verify$;

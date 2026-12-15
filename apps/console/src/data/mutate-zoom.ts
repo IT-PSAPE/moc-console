@@ -7,12 +7,15 @@ import { zoomApiFetch, revokeZoomToken } from '@/lib/zoom-client'
 import { fetchZoomConnection, fetchZoomMeetingById } from './fetch-zoom'
 import { formatUtcIsoForZoomApi } from '@moc/utils/zoned-date-time'
 import type { ProviderCreateAttempt } from '@moc/types/streams/provider-create-attempt'
-import { acknowledgeProviderCreateAttempt, createProviderCreateAttempt, prepareProviderCreateAttempt, checkpointProviderCreateAttempt, providerCreateFingerprint, ProviderCreateOutcomeError } from './provider-create-attempt'
+import { createProviderCreateAttempt, prepareProviderCreateAttempt, checkpointProviderCreateAttempt, noteProviderCreateFailure, settleRejectedProviderCreateAttempt, providerCreateFingerprint, ProviderCreateOutcomeError } from './provider-create-attempt'
+import { zoomCreateDraft } from './provider-create-draft'
+import { reconcileUnconfirmedZoomCreate } from './find-unconfirmed-zoom-meeting'
 import { notifyMeetingCreated, notifyMeetingUpdated } from './notify-event'
 import type { NotifyDestination } from '@moc/types/streams'
 import { providerRequestError, ProviderRequestError } from '@/lib/provider-request-error'
 import { MocApiError } from '@moc/sdk'
 import { queueZoomMeetingOperation } from './zoom-meeting-operation-queue'
+import { assertNoProviderCreateIssues, zoomCreateIssues } from '@/utils/provider-create-validation'
 import { assertEditableChanges, getEditableChanges } from '@/utils/editable-changes'
 
 export { syncZoomMeetings } from './zoom-meeting-sync'
@@ -65,7 +68,10 @@ async function meetingForCapturedConnection(meeting: ZoomMeeting, generation: st
 
 export async function createZoomMeeting(params: CreateMeetingParams, requestedWorkspaceId?: string): Promise<ZoomMeeting> {
   const workspaceId = requestedWorkspaceId ?? await getCurrentWorkspaceId()
-  return queueZoomMeetingOperation(workspaceId, () => createZoomMeetingWithinOperation(params, workspaceId))
+  const attempt = params.createAttempt ?? createProviderCreateAttempt()
+  // Check what can be checked here before anything is saved or sent. A half-created meeting must stay finishable.
+  assertNoProviderCreateIssues(zoomCreateIssues(params), Object.keys(attempt.remoteIds).length ? ['startTime'] : [])
+  return queueZoomMeetingOperation(workspaceId, () => createZoomMeetingWithinOperation({ ...params, createAttempt: attempt }, workspaceId))
 }
 async function createZoomMeetingWithinOperation(params: CreateMeetingParams, workspaceId: string): Promise<ZoomMeeting> {
   const session = await moc.auth.getSession()
@@ -75,23 +81,26 @@ async function createZoomMeetingWithinOperation(params: CreateMeetingParams, wor
   const body = { topic: params.topic, type: recurrence.rule ? 8 : 2, start_time: formatUtcIsoForZoomApi(params.startTime, params.timezone), duration: params.duration, timezone: params.timezone, agenda: params.description,
     settings: { waiting_room: params.waitingRoom, mute_upon_entry: params.muteOnEntry, continuous_meeting_chat: { enable: params.continuousChat }, join_before_host: false }, ...(recurrence.rule ? { recurrence: recurrence.rule } : {}) }
   const attempt = params.createAttempt ?? createProviderCreateAttempt()
-  const intent = { body, requestId: params.requestId }
-  const fingerprint = await providerCreateFingerprint(intent)
-  const legacyFingerprint = params.notifyDestinations === undefined ? fingerprint : await providerCreateFingerprint({ ...intent, notifyDestinations: params.notifyDestinations })
-  await prepareProviderCreateAttempt(attempt, 'zoom', workspaceId, generation, fingerprint, params.notifyDestinations, legacyFingerprint)
+  // A teammate may have finished this saved creation from Streams while this form stayed open.
+  const finished = attempt.revision > 0 && !['persisting', 'complete'].includes(attempt.stage) ? await fetchZoomMeetingById(attempt.localId, workspaceId).catch(() => undefined) : undefined
+  if (finished) return meetingForCapturedConnection(finished, generation)
+  const fingerprint = await providerCreateFingerprint({ body, requestId: params.requestId })
+  await prepareProviderCreateAttempt(attempt, 'zoom', workspaceId, generation, fingerprint, params.notifyDestinations, zoomCreateDraft(params))
   const legacyDestinations = attempt.notifyDestinations == null ? params.notifyDestinations : undefined
   if (attempt.remoteIds.meetingId && ['persisting', 'complete'].includes(attempt.stage)) {
     let saved: ZoomMeeting | undefined
     try { saved = await fetchZoomMeetingById(attempt.localId, workspaceId) }
-    catch { throw new ProviderCreateOutcomeError('The known Zoom meeting could not be confirmed locally. Retry confirmation; do not create another meeting.', attempt, true) }
+    catch { throw new ProviderCreateOutcomeError('The known Zoom meeting could not be confirmed locally. Retry to confirm it.', attempt) }
     if (saved) {
-      if (String(saved.zoomMeetingId) !== attempt.remoteIds.meetingId) throw new ProviderCreateOutcomeError('The saved meeting identity differs from this creation. Review it before continuing.', attempt, false)
+      if (String(saved.zoomMeetingId) !== attempt.remoteIds.meetingId) throw new ProviderCreateOutcomeError('The saved meeting identity differs from this creation. Review it before continuing.', attempt)
       await checkpointProviderCreateAttempt(attempt, { stage: 'complete', operation: null, message: null })
       void notifyMeetingCreated(saved.id, legacyDestinations)
       return meetingForCapturedConnection(saved, generation)
     }
   }
-  if (attempt.remoteIds.meetingId && !Number.isSafeInteger(Number(attempt.remoteIds.meetingId))) throw new ProviderCreateOutcomeError('This creation has an invalid stored Zoom identity. Review it before creating another meeting.', attempt, false)
+  if (attempt.remoteIds.meetingId && !Number.isSafeInteger(Number(attempt.remoteIds.meetingId))) throw new ProviderCreateOutcomeError('This creation has an invalid stored Zoom identity. Dismiss it and create the meeting again.', attempt)
+  const adopted = await reconcileUnconfirmedZoomCreate(attempt, params.topic)
+  if (adopted) return meetingForCapturedConnection(adopted, generation)
   let provider: ZoomProviderMeeting = { id: Number(attempt.remoteIds.meetingId) }
   if (!attempt.remoteIds.meetingId) {
     await checkpointProviderCreateAttempt(attempt, { stage: 'creating', operation: 'meeting', message: null })
@@ -102,26 +111,23 @@ async function createZoomMeetingWithinOperation(params: CreateMeetingParams, wor
       if (!Number.isSafeInteger(provider.id)) throw new Error('Zoom did not return the created meeting identity')
     } catch (error) {
       if (error instanceof ProviderRequestError && ['invalid_request', 'forbidden', 'provider_forbidden', 'not_connected', 'reauth_required', 'misconfigured'].includes(error.code ?? '') && error.status !== 200) {
-        try {
-          await checkpointProviderCreateAttempt(attempt, { stage: 'unconfirmed', operation: 'meeting', message: error.message })
-          await acknowledgeProviderCreateAttempt(attempt)
-          Object.assign(attempt, createProviderCreateAttempt())
-        } catch { /* The receipt still prevents replay if its rejection could not be recorded. */ }
+        // Zoom refused it: the creation stays saved and ready for Retry.
+        await settleRejectedProviderCreateAttempt(attempt, error.message).catch(() => undefined)
         throw error
       }
-      const message = 'Zoom may have accepted this request, but no meeting identity was confirmed. Review Zoom and refresh meetings before explicitly starting a new creation.'
+      const message = "Zoom didn't respond. Retry checks Zoom before creating it again."
       await checkpointProviderCreateAttempt(attempt, { stage: 'unconfirmed', operation: 'meeting', message }).catch(() => undefined)
-      throw new ProviderCreateOutcomeError(message, attempt, false)
+      throw new ProviderCreateOutcomeError(message, attempt)
     }
     attempt.remoteIds.meetingId = String(provider.id)
     try { await checkpointProviderCreateAttempt(attempt, { stage: 'remote', operation: null, remoteIds: { ...attempt.remoteIds }, message: null }) }
-    catch { throw new ProviderCreateOutcomeError('Zoom created the known meeting, but its receipt could not be confirmed. Retry confirmation to reuse that meeting.', attempt, true) }
+    catch { throw new ProviderCreateOutcomeError('Zoom created the meeting, but the save did not finish. Retry to finish it.', attempt) }
   }
   let verified = hasCompleteZoomCreateDetails(provider)
   if (!verified) {
     try { provider = await readCanonicalMeeting(provider.id, workspaceId, generation); verified = hasCompleteZoomCreateDetails(provider) }
     catch (error) {
-      if (error instanceof ProviderRequestError && (error.isMissingUpstream || error.code === 'stale_connection')) throw new ProviderCreateOutcomeError('The known Zoom meeting is no longer available under this connection. Review the provider before starting another creation.', attempt, false)
+      if (error instanceof ProviderRequestError && (error.isMissingUpstream || error.code === 'stale_connection')) throw new ProviderCreateOutcomeError('The known Zoom meeting is no longer available under this connection. Dismiss this creation and create the meeting again.', attempt)
     }
   }
   const timestamp = new Date().toISOString()
@@ -145,11 +151,13 @@ async function createZoomMeetingWithinOperation(params: CreateMeetingParams, wor
       const cleanup = await zoomApiFetch(`/meetings/${provider.id}`, { workspaceId, generation, method: 'DELETE' })
       const removed = cleanup.ok || cleanup.status === 204 || (await providerRequestError(cleanup, 'Could not confirm Zoom cleanup')).isMissingUpstream
       if (removed) {
-        await checkpointProviderCreateAttempt(attempt, { stage: 'ready', operation: null, remoteIds: {}, message: null })
+        await checkpointProviderCreateAttempt(attempt, { stage: 'ready', operation: null, remoteIds: {}, message: error.message })
         throw error
       }
     }
-    throw new ProviderCreateOutcomeError('Zoom created this meeting, but the local save is unconfirmed. Retry confirmation to reuse its known identity; do not create another meeting.', attempt, true)
+    const message = 'Zoom created this meeting, but the save did not finish. Retry to save the same meeting.'
+    await noteProviderCreateFailure(attempt, message)
+    throw new ProviderCreateOutcomeError(message, attempt)
   }
   const saved = await fetchZoomMeetingById(attempt.localId, workspaceId).catch(() => undefined) ?? meeting
   await checkpointProviderCreateAttempt(attempt, { stage: 'complete', operation: null, message: null }).catch(() => undefined)
