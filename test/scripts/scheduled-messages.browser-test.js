@@ -69,9 +69,18 @@ async (entryPage) => {
       await page.setViewportSize({ width, height: 844 });
       if (await primaryAction.count() !== 1) throw new Error('Upcoming empty state duplicates the New message action');
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error(`Messages list overflows the ${width}px portrait viewport`);
-      const headingBounds = await messagesHeading.boundingBox();
-      const actionBounds = await primaryAction.boundingBox();
-      if (!headingBounds || !actionBounds || Math.abs((headingBounds.y + headingBounds.height / 2) - (actionBounds.y + actionBounds.height / 2)) > 4 || headingBounds.x + headingBounds.width > actionBounds.x) throw new Error(`Messages header wraps before its actions at ${width}px`);
+      // Read both together: the header is still moving into its portrait layout after a resize.
+      const headingElement = await messagesHeading.elementHandle();
+      const actionElement = await primaryAction.elementHandle();
+      try {
+        await page.waitForFunction(([heading, action]) => {
+          const headingBounds = heading.getBoundingClientRect();
+          const actionBounds = action.getBoundingClientRect();
+          return Math.abs((headingBounds.y + headingBounds.height / 2) - (actionBounds.y + actionBounds.height / 2)) <= 4 && headingBounds.right <= actionBounds.x;
+        }, [headingElement, actionElement], { timeout: 5000 });
+      } catch (error) {
+        throw new Error(`Messages header wraps before its actions at ${width}px`, { cause: error });
+      }
       await page.screenshot({ path: `output/playwright/scheduled-messages-empty-${width}.png` });
     }
     await page.setViewportSize({ width: 390, height: 844 });
@@ -176,8 +185,10 @@ async (entryPage) => {
     if (await templateBody.innerText() !== templateText) throw new Error('Switching template views changed content or lost its accessible label');
     await page.screenshot({ path: 'output/playwright/shared-editor-accessible-label.png' });
 
-    function focusLastBlock(element) {
+    // The editor finishes focusing in timers of up to 20ms. Typing sooner lets them undo the caret or hide Add block.
+    async function focusLastBlock(element) {
       element.focus();
+      await new Promise(resolve => setTimeout(resolve, 50));
       const paragraph = element.lastElementChild;
       const selection = document.getSelection();
       if (!paragraph || !selection) throw new Error('Message is missing its final block');
@@ -292,6 +303,8 @@ async (entryPage) => {
           }));
           throw new Error(`Add block did not appear ${stage} at ${width}px: ${JSON.stringify(focus)}`, { cause: error });
         }
+        // A click also focuses the editor, so let those timers finish before the next key.
+        await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 50)));
       }
       await savedBody.waitFor();
       await savedBody.evaluate(focusLastBlock);
