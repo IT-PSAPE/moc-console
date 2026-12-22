@@ -17,6 +17,12 @@ describe("Vercel API function budget", () => {
     )
   })
 
+  it("runs beside the Frankfurt database, since each request makes many sequential queries", () => {
+    const config = JSON.parse(readFileSync(new URL("../../../../apps/api/vercel.json", import.meta.url), "utf8")) as { regions?: string[] }
+
+    assert.deepEqual(config.regions, ["fra1"])
+  })
+
   it("keeps body parsing disabled for uploads and preserves SSE/media limits", () => {
     const apiDirectory = fileURLToPath(new URL("../../../../apps/api/api", import.meta.url))
     const config = JSON.parse(readFileSync(new URL("../../../../apps/api/vercel.json", import.meta.url), "utf8")) as {
