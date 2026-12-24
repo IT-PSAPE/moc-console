@@ -40,3 +40,8 @@ apps/api/.env
 *.njsproj
 *.sln
 *.sw?
+
+# Generated Playwright sessions, screenshots, traces and reports.
+test-results/
+playwright-report/
+blob-report/
