@@ -1,8 +1,11 @@
 type HistoryEntry = { path: string; scrollTop: number }
 
 export type NavigationHistory = {
-    /** Records the page now on screen. A push also drops the pages that were ahead of it. */
-    enter: (index: number, path: string, isPush: boolean) => void
+    /**
+     * Records the page now on screen. A push also drops the pages that were ahead of it.
+     * The same page at another address (a pane opened, a filter changed) has not moved.
+     */
+    enter: (index: number, path: string, isPush: boolean, isSamePage?: boolean) => void
     rememberScroll: (scrollTop: number) => void
     readScroll: (index: number) => number
     /** Steps from the current page back to the nearest one showing `path`, or null when it is not behind us. */
@@ -14,12 +17,13 @@ export function createNavigationHistory(): NavigationHistory {
     let currentIndex = 0
 
     return {
-        enter(index, path, isPush) {
+        enter(index, path, isPush, isSamePage = false) {
+            const unmoved = isSamePage ? entries.get(currentIndex)?.scrollTop : undefined
             currentIndex = index
             if (isPush) {
                 for (const known of entries.keys()) if (known >= index) entries.delete(known)
             }
-            entries.set(index, { path, scrollTop: entries.get(index)?.scrollTop ?? 0 })
+            entries.set(index, { path, scrollTop: unmoved ?? entries.get(index)?.scrollTop ?? 0 })
         },
         rememberScroll(scrollTop) {
             const entry = entries.get(currentIndex)

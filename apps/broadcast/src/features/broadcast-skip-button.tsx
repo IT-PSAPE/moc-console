@@ -20,9 +20,9 @@ export function BroadcastSkipButton({ seconds }: BroadcastSkipButtonProps) {
       variant="ghost"
       className="size-11 min-w-0 rounded-full border-transparent text-tertiary hover:text-primary"
       icon={(
-        <span className="relative size-7!">
+        <span className="relative size-9!">
           <Arrow className="size-full" />
-          <span aria-hidden="true" className="absolute inset-x-0 top-0.5 bottom-0 flex items-center justify-center text-[0.5625rem] font-bold leading-none tabular-nums">{distance}</span>
+          <span aria-hidden="true" className="absolute inset-x-0 top-0.5 bottom-0 flex items-center justify-center text-xs font-semibold leading-none tabular-nums">{distance}</span>
         </span>
       )}
       onClick={handleSkip}

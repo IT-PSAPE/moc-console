@@ -74,6 +74,7 @@ export function WorkspaceProvider({ children, linkedWorkspaceId = null }: { chil
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<Error | null>(null)
     const loadRequestRef = useRef(0)
+    const openedWorkspaceIdRef = useRef(linkedWorkspaceId)
     const navigationGuardRef = useRef<((continuation: () => void) => void) | null>(null)
     const registerNavigationGuard = useCallback((guard: (continuation: () => void) => void) => {
         navigationGuardRef.current = guard
@@ -108,7 +109,7 @@ export function WorkspaceProvider({ children, linkedWorkspaceId = null }: { chil
                 const queryKey = ["user", uid, "workspace-directory"]
                 if (restart) await queryClient.cancelQueries({ queryKey, exact: true })
                 if (!isCurrent()) return
-                const directory = await queryClient.fetchQuery({ queryKey, queryFn: () => fetchWorkspaceDirectory(uid), staleTime: 0 })
+                const directory = await queryClient.fetchQuery({ queryKey, queryFn: () => fetchWorkspaceDirectory(uid, openedWorkspaceIdRef.current), staleTime: 0 })
                 if (!isCurrent()) return
 
                 const roles = new Map<string, Role>()

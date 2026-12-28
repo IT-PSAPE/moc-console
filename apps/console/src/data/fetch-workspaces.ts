@@ -12,8 +12,11 @@ export type WorkspaceDirectory = {
 // known. This one keeps it, and `fetchWorkspaceDirectory` checks whose answer it is.
 export const workspaceDirectoryHeadStart = createHeadStart<WorkspaceDirectory>(() => createMocClient("").workspaces.directory())
 
-export async function fetchWorkspaceDirectory(userId: string): Promise<WorkspaceDirectory> {
+export async function fetchWorkspaceDirectory(userId: string, linkedWorkspaceId: string | null = null): Promise<WorkspaceDirectory> {
   const early = await workspaceDirectoryHeadStart.take()?.catch(() => null)
-  if (early?.memberships.some((membership) => membership.userId === userId)) return early
+  const memberships = early?.memberships.filter((membership) => membership.userId === userId) ?? []
+  // An invitation is accepted while the session is read, so the early answer can miss the workspace a link points to.
+  const hasLinkedWorkspace = !linkedWorkspaceId || memberships.some((membership) => membership.workspaceId === linkedWorkspaceId)
+  if (early && memberships.length > 0 && hasLinkedWorkspace) return early
   return moc.workspaces.directory()
 }

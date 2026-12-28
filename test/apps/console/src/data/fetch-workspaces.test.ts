@@ -36,4 +36,14 @@ describe("workspace directory", () => {
     workspaceDirectoryHeadStart.start()
     expect(await fetchWorkspaceDirectory("member")).toEqual(directoryOf("member"))
   })
+
+  it("asks again when the early answer is older than the invitation a link points to", async () => {
+    early.mockResolvedValue(directoryOf("member"))
+    workspaceDirectoryHeadStart.start()
+    await fetchWorkspaceDirectory("member", "just-accepted")
+    expect(current).toHaveBeenCalledOnce()
+    workspaceDirectoryHeadStart.start()
+    await fetchWorkspaceDirectory("member", "w")
+    expect(current).toHaveBeenCalledOnce()
+  })
 })

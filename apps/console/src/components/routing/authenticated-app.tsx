@@ -1,4 +1,4 @@
-import { Outlet, matchPath, useLocation, useMatches } from 'react-router-dom'
+import { Outlet, matchPath, useLocation } from 'react-router-dom'
 import { Suspense } from 'react'
 import { Page } from '@moc/ui/components/layout/page'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
@@ -18,6 +18,7 @@ import { TopBarProvider } from '@/features/topbar'
 import { UserPreferencesProvider } from '@/features/preferences/user-preferences-provider'
 import { WorkspaceProvider, useWorkspace } from '@/lib/workspace-context'
 import { useAuth } from '@/lib/auth-context'
+import { usePageKey } from '@/hooks/use-page-key'
 import { useSignOut } from '@/hooks/use-sign-out'
 import { AuthLayout } from '@/screens/auth/auth-layout'
 import { WorkspaceAccessRequired } from '@/screens/auth/workspace-access-required'
@@ -100,6 +101,6 @@ function WorkspaceAccessGate() {
 // over the message list) stays mounted, so the panel can slide in and out over it.
 function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
     const { pathname } = useLocation()
-    const page = useMatches().find((match) => match.pathname !== '/')
-    return <ErrorBoundary key={page?.pathname ?? pathname} resetKey={pathname}>{children}</ErrorBoundary>
+    const pageKey = usePageKey()
+    return <ErrorBoundary key={pageKey} resetKey={pathname}>{children}</ErrorBoundary>
 }

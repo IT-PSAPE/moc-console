@@ -2,11 +2,11 @@ import { Drawer as BaseDrawer } from '@base-ui/react/drawer'
 import { cn } from '@moc/utils/cn'
 import { useCallback, useMemo, useRef, useState, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
-import { useSheetResizeMotion } from '../../hooks/use-sheet-resize-motion'
-import { MobileSheetHandle, mobileDrawerStackContentClassName, mobileDrawerStackPopupClassName, mobileSheetSnapPoints } from './mobile-sheet'
+import { useSheetMotion } from '../../hooks/use-sheet-motion'
+import { MobileSheetHandle, mobileDrawerStackContentClassName, mobileDrawerStackPopupClassName } from './mobile-sheet'
 import { backdropMotionClassName, dialogMotionClassName, sheetBackdropMotionClassName } from './overlay-motion'
 import { useOverlayStack } from './overlay-provider'
-import { ModalContext, type ModalCloseGuard, type ModalContextValue } from './modal-context'
+import { ModalContext, useModal, type ModalCloseGuard, type ModalContextValue } from './modal-context'
 import { ModalForm } from './modal-form'
 import { ModalHeader } from './modal-header'
 import { OverlayContent, OverlayFooter, type OverlayFooterProps } from './overlay-primitives'
@@ -30,7 +30,6 @@ type ModalRootProps = {
 }
 
 function ModalRoot({ children, closeOnBackdropClick = true, closeOnEscape = true, defaultOpen = false, onOpenChange, open }: ModalRootProps) {
-    const isLandscape = useIsLandscape()
     const isControlled = open !== undefined
     const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
     const closeGuardRef = useRef<ModalCloseGuard | null>(null)
@@ -74,7 +73,6 @@ function ModalRoot({ children, closeOnBackdropClick = true, closeOnEscape = true
                 open={isOpen}
                 disablePointerDismissal={!closeOnBackdropClick}
                 swipeDirection="down"
-                snapPoints={isLandscape ? mobileSheetSnapPoints : undefined}
                 onOpenChange={handleOpenChange}
             >
                 {children}
@@ -157,10 +155,11 @@ type ModalPanelProps = HTMLAttributes<HTMLDivElement> & Pick<BaseDrawer.Popup.Pr
 
 function ModalPanelSurface({ children, className, mode, ...props }: ModalPanelProps & { mode: ModalPanelMode }) {
     const isLandscape = useIsLandscape()
-    const resizeMotionRef = useSheetResizeMotion(isLandscape && mode === 'sheet')
+    const { actions } = useModal()
+    const sheetRef = useSheetMotion({ followsContent: isLandscape && mode === 'sheet', isSheet: isLandscape, onFlick: actions.close })
     return (
         <BaseDrawer.Popup
-            ref={resizeMotionRef}
+            ref={sheetRef}
             data-toast-safe-area={mode === 'full-screen' ? undefined : ''}
             data-base-ui-swipe-ignore={isLandscape ? undefined : ''}
             className={cn(

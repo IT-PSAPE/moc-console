@@ -60,6 +60,8 @@ function DropdownRoot({ children, closeOnEscape = true, defaultOpen, onOpenChang
     const isOpen = isControlled ? open : uncontrolledOpen
     function handleOpenChange(nextOpen: boolean, eventDetails: Menu.Root.ChangeEventDetails) {
         if (!closeOnEscape && eventDetails.reason === 'escape-key') return
+        // A menu, unlike a select, removes itself on closing even when it has an actionsRef.
+        if (!nextOpen && isLandscape) eventDetails.preventUnmountOnClose()
         if (nextOpen) triggerRef.current = eventDetails.trigger instanceof HTMLElement ? eventDetails.trigger : null
 
         if (!isControlled) {
@@ -69,11 +71,8 @@ function DropdownRoot({ children, closeOnEscape = true, defaultOpen, onOpenChang
     }
 
     function handleDrawerOpenChange(nextOpen: boolean) {
-        if (nextOpen === isOpen) return
-        if (!isControlled) {
-            setUncontrolledOpen(nextOpen)
-        }
-        onOpenChange?.(nextOpen)
+        // Closed through the menu, so it knows to stay until the sheet has slid away.
+        if (!nextOpen && isOpen) actionsRef.current?.close()
     }
 
     const dropdown = (

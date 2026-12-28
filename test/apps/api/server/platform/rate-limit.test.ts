@@ -22,4 +22,9 @@ describe("platform public operation rate limits", () => {
     expect(publicOperationRateLimitSubject(request, "broadcasts", "getPublicById")).toBe(slug)
     expect(publicOperationRateLimitSubject(request, "publicSubmissions", "listRequestCategories")).not.toBe(slug)
   })
+
+  test("gives open Broadcast streams an allowance apart from reads", () => {
+    expect(publicOperationRateLimitSubject(request, "broadcasts", "events"))
+      .not.toBe(publicOperationRateLimitSubject(request, "broadcasts", "getPublicBySlug"))
+  })
 })

@@ -14,7 +14,8 @@ type Rejection = { selection: ThumbnailSelection; message: string };
 export function useStreamThumbnailSource(open: boolean, selection: ThumbnailSelection) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [rejection, setRejection] = useState<Rejection | null>(null);
-  if (rejection && !open) setRejection(null);
+  // A refused file says nothing about the next choice, nor about having none.
+  if (rejection && (!open || rejection.selection !== selection)) setRejection(null);
 
   useEffect(() => {
     if (!open || !selection) return;
@@ -46,7 +47,7 @@ export function useStreamThumbnailSource(open: boolean, selection: ThumbnailSele
   }
 
   const current = open && selection && loaded?.selection === selection ? loaded : null;
-  const error = (rejection?.selection === selection ? rejection?.message : undefined) ?? current?.error ?? null;
+  const error = rejection?.message ?? current?.error ?? null;
   const settled: ThumbnailStatus = current ? "ready" : open && selection ? "resolving" : "idle";
   const status: ThumbnailStatus = error ? "error" : settled;
 

@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [restoreError, setRestoreError] = useState<Error | null>(null)
   const [isRefreshingSession, setIsRefreshingSession] = useState(false)
   const sessionRef = useRef<MoCSession | null>(null)
-  const sessionHeadStartRef = useRef(0)
+  const sessionRequestRef = useRef(0)
   const unauthorizedCheckRef = useRef<number | null>(null)
   const profileRequestRef = useRef(0)
   const signingOutRef = useRef(false)
@@ -109,13 +109,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshSession = useCallback(async (source?: "operation-unauthenticated") => {
     if (signingOutRef.current) return
-    if (source === "operation-unauthenticated" && (!sessionRef.current || unauthorizedCheckRef.current === sessionHeadStartRef.current)) return
-    const request = ++sessionHeadStartRef.current
+    if (source === "operation-unauthenticated" && (!sessionRef.current || unauthorizedCheckRef.current === sessionRequestRef.current)) return
+    const request = ++sessionRequestRef.current
     if (source === "operation-unauthenticated") unauthorizedCheckRef.current = request
     setIsRefreshingSession(true)
     try {
       const nextSession = await readSession()
-      if (request !== sessionHeadStartRef.current) return
+      if (request !== sessionRequestRef.current) return
       const nextUserId = nextSession?.user.id ?? null
       if (nextUserId !== sessionRef.current?.user.id || nextUserId === null) {
         void reconcileWebPushOwner(nextUserId).catch(() => undefined)
@@ -123,13 +123,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // An operation 401 can itself come from the profile endpoint.
       commitSession(nextSession, source !== "operation-unauthenticated")
     } catch (error) {
-      if (request !== sessionHeadStartRef.current) return
+      if (request !== sessionRequestRef.current) return
       if (import.meta.env.DEV) console.error("Failed to restore authentication session:", error)
       // Keep mounted drafts and cached data until a successful check confirms revocation.
       setRestoreError(sessionCheckError(error))
     } finally {
       if (unauthorizedCheckRef.current === request) unauthorizedCheckRef.current = null
-      if (request === sessionHeadStartRef.current) {
+      if (request === sessionRequestRef.current) {
         setLoading(false)
         setIsRefreshingSession(false)
       }
@@ -162,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false
-      sessionHeadStartRef.current += 1
+      sessionRequestRef.current += 1
       profileRequestRef.current += 1
       channel?.close()
       window.removeEventListener("focus", refreshOnFocus)
@@ -184,9 +184,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const result = await moc.auth.signInWithEmail(email, password)
     if (result.error) return { error: result.error }
     try {
-      const request = ++sessionHeadStartRef.current
+      const request = ++sessionRequestRef.current
       const nextSession = await readSession()
-      if (request !== sessionHeadStartRef.current) return { error: null }
+      if (request !== sessionRequestRef.current) return { error: null }
       if (!nextSession) return { error: new Error("Your sign-in could not be confirmed. Please try again.") }
       commitSession(nextSession)
       setLoading(false)
@@ -202,9 +202,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function signOut(): Promise<SignOutOutcome> {
     if (signingOutRef.current) return "superseded"
     signingOutRef.current = true
-    const request = ++sessionHeadStartRef.current
+    const request = ++sessionRequestRef.current
     const owner = sessionRef.current
-    const isCurrent = () => request === sessionHeadStartRef.current && sameSession(sessionRef.current, owner)
+    const isCurrent = () => request === sessionRequestRef.current && sameSession(sessionRef.current, owner)
     const cleanup = new AbortController()
     void disableWebPush({ signingOut: true, signal: cleanup.signal }).catch((cause) => {
       if (import.meta.env.DEV) console.error("Failed to clean up web push during sign-out:", cause)
@@ -234,7 +234,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return "signed-out"
     } finally {
       signingOutRef.current = false
-      if (request === sessionHeadStartRef.current) {
+      if (request === sessionRequestRef.current) {
         setLoading(false)
         setIsRefreshingSession(false)
       }

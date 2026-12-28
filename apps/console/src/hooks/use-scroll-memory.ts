@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createPath, useLocation, useNavigationType } from 'react-router-dom'
+import { usePageKey } from '@/hooks/use-page-key'
 import { navigationHistory } from '@/lib/navigation-history'
 
 const restoreWaitMs = 3000
@@ -11,8 +12,9 @@ const restoreWaitMs = 3000
 export function useScrollMemory(regionId: string): void {
     const location = useLocation()
     const navigationType = useNavigationType()
-    const previousPathname = useRef<string | null>(null)
+    const previousPageKey = useRef<string | null>(null)
     const path = createPath(location)
+    const pageKey = usePageKey()
 
     useEffect(() => {
         const region = document.getElementById(regionId)
@@ -29,15 +31,15 @@ export function useScrollMemory(regionId: string): void {
 
     useLayoutEffect(() => {
         const index = readHistoryIndex()
-        const isNewPage = previousPathname.current !== location.pathname
-        const isFirstPage = previousPathname.current === null
-        previousPathname.current = location.pathname
+        const isNewPage = previousPageKey.current !== pageKey
+        const isFirstPage = previousPageKey.current === null
+        previousPageKey.current = pageKey
         const target = navigationType === 'POP' ? navigationHistory.readScroll(index) : 0
-        navigationHistory.enter(index, path, navigationType === 'PUSH')
+        navigationHistory.enter(index, path, navigationType === 'PUSH', !isNewPage)
         const region = document.getElementById(regionId)
         if (!region || !isNewPage || isFirstPage) return
         return restoreScroll(region, target)
-    }, [location.key, location.pathname, navigationType, path, regionId])
+    }, [location.key, navigationType, pageKey, path, regionId])
 }
 
 function readHistoryIndex(): number {
@@ -47,7 +49,8 @@ function readHistoryIndex(): number {
 
 /** A page scrolls as a whole unless one of its parts, such as the list of a split panel, scrolls for it. */
 function findScroller(region: HTMLElement): HTMLElement {
-    return region.querySelector<HTMLElement>('[data-page-scroller]') ?? region
+    const scrollers = [...region.querySelectorAll<HTMLElement>('[data-page-scroller]')]
+    return scrollers.findLast((scroller) => getComputedStyle(scroller).overflowY !== 'visible') ?? region
 }
 
 function scrollRegionTo(region: HTMLElement, target: number): boolean {

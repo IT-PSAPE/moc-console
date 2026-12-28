@@ -34,7 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                 {isLandscape ? <TopBar><WorkspaceSwitcher /></TopBar> : <TopBar />}
                                 <div className="relative">{state.isRouteLoading ? <LoadingBar label="Loading page" /> : null}</div>
                                 <ScrollArea id="main-content" tabIndex={-1} className="flex-1 min-h-0 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-border-brand">
-                                    <ScrollArea.Viewport>
+                                    <ScrollArea.Viewport data-page-scroller="">
                                         {/* Vertical scrolling only: Base UI sizes content to fit-content, which lets one long line widen the whole page. */}
                                         <ScrollArea.Content className="h-full w-full min-w-0!">
                                             {children}

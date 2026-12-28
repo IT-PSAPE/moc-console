@@ -229,7 +229,7 @@ function DateSlotPickerSlots({ children, className, 'aria-label': ariaLabel = 'A
     // Stacked under the calendar the page does scroll, so every slot shows in a
     // grid: a list scrolling inside a scrolling page would catch the thumb.
     <ScrollArea className={cn('h-96 tablet:h-auto tablet:overflow-visible', className)}>
-      <ScrollArea.Viewport ref={viewportRef} className="tablet:overflow-visible">
+      <ScrollArea.Viewport ref={viewportRef} className="tablet:overflow-visible!">
         <ScrollArea.Content aria-label={ariaLabel} role="group" className="flex flex-col gap-2 p-1 pr-4 sequence tablet:grid tablet:min-h-64 tablet:grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] tablet:content-start tablet:p-0 tablet:[&>:not(button)]:col-span-full">
           {children}
         </ScrollArea.Content>

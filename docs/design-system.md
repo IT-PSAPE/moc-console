@@ -362,7 +362,8 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 ### Phone sheets (`overlays/mobile-sheet.tsx`)
 - Every dialog, menu, select, drawer and detail pane becomes a bottom sheet on phones. Only account and navigation fill the screen.
 - A sheet is as tall as its content, up to the screen less 1rem. It has one resting height: no half-open stop. Sheets whose content changes while open (search results, a record still loading) hold `mobileSheetSearchPanelClassName` or `mobileSheetRecordPanelClassName`; any other change of height is animated (`useSheetResizeMotion`).
-- The sheet stays under the finger from where it is, never from where it started. A short flick or a long drag closes it; anything else returns it. The backdrop clears as the sheet goes.
+- The sheet stays under the finger from where it is, never from where it started. A short flick (`useSheetFlick`, judged by the speed as the finger lifts) or a long drag closes it; anything else returns it. The backdrop clears as the sheet goes down, and never when it is pulled up. No snap points: with them Base UI drops the distance a moving sheet was caught at, and it jumps.
+- A menu, select or combobox stays inside its sheet until the sheet has slid away (`useSheetListActions`).
 - Side margins are 1.25rem. List rows line up with them.
 - Opening a sheet from a sheet moves the first one back. Closing the pane that opened a dialog, or turning the phone, takes the dialog along and keeps it in front.
 
@@ -444,7 +445,7 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Top bar: `h-header (48px) px-3 gap-2 border-b`. Desktop shows it only when a page portals actions into it; phone always shows it with the workspace switcher at the start and the icon-only `Search.IconTrigger` at the end. Desktop search opens from `Search.RailTrigger` at the top of the rail (tooltip names ⌘K / Ctrl K). Detail pages portal their actions in before the trailing trigger (`TopBarActions`); actions are default `h-control` (36) centred in the 48px bar.
 - Side panel (`SplitPanel`): collections open their record in a right-hand detail pane rather than a new page. Header `h-14 gap-2` with close/expand on the left and record actions on the right (all `size="sm"`); content `px-5 py-4 gap-4` with a title block, `MetaRow`s, then `Section.Header size="sm"` sections split by `Divider`. The pane is resizable via the hairline handle and remembers its width; on phones it becomes a bottom drawer.
 
-- Going back restores the scroll position of that entry in the history. Opening a record and closing it returns through the history rather than adding to it. The current screen stays until the next one can be shown.
+- Going back restores the scroll position of that entry in the history (`useScrollMemory`): the element marked `data-page-scroller` nearest the content that scrolls. Opening a pane or a panel over the same page moves nothing. Opening a record and closing it returns through the history rather than adding to it. The current screen stays until the next one can be shown.
 - A page stays mounted while only the panel at its own address changes (a new message over the message list), so the panel can slide in and out.
 
 ### Loading a page
@@ -460,9 +461,9 @@ rules, so the gates see what production serves.
 
 | Path | Cache-Control |
 | --- | --- |
-| HTML and every unhashed top-level file (`/`, `/sw.js`, `/manifest.webmanifest`, icons, `theme-init.js`) | `no-store, max-age=0, must-revalidate` |
+| HTML and every other unhashed top-level file (`/`, `/sw.js`, `/manifest.webmanifest`) | `no-store, max-age=0, must-revalidate` |
 | `/assets/<hashed-name>` (a single segment) | `public, max-age=31536000, immutable` |
-| Console `/resources/*` (provider logos, unhashed) and Request `/assets/light/*` and `/assets/dark/*` illustrations | `public, max-age=86400, stale-while-revalidate=604800` |
+| `/icons/*`, `/logo.svg`, `/favicon.svg`, `/theme-init.js`, Console `/resources/*` (provider logos) and Request `/assets/light/*` and `/assets/dark/*` illustrations | `public, max-age=86400, stale-while-revalidate=604800` |
 
 The security headers (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`,
 `Permissions-Policy`, `X-Frame-Options`) ride on the HTML rule; asset rules repeat only

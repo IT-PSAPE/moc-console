@@ -6,11 +6,6 @@ export const mobileSheetPositionerClassName = cn(
     'pointer-events-none !fixed !inset-0 !z-popup !flex !h-auto !w-auto !transform-none items-end justify-center outline-none',
 )
 
-// One resting height. Naming it makes Base UI judge a release by the finger's
-// speed as it lifts, so a short flick closes the sheet; without it only a long
-// or uniformly fast drag does.
-export const mobileSheetSnapPoints = [1]
-
 // Row text lines up with the 1.25rem margin every sheet uses: 0.625rem here plus the row's own.
 export const mobileSheetListContentClassName = 'gap-0 overflow-hidden p-0 landscape:pb-[env(safe-area-inset-bottom)]'
 export const mobileSheetListClassName = 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2.5 pb-2'

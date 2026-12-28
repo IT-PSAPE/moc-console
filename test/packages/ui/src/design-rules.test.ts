@@ -15,7 +15,7 @@ function linesMatching(pattern: RegExp): string[] {
 // Each rule is written out in docs/design-system.md.
 test.each([
   ['layers use the named z-index steps, never a number of their own', /\bz-\[\d+\]/],
-  ['no text is smaller than 12px', /\btext-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/],
+  ['no text is smaller than 12px', /\btext-\[(?:(?:[0-9]|1[01])(?:\.\d+)?px|0?\.(?:[0-6]\d*|7[0-4]\d*)rem)\]/],
   ['viewport variants are the shared desktop-first ones', /[\s"'`](?:mobile|sm|md|lg|xl|2xl):[a-z[-]/],
   ['reduced motion is handled once, in motion.css', /\bmotion-(?:reduce|safe):/],
 ])('%s', (_rule, pattern) => {

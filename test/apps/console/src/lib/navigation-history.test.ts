@@ -34,4 +34,14 @@ describe('navigation history', () => {
         history.enter(4, '/bookings/3', true)
         expect(history.readScroll(4)).toBe(0)
     })
+
+    it('stays where it is when a pane opens over the same page', () => {
+        const history = createNavigationHistory()
+        history.enter(0, '/requests', false)
+        history.rememberScroll(480)
+        history.enter(1, '/requests?selected=7', true, true)
+        history.enter(2, '/requests/7', true)
+        expect(history.readScroll(1)).toBe(480)
+        expect(history.readScroll(2)).toBe(0)
+    })
 })
