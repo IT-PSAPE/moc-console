@@ -11,7 +11,7 @@ type SidebarRailButtonProps = Omit<ComponentProps<typeof NavigationList.Item>, '
 
 export function SidebarRailButton({ title, icon, hasAttention, className, 'aria-label': ariaLabel, ...props }: SidebarRailButtonProps) {
     return (
-        <NavigationList.Item {...props} aria-label={ariaLabel ?? title} className={cn('relative !w-control !h-control landscape:!w-control-lg landscape:!h-control-lg shrink-0 justify-center px-0 [&_svg]:size-5', className)}>
+        <NavigationList.Item {...props} aria-label={ariaLabel ?? title} className={cn('!w-control !h-control landscape:!w-control-lg landscape:!h-control-lg shrink-0 justify-center px-0 [&_svg]:size-5', className)}>
             {icon}
             {hasAttention && <Indicator.Dot color="red" aria-hidden="true" className="pointer-events-none absolute top-0.5 right-0.5" />}
         </NavigationList.Item>

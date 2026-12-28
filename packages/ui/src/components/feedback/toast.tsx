@@ -60,8 +60,9 @@ export function Toast({ toast }: ToastProps) {
             swipeDirection={dismissible ? ['right', 'left'] : []}
             className={cn(
                 'pointer-events-auto relative w-full shrink-0 rounded-xl border border-secondary bg-primary shadow-lg outline-none',
-                '[transform:translateX(var(--toast-swipe-movement-x))] transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none',
-                'data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0',
+                '[transform:translateX(var(--toast-swipe-movement-x))] transition-[transform,translate,scale,opacity] duration-slow ease-enter data-[swiping]:duration-0',
+                'data-[starting-style]:translate-y-4 data-[starting-style]:scale-96 data-[starting-style]:opacity-0',
+                'data-[ending-style]:scale-96 data-[ending-style]:opacity-0 data-[ending-style]:duration-fast data-[ending-style]:ease-exit',
             )}
         >
             <BaseToast.Content className="flex items-start gap-3 p-3">

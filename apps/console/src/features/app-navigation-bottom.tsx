@@ -38,7 +38,7 @@ export function AppNavigationBottom() {
                 <Modal.Positioner>
                     <Modal.FullScreenPanel.EdgeToEdge aria-label="More">
                         <Modal.Header className="pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pl-[max(1.25rem,env(safe-area-inset-left))]">More</Modal.Header>
-                        <Modal.Content className="gap-3 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pt-0">
+                        <Modal.Content className="gap-3 sequence [--sequence-start:40ms] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pt-0">
                             <Button variant="secondary" icon={<MagnifyingGlass aria-hidden="true" />} onClick={search.actions.openMenu} className="w-full justify-start">Search everything</Button>
                             {meta.moreGroups.map(renderGroup)}
                         </Modal.Content>

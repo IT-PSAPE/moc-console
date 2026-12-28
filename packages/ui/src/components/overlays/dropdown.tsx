@@ -2,8 +2,10 @@ import { Menu } from '@base-ui/react/menu'
 import { cn } from '@moc/utils/cn'
 import { createContext, useContext, useRef, useState, type ComponentProps, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
+import { useSheetListActions } from '../../hooks/use-sheet-list-actions'
 import { Drawer } from './drawer'
 import { mobileSheetListContentClassName, mobileSheetPositionerClassName } from './mobile-sheet'
+import { popupMotionClassName } from './overlay-motion'
 import { useOverlayStack } from './overlay-provider'
 import { Check } from '../../icons'
 import { Paragraph } from '../display/text'
@@ -57,6 +59,7 @@ function DropdownRoot({ children, closeOnEscape = true, defaultOpen, onOpenChang
     const isLandscape = useIsLandscape()
     const parentDropdown = useContext(DropdownContext)
     const isNested = parentDropdown.isNested
+    const { actionsRef, handleSheetOpenChangeComplete } = useSheetListActions<Menu.Root.Actions>()
     const isControlled = open !== undefined
     const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen ?? false)
     const triggerRef = useRef<HTMLElement | null>(null)
@@ -81,7 +84,7 @@ function DropdownRoot({ children, closeOnEscape = true, defaultOpen, onOpenChang
 
     const dropdown = (
         <DropdownContext.Provider value={{ isLandscape, isNested, placement }}>
-            <Menu.Root modal={isNested ? undefined : modal ?? !isLandscape} open={isOpen} onOpenChange={handleOpenChange}>
+            <Menu.Root actionsRef={isLandscape && !isNested ? actionsRef : undefined} modal={isNested ? undefined : modal ?? !isLandscape} open={isOpen} onOpenChange={handleOpenChange}>
                 {children}
             </Menu.Root>
         </DropdownContext.Provider>
@@ -89,7 +92,7 @@ function DropdownRoot({ children, closeOnEscape = true, defaultOpen, onOpenChang
 
     if (isNested || !isLandscape) return dropdown
 
-    return <Drawer mobileSide="bottom" open={isOpen} onOpenChange={handleDrawerOpenChange} triggerRef={triggerRef}>{dropdown}</Drawer>
+    return <Drawer mobileSide="bottom" open={isOpen} onOpenChange={handleDrawerOpenChange} onOpenChangeComplete={handleSheetOpenChangeComplete} triggerRef={triggerRef}>{dropdown}</Drawer>
 }
 
 // ─── Trigger ─────────────────────────────────────────────────────────
@@ -141,9 +144,7 @@ function DropdownPanel({ children, className, ...props }: HTMLAttributes<HTMLDiv
                 <Menu.Popup
                     className={cn(
                         'pointer-events-auto flex min-w-48 max-w-[calc(100vw-1rem)] flex-col overflow-x-hidden overflow-y-auto rounded-lg border border-secondary bg-primary p-1 shadow-lg outline-none',
-                        'origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 motion-reduce:transition-none',
-                        'data-[starting-style]:scale-95 data-[starting-style]:opacity-0',
-                        'data-[ending-style]:scale-95 data-[ending-style]:opacity-0',
+                        popupMotionClassName,
                         className,
                     )}
                     {...props}
@@ -218,7 +219,7 @@ function DropdownSubmenuPanel({ children, className, ...props }: HTMLAttributes<
     const { state: overlayState } = useOverlayStack()
     return <Menu.Portal container={overlayState.rootElement ?? undefined}>
         <Menu.Positioner side={isLandscape ? 'bottom' : 'right'} align="start" sideOffset={4} className="z-[9055] outline-none">
-            <Menu.Popup className={cn('pointer-events-auto flex max-h-[min(70dvh,32rem)] min-w-56 max-w-[calc(100vw-1rem)] flex-col overflow-y-auto rounded-lg border border-secondary bg-primary p-1 shadow-lg outline-none', className)} {...props}>{children}</Menu.Popup>
+            <Menu.Popup className={cn('pointer-events-auto flex max-h-[min(70dvh,32rem)] min-w-56 max-w-[calc(100vw-1rem)] flex-col overflow-y-auto rounded-lg border border-secondary bg-primary p-1 shadow-lg outline-none', popupMotionClassName, className)} {...props}>{children}</Menu.Popup>
         </Menu.Positioner>
     </Menu.Portal>
 }
@@ -230,8 +231,8 @@ function DropdownCheckboxList({ label, options, selected, name, onValueChange }:
     function renderOption(option: DropdownCheckboxOption) {
         function handleCheckedChange() { onValueChange(name, option.value) }
         return <Menu.CheckboxItem key={option.value} checked={selected.includes(option.value)} closeOnClick={false} onCheckedChange={handleCheckedChange} className={cn(dropdownItemClassName, 'group')}>
-            <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center rounded border border-primary bg-primary shadow-xs group-data-[checked]:border-brand_solid group-data-[checked]:bg-brand_solid group-data-[checked]:text-on-brand">
-                <Menu.CheckboxItemIndicator keepMounted className="opacity-0 group-data-[checked]:opacity-100"><Check className="size-3" /></Menu.CheckboxItemIndicator>
+            <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center rounded border border-primary bg-primary shadow-xs transition-colors group-data-[checked]:border-brand_solid group-data-[checked]:bg-brand_solid group-data-[checked]:text-on-brand">
+                <Menu.CheckboxItemIndicator keepMounted className="scale-50 opacity-0 transition-[opacity,scale] duration-base ease-spring group-data-[checked]:scale-100 group-data-[checked]:opacity-100"><Check className="size-3" /></Menu.CheckboxItemIndicator>
             </span>
             <span className="min-w-0 flex-1 truncate">{option.label}</span>
         </Menu.CheckboxItem>

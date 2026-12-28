@@ -75,7 +75,7 @@ export function ChecklistsScreen() {
             </Page.Toolbar>
 
             <Page.Content>
-                {state.error ? <ResourceLoadError title="Couldn't load checklists" error={state.error} onRetry={actions.retry} /> : state.isInitialLoading ? <Page.ContentLoading /> : state.view === "mine" ? <MyChecklistItems search={state.search} /> : <Decision value={meta.filtered}>
+                {state.error ? <ResourceLoadError title="Couldn't load checklists" error={state.error} onRetry={actions.retry} /> : state.isInitialLoading ? <Page.CollectionLoading label="Loading checklists" /> : state.view === "mine" ? <MyChecklistItems search={state.search} /> : <Decision value={meta.filtered}>
                     <Decision.Empty>
                         <EmptyState
                             icon={<TaskList />}

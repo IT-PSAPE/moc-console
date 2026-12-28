@@ -125,7 +125,7 @@ export function StreamsCollection() {
             onConfirmDismiss={pending.actions.confirmDismiss}
           />
         ) : null}
-        {meta.isInitialLoading ? <Page.ContentLoading /> : <Decision value={meta.isConnected ? collectionState : null}>
+        {meta.isInitialLoading ? <Page.CollectionLoading label="Loading streams" /> : <Decision value={meta.isConnected ? collectionState : null}>
           <Decision.Empty>
             {meta.isConnected ? (
               youtube.state.loadError || zoom.state.loadError ? (
@@ -154,7 +154,7 @@ export function StreamsCollection() {
         </Decision>}
       </Page.Content>
 
-      <Drawer mobileSide="bottom" defaultSnapPoint={1} open={state.filterOpen} onOpenChange={actions.setFilterOpen}>
+      <Drawer mobileSide="bottom" open={state.filterOpen} onOpenChange={actions.setFilterOpen}>
         <StreamsFilterDrawer youtubeFilters={youtube.meta.isConnected ? youtube.meta.filters : null} zoomFilters={zoom.meta.isConnected ? zoom.meta.filters : null} />
       </Drawer>
 

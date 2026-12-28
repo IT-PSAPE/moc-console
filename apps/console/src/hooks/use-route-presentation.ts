@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { formatDocumentTitle, getRouteTitle } from '@/lib/route-titles'
 
@@ -26,6 +26,12 @@ export function useRoutePresentation(): void {
   const previousPathname = useRef<string | null>(null)
   const { pathname } = location
   const state = location.state as NavigationFocusState
+
+  // Read by motion.css: a page someone returns to is shown at once instead of entering again.
+  useLayoutEffect(() => {
+    const isReturning = navigationType === 'POP' && location.key !== 'default'
+    document.documentElement.dataset.navigation = isReturning ? 'back' : 'forward'
+  }, [location.key, navigationType])
 
   useEffect(() => {
     const isFirstRoute = previousPathname.current === null

@@ -2,7 +2,8 @@ import { Drawer as BaseDrawer } from '@base-ui/react/drawer'
 import { cn } from '@moc/utils/cn'
 import { useCallback, useMemo, useRef, useState, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
-import { MobileSheetHandle, mobileDrawerStackContentClassName, mobileDrawerStackPopupClassName } from './mobile-sheet'
+import { MobileSheetHandle, mobileDrawerStackContentClassName, mobileDrawerStackPopupClassName, mobileSheetSnapPoints } from './mobile-sheet'
+import { backdropMotionClassName, dialogMotionClassName, sheetBackdropMotionClassName } from './overlay-motion'
 import { useOverlayStack } from './overlay-provider'
 import { ModalContext, type ModalCloseGuard, type ModalContextValue } from './modal-context'
 import { ModalForm } from './modal-form'
@@ -28,6 +29,7 @@ type ModalRootProps = {
 }
 
 function ModalRoot({ children, closeOnBackdropClick = true, closeOnEscape = true, defaultOpen = false, onOpenChange, open }: ModalRootProps) {
+    const isLandscape = useIsLandscape()
     const isControlled = open !== undefined
     const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
     const closeGuardRef = useRef<ModalCloseGuard | null>(null)
@@ -71,6 +73,7 @@ function ModalRoot({ children, closeOnBackdropClick = true, closeOnEscape = true
                 open={isOpen}
                 disablePointerDismissal={!closeOnBackdropClick}
                 swipeDirection="down"
+                snapPoints={isLandscape ? mobileSheetSnapPoints : undefined}
                 onOpenChange={handleOpenChange}
             >
                 {children}
@@ -115,13 +118,11 @@ function ModalPortal({ children }: { children: ReactNode }) {
 // ─── Backdrop ────────────────────────────────────────────────────────
 
 function ModalBackdrop({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+    const isLandscape = useIsLandscape()
+
     return (
         <BaseDrawer.Backdrop
-            className={cn(
-                'pointer-events-auto fixed inset-0 z-0 bg-overlay/50 backdrop-blur-[2px]',
-                'transition-opacity duration-200 motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0',
-                className,
-            )}
+            className={cn(isLandscape ? sheetBackdropMotionClassName : backdropMotionClassName, 'z-0', className)}
             {...props}
         />
     )
@@ -174,7 +175,7 @@ function ModalPanelSurface({ children, className, mode, ...props }: ModalPanelPr
                                     : 'min-h-[min(40dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))] max-h-[min(90dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))]',
                             ),
                     )
-                    : 'max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem)] max-w-md origin-center rounded-xl transition-[opacity,transform] duration-200 motion-reduce:transition-none data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0',
+                    : cn('max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem)] max-w-md rounded-xl', dialogMotionClassName),
                 className,
             )}
             {...props}

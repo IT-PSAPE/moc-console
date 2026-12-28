@@ -44,7 +44,7 @@ export function EquipmentScreen() {
             value={filters.filters.search}
             onChange={handleSearchChange}
           />
-          <Drawer mobileSide="bottom" defaultSnapPoint={1}>
+          <Drawer mobileSide="bottom">
             <Drawer.Trigger>
               <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter equipment">Filter</CollectionToolbar.FilterButton>
             </Drawer.Trigger>
@@ -70,7 +70,7 @@ export function EquipmentScreen() {
       </CollectionToolbar>
 
       <CollectionContent>
-      {state.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load equipment" error={meta.error} onRetry={actions.retry} /> : <>
+      {state.isInitialLoading ? <Page.CollectionLoading label="Loading equipment" /> : meta.error ? <ResourceLoadError title="Couldn't load equipment" error={meta.error} onRetry={actions.retry} /> : <>
         {filters.filtered.length === 0 && <CollectionEmptyState
           icon={<Box />}
           title="No equipment yet"

@@ -68,7 +68,7 @@ export function Checkbox({
             >
                 <BaseCheckbox.Indicator
                     keepMounted
-                    className="inline-flex opacity-0 data-[checked]:opacity-100 data-[indeterminate]:opacity-100"
+                    className="inline-flex scale-50 opacity-0 transition-[opacity,scale] duration-base ease-spring data-[checked]:scale-100 data-[checked]:opacity-100 data-[indeterminate]:scale-100 data-[indeterminate]:opacity-100"
                 >
                     {indeterminate ? <Minus className="size-3" /> : <Check className="size-3" />}
                 </BaseCheckbox.Indicator>

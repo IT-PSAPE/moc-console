@@ -39,7 +39,7 @@ export function ChecklistTemplatesScreen() {
             </Page.Toolbar>
 
             <Page.Content>
-                {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load checklist templates" error={meta.error} onRetry={actions.retry} /> : <Decision value={meta.templates}>
+                {meta.isInitialLoading ? <Page.CollectionLoading label="Loading checklist templates" /> : meta.error ? <ResourceLoadError title="Couldn't load checklist templates" error={meta.error} onRetry={actions.retry} /> : <Decision value={meta.templates}>
                     <Decision.Empty>
                         <EmptyState
                             icon={<TaskList />}

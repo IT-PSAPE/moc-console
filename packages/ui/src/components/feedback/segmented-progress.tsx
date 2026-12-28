@@ -13,7 +13,11 @@ export function SegmentedProgress({ className, max, value, ...props }: Segmented
 
   function renderSegment(index: number) {
     const isReached = index < reachedCount
-    return <span key={index} aria-hidden="true" className={cn('h-1.5 flex-1 rounded-full transition-colors', isReached ? 'bg-brand_solid' : 'bg-quaternary')} />
+    return (
+      <span key={index} aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-quaternary">
+        <span className={cn('block size-full origin-left rounded-full bg-brand_solid transition-transform duration-slow ease-standard', !isReached && 'scale-x-0')} />
+      </span>
+    )
   }
 
   return (

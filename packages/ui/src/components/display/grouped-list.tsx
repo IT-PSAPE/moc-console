@@ -1,11 +1,12 @@
 import { ListSurfaceContext } from "./list-surface-context";
+import { markEntrance } from "./mark-entrance";
 import { cn } from "@moc/utils/cn";
 import type { HTMLAttributes } from "react";
 
 // Stacked groups (e.g. status groups on a collection page) sit a page-section
 // gap (gap-6/24px) apart.
 function GroupedListRoot({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-6", className)} {...props}>{children}</div>;
+  return <div ref={markEntrance} className={cn("flex flex-col gap-6 sequence-groups", className)} {...props}>{children}</div>;
 }
 
 function GroupedListGroup({ children, className, ...props }: HTMLAttributes<HTMLElement>) {
@@ -19,7 +20,7 @@ function GroupedListHeader({ children, className, ...props }: HTMLAttributes<HTM
 }
 
 function GroupedListContent({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <ListSurfaceContext.Provider value={true}><div className={cn("flex min-w-0 flex-col overflow-hidden rounded-xl border border-secondary bg-primary shadow-xs divide-y divide-secondary", className)} {...props}>{children}</div></ListSurfaceContext.Provider>;
+  return <ListSurfaceContext.Provider value={true}><div className={cn("flex min-w-0 flex-col overflow-hidden rounded-xl border border-secondary bg-primary shadow-xs divide-y divide-secondary in-data-entering:sequence", className)} {...props}>{children}</div></ListSurfaceContext.Provider>;
 }
 
 export const GroupedList = Object.assign(GroupedListRoot, {

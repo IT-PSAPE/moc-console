@@ -6,10 +6,11 @@ import { Divider } from "../display/divider";
 import { Header } from "../display/header";
 import { Page } from "./page";
 
+// On phones a record opens on its own page, one level deeper than the list, so it arrives from the side.
 function DetailPageRoot({ children, className, ...props }: HTMLAttributes<HTMLElement>) {
     return (
-        <Page className={className} {...props}>
-            <Page.Content width="standard" className="px-0">{children}</Page.Content>
+        <Page className={cn("*:animate-none landscape:[--enter-x:1.5rem] landscape:[--enter-y:0]", className)} {...props}>
+            <Page.Content width="standard" className="px-0 sequence">{children}</Page.Content>
         </Page>
     );
 }

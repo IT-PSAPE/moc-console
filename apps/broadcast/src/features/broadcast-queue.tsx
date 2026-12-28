@@ -78,7 +78,7 @@ export function BroadcastQueue() {
       </div>
       <ol
         ref={queueRef}
-        className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-y-contain has-[:focus-visible]:[mask-image:none]!"
+        className="flex min-h-0 flex-1 flex-col gap-0.5 sequence [--sequence-start:120ms] overflow-y-auto overscroll-y-contain has-[:focus-visible]:[mask-image:none]!"
         style={getFadeStyle(edges.hasAbove, edges.hasBelow)}
       >
         {broadcast.items.map(renderItem)}

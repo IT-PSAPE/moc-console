@@ -34,7 +34,7 @@ export function BookingsScreen() {
         </Page.Heading>
         <Page.Controls>
           <Input aria-label="Search equipment bookings" name="booking-search" autoComplete="off" icon={<Search />} placeholder="Search equipment bookings…" value={filters.filters.search} onChange={handleSearch} />
-          <Drawer mobileSide="bottom" defaultSnapPoint={1}>
+          <Drawer mobileSide="bottom">
             <Drawer.Trigger>
               <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter bookings">Filter</CollectionToolbar.FilterButton>
             </Drawer.Trigger>
@@ -49,7 +49,7 @@ export function BookingsScreen() {
       </CollectionToolbar>
 
       <CollectionContent className="flex flex-col gap-4">
-        {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load equipment bookings" error={meta.error} onRetry={actions.retry} /> : <>
+        {meta.isInitialLoading ? <Page.CollectionLoading label="Loading equipment bookings" /> : meta.error ? <ResourceLoadError title="Couldn't load equipment bookings" error={meta.error} onRetry={actions.retry} /> : <>
           {visibleBookings.length === 0 && <CollectionEmptyState
             icon={<TaskList />}
             title="No bookings yet"

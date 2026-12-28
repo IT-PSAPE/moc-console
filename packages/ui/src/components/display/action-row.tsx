@@ -9,7 +9,7 @@ import type { HTMLAttributes } from "react";
  * cannot nest inside another button or link. The row highlights as one unit.
  */
 function ActionRowRoot({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("@container/action-row flex w-full min-w-0 items-center transition-colors hover:bg-secondary motion-reduce:transition-none", className)} {...props}>{children}</div>;
+  return <div className={cn("@container/action-row flex w-full min-w-0 items-center transition-colors hover:bg-secondary", className)} {...props}>{children}</div>;
 }
 
 function ActionRowMain({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {

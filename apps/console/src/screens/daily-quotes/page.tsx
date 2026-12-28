@@ -52,7 +52,7 @@ export function DailyQuotesScreen() {
     <Page.Content>
       {meta.refreshError ? <RetryNotification title="Couldn't refresh quotes" description={meta.refreshError.message} onRetry={actions.retry} /> : null}
       {meta.selectionError ? <RetryNotification title="Couldn't load today's quote" description={meta.selectionError.message} onRetry={actions.retrySelection} /> : null}
-      {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load daily quotes" error={meta.error} onRetry={actions.retry} /> : state.visibleQuotes.length ? <Card><Table className="w-full table-fixed">
+      {meta.isInitialLoading ? <Page.CollectionLoading label="Loading daily quotes" /> : meta.error ? <ResourceLoadError title="Couldn't load daily quotes" error={meta.error} onRetry={actions.retry} /> : state.visibleQuotes.length ? <Card><Table className="w-full table-fixed">
         <Table.Head><Table.Row><Table.Header className="landscape:px-3">Quote</Table.Header><Table.Header className="w-36 landscape:w-20 landscape:px-2">Status</Table.Header><Table.Header className="w-44 text-right landscape:w-28 landscape:px-2">Actions</Table.Header></Table.Row></Table.Head>
         <Table.Body>{state.visibleQuotes.map(renderQuote)}</Table.Body>
       </Table></Card> : <EmptyState icon={<Quote />} title={state.search ? 'No quotes match your search' : 'No daily quotes yet'} />}

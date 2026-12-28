@@ -10,7 +10,7 @@ import { Button } from '@moc/ui/components/controls/button'
 import { Question as HelpCircle } from '@moc/ui/icons'
 import { useAuth } from './lib/auth-context'
 import { useWorkspace } from './lib/workspace-context'
-import { BootScreen } from './components/feedback/boot-screen'
+import { ConsoleBootScreen } from './components/feedback/console-boot-screen'
 import { AuthSessionGate } from './screens/auth/auth-session-gate'
 import { WorkspacePermissionRoute } from './components/routing/workspace-permission-route'
 import { RoutePresentationLayout } from './components/routing/route-presentation-layout'
@@ -62,7 +62,7 @@ if (!publicPaths.some((path) => matchPath(path, window.location.pathname))) {
 }
 
 function SuspenseRoute({ children }: { children: ReactNode }) {
-    return <Suspense fallback={<BootScreen />}>{children}</Suspense>
+    return <Suspense fallback={<ConsoleBootScreen />}>{children}</Suspense>
 }
 
 function RequireAuth() {

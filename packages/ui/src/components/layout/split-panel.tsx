@@ -1,10 +1,11 @@
 import { createPortal } from 'react-dom'
 import { cn } from '@moc/utils/cn'
 import { X as Xmark } from '../../icons'
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type HTMLAttributes, type RefObject } from 'react'
+import { createContext, memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type HTMLAttributes, type ReactNode, type RefObject } from 'react'
 import { Button } from '../controls/button'
 import { ResizeHandle } from '../controls/resize-handle'
 import { OverlayContent, OverlayFooter, OverlayHeader, type OverlayFooterProps } from '../overlays/overlay-primitives'
+import { mobileSheetRecordPanelClassName } from '../overlays/mobile-sheet'
 import { LANDSCAPE_BREAKPOINT, useIsLandscape } from '../../hooks/use-is-landscape'
 import { useSplitPanelSize } from '../../hooks/use-split-panel-size'
 import { Drawer } from '../overlays/drawer'
@@ -154,6 +155,13 @@ function SplitPanelPrimary({ children, className, style, ...props }: HTMLAttribu
     )
 }
 
+// Keeps showing the last record while the phone sheet slides away: the consumer
+// has already cleared its selection by then and would render an empty panel.
+const RetainedContent = memo(
+    function RetainedContent({ children }: { children: ReactNode; isActive: boolean }) { return children },
+    (_previous, next) => !next.isActive,
+)
+
 function SplitPanelDetail({ children, className, style, ...props }: HTMLAttributes<HTMLDivElement>) {
     const { state, actions, meta: { detailLabel, detailRef, primaryRef } } = useSplitPanel()
     const paneStyle = state.isSplit ? { flex: `${1 - state.primaryRatio} 1 0px`, ...style } : style
@@ -166,6 +174,10 @@ function SplitPanelDetail({ children, className, style, ...props }: HTMLAttribut
     const attachContent = useCallback((element: HTMLDivElement | null) => {
         if (element && contentHost) element.appendChild(contentHost)
     }, [contentHost])
+    const isSheetOpen = state.isOpen && state.isLandscape
+    const [isSheetPresent, setSheetPresent] = useState(isSheetOpen)
+    if (isSheetOpen && !isSheetPresent) setSheetPresent(true)
+    if (!state.isLandscape && isSheetPresent) setSheetPresent(false)
     const lastFocusedDetailRef = useRef<HTMLElement | null>(null)
     const previousLandscapeRef = useRef(state.isLandscape)
 
@@ -221,22 +233,26 @@ function SplitPanelDetail({ children, className, style, ...props }: HTMLAttribut
         return () => ownerWindow.cancelAnimationFrame(frameId)
     }, [contentHost, state.isLandscape, state.isOpen])
 
-    if (!state.isOpen) return null
+    function handleSheetOpenChangeComplete(isSheetOpen: boolean) {
+        if (!isSheetOpen) setSheetPresent(false)
+    }
+
+    const isPresent = state.isOpen || isSheetPresent
 
     return (
-        <Drawer open={state.isLandscape} onOpenChange={actions.setOpen} mobileSide="bottom" defaultSnapPoint={1}>
+        <Drawer open={isSheetOpen} onOpenChangeComplete={handleSheetOpenChangeComplete} onOpenChange={actions.setOpen} mobileSide="bottom">
             {/* Keep the stable portal inside the drawer context so its dialogs dismiss first. */}
-            {contentHost && createPortal(children, contentHost)}
+            {contentHost && isPresent && createPortal(<RetainedContent isActive={state.isOpen}>{children}</RetainedContent>, contentHost)}
             {state.isLandscape ? (
                 <Drawer.Portal>
                     <Drawer.Backdrop />
-                    <Drawer.Panel aria-label={detailLabel}><div ref={attachContent} className="flex min-h-0 flex-1 flex-col">{!contentHost && children}</div></Drawer.Panel>
+                    <Drawer.Panel aria-label={detailLabel} className={mobileSheetRecordPanelClassName}><div ref={attachContent} className="flex min-h-0 flex-1 flex-col">{!contentHost && children}</div></Drawer.Panel>
                 </Drawer.Portal>
-            ) : (
+            ) : state.isOpen ? (
                 <div
                     ref={detailRef}
                     aria-label={detailLabel}
-                    className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-primary outline-none', className)}
+                    className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-primary outline-none animate-slide-in [--enter-x:1rem] [--enter-y:0]', className)}
                     role="region"
                     style={paneStyle}
                     tabIndex={-1}
@@ -244,7 +260,7 @@ function SplitPanelDetail({ children, className, style, ...props }: HTMLAttribut
                 >
                     <div ref={attachContent} className="flex min-h-0 flex-1 flex-col">{!contentHost && children}</div>
                 </div>
-            )}
+            ) : null}
         </Drawer>
     )
 }

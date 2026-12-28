@@ -50,7 +50,7 @@ function KanbanBoardColumns({ children, className, ...props }: HTMLAttributes<HT
         <div role="region" aria-label="Board columns" tabIndex={0} className="min-w-0 w-full overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-brand">
             <div
                 className={cn(
-                    "flex min-w-full gap-3 pb-2 *:min-w-sm *:flex-1 landscape:*:min-w-[min(20rem,100%)]",
+                    "flex min-w-full gap-3 pb-2 sequence *:min-w-sm *:flex-1 landscape:*:min-w-[min(20rem,100%)]",
                     className,
                 )}
                 {...props}

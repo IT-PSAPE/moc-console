@@ -38,11 +38,11 @@ export function TrackingResult({ data }: { data: TrackingResultType }) {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
+    <div className="flex min-w-0 flex-col gap-4 sequence [overflow-wrap:anywhere]">
       <section className="flex flex-col gap-3">
         <Label.xs className="text-tertiary uppercase tracking-wider">{trackingTypeLabels[data.type]}</Label.xs>
         {data.title && <Title.h5 className="min-w-0 [overflow-wrap:anywhere]">{data.title}</Title.h5>}
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 sequence">
           <MetaRow icon={<Hashtag />} label="Tracking code">
             <span className="font-mono">{data.trackingCode}</span>
           </MetaRow>

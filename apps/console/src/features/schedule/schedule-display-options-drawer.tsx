@@ -48,7 +48,7 @@ export function ScheduleDisplayOptionsDrawer({ groups, hasActiveFilters, itemTyp
   }
 
   return (
-    <Drawer mobileSide="bottom" defaultSnapPoint={1}>
+    <Drawer mobileSide="bottom">
       <Drawer.Trigger>
         <Button variant="secondary" icon={<DisplayOptionsIcon />} aria-label={`View and filters: ${summary}`} className="min-w-0 landscape:flex-1">
           <span className="min-w-0 flex-1 truncate text-left">{summary}</span>

@@ -20,7 +20,7 @@ type ToggleProps = {
 // 44x44 on phones without changing the visual track.
 const trackVariants = cv({
     base: [
-        'relative inline-flex shrink-0 rounded-full ring-1 ring-inset transition-colors motion-reduce:transition-none',
+        'relative inline-flex shrink-0 rounded-full ring-1 ring-inset transition-colors duration-base',
         'after:absolute after:top-1/2 after:left-1/2 after:h-6 after:w-full after:min-w-6 after:-translate-x-1/2 after:-translate-y-1/2 landscape:after:size-11',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand',
         // Base UI marks the disabled Switch.Root with `data-disabled` + `aria-disabled`
@@ -44,7 +44,7 @@ const trackVariants = cv({
 })
 
 const thumbVariants = cv({
-    base: ['inline-block rounded-full bg-white shadow-xs translate-y-0.5 transition-transform motion-reduce:transition-none'],
+    base: ['inline-block rounded-full bg-white shadow-xs translate-y-0.5 transition-transform duration-base ease-spring'],
     variants: {
         size: {
             sm: ['size-3'],

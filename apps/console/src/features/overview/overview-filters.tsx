@@ -8,7 +8,7 @@ export function OverviewFilters() {
   function renderKind(option: (typeof meta.filterOptions)[number]) {
     return <CheckboxGroup.Item key={option.value} value={option.value}>{option.label}</CheckboxGroup.Item>
   }
-  return <Drawer open={state.filtersOpen} onOpenChange={actions.setFiltersOpen} triggerRef={meta.filterTriggerRef} mobileSide="bottom" defaultSnapPoint={1}>
+  return <Drawer open={state.filtersOpen} onOpenChange={actions.setFiltersOpen} triggerRef={meta.filterTriggerRef} mobileSide="bottom">
     <FilterDrawer title="Filter overview" hasActiveFilters={state.overridden} onReset={actions.resetKinds}>
       <FilterDrawer.Group label="Show in your agenda">
         <CheckboxGroup.Root label="Overview items" values={state.kinds} onValueChange={actions.changeKinds}>{meta.filterOptions.map(renderKind)}</CheckboxGroup.Root>

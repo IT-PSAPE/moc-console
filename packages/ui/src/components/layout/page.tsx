@@ -1,5 +1,6 @@
 import { cn } from '@moc/utils/cn'
 import type { HTMLAttributes, Ref } from 'react'
+import { ListSkeleton } from '../display/list-skeleton'
 import { DelayedVisibility } from '../feedback/delayed-visibility'
 import { Spinner } from '../feedback/spinner'
 
@@ -19,7 +20,7 @@ type PageMainProps = Omit<HTMLAttributes<HTMLElement>, 'width'> & { width?: Page
 
 function PageRoot({ children, className, ...props }: HTMLAttributes<HTMLElement>) {
     return (
-        <section className={cn('min-w-0', className)} {...props}>
+        <section className={cn('min-w-0 sequence', className)} {...props}>
             {children}
         </section>
     )
@@ -111,9 +112,14 @@ function PageLoading({ className, ...props }: HTMLAttributes<HTMLElement>) {
     return <section className={cn('flex min-h-[calc(100dvh-var(--spacing-header)-1rem)] items-center justify-center landscape:min-h-[calc(100dvh-var(--spacing-header))]', className)} {...props}><DelayedVisibility><Spinner size="lg" /></DelayedVisibility></section>
 }
 
-/** Inline loader for the content region, so the header and toolbar stay visible while data arrives. */
+/** Inline loader for a content region of unknown shape, so the header and toolbar stay visible while data arrives. */
 function PageContentLoading({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
     return <div className={cn('flex min-h-[40dvh] items-center justify-center', className)} {...props}><DelayedVisibility><Spinner size="lg" /></DelayedVisibility></div>
+}
+
+/** The same for a collection: rows hold their place, so the page does not jump when the records arrive. */
+function PageCollectionLoading({ label = 'Loading' }: { label?: string }) {
+    return <div className="min-h-[40dvh]"><DelayedVisibility delay={120}><ListSkeleton label={label} /></DelayedVisibility></div>
 }
 
 function PageCollectionContent({ children, className, ...props }: Omit<PageContainerProps, 'width'>) {
@@ -128,6 +134,7 @@ export const Page = Object.assign(PageRoot, {
     Actions: PageActions,
     Container: PageContainer,
     CollectionContent: PageCollectionContent,
+    CollectionLoading: PageCollectionLoading,
     Content: PageContent,
     ContentLoading: PageContentLoading,
     Controls: PageControls,

@@ -56,7 +56,7 @@ function BroadcastsCollection() {
           </Page.Header>
 
           <Page.Content className="flex flex-col gap-4">
-            {state.isInitialLoadingBroadcasts ? <Page.ContentLoading /> : state.loadError ? (
+            {state.isInitialLoadingBroadcasts ? <Page.CollectionLoading label="Loading broadcasts" /> : state.loadError ? (
               <ResourceLoadError icon={<Antenna />} title="Couldn't load broadcasts" error={state.loadError} onRetry={actions.retry} />
             ) : <Decision value={meta.filtered}>
               <Decision.Empty>

@@ -2,7 +2,8 @@ import { Drawer as BaseDrawer } from '@base-ui/react/drawer'
 import { cn } from '@moc/utils/cn'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
-import { MobileSheetHandle, mobileDrawerStackContentClassName, mobileDrawerStackPopupClassName } from './mobile-sheet'
+import { MobileSheetHandle, mobileDrawerStackContentClassName, mobileDrawerStackPopupClassName, mobileSheetSnapPoints } from './mobile-sheet'
+import { backdropMotionClassName, drawerMotionClassName, sheetBackdropMotionClassName } from './overlay-motion'
 import { useOverlayStack } from './overlay-provider'
 import { overlayHeaderClassName, OverlayFooter, type OverlayFooterProps } from './overlay-primitives'
 import { isOpeningTriggerPress } from './external-trigger-press'
@@ -46,8 +47,6 @@ type DrawerContextValue = {
 export type DrawerCloseGuard = () => void
 
 const DrawerContext = createContext<DrawerContextValue | null>(null)
-const MOBILE_SNAP_POINTS = [0.55, 1]
-type DrawerSnapPoint = NonNullable<BaseDrawer.Root.Props['snapPoints']>[number]
 
 export function useDrawer() {
     const context = useContext(DrawerContext)
@@ -67,19 +66,18 @@ type DrawerRootProps = {
     closeOnEscape?: boolean
     defaultOpen?: boolean
     onOpenChange?: (nextOpen: boolean) => void
+    /** Called once the open or close transition has finished. */
+    onOpenChangeComplete?: (open: boolean) => void
     open?: boolean
     side?: Side
     mobileSide?: Side
     triggerRef?: RefObject<HTMLElement | null>
-    /** Snap point a phone bottom sheet opens at: `0.55` (peek, default) or `1` (full height). */
-    defaultSnapPoint?: number
 }
 
-function DrawerRoot({ children, closeOnBackdropClick = true, closeOnEscape = true, defaultOpen = false, defaultSnapPoint = MOBILE_SNAP_POINTS[0], mobileSide, onOpenChange, open, side = 'right', triggerRef }: DrawerRootProps) {
+function DrawerRoot({ children, closeOnBackdropClick = true, closeOnEscape = true, defaultOpen = false, mobileSide, onOpenChange, onOpenChangeComplete, open, side = 'right', triggerRef }: DrawerRootProps) {
     const isLandscape = useIsLandscape()
     const isControlled = open !== undefined
     const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
-    const [snapPoint, setSnapPoint] = useState<DrawerSnapPoint | null>(defaultSnapPoint)
     const closeGuardRef = useRef<DrawerCloseGuard | null>(null)
     const isOpen = isControlled ? open : uncontrolledOpen
     const hasNewPointerPress = useRef(false)
@@ -126,9 +124,6 @@ function DrawerRoot({ children, closeOnBackdropClick = true, closeOnEscape = tru
             return
         }
 
-        if (nextOpen && isLandscapeSheet && snapPoint === null) {
-            setSnapPoint(defaultSnapPoint)
-        }
         if (nextOpen) setOpen(true)
         else close()
     }
@@ -139,12 +134,9 @@ function DrawerRoot({ children, closeOnBackdropClick = true, closeOnEscape = tru
                 open={isOpen}
                 disablePointerDismissal={!closeOnBackdropClick}
                 swipeDirection={swipeDirectionBySide[effectiveSide]}
-                snapPoints={isLandscapeSheet ? MOBILE_SNAP_POINTS : undefined}
-                snapPoint={isLandscapeSheet ? snapPoint : null}
-                defaultSnapPoint={defaultSnapPoint}
-                snapToSequentialPoints={isLandscapeSheet}
+                snapPoints={isLandscapeSheet ? mobileSheetSnapPoints : undefined}
                 onOpenChange={handleOpenChange}
-                onSnapPointChange={setSnapPoint}
+                onOpenChangeComplete={onOpenChangeComplete}
             >
                 {children}
             </BaseDrawer.Root>
@@ -188,13 +180,11 @@ function DrawerPortal({ children }: { children: ReactNode }) {
 // ─── Backdrop ────────────────────────────────────────────────────────
 
 function DrawerBackdrop({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+    const { state } = useDrawer()
+
     return (
         <BaseDrawer.Backdrop
-            className={cn(
-                'pointer-events-auto fixed inset-0 z-0 bg-overlay/50 backdrop-blur-[2px]',
-                'transition-opacity duration-200 motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0',
-                className,
-            )}
+            className={cn(state.isSheet ? sheetBackdropMotionClassName : backdropMotionClassName, 'z-0', className)}
             {...props}
         />
     )
@@ -206,7 +196,7 @@ const panelClassesBySide: Record<Side, string> = {
     left: 'top-0 bottom-[var(--drawer-keyboard-inset,0px)] left-0 w-full max-w-md max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px))]',
     right: 'top-0 bottom-[var(--drawer-keyboard-inset,0px)] right-0 w-full max-w-md max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px))]',
     top: 'inset-x-0 top-0 h-auto max-h-[min(80dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))]',
-    bottom: 'inset-x-0 bottom-[var(--drawer-keyboard-inset,0px)] h-auto max-h-[min(80dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))] landscape:h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-max(0.5rem,env(safe-area-inset-top)))] landscape:max-h-[min(94dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))]',
+    bottom: 'inset-x-0 bottom-[var(--drawer-keyboard-inset,0px)] h-auto max-h-[min(80dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))] landscape:max-h-[min(90dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))]',
 }
 
 const slideBySide: Record<Side, string> = {
@@ -225,15 +215,15 @@ function DrawerPanel({ children, className, ...props }: HTMLAttributes<HTMLDivEl
                 data-toast-safe-area=""
                 className={cn(
                     'pointer-events-auto fixed w-full outline-none',
-                    state.isSheet && '!max-w-none',
+                    state.isSheet && 'flex flex-col !max-w-none',
                     !state.isSheet && 'pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))]',
                     panelClassesBySide[state.side],
-                    state.isSheet ? mobileDrawerStackPopupClassName : slideBySide[state.side],
+                    state.isSheet ? mobileDrawerStackPopupClassName : cn('transition-transform duration-slow', drawerMotionClassName, slideBySide[state.side]),
                     className,
                 )}
                 {...props}
             >
-                <div className={cn('flex h-full flex-col border border-secondary bg-primary shadow-xl', state.isSheet ? 'rounded-t-xl border-b-0' : 'rounded-xl')}>
+                <div className={cn('flex flex-col border border-secondary bg-primary shadow-xl', state.isSheet ? 'min-h-0 flex-1 rounded-t-xl border-b-0' : 'h-full rounded-xl')}>
                     {state.isSheet ? <MobileSheetHandle /> : null}
                     <div className={state.isSheet ? mobileDrawerStackContentClassName : 'flex min-h-0 flex-1 flex-col'}>{children}</div>
                 </div>

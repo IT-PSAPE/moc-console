@@ -4,7 +4,7 @@ import { Page } from '@moc/ui/components/layout/page'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { Lock } from '@moc/ui/icons'
 import { ErrorBoundary } from '@/components/feedback/error-boundary'
-import { BootScreen } from '@/components/feedback/boot-screen'
+import { ConsoleBootScreen } from '@/components/feedback/console-boot-screen'
 import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 import { AppShell } from '@/features/app-shell'
 import { RequestsProvider } from '@/features/requests/request-provider'
@@ -51,7 +51,7 @@ function WorkspaceAccessGate() {
     }
 
     if (loading || linkedWorkspaceStatus === 'switching') {
-        return <BootScreen />
+        return <ConsoleBootScreen />
     }
 
     if (error) {

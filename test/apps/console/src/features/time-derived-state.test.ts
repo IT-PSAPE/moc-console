@@ -30,7 +30,7 @@ const { useCurrentTime } = await import('../../../../../packages/ui/src/hooks/us
 
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-18T23:59:30Z'))
-  vi.stubGlobal('window', { setTimeout, clearTimeout, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+  vi.stubGlobal('window', { setTimeout, clearTimeout, matchMedia: () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }), addEventListener: vi.fn(), removeEventListener: vi.fn() })
 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 

@@ -29,7 +29,7 @@ export function MembersContent() {
           <Page.Controls><Input aria-label="Search members" name="member-search" autoComplete="off" icon={<Search />} placeholder="Search members…" value={state.search} onChange={actions.changeSearch} /></Page.Controls>
         </Page.Header>
         <Page.Content width="standard" className="flex min-w-0 flex-col gap-8">
-              {meta.isInitialLoading ? <Page.ContentLoading /> : <>
+              {meta.isInitialLoading ? <Page.CollectionLoading label="Loading members" /> : <>
               <Section>
                 <Section.Header title="Directory" />
                 <Section.Body>

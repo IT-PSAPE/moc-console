@@ -2,6 +2,7 @@ import { Toggle as BaseToggle } from '@base-ui/react/toggle'
 import { ToggleGroup } from '@base-ui/react/toggle-group'
 import { cn } from '@moc/utils/cn'
 import type { ComponentProps, ReactNode } from 'react'
+import { SelectionMarker } from './selection-marker'
 
 // ─── Root ────────────────────────────────────────────────
 //
@@ -37,13 +38,13 @@ function SegmentedControlRoot({ children, className, defaultValue = '', fill = f
             defaultValue={isControlled ? undefined : (defaultValue ? [defaultValue] : [])}
             onValueChange={handleValueChange}
             className={cn(
-                'inline-flex h-control max-w-full min-w-0 items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-secondary p-0.5 scrollbar-hidden landscape:h-control-lg',
+                'isolate inline-flex h-control max-w-full min-w-0 items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-secondary p-0.5 scrollbar-hidden landscape:h-control-lg',
                 fill && 'flex w-full',
                 className,
             )}
             {...props}
         >
-            {children}
+            <SelectionMarker.Group>{children}</SelectionMarker.Group>
         </ToggleGroup>
     )
 }
@@ -60,21 +61,29 @@ type SegmentedControlItemProps = Omit<ComponentProps<typeof BaseToggle>, 'classN
 function SegmentedControlItem({ children, className, icon, value, hide, ...props }: SegmentedControlItemProps) {
     if (hide) return null
 
+    function renderItem(itemProps: ComponentProps<'button'>, state: { pressed: boolean }) {
+        return (
+            <button {...itemProps}>
+                {state.pressed ? <SelectionMarker.Indicator className="-inset-px rounded-md border-2 border-primary bg-primary shadow-xs" /> : null}
+                {icon && <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>}
+                {children}
+            </button>
+        )
+    }
+
     return (
         <BaseToggle
             value={value}
             className={cn(
-                'inline-flex h-full min-w-max flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-3 label-sm transition-colors',
-                'touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-border-brand motion-reduce:transition-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 disabled:cursor-not-allowed disabled:opacity-50',
+                'relative inline-flex h-full min-w-max flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-3 label-sm transition-colors',
+                'touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-border-brand data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 disabled:cursor-not-allowed disabled:opacity-50',
                 'text-tertiary hover:text-primary',
-                'data-[pressed]:border-2 data-[pressed]:border-primary data-[pressed]:bg-primary data-[pressed]:text-primary data-[pressed]:shadow-xs',
+                'data-[pressed]:text-primary',
                 className,
             )}
+            render={renderItem}
             {...props}
-        >
-            {icon && <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>}
-            {children}
-        </BaseToggle>
+        />
     )
 }
 

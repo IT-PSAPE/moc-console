@@ -1,5 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Geist+Mono:wght@100..900&display=swap');
 @import "tailwindcss";
+@import "./fonts.css";
+@import "./motion.css";
 
 /* Tailwind v4 auto-detects sources from the Vite project root (the consuming
    app), which excludes this workspace package. Without these @source globs,
@@ -23,14 +24,14 @@
 
 @theme {
   /* FONT FAMILY */
-  --font-body: "DM Sans", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-display: "DM Sans", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-body: "DM Sans", "DM Sans Fallback", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "DM Sans", "DM Sans Fallback", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  --font-title: "DM Sans", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-subheading: "DM Sans", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-label: "DM Sans", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-paragraph: "DM Sans", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-family-sans: "DM Sans", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-title: "DM Sans", "DM Sans Fallback", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-subheading: "DM Sans", "DM Sans Fallback", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-label: "DM Sans", "DM Sans Fallback", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-paragraph: "DM Sans", "DM Sans Fallback", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-family-sans: "DM Sans", "DM Sans Fallback", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   /* TYPOGRAPHY SCALE */
   --text-xs: 12px;
   --text-xs--line-height: 16px;
@@ -186,11 +187,6 @@
   --spacing-control-sm: 2rem;
   --spacing-control: 2.25rem;
   --spacing-control-lg: 2.75rem;
-  /* Only the start is keyframed, so the element fades up to whatever opacity it already has (dimmed art stays dimmed). */
-  --animate-fade-in: fade-in 500ms ease-out backwards;
-  @keyframes fade-in {
-    from { opacity: 0; }
-  }
 }
 
 body:has([data-bottom-navigation]) {

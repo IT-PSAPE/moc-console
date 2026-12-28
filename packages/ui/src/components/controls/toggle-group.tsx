@@ -34,8 +34,8 @@ function ToggleGroupItem({ children, className, value, ...props }: ToggleGroupIt
         <BaseToggle
             value={value}
             className={cn(
-                'inline-flex h-auto min-h-control max-w-full min-w-control cursor-pointer items-center justify-center whitespace-normal rounded-lg border px-2.5 py-1.5 label-sm transition-colors [overflow-wrap:anywhere] landscape:min-h-control-lg landscape:min-w-control-lg landscape:py-2.5',
-                'touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand motion-reduce:transition-none',
+                'inline-flex h-auto min-h-control max-w-full min-w-control cursor-pointer items-center justify-center whitespace-normal rounded-lg border px-2.5 py-1.5 label-sm transition-[color,background-color,border-color,scale] active:scale-97 [overflow-wrap:anywhere] landscape:min-h-control-lg landscape:min-w-control-lg landscape:py-2.5',
+                'touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand',
                 'border-primary bg-primary text-tertiary shadow-xs hover:bg-secondary hover:text-primary',
                 'data-[pressed]:border-2 data-[pressed]:border-brand data-[pressed]:bg-brand data-[pressed]:text-brand',
                 'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 disabled:cursor-not-allowed disabled:opacity-50',

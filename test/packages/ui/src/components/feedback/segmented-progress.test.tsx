@@ -8,7 +8,7 @@ describe('SegmentedProgress', () => {
 
     expect(markup).toContain('aria-valuemax="4"')
     expect(markup).toContain('aria-valuenow="2"')
-    expect(markup.match(/bg-brand_solid/g)).toHaveLength(2)
-    expect(markup.match(/bg-quaternary/g)).toHaveLength(2)
+    expect(markup.match(/bg-brand_solid/g)).toHaveLength(4)
+    expect(markup.match(/scale-x-0/g)).toHaveLength(2)
   })
 })

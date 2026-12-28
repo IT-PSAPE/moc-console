@@ -1,11 +1,8 @@
 import { createBrowserRouter, RouterProvider } from "react-router-dom"
-import { Suspense, lazy } from "react"
-import { Spinner } from "@moc/ui/components/feedback/spinner"
 import { BroadcastRouteFallback } from "./screens/broadcast-route-fallback"
 import { routes } from "./screens/broadcast-routes"
-
-const HomeScreen = lazy(() => import("@/screens/home-screen").then((module) => ({ default: module.HomeScreen })))
-const PublicBroadcastScreen = lazy(() => import("@/screens/public-broadcast-screen").then((module) => ({ default: module.PublicBroadcastScreen })))
+import { HomeScreen } from "./screens/home-screen"
+import { PublicBroadcastScreen } from "./screens/public-broadcast-screen"
 
 const router = createBrowserRouter([
   {
@@ -19,11 +16,7 @@ const router = createBrowserRouter([
 ])
 
 function App() {
-  return (
-    <Suspense fallback={<main className="flex min-h-dvh items-center justify-center"><Spinner size="lg" /></main>}>
-      <RouterProvider router={router} />
-    </Suspense>
-  )
+  return <RouterProvider router={router} />
 }
 
 export default App

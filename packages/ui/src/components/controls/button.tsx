@@ -41,11 +41,12 @@ type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 const buttonVariants = cv({
     base: [
         "inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 rounded-lg whitespace-normal",
-        "touch-manipulation transition-colors motion-reduce:transition-none",
+        // The press is felt at once and released softly.
+        "touch-manipulation transition-[color,background-color,border-color,scale] active:scale-97 active:duration-press",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand",
         "aria-pressed:ring-2 aria-pressed:ring-inset",
         "disabled:opacity-50 disabled:cursor-not-allowed",
-        "aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:focus-visible:opacity-100",
+        "aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:focus-visible:opacity-100 aria-disabled:active:scale-100",
     ],
     variants: {
         size: {
@@ -61,7 +62,7 @@ const buttonVariants = cv({
             danger: ["bg-error_solid text-on-brand hover:bg-error_solid/90"],
             "danger-secondary": ["bg-primary text-error border border-primary shadow-xs hover:bg-error hover:border-error"],
             success: ["bg-success text-success hover:bg-success/80"],
-            link: ["h-auto px-0 gap-1 text-brand hover:underline"],
+            link: ["h-auto px-0 gap-1 text-brand hover:underline active:scale-100"],
         },
     },
     defaultVariants: {

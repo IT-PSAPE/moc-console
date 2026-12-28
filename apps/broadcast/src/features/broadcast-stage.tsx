@@ -20,7 +20,7 @@ export function BroadcastStage({ children, className, ...props }: HTMLAttributes
       id="main-content"
       tabIndex={-1}
       aria-label={`${broadcast.title} player`}
-      className={cn("grid h-dvh w-full grid-cols-[minmax(0,1fr)_21rem] grid-rows-1 overflow-hidden bg-primary text-primary tablet:block tablet:overflow-y-auto", className)}
+      className={cn("grid h-dvh w-full grid-cols-[minmax(0,1fr)_21rem] grid-rows-1 overflow-hidden bg-primary text-primary sequence tablet:block tablet:overflow-y-auto", className)}
       {...props}
     >
       {children}
@@ -40,7 +40,7 @@ export function BroadcastMain({ children }: { children: ReactNode }) {
       "group-[:fullscreen]/video:flex-1 group-[:fullscreen]/video:items-stretch group-[:fullscreen]/video:p-0 group-[:fullscreen]/video:[container-type:normal]",
     )}>
       <div className={cn(
-        "flex max-h-full w-[calc(min(26rem,max(12rem,100cqh_-_16rem))+0.5rem)] min-w-0 max-w-106 flex-col gap-5 overflow-y-auto p-1",
+        "flex max-h-full sequence [--sequence-start:60ms] w-[calc(min(26rem,max(12rem,100cqh_-_16rem))+0.5rem)] min-w-0 max-w-106 flex-col gap-5 overflow-y-auto p-1",
         "tablet:max-h-none tablet:w-full tablet:max-w-104 tablet:overflow-visible tablet:p-0",
         "group-[:fullscreen]/video:max-h-none group-[:fullscreen]/video:w-full group-[:fullscreen]/video:max-w-none group-[:fullscreen]/video:gap-0 group-[:fullscreen]/video:overflow-y-auto group-[:fullscreen]/video:p-0",
         "group-[:fullscreen]/video:short:flex-row",

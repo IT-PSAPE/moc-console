@@ -43,7 +43,7 @@ export function RequestsScreen() {
         </Page.Heading>
         <Page.Controls>
           <Input aria-label="Search requests" name="request-search" autoComplete="off" autoCorrect="off" spellCheck={false} icon={<Search />} placeholder="Search title or code…" value={filters.filters.search} onChange={handleSearch} />
-          <Drawer mobileSide="bottom" defaultSnapPoint={1}>
+          <Drawer mobileSide="bottom">
             <Drawer.Trigger>
               <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter requests">Filter</CollectionToolbar.FilterButton>
             </Drawer.Trigger>
@@ -65,7 +65,7 @@ export function RequestsScreen() {
       {meta.assigneeIndexError && !meta.collectionError && <RetryNotification title="Couldn't load request assignments" description={meta.assigneeIndexError.message} isRetrying={meta.isFetchingAssignees} onRetry={meta.retryAssignees} />}
 
       <CollectionContent>
-      {meta.isInitialLoading ? <Page.ContentLoading /> : meta.collectionError ? <ResourceLoadError title={meta.collectionErrorTitle} error={meta.collectionError} onRetry={actions.retryCollection} /> : <>
+      {meta.isInitialLoading ? <Page.CollectionLoading label="Loading requests" /> : meta.collectionError ? <ResourceLoadError title={meta.collectionErrorTitle} error={meta.collectionError} onRetry={actions.retryCollection} /> : <>
         {meta.isLoadingArchived && <LoadingSpinner className="py-8" />}
         {!meta.isLoadingArchived && visibleRequests.length === 0 && <CollectionEmptyState
           icon={<DrawerIcon />}

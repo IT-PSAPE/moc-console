@@ -1,6 +1,7 @@
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { cn } from '@moc/utils/cn'
 import type { ReactNode } from 'react'
+import { tooltipMotionClassName } from './overlay-motion'
 
 type TooltipSide = 'top' | 'bottom' | 'left' | 'right'
 
@@ -16,7 +17,7 @@ type TooltipContentProps = {
 // there is no hover and a long-press would otherwise leave a stuck tip.
 const tooltipPopupClassName = [
     'pointer-events-none max-w-64 rounded-md bg-text-primary px-2 py-1 text-balance paragraph-xs text-background-primary shadow-lg',
-    'transition-opacity duration-150 motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0',
+    tooltipMotionClassName,
     '[@media(hover:none)]:hidden',
 ].join(' ')
 

@@ -48,7 +48,7 @@ export function HomeScreen() {
         <Title.h1 ref={headingRef} tabIndex={-1} className="title-h5 scroll-mt-20 text-center outline-none">{publicPortalTitle}</Title.h1>
       </div>
 
-      <div className="w-full space-y-4">
+      <div className="w-full space-y-4 sequence">
         {submissionDrafts.state.drafts.length > 0 && (
           <SubmissionDrafts
             drafts={submissionDrafts.state.drafts}

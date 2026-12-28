@@ -35,7 +35,7 @@ export function VenueBookingsScreen() {
         </Page.Heading>
         <Page.Controls>
           <Input aria-label="Search venue bookings" name="venue-booking-search" autoComplete="off" icon={<Search />} placeholder="Search venue bookings…" value={filters.filters.search} onChange={handleSearch} />
-          <Drawer mobileSide="bottom" defaultSnapPoint={1}>
+          <Drawer mobileSide="bottom">
             <Drawer.Trigger>
               <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter venue bookings">Filter</CollectionToolbar.FilterButton>
             </Drawer.Trigger>
@@ -50,7 +50,7 @@ export function VenueBookingsScreen() {
       </CollectionToolbar>
 
       <CollectionContent>
-      {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load venue bookings" error={meta.error} onRetry={actions.retry} /> : <>
+      {meta.isInitialLoading ? <Page.CollectionLoading label="Loading venue bookings" /> : meta.error ? <ResourceLoadError title="Couldn't load venue bookings" error={meta.error} onRetry={actions.retry} /> : <>
         {isEmpty && <CollectionEmptyState
           icon={<MapPin />}
           title="No venue bookings yet"

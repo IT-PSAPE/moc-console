@@ -34,7 +34,7 @@ export function ScheduledMessagesScreen() {
                 </SegmentedControl>
             </CollectionToolbar.Views>
         </CollectionToolbar>
-        <Page.Content>{state.isInitialLoading ? <Page.ContentLoading /> : state.loadError ? <ResourceLoadError title="Couldn't load messages" error={state.loadError} onRetry={actions.reload} isRetrying={state.loading} /> : <>
+        <Page.Content>{state.isInitialLoading ? <Page.CollectionLoading label="Loading messages" /> : state.loadError ? <ResourceLoadError title="Couldn't load messages" error={state.loadError} onRetry={actions.reload} isRetrying={state.loading} /> : <>
             <ScheduledMessages.List />
         </>}</Page.Content>
     </Page>

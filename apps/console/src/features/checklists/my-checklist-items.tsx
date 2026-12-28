@@ -44,7 +44,7 @@ export function MyChecklistItems({ search }: { search: string }) {
 
     function renderItems() {
         if (!state.hasData && state.loadError) return <ResourceLoadError title="Couldn't load your checklist items" error={state.loadError} onRetry={actions.retry} isRetrying={state.fetching} />
-        if (state.loading) return <Page.ContentLoading />
+        if (state.loading) return <Page.CollectionLoading label="Loading checklist items" />
         return <>
             {state.loadError && <Alert title="Couldn't refresh your checklist items" variant="error" action={<Button size="sm" variant="secondary" onClick={actions.retry} disabled={state.fetching}>Retry</Button>} />}
             {state.groups.length > 0 ? state.groups.map(renderRun) : <EmptyState icon={<ListChecks />} title={search.trim() ? "No assigned items match your search" : "No unfinished items assigned to you"} />}
