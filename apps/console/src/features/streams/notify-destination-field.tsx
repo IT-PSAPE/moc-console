@@ -30,6 +30,14 @@ type NotifyDestinationFieldProps = {
   required?: boolean
 }
 
+function getDestinationLabel(option: DestinationOption): string {
+  return option.label
+}
+
+function renderDestination(option: DestinationOption) {
+  return <Combobox.Item key={notifyDestinationKey(option)} value={option}>{option.label}</Combobox.Item>
+}
+
 /**
  * Flattens registered groups into one option per deliverable destination:
  * the group's main chat, plus each of its open forum topics.
@@ -55,12 +63,12 @@ export function NotifyDestinationField({ value, onChange, disabled = false, plac
         items={options}
         value={selected}
         onValueChange={actions.changeDestinations as never}
-        itemToStringLabel={(option: DestinationOption) => option.label}
+        itemToStringLabel={getDestinationLabel}
         isItemEqualToValue={sameNotifyDestination}
         disabled={disabled || !hasOptions}
       >
         <Combobox.ChipsField
-          chipLabel={(option: DestinationOption) => option.label}
+          chipLabel={getDestinationLabel}
           chipKey={notifyDestinationKey}
           placeholder={
             isLoading
@@ -71,11 +79,7 @@ export function NotifyDestinationField({ value, onChange, disabled = false, plac
           }
         />
         <Combobox.Content empty="No matching group or topic" searchPlaceholder="Search groups and topics">
-          {(option: DestinationOption) => (
-            <Combobox.Item key={notifyDestinationKey(option)} value={option}>
-              {option.label}
-            </Combobox.Item>
-          )}
+          {renderDestination}
         </Combobox.Content>
       </Combobox.Root>
 

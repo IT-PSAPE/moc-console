@@ -21,7 +21,7 @@ export function CreateChecklistModal({ open, onOpenChange, onCreate }: CreateChe
                 <Modal.Positioner>
                     <Modal.Panel className="max-w-lg">
                         <Modal.Header>
-                            New checklist
+                            New template
                         </Modal.Header>
                         <Modal.Form onSubmit={actions.submit}>
                         <Modal.Content>

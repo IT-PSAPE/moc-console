@@ -289,7 +289,7 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Content: `Title` `Label.sm truncate`, `Subtitle` `Paragraph.sm text-tertiary truncate`. Two lines maximum.
 - Meta items (`Paragraph.xs text-tertiary`, icon `size-3.5`, `gap-1`) live in `Trailing` on desktop (`flex items-center gap-3`), and wrap under the title only on phones (`landscape:`).
 - Trailing controls use `size="sm"` (32px). Row hover `hover:bg-secondary` when clickable.
-- A row with a one-tap action (Check out, Mark returned, Approve) composes `ActionRow` (`display/action-row.tsx`): `Main` holds the row's card, `Action` holds a `size="sm"` button beside it, because a button cannot nest in the card button. The row highlights as one unit, and the button shows its own pending label while it saves.
+- A row with a one-tap action (Check out, Mark returned, Approve) composes `ActionRow` (`display/action-row.tsx`): `Main` holds the row's card, `Action` holds a `secondary` `size="sm"` button beside it (the record's own page has the primary one), because a button cannot nest in the card button. The row highlights as one unit, and the button shows its own pending label while it saves.
 
 ### Agenda row (Overview "Coming up", Work agenda, month day preview)
 - A `ListItemCard` row, not a tinted card: neutral `bg-primary` inside a `GroupedList` card (hover `bg-secondary`), a day label above each group (`Label.xs text-quaternary`, `Today` in `text-brand`).
@@ -391,7 +391,7 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 ### Page header (`Page.Header`)
 - `flex flex-wrap items-center gap-3 pt-page-top pb-4 px-page-gutter min-h-control`.
 - Left: `Page.Title` (`title-h6`) + optional `Page.Description` (`Paragraph.sm text-tertiary`) stacked with `gap-1`.
-- Right (`Page.Actions`/`Page.Controls`): search `Input` (`w-64 max-w-full`), `CollectionOptions.Button`, primary action `Button` — all `h-control`, `gap-2`.
+- Right (`Page.Actions`/`Page.Controls`): search `Input` (`w-64`, giving way to 8rem before the controls wrap), `CollectionOptions.Button`, primary action `Button` — all `h-control`, `gap-2`.
 - The page's create action is a `CollapsingActionButton` (`layout/collapsing-action-button.tsx`): a primary button with a verb-and-noun label ("New stream", "New checklist", "New broadcast", "New venue", "Add quote") that collapses to an icon button with a tooltip when the header container is narrower than 36rem or on phones. Never an unlabelled `+` icon button. A create menu (Checklists) wraps it in `Dropdown.Trigger`.
 - A page with a create dialog also opens it from `?create=<intent>` (`useCreateIntent`, `hooks/use-create-intent.ts`), which runs once and removes the parameter. The command menu's create actions link to these. Leave a handler undefined when the member may not create.
 - `Page.Toolbar`: `flex items-center gap-2 pb-4` holding `AppliedFilters`, or a page's single `SegmentedControl` when it is the page's main navigation (Messages: Upcoming, History).
@@ -500,6 +500,7 @@ Tokens and entrances live in `packages/ui/src/motion.css`; overlay recipes in
 - **Motion says where something came from.** Menus grow from their button, sheets rise from the edge, calendars slide in the direction of travel (`usePeriodMotion`).
 - **Going back does not re-enter.** Back shows the page at rest; a page seen before arrives as one piece.
 - **An interrupted movement continues from where it is.** Transitions, not keyframes, for anything a person can reverse.
+- **Nothing shoves the page.** An `Alert` that turns up later makes room for itself (`make-room`), so what is below slides down.
 - **Reduced motion is one rule** in `motion.css` that sets the tokens to zero. Do not write `motion-reduce:` in components.
 - In a transition list, name `scale`, `translate` and `rotate`: `transform` does not cover Tailwind's versions.
 - Check a new movement frame by frame on a phone, opening, closing, and closing halfway through opening.

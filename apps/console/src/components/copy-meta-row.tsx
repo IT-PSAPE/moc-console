@@ -23,7 +23,8 @@ export function CopyMetaRow({ icon, label, value, copyLabel, valueClassName, chi
 
   return (
     <MetaRow icon={icon} label={label}>
-      <div className="flex min-w-0 flex-1 items-center gap-1">
+      {/* The buttons are taller than the text line, so they reach into the row's padding. */}
+      <div className="-my-2 flex min-w-0 max-w-full flex-1 items-center gap-1 landscape:-my-3">
         <Paragraph.sm className={cn("min-w-0 flex-1 truncate", valueClassName)}>{value}</Paragraph.sm>
         <Button.Icon aria-label={copyLabel} variant="ghost" size="sm" icon={state.copiedField ? <Check className="text-success" /> : <Copy />} onClick={copyValue} />
         {children}

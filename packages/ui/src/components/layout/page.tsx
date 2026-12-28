@@ -81,7 +81,7 @@ function PageActions({ children, className, ...props }: HTMLAttributes<HTMLDivEl
 
 function PageControls({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
     return (
-        <div className={cn('flex min-w-0 flex-wrap items-center justify-end gap-2 landscape:w-full [&>[data-ui-control]]:w-64 [&>[data-ui-control]]:max-w-full landscape:[&>[data-ui-control]]:w-auto landscape:[&>[data-ui-control]]:min-w-0 landscape:[&>[data-ui-control]]:flex-1', className)} {...props}>
+        <div className={cn('flex min-w-0 flex-wrap items-center justify-end gap-2 landscape:w-full [&>[data-ui-control]]:w-64 [&>[data-ui-control]]:max-w-64 [&>[data-ui-control]]:grow [&>[data-ui-control]]:basis-32 landscape:[&>[data-ui-control]]:w-auto landscape:[&>[data-ui-control]]:max-w-full landscape:[&>[data-ui-control]]:min-w-0 landscape:[&>[data-ui-control]]:flex-1', className)} {...props}>
             {children}
         </div>
     )

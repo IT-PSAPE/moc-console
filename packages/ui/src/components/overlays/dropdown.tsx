@@ -195,7 +195,7 @@ function DropdownLink({ children, className, render }: DropdownLinkProps) {
 // ─── Separator ───────────────────────────────────────────────────────
 
 function DropdownSeparator({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-    return <Menu.Separator className={cn('my-1 -mx-1 h-px bg-border-secondary', className)} {...props} />
+    return <Menu.Separator className={cn('my-1 -mx-1 h-px shrink-0 bg-border-secondary', className)} {...props} />
 }
 
 // ─── Compound Export ─────────────────────────────────────────────────

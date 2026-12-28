@@ -191,7 +191,7 @@ test.each(['replace', 'remove'])('recovers a committed quote before applying a b
     saveLabel: 'Save changes',
   })
   expect(toast).toHaveBeenCalledTimes(1)
-  expect(toast).toHaveBeenCalledWith({ title: "Couldn't save quote", description: 'Failed to fetch', variant: 'error' })
+  expect(toast).toHaveBeenCalledWith({ title: "Couldn't save quote", description: 'Please try again.', variant: 'error' })
 
   await runtime.rerender().actions.save()
   expect(saveDailyQuote.mock.calls[2][0]).toMatchObject({

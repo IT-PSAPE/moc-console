@@ -1,5 +1,5 @@
-import { Button } from "@moc/ui/components/controls/button";
 import { Input } from "@moc/ui/components/form/input";
+import { CollapsingActionButton } from "@moc/ui/components/layout/collapsing-action-button";
 import { Page } from "@moc/ui/components/layout/page";
 import { Cube as Box, Plus, MagnifyingGlass as Search } from '@moc/ui/icons';
 import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
@@ -38,18 +38,13 @@ export function EquipmentScreen() {
             name="equipment-search"
             autoComplete="off"
             icon={<Search />}
-            placeholder="Search…"
+            placeholder="Search equipment…"
             value={filters.filters.search}
             onChange={handleSearchChange}
           />
           <EquipmentOptions filters={filters} view={state.activeView} onViewChange={actions.changeView} />
           {meta.kitsWorkspaceId && <EquipmentKitsDialog key={meta.kitsWorkspaceId} workspaceId={meta.kitsWorkspaceId} />}
-          {meta.canCreate && <Button.Icon
-            aria-label="Add equipment"
-            variant="secondary"
-            icon={<Plus />}
-            onClick={actions.openCreate}
-          />}
+          {meta.canCreate && <CollapsingActionButton label="Add equipment" icon={<Plus />} onClick={actions.openCreate} />}
         </Page.Controls>
       </Page.Header>
 

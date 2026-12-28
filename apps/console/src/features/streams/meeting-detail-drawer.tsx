@@ -5,6 +5,7 @@ import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dia
 import { Button } from "@moc/ui/components/controls/button"
 import { Badge } from "@moc/ui/components/display/badge"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
+import { Divider } from "@moc/ui/components/display/divider"
 import { Section } from "@moc/ui/components/display/section"
 import type { ZoomMeeting } from "@moc/types/streams/zoom"
 import { formatDateTime } from "@moc/utils/date-format"
@@ -54,6 +55,8 @@ export function MeetingDetailPanel({ meeting, onClose, onEdit, onDelete }: Meeti
 
         <RequestLinkField kind="meeting" id={meeting.id} />
 
+        <Divider />
+
         <Section>
           <Section.Header title="Details" size="sm" />
           <Section.Body className="gap-3">
@@ -61,14 +64,18 @@ export function MeetingDetailPanel({ meeting, onClose, onEdit, onDelete }: Meeti
           </Section.Body>
         </Section>
 
-        {(meeting.joinUrl || meeting.password) && (
+        {(meeting.joinUrl || meeting.password) && <>
+          <Divider />
           <Section>
             <Section.Header title="Links & setup" size="sm" />
             <Section.Body className="gap-3">
               <MeetingLinks meeting={meeting} />
             </Section.Body>
           </Section>
-        )}
+        </>}
+
+        <Divider />
+
         <ItemDiscussionPanel kind="meeting" itemId={meeting.id} />
       </SplitPanel.Content>
       <ConfirmationDialog

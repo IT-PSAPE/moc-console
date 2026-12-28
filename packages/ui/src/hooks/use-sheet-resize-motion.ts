@@ -22,8 +22,8 @@ export function useSheetResizeMotion(enabled: boolean): RefCallback<HTMLElement>
             const previous = height
             height = element.offsetHeight
             if (previous === null || Math.abs(previous - height) < 2) return
-            // A finger or a sheet stacked on top is already in charge of the height.
-            if (element.hasAttribute('data-swiping') || element.getAnimations().some(isHeightTransition)) return
+            // A finger, a sheet stacked on top, or content that is itself unfolding is already in charge of the height.
+            if (element.hasAttribute('data-swiping') || element.getAnimations({ subtree: true }).some(isHeightTransition)) return
             const { transitionDuration, transitionTimingFunction } = getComputedStyle(element)
             const duration = parseFloat(transitionDuration) * 1000
             if (!duration) return

@@ -10,7 +10,7 @@ export function VenueBookingRowAction({ booking }: { booking: VenueBooking }) {
 
     return (
         <ActionRow.Action>
-            <Button size="sm" icon={<Check />} aria-label={`Approve ${booking.title}`} onClick={actions.approve} disabled={state.isPending}>{state.isPending ? 'Approving…' : 'Approve'}</Button>
+            <Button size="sm" variant="secondary" icon={<Check />} aria-label={`Approve ${booking.title}`} onClick={actions.approve} disabled={state.isPending}>{state.isPending ? 'Approving…' : 'Approve'}</Button>
         </ActionRow.Action>
     )
 }

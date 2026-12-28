@@ -101,3 +101,29 @@
   & > :nth-child(2) { --sequence-start: 80ms; }
   & > :nth-child(n + 3) { --sequence-start: 120ms; }
 }
+
+/* A message that turns up in a page makes room for itself, so what is below
+   slides down. Browsers that cannot animate to an automatic height only fade it.
+   The minimum height grows too: a flex column keeps items at their content height. */
+@utility make-room {
+  opacity: 1;
+  transition: opacity var(--transition-duration-base) var(--ease-enter);
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    overflow: hidden;
+    min-height: fit-content;
+    interpolate-size: allow-keywords;
+    transition-property: height, min-height, padding-block, opacity;
+
+    /* Important, because the element's own padding utility comes later. */
+    @starting-style {
+      height: 0;
+      min-height: 0;
+      padding-block: 0 !important;
+    }
+  }
+}

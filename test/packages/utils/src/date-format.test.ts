@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { formatDate, formatDateOrDateTime, formatDateTime, formatLongDate, formatShortDate, formatTime, getRelativeDayLabel } from '../../../../packages/utils/src/date-format'
+import { formatDate, formatDateOrDateTime, formatDateTime, formatDuration, formatLongDate, formatShortDate, formatTime, getRelativeDayLabel } from '../../../../packages/utils/src/date-format'
 import { formatDateTimeRange, formatTimeRange } from '../../../../packages/utils/src/date-format-range'
 
 const now = new Date('2026-11-21T12:00:00Z')
@@ -31,6 +31,15 @@ describe('date and time format', () => {
         expect(formatDateOrDateTime('2026-11-22T00:00:00Z', westernZone)).toBe('Sat 21 Nov, 16:00')
         expect(formatDateOrDateTime(null, { ...westernZone, fallback: 'No date' })).toBe('No date')
         expect(formatDateOrDateTime('2027-01-01', { timeZone: 'Africa/Johannesburg', now: new Date('2026-12-31T22:00:00Z') })).toBe('Fri 1 Jan')
+    })
+
+    test('names the time zone only when asked', () => {
+        expect(formatDateTime('2026-11-22T09:00:00Z', { ...options, timeZone: 'Africa/Johannesburg', showZone: true })).toBe('Sun 22 Nov, 11:00 GMT+2')
+        expect(formatDateTime('2026-11-22T09:00:00Z', { ...options, timeZone: 'Africa/Johannesburg' })).toBe('Sun 22 Nov, 11:00')
+    })
+
+    test('writes durations the way people say them', () => {
+        expect([0, 45, 60, 90, 1440].map(formatDuration)).toEqual(['0 min', '45 min', '1 h', '1 h 30 min', '24 h'])
     })
 
     test('collapses same-day ranges and spells out multi-day ranges', () => {

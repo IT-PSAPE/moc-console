@@ -5,6 +5,7 @@ import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dia
 import { Button } from "@moc/ui/components/controls/button"
 import { Badge } from "@moc/ui/components/display/badge"
 import { Label, Paragraph } from "@moc/ui/components/display/text"
+import { Divider } from "@moc/ui/components/display/divider"
 import { Section } from "@moc/ui/components/display/section"
 import { streamStatusColor, streamStatusLabel, streamPrivacyLabel } from "@moc/types/streams/stream-constants"
 import type { Stream } from "@moc/types/streams/stream"
@@ -60,6 +61,8 @@ export function StreamDetailPanel({ stream, onClose, onEdit, onDelete }: StreamD
 
         <RequestLinkField kind="stream" id={stream.id} />
 
+        <Divider />
+
         <Section>
           <Section.Header title="Details" size="sm" />
           <Section.Body className="gap-3">
@@ -67,14 +70,18 @@ export function StreamDetailPanel({ stream, onClose, onEdit, onDelete }: StreamD
           </Section.Body>
         </Section>
 
-        {showLinksSection && (
+        {showLinksSection && <>
+          <Divider />
           <Section>
             <Section.Header title="Links & setup" size="sm" />
             <Section.Body className="gap-3">
               <StreamLinks stream={stream} canViewStreamKey={drawer.meta.canViewStreamKey} />
             </Section.Body>
           </Section>
-        )}
+        </>}
+
+        <Divider />
+
         <ItemDiscussionPanel kind="stream" itemId={stream.id} />
       </SplitPanel.Content>
       <ConfirmationDialog
