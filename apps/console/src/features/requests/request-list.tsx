@@ -17,8 +17,7 @@ export function RequestListView({ onSelect, requests }: { onSelect: (request: Re
         return (
             <GroupedList.Group key={group.key}>
                 <GroupedList.Header>
-                    <Indicator.Dot color={group.color} className="size-2" />
-                    <span>{group.label}</span>
+                    <Indicator.Label color={group.color}>{group.label}</Indicator.Label>
                 </GroupedList.Header>
                 <GroupedList.Content>
                     {items.map(renderRequest)}

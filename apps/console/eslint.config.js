@@ -28,6 +28,11 @@ export default defineConfig([
     },
   },
   {
+    // The size limits in AGENTS.md: a component or a hook stops at 400 lines.
+    files: ['**/*.tsx', '**/use-*.ts'],
+    rules: { 'max-lines': ['error', 400] },
+  },
+  {
     files: ['**/icons.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },

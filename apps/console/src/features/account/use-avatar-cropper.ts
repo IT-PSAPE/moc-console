@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from "react";
+import { getErrorMessage } from "@moc/utils/get-error-message";
 
 export const AVATAR_CROP_VIEWPORT = 288;
 const AVATAR_CROP_OUTPUT = 512;
@@ -129,7 +130,7 @@ export function useAvatarCropper(file: File | null, onConfirm: (blob: Blob) => P
       await new Promise<void>((resolve, reject) => {
         if (image.complete) return resolve();
         image.onload = () => resolve();
-        image.onerror = () => reject(new Error("Failed to decode image"));
+        image.onerror = () => reject(new Error("Couldn't decode image"));
       });
       const canvas = document.createElement("canvas");
       canvas.width = AVATAR_CROP_OUTPUT;
@@ -145,7 +146,7 @@ export function useAvatarCropper(file: File | null, onConfirm: (blob: Blob) => P
       if (exportRef.current !== operation) return;
       await onConfirm(blob);
     } catch (cause) {
-      if (exportRef.current === operation) setError({ title: "Couldn't prepare photo", description: cause instanceof Error ? cause.message : "Please try again." });
+      if (exportRef.current === operation) setError({ title: "Couldn't prepare photo", description: getErrorMessage(cause, "Please try again.") });
     } finally {
       if (exportRef.current === operation) {
         exportRef.current = null;

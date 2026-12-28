@@ -6,7 +6,7 @@ export function useVenueBookingApproval(surface: string) {
     return useVenueBookingImmediateAction(surface, {
         save: approveVenueBooking,
         successTitle: "Booking approved",
-        errorTitle: "Failed to approve booking",
+        errorTitle: "Couldn't approve booking",
         errorMessage: "The booking could not be approved.",
         revert: restoreVenueBooking,
     });

@@ -1,4 +1,4 @@
-import { formatTime } from '@/lib/utils'
+import { formatTime } from '@moc/utils/date-format'
 import type { VenueAvailabilitySlot, VenueBookingFormData } from '@/types/venue-booking'
 
 export type VenueSlotOption = { id: string; label: string; available: boolean }
@@ -19,13 +19,13 @@ export function getVenueSlotOptions(slots: VenueAvailabilitySlot[], reservedSlot
   for (const slot of slots) byInstant.set(slotId(slot.slotStart), slot)
 
   const items = Array.from(byInstant, ([id, slot]) => {
-    const label = formatTime(id, slot.timeZone)
+    const label = formatTime(id, { timeZone: slot.timeZone })
     labels.set(label, (labels.get(label) ?? 0) + 1)
     return { id, label, timeZone: slot.timeZone, available: slot.available || reserved.has(id) }
   })
 
   return items.sort((left, right) => left.id.localeCompare(right.id)).map(({ id, label, timeZone, available }) => ({
-    id, label: (labels.get(label) ?? 0) > 1 ? formatTime(id, timeZone, 'shortOffset') : label, available,
+    id, label: (labels.get(label) ?? 0) > 1 ? formatTime(id, { timeZone, showZone: true }) : label, available,
   }))
 }
 

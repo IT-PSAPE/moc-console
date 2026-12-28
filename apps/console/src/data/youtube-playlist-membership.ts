@@ -8,7 +8,7 @@ async function membershipIds(playlistId: string, videoId: string, workspaceId: s
     const query = new URLSearchParams({ part: "id", playlistId, videoId, maxResults: "50" })
     if (pageToken) query.set("pageToken", pageToken)
     const response = await youtubeApiFetch(`/playlistItems?${query}`, { workspaceId, generation })
-    if (!response.ok) throw await providerRequestError(response, "Failed to read playlist membership")
+    if (!response.ok) throw await providerRequestError(response, "Couldn't read playlist membership")
     const data = await response.json() as { items?: Array<{ id?: string }>; nextPageToken?: string }
     if (!Array.isArray(data.items) || data.items.some((item) => !item.id)) throw new Error("The playlist membership could not be confirmed")
     for (const item of data.items) if (item.id) ids.push(item.id)
@@ -33,7 +33,7 @@ export async function changeVideoPlaylist(videoId: string, previousId: string | 
   if (previousId) {
     for (const id of await membershipIds(previousId, videoId, workspaceId, generation)) {
       const response = await youtubeApiFetch(`/playlistItems?id=${encodeURIComponent(id)}`, { method: "DELETE", workspaceId, generation })
-      if (!response.ok && response.status !== 404) throw await providerRequestError(response, "Failed to remove the previous playlist membership. Retry this update to finish the move.")
+      if (!response.ok && response.status !== 404) throw await providerRequestError(response, "Couldn't remove the previous playlist membership. Retry this update to finish the move.")
     }
   }
 }

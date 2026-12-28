@@ -31,7 +31,7 @@ async function fetchBroadcastsByIds(broadcastIds: string[], workspaceId: string,
     // `broadcastType` and `maxResults` are only valid alongside a
     // `broadcastStatus` or `mine` filter, so an id lookup sends neither.
     const response = await youtubeApiFetch(`/liveBroadcasts?part=${BROADCAST_PART}&id=${batch.map(encodeURIComponent).join(",")}`, { workspaceId, generation })
-    if (!response.ok) throw await providerRequestError(response, "Failed to fetch broadcasts")
+    if (!response.ok) throw await providerRequestError(response, "Couldn't fetch broadcasts")
     const data = await response.json() as { items?: YouTubeBroadcastSyncRow[] }
     broadcasts.push(...(data.items ?? []))
   }

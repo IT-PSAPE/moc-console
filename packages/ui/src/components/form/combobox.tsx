@@ -320,7 +320,7 @@ function ComboboxContent({ children, className, empty = 'No matches', footer, se
 
     return (
         <BaseCombobox.Portal container={overlayState.rootElement ?? undefined}>
-            <BaseCombobox.Positioner sideOffset={6} className="z-[9050] outline-none">
+            <BaseCombobox.Positioner sideOffset={6} className="z-popup outline-none">
                 <BaseCombobox.Popup
                     className={cn(
                         // `pointer-events-auto` is required: #overlay-root sets

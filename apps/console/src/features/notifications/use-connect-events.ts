@@ -4,6 +4,7 @@ import type { NotificationEventDefinition, NotificationEventKey } from '@moc/not
 import { createNotificationRoute, createUserNotificationRoute, deleteNotificationRoute, fetchNotificationRoutesForTarget, fetchNotificationRoutesForUser, type NotificationRoute } from '@/data/notification-routes'
 import type { ConnectEventsTarget } from './connect-events-modal'
 import { useWorkspaceResource } from '@/hooks/use-workspace-resource'
+import { getErrorMessage } from '@moc/utils/get-error-message'
 
 const NOTIFICATION_OPTIONS = [
     { key: 'stream.created', label: 'YouTube stream', trigger: 'a YouTube stream is created or first found during sync.' },
@@ -57,7 +58,7 @@ export function useConnectEvents(target: ConnectEventsTarget | null, onClose: ()
                 updateData((current) => current.filter((route) => route.id !== existing.id))
             }
         } catch (error) {
-            toast({ title: connected ? "Couldn't connect event" : "Couldn't disconnect event", description: error instanceof Error ? error.message : 'Unknown error', variant: 'error' })
+            toast({ title: connected ? "Couldn't connect event" : "Couldn't disconnect event", description: getErrorMessage(error, 'Unknown error'), variant: 'error' })
         } finally {
             setPendingKey(null)
         }

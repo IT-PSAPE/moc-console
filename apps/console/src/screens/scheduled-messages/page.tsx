@@ -26,7 +26,7 @@ export function ScheduledMessagesScreen() {
             </Page.Actions>
         </Page.Header>
         <Page.Toolbar>
-            <SegmentedControl value={state.tab} onValueChange={actions.setTab}>
+            <SegmentedControl aria-label="Message list" value={state.tab} onValueChange={actions.setTab} className="landscape:w-full">
                 <SegmentedControl.Item value="upcoming" icon={<Message />} className="whitespace-nowrap">Upcoming</SegmentedControl.Item>
                 <SegmentedControl.Item value="history" icon={<ClockRotateRight />} className="whitespace-nowrap">History</SegmentedControl.Item>
             </SegmentedControl>

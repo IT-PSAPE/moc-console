@@ -71,7 +71,7 @@ export function RequestDetailContent({ request, syncRequest }: RequestDetailCont
                     <Dropdown.Item disabled={!detail.meta.canEdit || store.state.isDirty} onSelect={actions.handleArchiveToggle}>
                       {request.status === "archived" ? <><UploadSquare className="size-4" />Unarchive</> : <><Archive className="size-4" />Archive</>}
                     </Dropdown.Item>
-                    <Dropdown.Item disabled={!detail.meta.canDelete} onSelect={actions.openDeleteModal}><Trash className="size-4 text-error" /><span className="text-error">Delete</span></Dropdown.Item>
+                    <Dropdown.Item tone="danger" disabled={!detail.meta.canDelete} onSelect={actions.openDeleteModal}><Trash className="size-4" />Delete</Dropdown.Item>
                   </>
                 )}
               </Dropdown.Panel>

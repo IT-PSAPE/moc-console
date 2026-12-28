@@ -1,7 +1,6 @@
 import { Badge } from "@moc/ui/components/display/badge";
 import { Indicator } from "@moc/ui/components/display/indicator";
 import { KanbanBoard } from "@moc/ui/components/display/kanban-board";
-import { Label } from "@moc/ui/components/display/text";
 import type { VenueBooking } from "@moc/types/venues";
 import { deriveVenueBookingSeriesPhase, venueBookingPhaseGroups } from "@moc/types/venues";
 import { DraggableVenueBookingItem } from "./draggable-venue-booking-item";
@@ -38,8 +37,7 @@ export function VenueBookingKanbanView({ bookings }: { bookings: VenueBooking[] 
                         return (
                             <KanbanBoard.Column key={group.key} id={group.key}>
                                 <KanbanBoard.ColumnHeader>
-                                    <Indicator.Dot color={group.color} className="size-2" />
-                                    <Label.xs className="text-quaternary">{group.label}</Label.xs>
+                                    <Indicator.Label color={group.color}>{group.label}</Indicator.Label>
                                     <Badge label={String(items.length)} />
                                 </KanbanBoard.ColumnHeader>
                                 <KanbanBoard.ColumnContent>

@@ -4,6 +4,7 @@ import { useFeedback } from '@moc/ui/components/feedback/feedback-provider'
 import { getCurrentWorkspaceGeneration } from '@/data/current-workspace'
 import { mutateScheduledMessage } from './services/scheduled-message-service'
 import { scheduledMutationSuccessTitle } from './scheduled-message-toast'
+import { getErrorMessage } from '@moc/utils/get-error-message'
 
 type MutationOptions = { workspaceId: string | null; timezone: string; apply: (snapshot: ScheduledSnapshot) => void }
 
@@ -29,7 +30,7 @@ export function useScheduledMessageMutation({ workspaceId, timezone, apply }: Mu
             toast({ title: scheduledMutationSuccessTitle(op, data, timezone), variant: 'success' })
             return true
         } catch (reason) {
-            if (isCurrent()) toast({ title: "Couldn't complete action", description: reason instanceof Error ? reason.message : 'Operation failed', variant: 'error' })
+            if (isCurrent()) toast({ title: "Couldn't complete action", description: getErrorMessage(reason, 'Operation failed'), variant: 'error' })
             return false
         } finally {
             if (mutating.current === mutation) {

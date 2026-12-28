@@ -1,5 +1,6 @@
 import { Accordion as BaseAccordion } from "@base-ui/react/accordion";
 import { cn } from "@moc/utils/cn";
+import { CaretDown } from "../../icons";
 import type { HTMLAttributes } from "react";
 
 // ─── Root ───────────────────────────────────────────────
@@ -38,8 +39,7 @@ function AccordionItem({ value, children, className, ...props }: AccordionItemPr
 // ─── Trigger ────────────────────────────────────────────
 //
 // Wrapped in Base UI's Header for correct heading semantics. The `group` class
-// lets descendants react to the trigger's `data-panel-open` state, e.g. a
-// chevron with `group-data-[panel-open]:rotate-180`.
+// lets `Accordion.Indicator` turn with the trigger's `data-panel-open` state.
 
 type AccordionTriggerProps = HTMLAttributes<HTMLButtonElement>;
 
@@ -51,6 +51,13 @@ function AccordionTrigger({ children, className, ...props }: AccordionTriggerPro
             </BaseAccordion.Trigger>
         </BaseAccordion.Header>
     );
+}
+
+// ─── Indicator ──────────────────────────────────────────
+
+/** The caret that turns over while its panel is open. */
+function AccordionIndicator({ className }: { className?: string }) {
+    return <CaretDown aria-hidden="true" className={cn("size-4 shrink-0 text-tertiary transition-[rotate] duration-base ease-standard group-data-[panel-open]:rotate-180", className)} />;
 }
 
 // ─── Content ────────────────────────────────────────────
@@ -76,5 +83,6 @@ function AccordionContent({ children, className, ...props }: AccordionContentPro
 export const Accordion = Object.assign(AccordionRoot, {
     Item: AccordionItem,
     Trigger: AccordionTrigger,
+    Indicator: AccordionIndicator,
     Content: AccordionContent,
 });

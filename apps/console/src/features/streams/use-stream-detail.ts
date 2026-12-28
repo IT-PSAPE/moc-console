@@ -4,7 +4,6 @@ import { deleteLocalStreamRecord, deleteStream, updateStream } from "@/data/muta
 import { fetchStreamById } from "@/data/fetch-streams";
 import { useTaskLifetime } from "@/hooks/use-task-lifetime";
 import { useWorkspaceDetail } from "@/hooks/use-workspace-detail";
-import { useCopyFeedback } from "@/hooks/use-copy-feedback";
 import { useWorkspace } from "@/lib/workspace-context";
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider";
 import { getErrorMessage } from "@moc/utils/get-error-message";
@@ -27,7 +26,6 @@ export function useStreamDetail(id: string | undefined) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [localDeleteOpen, setLocalDeleteOpen] = useState(false);
   const [isRemovingLocal, setIsRemovingLocal] = useState(false);
-  const copied = useCopyFeedback<"url" | "key" | "ingestion">();
   const stream = detail.data;
   const canCleanupLocal = Boolean(
     stream
@@ -104,18 +102,6 @@ export function useStreamDetail(id: string | undefined) {
     }
   }, [navigate, removeStream, stream, toast]);
 
-  const copyStreamUrl = useCallback(() => {
-    copied.actions.copy(stream?.streamUrl, "url");
-  }, [copied.actions, stream?.streamUrl]);
-
-  const copyStreamKey = useCallback(() => {
-    copied.actions.copy(stream?.streamKey, "key");
-  }, [copied.actions, stream?.streamKey]);
-
-  const copyIngestionUrl = useCallback(() => {
-    copied.actions.copy(stream?.ingestionUrl, "ingestion");
-  }, [copied.actions, stream?.ingestionUrl]);
-
   const state = useMemo(() => ({
     stream,
     error: detail.error,
@@ -125,8 +111,7 @@ export function useStreamDetail(id: string | undefined) {
     isDeleting,
     localDeleteOpen,
     isRemovingLocal,
-    copiedField: copied.state.copiedField,
-  }), [copied.state.copiedField, deleteOpen, detail.error, detail.isLoading, editOpen, isDeleting, isRemovingLocal, localDeleteOpen, stream]);
+  }), [deleteOpen, detail.error, detail.isLoading, editOpen, isDeleting, isRemovingLocal, localDeleteOpen, stream]);
 
   return {
     state,
@@ -140,9 +125,6 @@ export function useStreamDetail(id: string | undefined) {
       remove,
       removeLocal,
       retry: detail.retry,
-      copyStreamUrl,
-      copyStreamKey,
-      copyIngestionUrl,
     },
     meta: {
       canEdit: role?.can_update === true,

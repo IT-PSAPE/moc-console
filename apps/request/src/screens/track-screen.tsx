@@ -96,7 +96,7 @@ export function TrackScreen() {
               {state.deleteRecovery === 'retry' && (
                 <Alert
                   className="mb-4"
-                  title="Could not load the latest details"
+                  title="Couldn't load the latest details"
                   description="Refresh this submission before making any further changes."
                   variant="error"
                   action={<Button variant="secondary" size="sm" onClick={actions.retryDeleteRefresh}>Refresh details</Button>}

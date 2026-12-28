@@ -1,7 +1,6 @@
 import { Badge } from "@moc/ui/components/display/badge";
 import { Indicator } from "@moc/ui/components/display/indicator";
 import { KanbanBoard } from "@moc/ui/components/display/kanban-board";
-import { Label } from "@moc/ui/components/display/text";
 import type { Equipment } from "@moc/types/equipment";
 import { equipmentStatusGroup } from "@moc/types/equipment/constants";
 import { EquipmentItem } from "@/features/equipment/equipment-item";
@@ -19,8 +18,7 @@ export function InventoryKanbanView({ equipment }: { equipment: Equipment[] }) {
                     return (
                         <KanbanBoard.Column key={group.key} id={group.key}>
                             <KanbanBoard.ColumnHeader>
-                                <Indicator.Dot color={group.color} className="size-2" />
-                                <Label.xs className="text-quaternary">{group.label}</Label.xs>
+                                <Indicator.Label color={group.color}>{group.label}</Indicator.Label>
                                 <Badge label={String(items.length)} className="ml-auto" />
                             </KanbanBoard.ColumnHeader>
                             <KanbanBoard.ColumnContent>

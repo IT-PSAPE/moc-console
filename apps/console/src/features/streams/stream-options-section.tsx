@@ -7,7 +7,7 @@ import { FormField } from "@moc/ui/components/form/form-field"
 import { Button } from "@moc/ui/components/controls/button"
 import { Label } from "@moc/ui/components/display/text"
 import { Accordion } from "@moc/ui/components/display/accordion"
-import { CaretDown as NavArrowDown, X as Xmark } from '@moc/ui/icons'
+import { X as Xmark } from '@moc/ui/icons'
 import type { UpdateStreamField } from "./use-stream-form"
 
 type StreamOptionsSectionProps = {
@@ -54,7 +54,7 @@ export function StreamOptionsSection({ categoryId, tags, tagInput, tagsError, pl
     <Accordion.Item value="optionals">
       <Accordion.Trigger className="flex items-center gap-2 py-2 text-left">
         <Label.sm className="flex-1">Options</Label.sm>
-        <NavArrowDown className="size-4 text-tertiary transition-transform group-data-[panel-open]:rotate-180" />
+        <Accordion.Indicator />
       </Accordion.Trigger>
       <Accordion.Content>
         <div className="flex flex-col gap-4 pb-2 pt-1">

@@ -10,7 +10,7 @@ import { PublicDocumentFaq } from "./public-document-faq"
 export function SupportScreen() {
   return (
     <PublicLayout>
-      <Title.h1 className="mb-2 title-h5">Support</Title.h1>
+      <Title.h1 className="mb-2">Support</Title.h1>
       <Paragraph.sm className="text-tertiary mb-8">
         Help with connecting Zoom, syncing meetings, managing users, and everything else in MOC Console.
       </Paragraph.sm>

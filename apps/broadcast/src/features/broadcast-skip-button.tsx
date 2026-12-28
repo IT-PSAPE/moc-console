@@ -18,11 +18,11 @@ export function BroadcastSkipButton({ seconds }: BroadcastSkipButtonProps) {
     <Button.Icon
       aria-label={`${seconds < 0 ? "Back" : "Forward"} ${distance} seconds`}
       variant="ghost"
-      className="size-11 min-w-0 rounded-full border-transparent text-tertiary hover:text-primary [&_svg]:size-7"
+      className="size-11 min-w-0 rounded-full border-transparent text-tertiary hover:text-primary"
       icon={(
-        <span className="relative inline-flex">
-          <Arrow />
-          <span aria-hidden="true" className="absolute inset-x-0 top-px bottom-0 flex items-center justify-center text-[0.5625rem] font-bold leading-none tabular-nums">{distance}</span>
+        <span className="relative size-7!">
+          <Arrow className="size-full" />
+          <span aria-hidden="true" className="absolute inset-x-0 top-0.5 bottom-0 flex items-center justify-center text-[0.5625rem] font-bold leading-none tabular-nums">{distance}</span>
         </span>
       )}
       onClick={handleSkip}

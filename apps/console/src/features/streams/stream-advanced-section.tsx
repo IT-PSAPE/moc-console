@@ -6,7 +6,6 @@ import { Accordion } from "@moc/ui/components/display/accordion"
 import { SegmentedControl } from "@moc/ui/components/controls/segmented-control"
 import type { LatencyPreference } from "@moc/types/streams/stream"
 import { latencyPreferenceLabel, latencyPreferenceHint } from "@moc/types/streams/stream-constants"
-import { CaretDown as NavArrowDown } from '@moc/ui/icons'
 import type { UpdateStreamField } from "./use-stream-form"
 
 type StreamAdvancedSectionProps = {
@@ -50,7 +49,7 @@ export function StreamAdvancedSection({
     <Accordion.Item value="advanced">
       <Accordion.Trigger className="flex items-center gap-2 py-2 text-left">
         <Label.sm className="flex-1">Advanced settings</Label.sm>
-        <NavArrowDown className="size-4 text-tertiary transition-transform group-data-[panel-open]:rotate-180" />
+        <Accordion.Indicator />
       </Accordion.Trigger>
       <Accordion.Content>
         <div className="flex flex-col gap-4 pb-2 pt-1">

@@ -1,22 +1,17 @@
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
-import { RequestLinkField } from "@/features/request-links/request-link-field"
 import { Drawer, useDrawer } from "@moc/ui/components/overlays/drawer";
 import { Button } from "@moc/ui/components/controls/button";
 import { Divider } from "@moc/ui/components/display/divider";
-import { Label, Paragraph } from "@moc/ui/components/display/text";
-import { MetaRow } from "@moc/ui/components/display/meta-row";
-import { Input } from "@moc/ui/components/form/input";
+import { Label } from "@moc/ui/components/display/text";
 import { UnsavedChangesDialog as UnsavedChangesModal } from "@moc/ui/components/overlays/unsaved-changes-dialog"
 import { useBookingEditor } from "./use-booking-editor";
+import { BookingDialogs } from "./booking-dialogs";
+import { BookingFacts } from "./booking-facts";
 import { BookingItemsSection } from "./booking-items-section";
-import { BookingScheduleFields } from "./booking-schedule-fields";
-import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog";
 import { BookingQuickActionButton } from "./booking-quick-action-button";
-import { BookingScanModal } from "./booking-scan-modal";
-import { BookingStatusSelect } from "./booking-status-select";
 import { BookingThumbnail } from "./booking-thumbnail";
 import type { Booking } from "@moc/types/equipment";
-import { Clock, ArrowsClockwise as Refresh, ArrowsOut as Expand, QrCode as ScanQrCode, Trash, User, X as Xmark } from '@moc/ui/icons';
+import { ArrowsOut as Expand, QrCode as ScanQrCode, Trash, X as Xmark } from '@moc/ui/icons';
 import { useRef, type RefObject } from "react";
 import { useDrawerClose } from "@/hooks/use-drawer-close";
 import { useDrawerEditorGuard } from "@/hooks/use-drawer-editor-guard";
@@ -60,7 +55,6 @@ type BookingPanelContentProps = Omit<BookingDrawerProps, "onBookingClose"> & {
 };
 
 export function BookingPanelContent({ booking, open, onClose, isDirtyRef, requestCloseRef }: BookingPanelContentProps) {
-
   const editor = useBookingEditor(booking, onClose);
   const { store, collection } = editor;
 
@@ -74,6 +68,7 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
     <>
       <SplitPanel.Header>
         <Button.Icon ref={closeRef} aria-label="Close booking" variant="ghost" size="sm" icon={<Xmark />} onClick={guard.actions.requestClose} />
+        <Button.Icon variant="ghost" size="sm" icon={<Expand />} onClick={guard.actions.openFullPage} aria-label="Open full page" />
         <div className="flex-1" />
         {editor.quickAction.isVisible && editor.meta.canUpdate && <BookingQuickActionButton label={editor.quickAction.label} pendingLabel={editor.quickAction.pendingLabel} isPending={editor.quickAction.isPending} reason={editor.quickAction.reason} disabled={editor.quickAction.isDisabled} onRun={editor.quickAction.run} />}
         <Button.Icon
@@ -84,7 +79,6 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
           icon={<ScanQrCode />}
           onClick={collection.actions.openScanner}
         />
-        <Button.Icon variant="ghost" size="sm" icon={<Expand />} onClick={guard.actions.openFullPage} aria-label="Open full page" />
         {editor.meta.canDelete && <Button.Icon aria-label="Delete booking" variant="danger-secondary" size="sm" icon={<Trash />} onClick={editor.actions.openDelete} />}
       </SplitPanel.Header>
 
@@ -101,39 +95,8 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
 
         <BookingItemsSection booking={draft} allocation={editor.allocation} scannedItemIds={collection.state.scannedItemIds} />
         <Divider />
-        {/* Properties */}
         <div className="space-y-3">
-          {/* Status */}
-          <MetaRow icon={<Refresh />} label="Status">
-            <BookingStatusSelect status={draft.status} onSelectStatus={editor.actions.selectStatus} disabled={!editor.meta.canEdit} disableCheckout={editor.state.disableCheckoutStatus} />
-          </MetaRow>
-
-          {/* Booked By */}
-          <MetaRow icon={<User />} label="Booked by">
-            <Input
-              aria-label="Booked by"
-              name="booked-by"
-              autoComplete="name"
-              type="text"
-              disabled={!editor.meta.canEdit}
-              value={draft.bookedBy}
-              onChange={editor.actions.changeBookedBy}
-              style="ghost"
-            />
-          </MetaRow>
-
-          <BookingScheduleFields
-            schedule={editor.state.schedule}
-            disabled={!editor.meta.canEdit}
-          />
-
-          {/* Duration — read-only */}
-          <MetaRow icon={<Clock />} label="Duration">
-            <Paragraph.sm>{draft.duration}</Paragraph.sm>
-          </MetaRow>
-
-          <RequestLinkField kind="booking" id={booking.id} />
-
+          <BookingFacts editor={editor} />
         </div>
 
         <Divider />
@@ -159,22 +122,7 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
         error={editor.state.saveError}
       />
 
-      <ConfirmationDialog {...editor.deleteDialog} />
-      <ConfirmationDialog {...editor.reviewDialog} />
-      <BookingScanModal
-        open={collection.state.isOpen}
-        isStarting={collection.state.isStarting}
-        isSupported={collection.state.isSupported}
-        error={collection.state.error}
-        scannedCount={collection.state.scannedCount}
-        totalCount={collection.state.totalCount}
-        manualCode={collection.state.manualCode}
-        checkOut={editor.scanCheckOut}
-        onClose={collection.actions.closeScanner}
-        onManualCodeChange={collection.actions.setManualCode}
-        onManualCodeSubmit={collection.actions.submitManualCode}
-        videoRef={collection.meta.videoRef}
-      />
+      <BookingDialogs editor={editor} />
     </>
   );
 }

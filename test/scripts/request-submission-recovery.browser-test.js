@@ -79,7 +79,7 @@ async (page) => {
     loseReply = true
     acceptWrite = write
     await submit.click()
-    await target.getByText('Submission failed', { exact: true }).waitFor()
+    await target.getByText(/^Couldn't send (request|booking)$/).waitFor()
     return submissions.at(-1)
   }
   async function recoverReceipt(original, kind) {
@@ -169,7 +169,7 @@ async (page) => {
         }, { key, step: variant.step, data: variant.data })
         await recoveryPage.goto(formRoute, navigation)
         await submit.click()
-        await recoveryPage.getByText('Submission failed', { exact: true }).waitFor()
+        await recoveryPage.getByText(/^Couldn't send (request|booking)$/).waitFor()
         const original = posted.at(-1)
 
         for (let step = 1; step < variant.step; step++) await recoveryPage.getByRole('button', { name: 'Back', exact: true }).click()

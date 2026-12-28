@@ -114,7 +114,7 @@ function SelectTrigger({ children, className, placeholder, size, state, style = 
         <BaseSelect.Trigger data-ui-control data-ui-property-control={style === 'ghost' ? 'choice' : undefined} className={cn(triggerVariants({ size, state, style }), className)} {...props} {...(props['aria-label'] ? { 'aria-labelledby': props['aria-labelledby'] } : {})}>
             {children ?? (
                 <>
-                    <BaseSelect.Value className="min-w-0 flex-1 truncate" placeholder={placeholder} />
+                    <BaseSelect.Value className="min-w-0 flex-1 truncate leading-5" placeholder={placeholder} />
                     <BaseSelect.Icon className="shrink-0 text-quaternary">
                         <NavArrowDown className="size-4" />
                     </BaseSelect.Icon>
@@ -157,7 +157,7 @@ function SelectContent({ children, className, 'aria-label': ariaLabel, 'aria-lab
             </Drawer.Portal>
         ) : (
             <BaseSelect.Portal container={overlayState.rootElement ?? undefined}>
-                <BaseSelect.Positioner alignItemWithTrigger={false} sideOffset={6} className="z-[9050] outline-none">
+                <BaseSelect.Positioner alignItemWithTrigger={false} sideOffset={6} className="z-popup outline-none">
                     <BaseSelect.Popup
                         className={cn(
                             "pointer-events-auto max-h-[min(var(--available-height),16rem)] min-w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-hidden rounded-lg border border-secondary bg-primary shadow-lg outline-none",

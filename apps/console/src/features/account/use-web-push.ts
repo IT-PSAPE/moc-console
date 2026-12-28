@@ -14,11 +14,12 @@ import {
 } from "@/data/web-push"
 import type { PushConfiguration } from "@moc/sdk/push"
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
+import { getErrorMessage } from "@moc/utils/get-error-message"
 
 type PushPermission = NotificationPermission | "unsupported"
 
 function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : "Please try again."
+  return getErrorMessage(error, "Please try again.")
 }
 
 export function useWebPush(open: boolean) {

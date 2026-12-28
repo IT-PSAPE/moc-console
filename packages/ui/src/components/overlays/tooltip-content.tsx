@@ -24,7 +24,7 @@ const tooltipPopupClassName = [
 export function TooltipContent({ children, className, side = 'top', sideOffset = 6 }: TooltipContentProps) {
     return (
         <BaseTooltip.Portal>
-            <BaseTooltip.Positioner side={side} sideOffset={sideOffset} className="z-[9100]">
+            <BaseTooltip.Positioner side={side} sideOffset={sideOffset} className="z-prompt">
                 <BaseTooltip.Popup className={cn(tooltipPopupClassName, className)}>{children}</BaseTooltip.Popup>
             </BaseTooltip.Positioner>
         </BaseTooltip.Portal>

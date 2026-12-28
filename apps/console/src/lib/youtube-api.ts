@@ -43,7 +43,7 @@ export async function uploadThumbnail(videoId: string, file: Blob, workspaceId: 
   })
 
   if (!response.ok) {
-    throw await providerRequestError(response, "Failed to upload thumbnail")
+    throw await providerRequestError(response, "Couldn't upload thumbnail")
   }
 }
 
@@ -68,7 +68,7 @@ export async function fetchVideoCategories(workspaceId: string, regionCode = "US
   )
 
   if (!response.ok) {
-    throw await providerRequestError(response, "Failed to fetch video categories")
+    throw await providerRequestError(response, "Couldn't fetch video categories")
   }
 
   const data = await response.json()
@@ -102,7 +102,7 @@ export async function addVideoToPlaylist(playlistId: string, videoId: string, wo
   })
 
   if (!response.ok) {
-    throw await providerRequestError(response, "Failed to add video to playlist")
+    throw await providerRequestError(response, "Couldn't add video to playlist")
   }
 }
 

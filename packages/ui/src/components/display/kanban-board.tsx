@@ -100,7 +100,7 @@ function KanbanBoardColumn({ id, children, className, ...props }: HTMLAttributes
     );
 }
 
-// Pair with a count badge, e.g. `<KanbanBoard.ColumnHeader><Indicator.Dot .../><span>{label}</span><Badge label={String(items.length)} /></KanbanBoard.ColumnHeader>`.
+// Pair with a count badge, e.g. `<KanbanBoard.ColumnHeader><Indicator.Label color={color}>{label}</Indicator.Label><Badge label={String(items.length)} /></KanbanBoard.ColumnHeader>`.
 function KanbanBoardColumnHeader({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
     return (
         <div className={cn("flex items-center gap-2 px-1 pb-2 label-xs text-quaternary", className)} {...props}>

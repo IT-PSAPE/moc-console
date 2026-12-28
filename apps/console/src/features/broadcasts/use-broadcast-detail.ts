@@ -1,4 +1,3 @@
-import { useCopyFeedback } from "@/hooks/use-copy-feedback"
 import { EditableConflictError } from '@/utils/editable-conflict-error'
 import { compareEntityVersions } from '@/data/entity-cache-version'
 import type { BroadcastMutationAttempt, BroadcastPlaylistUpdateItem, BroadcastUploadStatusChange } from "@/data/mutate-broadcasts"
@@ -27,7 +26,6 @@ type BroadcastPersistenceOptions = {
 type BroadcastTextField = "title" | "description"
 
 export function useBroadcastDetail(broadcast: Broadcast) {
-  const copied = useCopyFeedback<"link">()
   const { actions: { updateBroadcast }, meta: { canUpdate, workspaceId } } = useBroadcasts()
   const { toast } = useFeedback()
   const scope = `${workspaceId ?? broadcast.workspaceId}:${broadcast.id}`
@@ -189,15 +187,11 @@ export function useBroadcastDetail(broadcast: Broadcast) {
     toast({ title: "Files added to broadcast", variant: "success" })
   }
 
-  async function copyPublicUrl(): Promise<void> {
-    await copied.actions.copy(publicUrl, "link")
-  }
-
   const items: BroadcastEditorItem[] = displayed.items.map((item) => ({ item, key: `existing:${item.id}`, source: "existing" }))
 
   return {
-    state: { broadcast: displayed, copiedField: copied.state.copiedField, isSaving, items, uploadOpen },
-    actions: { changeCaptions, changeUploadOpen, copyPublicUrl, openUpload, removeItem, reorderItem, saveDescription, saveTitle, submitUploads },
+    state: { broadcast: displayed, isSaving, items, uploadOpen },
+    actions: { changeCaptions, changeUploadOpen, openUpload, removeItem, reorderItem, saveDescription, saveTitle, submitUploads },
     meta: {
       canEdit: canUpdate,
       itemKeys: items.map((item) => item.key),

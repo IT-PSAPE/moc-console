@@ -36,9 +36,9 @@ export function WorkspaceSwitcherDesktop() {
                 <Dropdown.Separator />
                 <WorkspaceMenuItems />
                 <Dropdown.Separator />
-                <Dropdown.Item onSelect={navigation.actions.signOut} disabled={navigation.meta.isSigningOut}>
-                    <LogOut className="size-4 shrink-0 text-error" aria-hidden="true" />
-                    <span className="text-error">{navigation.meta.isSigningOut ? 'Logging out…' : 'Log out'}</span>
+                <Dropdown.Item tone="danger" onSelect={navigation.actions.signOut} disabled={navigation.meta.isSigningOut}>
+                    <LogOut className="size-4 shrink-0" aria-hidden="true" />
+                    {navigation.meta.isSigningOut ? 'Logging out…' : 'Log out'}
                 </Dropdown.Item>
             </Dropdown.Panel>
         </Dropdown>

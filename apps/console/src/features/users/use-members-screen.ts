@@ -10,6 +10,7 @@ import { useTaskLifetime } from "@/hooks/use-task-lifetime"
 import { useQueryText } from "@/hooks/use-query-text"
 import { useRoleChange } from "./use-role-change"
 import { leastPrivilegedRole } from "./role-change"
+import { getErrorMessage } from "@moc/utils/get-error-message"
 
 type InvitationRow = WorkspaceInvitation & { roleName: string | undefined; formattedExpiry: string; busyAction: "resend" | "revoke" | null; disabled: boolean; error: { title: string; description: string } | null; onResend: () => void; onRevoke: () => void }
 type RevokeTarget = { id: string; email: string }
@@ -83,7 +84,7 @@ export function useMembersScreen() {
     try {
       result = await createInvitation(normalizedEmail, roleId || undefined)
     } catch (error) {
-      if (!signal.aborted) toast({ title: "Couldn't send invitation", description: error instanceof Error ? error.message : "Please try again.", variant: "error" })
+      if (!signal.aborted) toast({ title: "Couldn't send invitation", description: getErrorMessage(error, "Please try again."), variant: "error" })
       throw error
     }
     signal.throwIfAborted()
@@ -99,7 +100,7 @@ export function useMembersScreen() {
         if (!result.emailSent) throw new InvitationDeliveryError("Invite email didn't send. Try Resend again later.")
       } else { await revokeInvitation(id); signal.throwIfAborted() }
     } catch (error) {
-      if (!signal.aborted && !(error instanceof InvitationDeliveryError)) toast({ title: "Couldn't update invitation", description: error instanceof Error ? error.message : "Please try again.", variant: "error" })
+      if (!signal.aborted && !(error instanceof InvitationDeliveryError)) toast({ title: "Couldn't update invitation", description: getErrorMessage(error, "Please try again."), variant: "error" })
       throw error
     }
     toast({ title: action === "resend" ? "Invitation resent" : "Invitation revoked", variant: "success" })

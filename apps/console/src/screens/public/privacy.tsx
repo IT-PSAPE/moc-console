@@ -5,7 +5,7 @@ import { PublicDocumentSection as Section } from "./public-document-section"
 export function PrivacyPolicyScreen() {
   return (
     <PublicLayout>
-      <Title.h1 className="mb-2 title-h5">Privacy policy</Title.h1>
+      <Title.h1 className="mb-2">Privacy policy</Title.h1>
       <Paragraph.sm className="text-tertiary mb-8">Last updated: 25 September 2026</Paragraph.sm>
 
       <Paragraph.md className="mb-8">

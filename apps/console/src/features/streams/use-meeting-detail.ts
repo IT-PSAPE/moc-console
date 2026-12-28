@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchZoomMeetingById } from "@/data/fetch-zoom";
 import { deleteLocalZoomMeetingRecord, deleteZoomMeeting, updateZoomMeeting, type CreateMeetingParams } from "@/data/mutate-zoom";
-import { useCopyFeedback } from "@/hooks/use-copy-feedback";
 import { useTaskLifetime } from "@/hooks/use-task-lifetime";
 import { useWorkspaceDetail } from "@/hooks/use-workspace-detail";
 import { useWorkspace } from "@/lib/workspace-context";
@@ -22,7 +21,6 @@ export function useMeetingDetail(id: string | undefined) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [localDeleteOpen, setLocalDeleteOpen] = useState(false);
   const [isRemovingLocal, setIsRemovingLocal] = useState(false);
-  const copied = useCopyFeedback<"join" | "pass">();
   const meeting = detail.data;
   const canCleanupLocal = Boolean(
     meeting
@@ -83,14 +81,6 @@ export function useMeetingDetail(id: string | undefined) {
     }
   }, [meeting, navigate, removeMeeting, toast]);
 
-  const copyJoinUrl = useCallback(() => {
-    copied.actions.copy(meeting?.joinUrl, "join");
-  }, [copied.actions, meeting?.joinUrl]);
-
-  const copyPassword = useCallback(() => {
-    copied.actions.copy(meeting?.password, "pass");
-  }, [copied.actions, meeting?.password]);
-
   const state = useMemo(() => ({
     meeting,
     error: detail.error,
@@ -100,8 +90,7 @@ export function useMeetingDetail(id: string | undefined) {
     isDeleting,
     localDeleteOpen,
     isRemovingLocal,
-    copiedField: copied.state.copiedField,
-  }), [copied.state.copiedField, deleteOpen, detail.error, detail.isLoading, editOpen, isDeleting, isRemovingLocal, localDeleteOpen, meeting]);
+  }), [deleteOpen, detail.error, detail.isLoading, editOpen, isDeleting, isRemovingLocal, localDeleteOpen, meeting]);
 
   return {
     state,
@@ -113,8 +102,6 @@ export function useMeetingDetail(id: string | undefined) {
       remove,
       removeLocal,
       retry: detail.retry,
-      copyJoinUrl,
-      copyPassword,
     },
     meta: {
       canEdit: role?.can_update === true,

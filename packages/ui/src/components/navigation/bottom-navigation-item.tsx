@@ -17,7 +17,7 @@ export function BottomNavigationItem({ icon, label, hasAttention, active, classN
                 {icon}
                 {hasAttention && <Indicator.Dot color="red" aria-hidden="true" className="pointer-events-none absolute -top-0.5 -right-2" />}
             </span>
-            <Label.xs className="truncate max-w-full">{label}</Label.xs>
+            <Label.xs className="max-w-full truncate text-inherit">{label}</Label.xs>
         </NavigationList.Item>
     )
 }

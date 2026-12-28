@@ -61,7 +61,7 @@ describe('public tracking conflict recovery', () => {
     runtime.rerender()
     expect(runtime.result!.state.data.title).toBe('My edit')
     expect(runtime.result!.state.saveDisabled).toBe(true)
-    expect(runtime.result!.state.error).toContain('Could not load the latest details')
+    expect(runtime.result!.state.error).toContain("Couldn't load the latest details")
     expect(onRefreshed).not.toHaveBeenCalled()
 
     await runtime.result!.actions.refresh()

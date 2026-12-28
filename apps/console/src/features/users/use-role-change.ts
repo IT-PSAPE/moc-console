@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context"
 import { useWorkspace } from "@/lib/workspace-context"
 import { mutateScheduledMessage } from "@/features/scheduled-messages/services/scheduled-message-service"
 import { isRoleDemotion } from "./role-change"
+import { getErrorMessage } from "@moc/utils/get-error-message"
 
 type PendingRoleChange = { userId: string; roleId: string; roleName: string }
 type RoleChangeOptions = { users: UserWithRole[]; roles: Role[]; changeRole: (userId: string, roleId: string) => Promise<void> }
@@ -26,7 +27,7 @@ export function useRoleChange({ users, roles, changeRole }: RoleChangeOptions) {
         catch { toast({ title: "Telegram command menus will refresh on the daily run", variant: "error" }) }
       }
     } catch (cause) {
-      toast({ title: "Couldn't update role", description: cause instanceof Error ? cause.message : "Please try again.", variant: "error" })
+      toast({ title: "Couldn't update role", description: getErrorMessage(cause, "Please try again."), variant: "error" })
     }
   }
 

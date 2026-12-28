@@ -22,13 +22,15 @@ type RadioGroupProps = {
 }
 
 export function RadioGroup({ children, className, defaultValue, disabled, name, onValueChange, value }: RadioGroupProps) {
+    function changeValue(next: unknown): void { onValueChange?.(String(next)); }
+
     return (
         <BaseRadioGroup
             className={className}
             defaultValue={defaultValue}
             disabled={disabled}
             name={name}
-            onValueChange={(next) => onValueChange?.(String(next))}
+            onValueChange={changeValue}
             value={value}
         >
             {children}

@@ -7,8 +7,6 @@ export type ModalCloseGuard = () => void
 export type ModalContextValue = {
     state: {
         isOpen: boolean
-        isTopmost: boolean
-        zIndex: number
     }
     actions: {
         // Guarded: runs the registered close guard, or closes outright when none.

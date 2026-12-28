@@ -46,6 +46,7 @@ export default defineConfig(({ mode }) => {
     css: { postcss: { plugins: [namedBreakpointOrder()] } },
     resolve: {
       alias: aliasEntries,
+      dedupe: ['react', 'react-dom'],
     },
     server: {
       proxy: createApiProxy(environment),

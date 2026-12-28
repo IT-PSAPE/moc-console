@@ -1,4 +1,5 @@
 import { renderScheduledMessage, toRichHtml, validateScheduledBody, type InlineKeyboardMarkup, type ScheduledMember, type ScheduledRenderInput, type ScheduledResponse } from '@moc/notifications'
+import { getErrorMessage } from '@moc/utils/get-error-message'
 
 export type ScheduledMessagePreview = { html: string; error: string; attendeeCount: number; replyMarkup: InlineKeyboardMarkup | null; footerLabel: string | null }
 
@@ -37,6 +38,6 @@ export function scheduledMessagePreview(input: ScheduledRenderInput, members: Sc
         const content = removeGeneratedFooter(rendered.text, input)
         return { html: toRichHtml(removeEmptyEditorParagraph(content, input.body)), error: '', attendeeCount: responses.length, replyMarkup: rendered.replyMarkup, footerLabel: scheduledFooterLabel(input) }
     } catch (error) {
-        return { html: '', error: error instanceof Error ? error.message : 'Check message values', attendeeCount: responses.length, replyMarkup: null, footerLabel: null }
+        return { html: '', error: getErrorMessage(error, 'Check message values'), attendeeCount: responses.length, replyMarkup: null, footerLabel: null }
     }
 }

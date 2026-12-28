@@ -61,7 +61,7 @@ export function ScheduledOccurrenceList() {
                         {occurrence.canResend ? <Dropdown.Item onSelect={resendMessage}><Undo className="size-4" aria-hidden="true" />Resend</Dropdown.Item> : null}
                         {occurrence.canDuplicate ? <Dropdown.Item onSelect={duplicateMessage}><Copy className="size-4" aria-hidden="true" />Duplicate</Dropdown.Item> : null}
                         <Dropdown.Separator />
-                        <Dropdown.Item onSelect={deleteMessage} disabled={state.busy || !occurrence.canDelete}><Trash className="size-4 text-error" aria-hidden="true" /><span className="text-error">Delete</span></Dropdown.Item>
+                        <Dropdown.Item tone="danger" onSelect={deleteMessage} disabled={state.busy || !occurrence.canDelete}><Trash className="size-4" aria-hidden="true" />Delete</Dropdown.Item>
                     </Dropdown.Panel>
                 </Dropdown>
             </ListItemCard.Accessory>

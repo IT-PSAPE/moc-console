@@ -48,7 +48,7 @@ function ModalRoot({ children, closeOnBackdropClick = true, closeOnEscape = true
     }, [setOpen])
 
     const value = useMemo<ModalContextValue>(() => ({
-        state: { isOpen, isTopmost: true, zIndex: 9000 },
+        state: { isOpen },
         actions: {
             close,
             open: () => setOpen(true),

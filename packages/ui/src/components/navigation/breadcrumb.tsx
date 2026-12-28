@@ -1,6 +1,5 @@
-import { Button as BaseButton } from '@base-ui/react/button'
 import { CaretRight as NavArrowRight } from '../../icons'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@moc/utils/cn'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
@@ -92,11 +91,11 @@ function deriveBreadcrumbs(pathname: string, overrides: BreadcrumbOverrides): Ar
 type BreadcrumbItemProps = {
     label: string
     isLast: boolean
-    onClick: () => void
+    to: string
     icon?: ReactNode
 }
 
-function BreadcrumbItem({ label, isLast, onClick, icon }: BreadcrumbItemProps) {
+function BreadcrumbItem({ label, isLast, to, icon }: BreadcrumbItemProps) {
     if (isLast) {
         return (
             <span className="paragraph-sm text-primary font-medium flex items-center gap-1">
@@ -106,9 +105,9 @@ function BreadcrumbItem({ label, isLast, onClick, icon }: BreadcrumbItemProps) {
     }
 
     return (
-        <BaseButton type="button" onClick={onClick} className="paragraph-sm text-tertiary hover:text-secondary cursor-pointer flex items-center gap-1 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand" >
+        <Link to={to} className="paragraph-sm text-tertiary hover:text-secondary flex items-center gap-1 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand">
             {icon} {label}
-        </BaseButton>
+        </Link>
     )
 }
 
@@ -120,7 +119,6 @@ function BreadcrumbSeparator() {
 
 function BreadcrumbRoot({ className }: { className?: string }) {
     const { pathname } = useLocation()
-    const navigate = useNavigate()
     const { overrides } = useContext(BreadcrumbOverridesContext)
     const isLandscape = useIsLandscape()
 
@@ -136,7 +134,7 @@ function BreadcrumbRoot({ className }: { className?: string }) {
                     return (
                         <li key={crumb.path} className="flex items-center gap-1.5">
                             {index > 0 && <BreadcrumbSeparator />}
-                            <BreadcrumbItem label={crumb.label} isLast={isLast} onClick={() => navigate(crumb.path)} />
+                            <BreadcrumbItem label={crumb.label} isLast={isLast} to={crumb.path} />
                         </li>
                     )
                 })}

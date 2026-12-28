@@ -15,6 +15,7 @@ import { scheduledSendTimezoneLabel } from './scheduled-timezone-label'
 import type { ScheduledConfirmation } from './scheduled-confirmation'
 import { canSendScheduledOccurrence, createScheduledMessageViewModel } from './scheduled-message-view-model'
 import { isEventTimedAttendance } from './scheduled-message-payload'
+import { getErrorMessage } from '@moc/utils/get-error-message'
 
 const empty: ScheduledSnapshot = { workspaceTimezone: DEFAULT_TIMEZONE, schedules: [], occurrences: [], memberTypes: [], groups: [], members: [] }
 const frequencyItems: { value: Exclude<ScheduledFrequency, 'weekdays'>; label: string }[] = [
@@ -47,7 +48,7 @@ export function useScheduledMessages() {
     const [error, setError] = useState('')
     const [details, setDetails] = useState<ScheduledOccurrence | null>(null)
     const [confirmation, setConfirmation] = useState<ScheduledConfirmation | null>(null)
-    const loadError = resourceError instanceof Error ? resourceError.message : resourceError ? 'Loading failed' : ''
+    const loadError = resourceError instanceof Error ? resourceError.message : resourceError ? "Couldn't load messages." : ''
     const visibleSnapshot = loadedWorkspaceId === currentWorkspaceId ? snapshot : empty
     const occurrenceLink = useScheduledOccurrenceLink({ occurrences: visibleSnapshot.occurrences, workspaceId: currentWorkspaceId, ready: hasData && loadedWorkspaceId === currentWorkspaceId, enabled: tab === 'upcoming' })
     const selectedData = tab === 'history' ? history.data : visibleSnapshot
@@ -139,7 +140,7 @@ export function useScheduledMessages() {
         }
         if (op === 'schedule.create') {
             try { messageDrafts.actions.persist() }
-            catch (reason) { setConfirmation(null); setError(reason instanceof Error ? reason.message : "Couldn't preserve this send attempt"); return }
+            catch (reason) { setConfirmation(null); setError(getErrorMessage(reason, "Couldn't preserve this send attempt")); return }
         }
         if (!await mutate(op, confirmation.data)) return
         setConfirmation(null)

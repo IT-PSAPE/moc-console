@@ -33,8 +33,8 @@ export function ConfirmationDialog({ cancelLabel = 'Cancel', confirmDisabled = f
     return (
         <BaseAlertDialog.Root open={open} onOpenChange={handleOpenChange}>
             <BaseAlertDialog.Portal container={overlayState.rootElement ?? undefined}>
-                <BaseAlertDialog.Backdrop className={cn(backdropMotionClassName, 'z-[9100]')} />
-                <BaseAlertDialog.Viewport className="pointer-events-none fixed inset-0 z-[9100] flex items-center justify-center overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
+                <BaseAlertDialog.Backdrop className={cn(backdropMotionClassName, 'z-prompt')} />
+                <BaseAlertDialog.Viewport className="pointer-events-none fixed inset-0 z-prompt flex items-center justify-center overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
                     <BaseAlertDialog.Popup finalFocus={finalFocus} className={cn(
                         'pointer-events-auto flex max-h-full w-full max-w-md flex-col rounded-xl border border-secondary bg-primary shadow-xl outline-none',
                         dialogMotionClassName,

@@ -1,4 +1,4 @@
-import { Outlet, matchPath, useLocation } from 'react-router-dom'
+import { Outlet, matchPath, useLocation, useMatches } from 'react-router-dom'
 import { Suspense } from 'react'
 import { Page } from '@moc/ui/components/layout/page'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
@@ -96,7 +96,10 @@ function WorkspaceAccessGate() {
     )
 }
 
+// Each page starts fresh, but a page with a panel at its own address (a new message
+// over the message list) stays mounted, so the panel can slide in and out over it.
 function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
-    const location = useLocation()
-    return <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
+    const { pathname } = useLocation()
+    const page = useMatches().find((match) => match.pathname !== '/')
+    return <ErrorBoundary key={page?.pathname ?? pathname} resetKey={pathname}>{children}</ErrorBoundary>
 }

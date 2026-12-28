@@ -10,7 +10,7 @@ function isCanonicalVideo(video: Partial<YouTubeVideo> | undefined, videoId: str
 
 export async function fetchYouTubeVideo(videoId: string, workspaceId: string, generation?: string): Promise<YouTubeVideo> {
   const response = await youtubeApiFetch(`/videos?part=snippet&id=${encodeURIComponent(videoId)}`, { workspaceId, generation })
-  if (!response.ok) throw await providerRequestError(response, "Failed to fetch video metadata")
+  if (!response.ok) throw await providerRequestError(response, "Couldn't fetch video metadata")
   const data = await response.json() as { items?: YouTubeVideo[] }
   const video = data.items?.find((item) => item.id === videoId)
   if (!isCanonicalVideo(video, videoId)) throw new Error("The video's current metadata could not be confirmed. Refresh streams before updating.")
@@ -41,7 +41,7 @@ export async function updateVideoMetadata(videoId: string, metadata: { categoryI
       tags: snippet.tags ?? [], ...(snippet.defaultLanguage ? { defaultLanguage: snippet.defaultLanguage } : {}),
     } },
   })
-  if (!response.ok) throw await providerRequestError(response, "Failed to update video metadata")
+  if (!response.ok) throw await providerRequestError(response, "Couldn't update video metadata")
   const accepted = await response.json() as Partial<YouTubeVideo>
   const canonical = isCanonicalVideo(accepted, videoId)
     ? accepted : await fetchYouTubeVideo(videoId, workspaceId, generation)

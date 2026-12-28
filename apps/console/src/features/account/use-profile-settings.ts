@@ -4,6 +4,7 @@ import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
 import { useTaskLifetime } from "@/hooks/use-task-lifetime"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { useEffect, useRef, useState, type ChangeEvent } from "react"
+import { getErrorMessage } from "@moc/utils/get-error-message"
 
 export const PROFILE_STATUS_MAX_LENGTH = 500
 
@@ -215,7 +216,7 @@ export function useProfileSettings({ open, onOpenChange }: UseProfileSettingsPro
       if (controller.signal.aborted) return
       toast({
         title: "Couldn't remove photo",
-        description: error instanceof Error ? error.message : "Please try again.",
+        description: getErrorMessage(error, "Please try again."),
         variant: "error",
       })
     } finally {

@@ -3,6 +3,7 @@ import { validateScheduledAttendanceGroups, validateScheduledBody, type Schedule
 import { scheduledRescheduleField, scheduledTimestamp } from './scheduled-timestamps'
 import { useScheduledAttendanceGroupEditor } from './use-scheduled-attendance-group-editor'
 import { editValueForOccurrence, type ScheduledMessageEditField } from './scheduled-message-view-model'
+import { getErrorMessage } from '@moc/utils/get-error-message'
 
 type EditDraft = { id: string; revision: number; field: ScheduledMessageEditField; value: string; scope: ScheduledEditScope }
 type EditorOptions = {
@@ -80,7 +81,7 @@ export function useScheduledOccurrenceEditor({ workspaceId, data, busy, mutate, 
                 value = String(minutes)
             }
         } catch (reason) {
-            setError(reason instanceof Error ? reason.message : 'Check the message details')
+            setError(getErrorMessage(reason, 'Check the message details'))
             return
         }
         if (await mutate('occurrence.edit', { id: edit.id, revision: edit.revision, field: edit.field, value, scope: edit.scope })) setEditing(null)

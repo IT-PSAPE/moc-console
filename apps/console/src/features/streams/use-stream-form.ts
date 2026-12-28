@@ -5,16 +5,16 @@ import { useWorkspace } from "@/lib/workspace-context";
 import { useAuth } from "@/lib/auth-context";
 import { useSaveFeedback } from "@/hooks/use-save-feedback";
 import { useTaskLifetime } from "@/hooks/use-task-lifetime";
-import { fetchImageBlob, imageDownloadUrl, INVALID_THUMBNAIL_URL_MESSAGE, THUMBNAIL_MAX_SIZE_BYTES, THUMBNAIL_TOO_LARGE_MESSAGE, UNFETCHABLE_THUMBNAIL_MESSAGE } from "@moc/utils/blob-fetch";
+import { imageDownloadUrl, INVALID_THUMBNAIL_URL_MESSAGE, THUMBNAIL_MAX_SIZE_BYTES, THUMBNAIL_TOO_LARGE_MESSAGE } from "@moc/utils/blob-fetch";
 import type { FilePartition } from "@moc/utils/file-constraints";
 import { formatUtcIsoForDateTimeInput, validatedDateTimeInputToUtcIso } from "@moc/utils/zoned-date-time";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
-import type { ThumbnailStatus } from "./stream-thumbnail-field";
 import type { ProviderCreateAttempt } from "@moc/types/streams/provider-create-attempt";
 import { youtubeCreateIssues } from "@/utils/provider-create-validation";
 import { useProviderCreateDraft } from "./use-provider-create-draft";
 import { useProviderCreateIssues } from "./use-provider-create-issues";
 import { useStreamOptions } from "./use-stream-options";
+import { useStreamThumbnailSource, type ThumbnailSelection } from "./use-stream-thumbnail-source";
 
 export type StreamFormData = {
   title: string;
@@ -59,11 +59,6 @@ export type StreamFormFields = {
 
 export type UpdateStreamField = <Key extends keyof StreamFormFields>(field: Key, value: StreamFormFields[Key]) => void;
 
-type ThumbSelection =
-  | { kind: "file"; file: File }
-  | { kind: "url"; url: string }
-  | null;
-
 type UseStreamFormOptions = {
   initialTitle?: string;
   initialScheduledAt?: string;
@@ -100,16 +95,12 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   );
   const [savePreset, setSavePreset] = useState(false);
   const [notifyDestinations, setNotifyDestinations] = useState<NotifyDestination[]>([]);
-  const [thumbSelection, setThumbSelection] = useState<ThumbSelection>(
+  const [thumbSelection, setThumbSelection] = useState<ThumbnailSelection>(
     presetThumbnailUrl ? { kind: "url", url: presetThumbnailUrl } : null,
   );
   const [thumbName, setThumbName] = useState<string | undefined>(
     presetThumbnailUrl ? fileNameFromUrl(presetThumbnailUrl, "Preset thumbnail") : undefined,
   );
-  const [thumbBlob, setThumbBlob] = useState<Blob | null>(null);
-  const [thumbStatus, setThumbStatus] = useState<ThumbnailStatus>("idle");
-  const [thumbError, setThumbError] = useState<string | null>(null);
-  const [thumbPreviewUrl, setThumbPreviewUrl] = useState<string | null>(null);
   const [thumbnailUrlInput, setThumbnailUrlInput] = useState("");
   const [thumbnailMode, setThumbnailMode] = useState<"file" | "url">("file");
   const [categoryId, setCategoryId] = useState<string | null>(stream?.pendingMetadata?.categoryId ?? seed?.categoryId ?? null);
@@ -126,7 +117,8 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   const [isDirty, setIsDirty] = useState(false);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [discardChangesOpen, setDiscardChangesOpen] = useState(false);
-  const thumbReady = !thumbSelection || (thumbStatus === "ready" && thumbBlob !== null);
+  const { state: thumbnailSource, actions: thumbnailActions } = useStreamThumbnailSource(open, thumbSelection);
+  const thumbReady = !thumbSelection || (thumbnailSource.status === "ready" && thumbnailSource.blob !== null);
   const chosenStartTime = useMemo(() => scheduledStartTime ? validatedDateTimeInputToUtcIso(scheduledStartTime, browserTimeZone) : null, [scheduledStartTime, browserTimeZone]);
   const issues = useProviderCreateIssues();
   const invalidStartTimeError = scheduledStartTime && !chosenStartTime ? "Choose a valid date and time in your browser timezone." : undefined;
@@ -187,54 +179,6 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
     if (latencyPreference === "ultraLow") setEnableDvr(false);
   }, [latencyPreference]);
 
-  useEffect(() => {
-    const selection = thumbSelection;
-    if (!open || !selection) {
-      setThumbBlob(null);
-      setThumbStatus("idle");
-      setThumbError(null);
-      setThumbPreviewUrl(null);
-      return;
-    }
-
-    let active = true;
-    if (selection.kind === "file") {
-      const objectUrl = URL.createObjectURL(selection.file);
-      setThumbBlob(selection.file);
-      setThumbStatus("ready");
-      setThumbError(null);
-      setThumbPreviewUrl(objectUrl);
-      return () => URL.revokeObjectURL(objectUrl);
-    }
-
-    setThumbStatus("resolving");
-    setThumbError(null);
-    setThumbBlob(null);
-    setThumbPreviewUrl(null);
-    let objectUrl: string | null = null;
-    const controller = new AbortController();
-    fetchImageBlob(selection.url, controller.signal)
-      .then((blob) => {
-        if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setThumbBlob(blob);
-        setThumbStatus("ready");
-        setThumbPreviewUrl(objectUrl);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setThumbBlob(null);
-        setThumbStatus("error");
-        setThumbError(error instanceof RangeError ? error.message : UNFETCHABLE_THUMBNAIL_MESSAGE);
-        setThumbPreviewUrl(null);
-      });
-    return () => {
-      active = false;
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [open, thumbSelection]);
-
   function requestClose() {
     if (isDirty) {
       setDiscardChangesOpen(true);
@@ -283,8 +227,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
     if (submittingRef.current) return;
     const rejection = batch.rejections[0];
     if (!rejection || batch.acceptedFiles.length) return;
-    setThumbStatus("error");
-    setThumbError(rejection.file.size > THUMBNAIL_MAX_SIZE_BYTES ? THUMBNAIL_TOO_LARGE_MESSAGE : rejection.reason);
+    thumbnailActions.reject(rejection.file.size > THUMBNAIL_MAX_SIZE_BYTES ? THUMBNAIL_TOO_LARGE_MESSAGE : rejection.reason);
   }
 
   function handleThumbnailUrlConfirm() {
@@ -295,8 +238,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
     try {
       url = imageDownloadUrl(input);
     } catch {
-      setThumbStatus("error");
-      setThumbError(INVALID_THUMBNAIL_URL_MESSAGE);
+      thumbnailActions.reject(INVALID_THUMBNAIL_URL_MESSAGE);
       return;
     }
     setThumbSelection({ kind: "url", url });
@@ -367,8 +309,8 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
     const controller = tasks.start();
     if (controller.signal.aborted) return;
     submittingRef.current = controller;
-    const thumbnail: ThumbnailSource = thumbSelection && thumbBlob && thumbStatus === "ready"
-      ? { blob: thumbBlob, origin: thumbSelection.kind, sourceUrl: thumbSelection.kind === "file" ? null : thumbSelection.url }
+    const thumbnail: ThumbnailSource = thumbSelection && thumbnailSource.blob && thumbnailSource.status === "ready"
+      ? { blob: thumbnailSource.blob, origin: thumbSelection.kind, sourceUrl: thumbSelection.kind === "file" ? null : thumbSelection.url }
       : null;
 
     setIsSubmitting(true);
@@ -398,7 +340,7 @@ export function useStreamForm({ open, onOpenChange, onSubmit, stream, preset, in
   return {
     state: {
       title, titleError, description, descriptionError: issues.meta.messageFor("description"), tagsError: issues.meta.messageFor("tags"), privacyStatus, isForKids, scheduledStartTime, startTimeError, savePreset, notifyDestinations,
-      thumbSelection, thumbName, thumbStatus, thumbError, thumbPreviewUrl, thumbnailUrlInput, thumbnailMode,
+      thumbSelection, thumbName, thumbStatus: thumbnailSource.status, thumbError: thumbnailSource.error, thumbPreviewUrl: thumbnailSource.previewUrl, thumbnailUrlInput, thumbnailMode,
       categoryId, tags, tagInput, playlistId, latencyPreference, enableDvr, enableEmbed, enableAutoStart,
       enableAutoStop, options, isSubmitting, discardChangesOpen, saveError: feedback.state.error,
     },

@@ -1,29 +1,10 @@
 import { formatUtcIsoForDateTimeInput } from '@moc/utils/zoned-date-time'
+import { formatDateTime } from '@moc/utils/date-format'
 import { resolveBrowserDateTimeInput } from '@moc/utils/browser-date-time'
 
-export function formatDate(dateStr: string): string {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  return date.toLocaleDateString('en-ZA', { year: 'numeric', month: 'long', day: 'numeric' })
-}
-
-// timeZone is optional so existing callers keep rendering in the visitor's
-// zone. Venue times always pass the venue's zone: a booked window has to read
-// the same on every device, whatever the device thinks the time is.
-export function formatDateTime(dateStr: string, timeZone?: string): string {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  return date.toLocaleString('en-ZA', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone, timeZoneName: timeZone ? 'shortOffset' : undefined })
-}
-
+/** What a visitor typed into a date and time field, as text; empty until it is a real moment. */
 export function formatBrowserDateTimeInput(value: string): string {
-  return formatDateTime(resolveBrowserDateTimeInput(value) ?? '')
-}
-
-export function formatTime(dateStr: string, timeZone?: string, timeZoneName?: Intl.DateTimeFormatOptions['timeZoneName']): string {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  return date.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone, timeZoneName })
+  return formatDateTime(resolveBrowserDateTimeInput(value), { fallback: '' })
 }
 
 // A calendar day chosen on DateSlotPicker is a plain browser-local Date (no

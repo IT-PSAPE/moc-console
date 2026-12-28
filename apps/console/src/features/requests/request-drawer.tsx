@@ -120,9 +120,9 @@ export function RequestPanelContent({ request, onClose, open, isDirtyRef, reques
                 )}
               </Dropdown.Item>
               <Dropdown.Separator />
-              <Dropdown.Item disabled={!detail.meta.canDelete} onSelect={detail.actions.openDeleteModal}>
-                <Trash className="size-4 text-error" />
-                <span className="text-error">Delete</span>
+              <Dropdown.Item tone="danger" disabled={!detail.meta.canDelete} onSelect={detail.actions.openDeleteModal}>
+                <Trash className="size-4" />
+                Delete
               </Dropdown.Item>
             </Dropdown.Panel>
           </Dropdown>}

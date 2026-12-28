@@ -22,7 +22,7 @@ function Fixture() {
  function externalDate() { setSelected(new Date(2027,2,12)) }
  function rerenderSame() { setSelected(new Date(2026,11,15)) }
  return <OverlayProvider><main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-5 text-primary">
- <h1 className="label-lg">Shared property controls</h1>
+ <h1 className="title-h5">Shared property controls</h1>
  <section aria-label="Property matrix" className="flex min-w-0 flex-col gap-1">
  <MetaRow icon={<Hash />} label="Static text"><Paragraph.sm>Same leading value edge</Paragraph.sm></MetaRow>
  <MetaRow icon={<Hash />} label="Input"><Input aria-label="Property input" style="ghost" defaultValue="Same leading value edge" /></MetaRow>

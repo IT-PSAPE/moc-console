@@ -48,6 +48,8 @@ function getFriendlyError(error: Error): FriendlyError {
 
 type ErrorBoundaryProps = {
     children: ReactNode
+    /** When this changes, an error is cleared and the children get another try. */
+    resetKey?: string
 }
 
 type ErrorBoundaryState = {
@@ -63,6 +65,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     componentDidCatch(error: Error, info: ErrorInfo) {
         console.error('[ErrorBoundary] caught error', error, info)
+    }
+
+    componentDidUpdate(previous: ErrorBoundaryProps) {
+        if (this.state.error && previous.resetKey !== this.props.resetKey) this.setState({ error: null })
     }
 
     render() {

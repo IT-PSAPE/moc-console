@@ -13,8 +13,7 @@ function GroupedListGroup({ children, className, ...props }: HTMLAttributes<HTML
   return <section className={cn("flex min-w-0 flex-col", className)} {...props}>{children}</section>;
 }
 
-// Group label above the card: a status dot (render `<Indicator.Dot className="size-2" />`,
-// not the ringed `<Indicator />`) + a quiet label-xs caption, not a bold row title.
+// Group label above the card: a quiet label-xs caption, not a bold row title. Name a status with `<Indicator.Label>`.
 function GroupedListHeader({ children, className, ...props }: HTMLAttributes<HTMLElement>) {
   return <header className={cn("flex items-center gap-2 px-1 pb-2 label-xs text-quaternary", className)} {...props}>{children}</header>;
 }

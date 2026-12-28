@@ -198,7 +198,7 @@ export function useChecklistAssignees(checklistId: string, activitySessionId: st
       canReset: canUpdate && canClear,
       canClear: canClear && assignments.items.size > 0,
       pendingIds,
-      error: error ? getErrorMessage(error, "Could not load checklist assignees.") : null,
+      error: error ? getErrorMessage(error, "Couldn't load checklist assignees.") : null,
       isFetching,
       isLoading,
     },

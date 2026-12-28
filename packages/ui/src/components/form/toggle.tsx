@@ -60,10 +60,12 @@ const thumbVariants = cv({
 })
 
 export function Toggle({ checked, onChange, disabled, size = 'md', className, children, ...rest }: ToggleProps) {
+    function changeChecked(next: boolean): void { onChange(next) }
+
     const control = (
         <Switch.Root
             checked={checked}
-            onCheckedChange={(next) => onChange(next)}
+            onCheckedChange={changeChecked}
             disabled={disabled}
             aria-label={rest['aria-label']}
             className={cn(trackVariants({ size, checked: checked ? 'true' : 'false' }), !children && className)}

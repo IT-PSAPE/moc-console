@@ -107,10 +107,10 @@ export function StreamsCollection() {
           <Alert variant="error" title="Couldn't load Zoom meetings" description={zoom.state.loadError} action={<Button variant="secondary" disabled={zoom.meta.isLoading} onClick={handleRetryZoomLoad}>Retry</Button>} />
         ) : null}
         {youtube.state.syncError && !youtube.meta.needsReauth ? (
-          <Alert variant="error" title={providerFailureTitle("YouTube", youtube.meta.providerFailure, "YouTube sync failed")} description={youtube.state.syncError} action={<Button variant="secondary" disabled={youtube.state.isSyncing} onClick={handleRetryYouTubeSync}>Retry sync</Button>} />
+          <Alert variant="error" title={providerFailureTitle("YouTube", youtube.meta.providerFailure, "Couldn't sync YouTube")} description={youtube.state.syncError} action={<Button variant="secondary" disabled={youtube.state.isSyncing} onClick={handleRetryYouTubeSync}>Retry sync</Button>} />
         ) : null}
         {zoom.state.syncError && !zoom.meta.needsReauth ? (
-          <Alert variant="error" title={providerFailureTitle("Zoom", zoom.meta.providerFailure, "Zoom sync failed")} description={zoom.state.syncError} action={<Button variant="secondary" disabled={zoom.state.isSyncing} onClick={handleRetryZoomSync}>Retry sync</Button>} />
+          <Alert variant="error" title={providerFailureTitle("Zoom", zoom.meta.providerFailure, "Couldn't sync Zoom")} description={zoom.state.syncError} action={<Button variant="secondary" disabled={zoom.state.isSyncing} onClick={handleRetryZoomSync}>Retry sync</Button>} />
         ) : null}
         {pending.meta.isVisible ? (
           <PendingCreationsList

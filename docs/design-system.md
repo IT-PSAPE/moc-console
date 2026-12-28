@@ -134,8 +134,8 @@ letter-spacing.
 | Badge text                                  | `text-xs font-medium` (inside Badge)    | 12 / 500        |
 | Body copy on public/legal pages only        | `Paragraph.md`                          | 16 / 400 / 24   |
 
-Never use `title-h1`–`h4`, `Label.lg/bg`, `Paragraph.lg/bg` inside the app
-shell. Never use raw `text-base`, `text-lg`, `text-xl`, `font-bold`.
+`Title.h1` is the one page title outside the shell (24px); there are no larger sizes.
+Never use `Label.bg` inside the app shell. Never use raw `text-base`, `text-lg`, `text-xl`, `font-bold`.
 
 **12px is the smallest text anywhere.** Do not write `text-[9px]`, `text-[10px]` or
 `text-[11px]`; use `text-xs` (or `Label.xs` / `Paragraph.xs`) and enlarge the
@@ -306,7 +306,8 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Row `border-b border-secondary last:border-b-0 hover:bg-secondary`. **No `border-r` cell borders.**
 
 ### Kanban
-- Column header `flex items-center gap-2 px-1 pb-2 Label.xs text-quaternary` with count badge.
+- Column header `flex items-center gap-2 px-1 pb-2 Label.xs text-quaternary` with `Indicator.Label` (dot and status name, also used by `GroupedList.Header`) and a count badge.
+- On touch a card is picked up by press and hold, so a swipe always scrolls the board.
 - Column body `flex flex-col gap-2 rounded-xl bg-secondary p-2`.
 - Card `rounded-lg border border-secondary bg-primary shadow-xs p-3 flex flex-col gap-1.5`; title `Label.sm`, meta `Paragraph.xs text-tertiary`.
 
@@ -323,7 +324,7 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Label `Label.sm text-primary`, description `Paragraph.xs text-tertiary`. Control column `flex justify-end` with `max-w-sm` controls.
 
 ### MetaRow (detail label/value)
-- Use a fluid label column capped at `9rem`. Align the start of plain text and ghost control values on the same axis, and let multiline values determine row height.
+- Use a fluid label column capped at `9rem`. Icon, label and the first line of the value share a 20px line, so they sit level. Align the start of plain text and ghost control values on the same axis, and let multiline values determine row height.
 - In the value column, direct ghost Select and Combobox controls share a desktop width of up to `16rem` measured from the text axis. They fill the available width below `768px`. Ghost date and time pairs (`DateTimeFields style="ghost"`) sit on one line at `10rem` (date) and `6.5rem` (time) with a 16px gap, the pair no wider than its content; below `768px` the date fills the remaining width beside the `6.5rem` time, and below `480px` they stack. Separate Due date / Due time rows cap their inputs at `max-w-40` and `max-w-26` to match.
 
 ### EmptyState
@@ -341,11 +342,11 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 ## 9. Overlays
 
 ### Tooltip (`overlays/tooltip.ts`)
-- Compound `Tooltip.Provider` / `Root` / `Trigger` / `Content` over Base UI Tooltip. Popup: `rounded-md px-2 py-1 paragraph-xs`, inverse neutral surface (`bg-text-primary text-background-primary`), `shadow-lg`, `max-w-64`, 150ms fade. Opens after 400ms hover or on keyboard focus; hidden on touch-only devices (`[@media(hover:none)]:hidden`).
+- Compound `Tooltip.Provider` / `Root` / `Trigger` / `Content` over Base UI Tooltip. Popup: `rounded-md px-2 py-1 paragraph-xs`, inverse neutral surface (`bg-text-primary text-background-primary`), `shadow-lg`, `max-w-64`, a short fade. Opens after 400ms hover or on keyboard focus; hidden on touch-only devices (`[@media(hover:none)]:hidden`).
 - `TooltipLabel` echoes a control's accessible name as its tooltip; `Button.Icon`, `Button.IconLink` and the sidebar rail items use it. Each app root wraps the tree in `Tooltip.Provider` so neighbouring tips open instantly.
 
 ### Modal
-- Backdrop `bg-overlay/50 backdrop-blur-[2px]`.
+- Backdrop `bg-overlay/50 backdrop-blur-[2px]`; behind a phone sheet it has no blur, which phones repaint every frame.
 - Panel `w-full max-w-md rounded-xl border border-secondary bg-primary shadow-xl` (`max-w-lg` for forms, `max-w-2xl` for editors; pick via className). Phone: bottom sheet, `rounded-t-xl`.
 - `Modal.Header`: `flex items-center gap-3 min-h-14 px-5 py-3 border-b border-secondary`; the title is a real `<h2>` (children keep their `Label.md text-primary` style) with an optional `description` slot (`Paragraph.xs text-tertiary`); a close `Button.Icon size="sm" variant="ghost"` (`aria-label="Close"`) is **always** rendered, pinned right, as a sibling of the title. Never add a second close button inside a header.
 - Every close request (Escape, backdrop press, swipe, header close, `Modal.Close`) goes through `actions.close`. A modal whose Cancel button asks for confirmation registers that same handler with `useModalCloseGuard(requestClose)` (or passes it as `onOpenChange(false)`), so Escape and the header close ask too; do not disable Escape (`closeOnEscape={false}`) to avoid losing a draft. `closeOnEscape` is only for suspending dismissal while a save is in flight.
@@ -357,6 +358,13 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 ### Drawer
 - Panel `max-w-md` (filters, detail peeks) or `max-w-xl` (editors) with 8px inset, `rounded-xl border border-secondary shadow-xl`. Top and bottom panels cap at `max-h-[80dvh]` (dynamic viewport units, so a phone's collapsing address bar never pushes the panel off screen).
 - Header/Content/Footer paddings identical to Modal (`px-5`). Header `min-h-14`. Use `Drawer.Title` (a real `<h2>`, `Label.md`) for the heading beside a `Drawer.Close` button.
+
+### Phone sheets (`overlays/mobile-sheet.tsx`)
+- Every dialog, menu, select, drawer and detail pane becomes a bottom sheet on phones. Only account and navigation fill the screen.
+- A sheet is as tall as its content, up to the screen less 1rem. It has one resting height: no half-open stop. Sheets whose content changes while open (search results, a record still loading) hold `mobileSheetSearchPanelClassName` or `mobileSheetRecordPanelClassName`; any other change of height is animated (`useSheetResizeMotion`).
+- The sheet stays under the finger from where it is, never from where it started. A short flick or a long drag closes it; anything else returns it. The backdrop clears as the sheet goes.
+- Side margins are 1.25rem. List rows line up with them.
+- Opening a sheet from a sheet moves the first one back. Closing the pane that opened a dialog, or turning the phone, takes the dialog along and keeps it in front.
 
 ### CollectionOptions (`overlays/collection-options*.tsx`)
 - One collection has **one** options button, and everything that changes how it is shown lives behind it: view, scope, filters, sort. Nothing else sits beside the search field except the page's own actions, and there is no second toolbar row.
@@ -375,6 +383,7 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - A key or shortcut hint: Badge metrics (`h-[22px] min-w-[22px] px-1.5 rounded-md border border-secondary bg-primary`) in `font-mono text-xs font-medium text-tertiary`. Use it for shortcut hints in buttons and the shortcuts dialog.
 
 ### Dropdown / Popover
+- An item that deletes, rejects or ends something takes `tone="danger"`; do not colour its icon or label by hand.
 - See §7 item spec. Trigger is a `Button`/`Button.Icon` (`variant="secondary"` or `"ghost"`), never a bare div.
 
 ## 10. Pages
@@ -411,6 +420,10 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Sections `px-page-gutter py-5` separated by `Divider` with no extra margin. Section title `Label.sm text-primary` with `pb-3`; meta rows use `MetaRow`.
 - Actions live in the top bar / header right (`Page.Actions`) as `secondary` and `ghost` icon buttons, overflow in a Dropdown.
 
+### Editing on a detail page
+- Save and Discard stay docked at the bottom on phones, so the form does not move when they appear.
+- Delete is `danger-secondary` until the confirmation, where it is `danger`.
+
 ### Settings-style pages (Settings, Telegram, Members)
 - `Page.Content width="standard"`; sections stacked with `gap-8`; each section: `Label.md` title (no description that restates it), then `pt-3` → Card of `SettingsRow`s or list rows. Settings has one save model: every setting autosaves (selects, checkboxes and toggles on change, text on blur or Enter) and the section shows `SaveStatus` in its header. Invalid text shows `FormField.Error` and stays in the field; it is never silently reverted. There are no section Save buttons.
 
@@ -419,10 +432,10 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Card `max-w-sm w-full rounded-xl border border-secondary bg-primary shadow-xs p-6 flex flex-col gap-5`; title `title-h5`; fields `gap-4`; submit full width `h-control`. "Continue with Google" is the page's single `primary` action; while connecting it swaps the Google mark for the Gather loader.
 - The boot screen (session and workspace check) shows the brand mark and Gather loader after the 250ms delay.
 - Public documents: `max-w-content-sm`, `title-h5` page title, `Label.md` section titles, `Paragraph.md` body.
-- MOC Request pages follow the same rules: `title-h5` page titles with `outline-none` (the heading takes programmatic focus but must not draw a box), default `rounded-lg` buttons (no pills), `gap-4` between fields, and `my-8`/`mt-6` around the progress bar and actions. The `Back` button is pulled out by its own padding (`-ml-3`) so its arrow lines up with the title and fields. Messages about the step sit in `PublicFlow.Actions`, above the button. The friendly home cards and illustrations stay.
+- MOC Request pages follow the same rules: `title-h5` page titles with `outline-none` (the heading takes programmatic focus but must not draw a box), default `rounded-lg` buttons (no pills), `gap-4` between fields, and `my-8`/`mt-6` around the progress bar and actions. The `Back` button is pulled out by its own padding (`-ml-3`) so its arrow lines up with the title and fields. Messages about the step sit in `PublicFlow.Actions`, above the button. The friendly home cards and illustrations stay. Each step opens at the top of the page. Time slots are a grid that shows every slot on phones; it never scrolls inside the page.
 
 ### Quote banner (Overview)
-- `OverviewBanner`: `rounded-xl`, `min-h-[12.5rem]` (about 200px; 9.5rem on phones with a short art band above the quote card), no hard-coded colours. Surface `bg-quote-art`, attribution rule `border-quote-accent` (both tokens in `index.css` with dark values), quote card `bg-primary rounded-lg`. In dark mode the illustration and any uploaded image are dimmed (`dark:opacity-60/70`). It fades in once on load (`motion-safe:animate-fade-in`). The serif quote and the illustration are deliberate and stay.
+- `OverviewBanner`: `rounded-xl`, `min-h-[12.5rem]` (about 200px; 9.5rem on phones with a short art band above the quote card), no hard-coded colours. Surface `bg-quote-art`, attribution rule `border-quote-accent` (both tokens in `index.css` with dark values), quote card `bg-primary rounded-lg`. In dark mode the illustration and any uploaded image are dimmed (`dark:opacity-60/70`). It fades in once on load (`animate-fade-in`). The serif quote and the illustration are deliberate and stay.
 
 ### Navigation
 - Rail: items `size-control rounded-lg` icon `size-5`, active `bg-brand text-brand`, `gap-1` between items, `p-2` rail padding.
@@ -430,6 +443,15 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Attention counts: `NavigationBadge` (`navigation/navigation-badge.tsx`, exposed as `Sidebar.Badge` and `BottomNavigation.Badge`) is a 16px error-tone count on Work, Requests, Equipment bookings and Venue bookings. Rail and bottom items take it through their `badge` slot (overlaid on the icon corner), secondary items through `trailing`. It is `aria-hidden`; the item's `aria-label` states the count (`Requests, 3 need attention`), and nothing renders at zero.
 - Top bar: `h-header (48px) px-3 gap-2 border-b`. Desktop shows it only when a page portals actions into it; phone always shows it with the workspace switcher at the start and the icon-only `Search.IconTrigger` at the end. Desktop search opens from `Search.RailTrigger` at the top of the rail (tooltip names ⌘K / Ctrl K). Detail pages portal their actions in before the trailing trigger (`TopBarActions`); actions are default `h-control` (36) centred in the 48px bar.
 - Side panel (`SplitPanel`): collections open their record in a right-hand detail pane rather than a new page. Header `h-14 gap-2` with close/expand on the left and record actions on the right (all `size="sm"`); content `px-5 py-4 gap-4` with a title block, `MetaRow`s, then `Section.Header size="sm"` sections split by `Divider`. The pane is resizable via the hairline handle and remembers its width; on phones it becomes a bottom drawer.
+
+- Going back restores the scroll position of that entry in the history. Opening a record and closing it returns through the history rather than adding to it. The current screen stays until the next one can be shown.
+- A page stays mounted while only the panel at its own address changes (a new message over the message list), so the panel can slide in and out.
+
+### Loading a page
+- Each app's `index.html` paints a shell before any script runs, with the same surfaces as the app. `test/apps/boot-shell.test.tsx` keeps the two in step.
+- DM Sans is self-hosted with weights 400–700 only; a new weight needs a new file. The fallback font is measured to match, so text does not jump.
+- The Console asks for the session and the workspaces while its code is still loading. Screens not yet visited are fetched only after the first one has finished, and not on slow or data-saving connections.
+- Shared code is packed into a few files (`vite.config.ts`). Load a heavy part (an editor, a scanner, the crop tool) with `lazy`.
 
 ### Caching and offline
 
@@ -458,7 +480,37 @@ cross-origin requests are never touched. The cache name carries a build id deriv
 asset list, activation deletes older builds' caches, and a new worker waits for open tabs to
 close instead of replacing chunks under a page that is still using them.
 
-## 11. Anti-patterns to remove on sight
+## 11. Motion
+
+Tokens and entrances live in `packages/ui/src/motion.css`; overlay recipes in
+`overlays/overlay-motion.ts`. Components name a token, never a time or curve of their own.
+
+| Token | Use |
+| --- | --- |
+| `duration-press` 100ms | A control going down under a finger |
+| `duration-fast` 140ms | Colour, hover, anything leaving |
+| `duration-base` 220ms | Menus, dialogs, fold-outs |
+| `duration-slow` 320ms | Entrances, toasts |
+| `duration-sheet` 420ms with `ease-sheet` | Sheets and drawers |
+| `ease-enter` / `ease-exit` / `ease-standard` | Arriving / leaving / between two resting states |
+| `ease-spring` | A small control confirming a tap. Never layout |
+
+- **One after another.** Siblings that appear together use `sequence` (30ms apart, at most six steps). A list inside a page continues the page's sequence through `sequence-groups`.
+- **Things leave faster than they arrive**, and nothing waits for something else to leave.
+- **Motion says where something came from.** Menus grow from their button, sheets rise from the edge, calendars slide in the direction of travel (`usePeriodMotion`).
+- **Going back does not re-enter.** Back shows the page at rest; a page seen before arrives as one piece.
+- **An interrupted movement continues from where it is.** Transitions, not keyframes, for anything a person can reverse.
+- **Reduced motion is one rule** in `motion.css` that sets the tokens to zero. Do not write `motion-reduce:` in components.
+- In a transition list, name `scale`, `translate` and `rotate`: `transform` does not cover Tailwind's versions.
+- Check a new movement frame by frame on a phone, opening, closing, and closing halfway through opening.
+
+## 12. Layers
+
+`z-overlay` (sheets, dialogs, command menu), `z-popup` (menus, selects, popovers),
+`z-prompt` (confirmations, tooltips), `z-toast`. Inside a page stay within `z-0`–`z-30`.
+`test/packages/ui/src/design-rules.test.ts` checks this and the other rules that a search can find.
+
+## 13. Anti-patterns to remove on sight
 
 - `min-h-11` / `py-2` height-by-padding on controls → `h-control`.
 - Gray-filled inputs (`bg-secondary`) → white with `border-primary`.

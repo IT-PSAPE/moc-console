@@ -134,7 +134,7 @@ function DropdownPanel({ children, className, ...props }: HTMLAttributes<HTMLDiv
 
     return (
         <Menu.Portal container={overlayState.rootElement ?? undefined}>
-            <Menu.Positioner side={side} align={align} sideOffset={6} className="z-[9050] outline-none">
+            <Menu.Positioner side={side} align={align} sideOffset={6} className="z-popup outline-none">
                 <Menu.Popup
                     className={cn(
                         'pointer-events-auto flex min-w-48 max-w-[calc(100vw-1rem)] flex-col overflow-x-hidden overflow-y-auto rounded-lg border border-secondary bg-primary p-1 shadow-lg outline-none',
@@ -157,9 +157,11 @@ type DropdownItemProps = Omit<ComponentProps<typeof Menu.Item>, 'children' | 'cl
     className?: string
     onClick?: ComponentProps<typeof Menu.Item>['onClick']
     onSelect?: () => void
+    /** `danger` marks an action that deletes, rejects or ends something. */
+    tone?: 'default' | 'danger'
 }
 
-function DropdownItem({ children, className, onClick, onSelect, ...props }: DropdownItemProps) {
+function DropdownItem({ children, className, onClick, onSelect, tone = 'default', ...props }: DropdownItemProps) {
     function handleClick(event: Parameters<NonNullable<ComponentProps<typeof Menu.Item>['onClick']>>[0]) {
         onClick?.(event)
         onSelect?.()
@@ -167,7 +169,7 @@ function DropdownItem({ children, className, onClick, onSelect, ...props }: Drop
 
     return (
         <Menu.Item
-            className={cn(dropdownItemClassName, className)}
+            className={cn(dropdownItemClassName, tone === 'danger' && 'text-error data-[highlighted]:text-error', className)}
             onClick={handleClick}
             {...props}
         >

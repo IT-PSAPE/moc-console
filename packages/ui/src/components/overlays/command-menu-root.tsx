@@ -30,8 +30,8 @@ export function CommandMenuRoot({ children, initialFocus, label, onOpenChange, o
         <CommandMenuContext.Provider value={value}>
             <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
                 <BaseDialog.Portal container={overlayState.rootElement ?? undefined}>
-                    <BaseDialog.Backdrop className={cn(backdropMotionClassName, 'z-[9000]')} />
-                    <BaseDialog.Viewport className="pointer-events-none fixed inset-0 z-[9000] flex items-start justify-center overflow-hidden px-2 pb-2 pt-[12vh] landscape:pt-[max(0.5rem,env(safe-area-inset-top))]">
+                    <BaseDialog.Backdrop className={cn(backdropMotionClassName, 'z-overlay')} />
+                    <BaseDialog.Viewport className="pointer-events-none fixed inset-0 z-overlay flex items-start justify-center overflow-hidden px-2 pb-2 pt-[12vh] landscape:pt-[max(0.5rem,env(safe-area-inset-top))]">
                         <BaseDialog.Popup
                             aria-label={label}
                             initialFocus={initialFocus}

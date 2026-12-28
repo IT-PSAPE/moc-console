@@ -30,8 +30,6 @@ type DrawerContextValue = {
     state: {
         isOpen: boolean
         isSheet: boolean
-        isTopmost: boolean
-        zIndex: number
         side: Side
     }
     actions: {
@@ -106,7 +104,7 @@ function DrawerRoot({ children, closeOnBackdropClick = true, closeOnEscape = tru
     }, [setOpen])
 
     const value = useMemo<DrawerContextValue>(() => ({
-        state: { isOpen, isSheet: isLandscapeSheet, isTopmost: true, zIndex: 9000, side: effectiveSide },
+        state: { isOpen, isSheet: isLandscapeSheet, side: effectiveSide },
         actions: {
             close,
             open: () => setOpen(true),

@@ -82,7 +82,7 @@ export function BookingScreen() {
           {state.step === 3 && <BookingReview data={state.data} checkoutLabel={state.checkoutLabel} expectedReturnLabel={state.expectedReturnLabel} />}
         </PublicFlow.Step>
         <PublicFlow.Actions>
-          {state.error && <Alert title="Submission failed" description={state.error} variant="error" />}
+          {state.error && <Alert title="Couldn't send booking" description={state.error} variant="error" />}
           <Button type="submit" disabled={state.submitting}>
             {state.submitting ? <Spinner size="sm" /> : null}
             {state.submitting ? 'Submitting…' : isLastStep ? 'Submit' : 'Next'}

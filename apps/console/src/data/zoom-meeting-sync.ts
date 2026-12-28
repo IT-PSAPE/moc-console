@@ -20,7 +20,7 @@ async function lookUpZoomMeeting(id: number, workspaceId: string, generation: st
     assertZoomMeetingDetail(meeting, id)
     return { status: 'present', meeting }
   }
-  const error = await providerRequestError(response, 'Failed to read the Zoom meeting')
+  const error = await providerRequestError(response, "Couldn't read the Zoom meeting")
   if (error.needsConnection || error.needsConfiguration || error.code === 'stale_connection') throw error
   return { status: error.isMissingUpstream ? 'absent' : 'unknown' }
 }

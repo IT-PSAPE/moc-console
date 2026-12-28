@@ -1,6 +1,5 @@
 import { GroupedList } from "@moc/ui/components/display/grouped-list";
 import { Indicator } from "@moc/ui/components/display/indicator";
-import { Label } from "@moc/ui/components/display/text";
 import type { VenueBooking } from "@moc/types/venues";
 import { deriveVenueBookingSeriesPhase, venueBookingPhaseGroups } from "@moc/types/venues";
 import { VenueBookingListRow } from "./venue-booking-list-row";
@@ -21,8 +20,7 @@ export function VenueBookingListView({ onSelect, bookings }: { onSelect: (bookin
                 return (
                     <GroupedList.Group key={group.key}>
                         <GroupedList.Header>
-                            <Indicator.Dot color={group.color} className='size-2' />
-                            <Label.xs className='text-quaternary'>{group.label}</Label.xs>
+                            <Indicator.Label color={group.color}>{group.label}</Indicator.Label>
                         </GroupedList.Header>
                         <GroupedList.Content>
                             {items.map(renderBooking)}

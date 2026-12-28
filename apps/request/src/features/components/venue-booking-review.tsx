@@ -2,7 +2,7 @@ import { MetaRow } from '@moc/ui/components/display/meta-row'
 import { Label } from '@moc/ui/components/display/text'
 import { User, Target as Archery, Building, Calendar, Repeat } from '@moc/ui/icons'
 import { formatVenueRecurrenceEndLabel, formatVenueRecurrenceLabel } from '@moc/types/venues'
-import { formatDateTime } from '@/lib/utils'
+import { formatDateTime } from '@moc/utils/date-format'
 import type { VenueBookingFormData } from '@/types/venue-booking'
 import type { VenueBookingWindow } from '@/features/hooks/use-venue-booking-form'
 
@@ -27,8 +27,8 @@ export function VenueBookingReview({ data, venueName, eventLabel, bookingWindow,
           <MetaRow icon={<Archery />} label="Event">{eventLabel}</MetaRow>
           {bookingWindow && (
             <>
-              <MetaRow icon={<Calendar />} label="Starts">{formatDateTime(bookingWindow.startsAt, timeZone ?? undefined)}</MetaRow>
-              <MetaRow icon={<Calendar />} label="Ends">{formatDateTime(bookingWindow.endsAt, timeZone ?? undefined)}</MetaRow>
+              <MetaRow icon={<Calendar />} label="Starts">{formatDateTime(bookingWindow.startsAt, { timeZone: timeZone ?? undefined, showZone: Boolean(timeZone) })}</MetaRow>
+              <MetaRow icon={<Calendar />} label="Ends">{formatDateTime(bookingWindow.endsAt, { timeZone: timeZone ?? undefined, showZone: Boolean(timeZone) })}</MetaRow>
             </>
           )}
           <MetaRow icon={<Repeat />} label="Repeats">

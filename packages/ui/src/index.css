@@ -23,6 +23,11 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
+  /* LAYERS: what floats over what. A page keeps to z-0 – z-30 inside itself. */
+  --z-index-overlay: 9000;   /* sheets, dialogs, the command menu */
+  --z-index-popup: 9050;     /* menus, selects and popovers, also when opened from a dialog */
+  --z-index-prompt: 9100;    /* confirmations and tooltips */
+  --z-index-toast: 10000;
   /* FONT FAMILY */
   --font-body: "DM Sans", "DM Sans Fallback", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-display: "DM Sans", "DM Sans Fallback", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -52,22 +57,6 @@
   --text-5xl: 56px;
   --text-5xl--line-height: 64.4px;
   /* FIGMA TEXT STYLES */
-  --text-title-h1: 56px;
-  --text-title-h1--line-height: 1.1;
-  --text-title-h1--letter-spacing: -0.56px;
-  --text-title-h1--font-weight: 500;
-  --text-title-h2: 48px;
-  --text-title-h2--line-height: 1.1;
-  --text-title-h2--letter-spacing: -0.48px;
-  --text-title-h2--font-weight: 500;
-  --text-title-h3: 40px;
-  --text-title-h3--line-height: 1.1;
-  --text-title-h3--letter-spacing: -0.4px;
-  --text-title-h3--font-weight: 500;
-  --text-title-h4: 32px;
-  --text-title-h4--line-height: 1.1;
-  --text-title-h4--letter-spacing: -0.16px;
-  --text-title-h4--font-weight: 500;
   --text-title-h5: 24px;
   --text-title-h5--line-height: 32px;
   --text-title-h5--letter-spacing: -0.24px;
@@ -76,10 +65,6 @@
   --text-title-h6--line-height: 28px;
   --text-title-h6--letter-spacing: -0.2px;
   --text-title-h6--font-weight: 600;
-  --text-label-lg: 24px;
-  --text-label-lg--line-height: 32px;
-  --text-label-lg--letter-spacing: 0px;
-  --text-label-lg--font-weight: 600;
   --text-label-bg: 18px;
   --text-label-bg--line-height: 28px;
   --text-label-bg--letter-spacing: 0px;
@@ -96,14 +81,6 @@
   --text-label-xs--line-height: 16px;
   --text-label-xs--letter-spacing: 0px;
   --text-label-xs--font-weight: 600;
-  --text-paragraph-lg: 24px;
-  --text-paragraph-lg--line-height: 1.4;
-  --text-paragraph-lg--letter-spacing: -0.36px;
-  --text-paragraph-lg--font-weight: 400;
-  --text-paragraph-bg: 18px;
-  --text-paragraph-bg--line-height: 1.4;
-  --text-paragraph-bg--letter-spacing: -0.27px;
-  --text-paragraph-bg--font-weight: 400;
   --text-paragraph-md: 16px;
   --text-paragraph-md--line-height: 24px;
   --text-paragraph-md--letter-spacing: 0px;
@@ -201,43 +178,11 @@ body:has([data-bottom-navigation]) {
 
 @layer components {
 
-  .title-h1,
-  .title-h2,
-  .title-h3,
-  .title-h4,
   .title-h5,
   .title-h6 {
     color: var(--text-color-primary);
     font-family: var(--font-title);
     font-style: normal;
-  }
-
-  .title-h1 {
-    font-size: var(--text-title-h1);
-    font-weight: var(--text-title-h1--font-weight);
-    letter-spacing: var(--text-title-h1--letter-spacing);
-    line-height: var(--text-title-h1--line-height);
-  }
-
-  .title-h2 {
-    font-size: var(--text-title-h2);
-    font-weight: var(--text-title-h2--font-weight);
-    letter-spacing: var(--text-title-h2--letter-spacing);
-    line-height: var(--text-title-h2--line-height);
-  }
-
-  .title-h3 {
-    font-size: var(--text-title-h3);
-    font-weight: var(--text-title-h3--font-weight);
-    letter-spacing: var(--text-title-h3--letter-spacing);
-    line-height: var(--text-title-h3--line-height);
-  }
-
-  .title-h4 {
-    font-size: var(--text-title-h4);
-    font-weight: var(--text-title-h4--font-weight);
-    letter-spacing: var(--text-title-h4--letter-spacing);
-    line-height: var(--text-title-h4--line-height);
   }
 
   .title-h5 {
@@ -254,7 +199,6 @@ body:has([data-bottom-navigation]) {
     line-height: var(--text-title-h6--line-height);
   }
 
-  .label-lg,
   .label-bg,
   .label-md,
   .label-sm,
@@ -262,13 +206,6 @@ body:has([data-bottom-navigation]) {
     color: var(--text-color-primary);
     font-family: var(--font-label);
     font-style: normal;
-  }
-
-  .label-lg {
-    font-size: var(--text-label-lg);
-    font-weight: var(--text-label-lg--font-weight);
-    letter-spacing: var(--text-label-lg--letter-spacing);
-    line-height: var(--text-label-lg--line-height);
   }
 
   .label-bg {
@@ -299,28 +236,12 @@ body:has([data-bottom-navigation]) {
     line-height: var(--text-label-xs--line-height);
   }
 
-  .paragraph-lg,
-  .paragraph-bg,
   .paragraph-md,
   .paragraph-sm,
   .paragraph-xs {
     color: var(--text-color-primary);
     font-family: var(--font-paragraph);
     font-style: normal;
-  }
-
-  .paragraph-lg {
-    font-size: var(--text-paragraph-lg);
-    font-weight: var(--text-paragraph-lg--font-weight);
-    letter-spacing: var(--text-paragraph-lg--letter-spacing);
-    line-height: var(--text-paragraph-lg--line-height);
-  }
-
-  .paragraph-bg {
-    font-size: var(--text-paragraph-bg);
-    font-weight: var(--text-paragraph-bg--font-weight);
-    letter-spacing: var(--text-paragraph-bg--letter-spacing);
-    line-height: var(--text-paragraph-bg--line-height);
   }
 
   .paragraph-md {
@@ -434,7 +355,7 @@ body:has(.app-grid) {
 #overlay-root {
   position: fixed;
   inset: 0;
-  z-index: 9000;
+  z-index: var(--z-index-overlay);
   isolation: isolate;
   pointer-events: none;
 }
@@ -511,11 +432,6 @@ select:focus-visible {
     --color-quote-art: #232B21FF;
     --color-quote-accent: #7E9071FF;
   }
-}
-
-.doc-block:empty::before {
-  content: attr(data-placeholder);
-  @apply text-quaternary pointer-events-none;
 }
 
 .scrollbar-hidden {

@@ -38,9 +38,9 @@ export function ProviderRecordActions({ recordLabel, editAction, remoteDeleteAct
             ) : null}
             {remoteDeleteAction && localRemoveAction ? <Dropdown.Separator /> : null}
             {remoteDeleteAction ? (
-              <Dropdown.Item onSelect={remoteDeleteAction.onSelect}>
-                <Trash className="size-4 text-error" />
-                <span className="text-error">{remoteDeleteAction.label}</span>
+              <Dropdown.Item tone="danger" onSelect={remoteDeleteAction.onSelect}>
+                <Trash className="size-4" />
+                {remoteDeleteAction.label}
               </Dropdown.Item>
             ) : null}
           </Dropdown.Panel>

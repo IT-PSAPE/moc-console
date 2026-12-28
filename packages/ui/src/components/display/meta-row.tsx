@@ -9,8 +9,8 @@ export function MetaRow({ icon, label, children, 'aria-busy': ariaBusy }: Pick<H
   return (
     <div aria-busy={ariaBusy} className="grid grid-cols-[minmax(0,min(9rem,36%))_minmax(0,1fr)] items-start gap-4 min-h-control">
       <div className="flex min-h-control min-w-0 items-start gap-2 py-2 landscape:min-h-control-lg landscape:py-3 text-tertiary">
-        <span className="*:size-4 shrink-0">{icon}</span>
-        <Paragraph.xs className="min-w-0 break-words text-tertiary">{label}</Paragraph.xs>
+        <span className="flex h-5 shrink-0 items-center *:size-4">{icon}</span>
+        <Paragraph.xs className="min-w-0 break-words leading-5 text-tertiary">{label}</Paragraph.xs>
       </div>
       <div data-ui-property-value className={cn(
         "flex min-h-control min-w-0 flex-col items-start justify-center py-2 [overflow-wrap:anywhere] paragraph-sm text-primary landscape:min-h-control-lg landscape:py-3",

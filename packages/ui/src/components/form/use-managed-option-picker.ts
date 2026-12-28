@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ChangeEvent, type FocusEvent as ReactFocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
+import { getErrorMessage } from '@moc/utils/get-error-message'
 
 type ComboboxOpenChangeDetails = { reason: string; event: Event; cancel: () => void }
 
@@ -91,7 +92,7 @@ export function useManagedOptionPickerState<Option>({ options, value, onValueCha
             if (mounted.current && operation.current === request) saved(result)
         } catch (cause) {
             if (mounted.current && operation.current === request) {
-                setOperationError({ title, description: cause instanceof Error ? cause.message : 'Try again.' })
+                setOperationError({ title, description: getErrorMessage(cause, 'Try again.') })
                 retry.current = retrySave
             }
         } finally {

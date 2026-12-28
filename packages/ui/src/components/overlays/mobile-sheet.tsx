@@ -3,7 +3,7 @@ import type { HTMLAttributes } from 'react'
 import { drawerMotionClassName } from './overlay-motion'
 
 export const mobileSheetPositionerClassName = cn(
-    'pointer-events-none !fixed !inset-0 !z-[9050] !flex !h-auto !w-auto !transform-none items-end justify-center outline-none',
+    'pointer-events-none !fixed !inset-0 !z-popup !flex !h-auto !w-auto !transform-none items-end justify-center outline-none',
 )
 
 // One resting height. Naming it makes Base UI judge a release by the finger's

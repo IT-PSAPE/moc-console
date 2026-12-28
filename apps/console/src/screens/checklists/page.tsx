@@ -86,16 +86,14 @@ export function ChecklistsScreen() {
                         <GroupedList>
                             {state.active.length > 0 && <GroupedList.Group>
                                 <GroupedList.Header>
-                                    <Indicator.Dot color="blue" className="size-2" />
-                                    Active
+                                    <Indicator.Label color="blue">Active</Indicator.Label>
                                 </GroupedList.Header>
                                 <GroupedList.Content>{state.active.map(renderChecklist)}</GroupedList.Content>
                             </GroupedList.Group>}
 
                             {state.completed.length > 0 && <GroupedList.Group>
                                 <GroupedList.Header>
-                                    <Indicator.Dot color="green" className="size-2" />
-                                    Complete
+                                    <Indicator.Label color="green">Complete</Indicator.Label>
                                 </GroupedList.Header>
                                 <GroupedList.Content>{state.completed.map(renderChecklist)}</GroupedList.Content>
                             </GroupedList.Group>}
