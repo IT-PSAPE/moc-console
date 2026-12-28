@@ -16,7 +16,6 @@ export function useStreamsCollection() {
   const [createOpen, setCreateOpenState] = useState(false)
   const [deferSyncForVisit, setDeferSyncForVisit] = useState(false)
   const [createTab, setCreateTab] = useState<CreateStreamTab | undefined>(undefined)
-  const [filterOpen, setFilterOpen] = useState(false)
   const detail = useStreamListDetail()
   const [searchParams] = useSearchParams()
   const intent = searchParams.get("create")
@@ -38,8 +37,10 @@ export function useStreamsCollection() {
   const canSync = (youtube.meta.isConnected && youtube.meta.canSync)
     || (zoom.meta.isConnected && zoom.meta.canSync)
   const isConnected = youtube.meta.isConnected || zoom.meta.isConnected
-  const activeFilterCount = (youtube.meta.isConnected ? youtube.meta.filters.activeFilterCount : 0) + (zoom.meta.isConnected ? zoom.meta.filters.activeFilterCount : 0)
-  const hasActiveFilters = activeFilterCount > 0
+  const applied = [
+    ...(youtube.meta.isConnected ? youtube.meta.filters.applied : []),
+    ...(zoom.meta.isConnected ? zoom.meta.filters.applied : []),
+  ]
   const syncYouTube = youtube.actions.sync
   const syncZoom = zoom.actions.sync
   const isInitialLoading = youtube.meta.isInitialLoading || zoom.meta.isInitialLoading
@@ -64,7 +65,6 @@ export function useStreamsCollection() {
     setCreateTab('zoom')
     setCreateOpenState(true)
   }, [])
-  const openFilters = useCallback(() => setFilterOpen(true), [])
   const syncConnected = useCallback(async () => {
     const tasks: Promise<void>[] = []
     if (youtube.meta.isConnected && youtube.meta.canSync) tasks.push(syncYouTube())
@@ -84,8 +84,8 @@ export function useStreamsCollection() {
   }, [openMeetingDetail, zoom.actions.edit, zoom.actions.remove])
 
   return {
-    state: { searchQuery, createOpen, createTab, filterOpen },
-    actions: { setSearchQuery, setCreateOpen, openCreate, setFilterOpen, openFilters, syncConnected, selectStream, selectMeeting },
+    state: { searchQuery, createOpen, createTab },
+    actions: { setSearchQuery, setCreateOpen, openCreate, syncConnected, selectStream, selectMeeting },
     meta: {
       listEntries,
       youtube,
@@ -98,8 +98,7 @@ export function useStreamsCollection() {
       isConnected,
       isInitialLoading,
       isSyncing: youtube.state.isSyncing || zoom.state.isSyncing,
-      hasActiveFilters,
-      activeFilterCount,
+      applied,
     },
   }
 }

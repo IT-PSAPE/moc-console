@@ -65,7 +65,7 @@ export function BroadcastQueue() {
     <aside
       id={queueId}
       className={cn(
-        "mx-0 flex max-h-none min-h-0 w-full min-w-0 max-w-full flex-col gap-2 pt-[max(1.5rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-1 tablet:mx-auto tablet:max-h-[max(16rem,42dvh)] tablet:max-w-112 tablet:pt-2 tablet:pl-[max(1rem,env(safe-area-inset-left))]",
+        "mx-0 flex max-h-none min-h-0 w-full min-w-0 max-w-full flex-col gap-2 pt-[max(1.5rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-1 tablet:mx-auto tablet:max-h-[max(16rem,42dvh)] tablet:max-w-112 tablet:pt-2 tablet:pr-[max(0.625rem,env(safe-area-inset-right))] tablet:pl-[max(0.625rem,env(safe-area-inset-left))]",
         "group-[:fullscreen]/video:max-h-none group-[:fullscreen]/video:w-[min(21rem,30vw)] group-[:fullscreen]/video:shrink-0 group-[:fullscreen]/video:bg-secondary",
         "group-[:fullscreen]/video:tablet:w-full group-[:fullscreen]/video:tablet:max-w-none group-[:fullscreen]/video:tablet:basis-[min(14rem,max(8rem,26dvh))] group-[:fullscreen]/video:tablet:pt-2 group-[:fullscreen]/video:tablet:pb-[max(0.5rem,env(safe-area-inset-bottom))]",
         !isFullscreenQueueOpen && "group-[:fullscreen]/video:hidden",

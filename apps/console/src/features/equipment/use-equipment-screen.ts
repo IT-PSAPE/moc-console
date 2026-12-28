@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { createEquipment } from '@/data/mutate-equipment'
 import { useViewQuery } from '@/hooks/use-view-query'
 import { randomId } from '@moc/utils/random-id'
-import { useIsLandscape } from '@moc/ui/hooks/use-is-landscape'
 import type { Equipment, EquipmentCategory } from '@moc/types/equipment'
 import type { EquipmentDraft } from '@moc/sdk/equipment'
 import { useEquipment } from './equipment-provider'
@@ -23,13 +22,11 @@ type NewEquipment = {
 export function useEquipmentScreen() {
   const { role, currentWorkspaceId } = useWorkspace()
   const canCreate = role?.can_create === true
-  const [view, setView] = useViewQuery(equipmentViews, 'list')
-  const isLandscape = useIsLandscape()
+  const [activeView, setView] = useViewQuery(equipmentViews, 'list', 'view', true)
   const { state: equipmentState, actions: equipmentActions } = useEquipment()
   const { loadEquipment, addEquipment } = equipmentActions
   const [createOpen, setCreateOpen] = useState(false)
   const filters = useEquipmentFilters(equipmentState.equipment)
-  const activeView = isLandscape && view === 'kanban' ? 'list' : view
   const detail = useListDetailSelection<Equipment>(equipmentState.equipment, { isLoading: equipmentState.isInitialLoadingEquipment })
   const { close: closeDetail, select: selectEquipment } = detail.actions
 
@@ -57,7 +54,7 @@ export function useEquipmentScreen() {
   }
 
   return {
-    state: { activeView, isLandscape, createOpen, detailOpen: detail.state.isOpen, selectedEquipment: detail.state.selectedItem, isInitialLoading: equipmentState.isInitialLoadingEquipment },
+    state: { activeView, createOpen, detailOpen: detail.state.isOpen, selectedEquipment: detail.state.selectedItem, isInitialLoading: equipmentState.isInitialLoadingEquipment },
     actions: { changeView, closeDetail, selectEquipment, setCreateOpen, openCreate, create, retry: equipmentActions.retryEquipment },
     meta: { canCreate, kitsWorkspaceId: role?.can_read && (role.can_create || role.can_update || role.can_delete) ? currentWorkspaceId : null, filters, isFiltered: filters.hasResultFilters || equipmentState.equipment.length > 0, error: equipmentState.equipmentError },
   }

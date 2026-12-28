@@ -65,7 +65,7 @@ export function VenueRecurrenceFields({ value, bookingDate, errors, onChange }: 
   function renderWeekday(item: (typeof venueRecurrenceWeekdays)[number]) {
     return (
       <Checkbox key={item.value} value={String(item.value)} checked={value?.weekdays.includes(item.value) ?? false} onChange={handleWeekdayChange}>
-        <Paragraph.xs>{item.label}</Paragraph.xs>
+        {item.label}
       </Checkbox>
     )
   }

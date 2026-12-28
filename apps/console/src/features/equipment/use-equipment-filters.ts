@@ -1,8 +1,10 @@
 import { useMemo } from "react";
+import type { AppliedFilter } from "@moc/ui/components/layout/applied-filters";
 import { equipmentCategoryLabel, equipmentStatusLabel } from "@moc/types/equipment";
 import type { Equipment } from "@moc/types/equipment/equipment";
 import type { EquipmentCategory } from "@moc/types/equipment/category";
 import type { EquipmentStatus } from "@moc/types/equipment/status";
+import { describeSelection } from "@/utils/describe-filter";
 import { areSetsEqual } from "@/utils/sets";
 import { readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
 
@@ -98,16 +100,21 @@ export function useEquipmentFilters(equipment: Equipment[]) {
     update({ q: null, category: null, status: null, sort: null });
   }
 
+  function clearStatuses() { update({ status: null }); }
+  function clearCategories() { update({ category: null }); }
+
   // Each filter group counts once; search and sort have their own controls.
-  const activeFilterCount = [filters.categories.size > 0, !areSetsEqual(filters.statuses, defaultFilters.statuses)].filter(Boolean).length;
-  const hasResultFilters = Boolean(filters.search.trim()) || activeFilterCount > 0;
+  const applied: AppliedFilter[] = [];
+  if (!areSetsEqual(filters.statuses, defaultFilters.statuses)) applied.push({ label: describeSelection(filters.statuses, equipmentStatusLabel, "statuses"), onRemove: clearStatuses });
+  if (filters.categories.size > 0) applied.push({ label: describeSelection(filters.categories, equipmentCategoryLabel, "categories"), onRemove: clearCategories });
+  const hasResultFilters = Boolean(filters.search.trim()) || applied.length > 0;
   const hasActiveFilters = hasResultFilters || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection;
 
   return {
     filters,
     filtered,
     hasActiveFilters,
-    activeFilterCount,
+    applied,
     hasResultFilters,
     setSearch,
     toggleCategory,

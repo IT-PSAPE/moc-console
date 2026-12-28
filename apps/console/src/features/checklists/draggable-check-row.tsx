@@ -25,7 +25,7 @@ export function DraggableCheckRow({ item, onToggle, onRename, onDelete, itemSlot
 
   return (
     <div ref={ref} {...bindings} className={cn("group/item flex min-h-control w-full cursor-grab items-center gap-2 rounded-sm hover:bg-secondary", isDragging && "opacity-30")}>
-      <Checkbox className="items-center" aria-label={item.checked ? `Mark ${item.label} incomplete` : `Mark ${item.label} complete`} checked={item.checked} onChange={toggle} />
+      <Checkbox aria-label={item.checked ? `Mark ${item.label} incomplete` : `Mark ${item.label} complete`} checked={item.checked} onChange={toggle} />
       <InlineEditableText value={item.label} onSave={rename} ariaLabel={`Checklist item label: ${item.label}`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" wrap className={cn("paragraph-sm min-w-0 flex-1 cursor-grab focus:cursor-text", item.checked && "text-tertiary line-through")} />
       <div data-checklist-action className="flex shrink-0 items-center gap-1">
         {ItemSlot && <ItemSlot item={item} />}

@@ -160,6 +160,11 @@ async (page) => {
     if (!await control.evaluate(element => document.activeElement === element)) throw new Error(`${label}: Escape lost opener focus`);
   }
 
+  // Positions are only final once the entrance animations have finished.
+  async function settleMotion() {
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => undefined))));
+  }
+
   async function verifyEquipmentSplit() {
     const ratioKey = 'moc.split-panel.equipment-details';
     const navigationKey = 'moc.sidebar.width';
@@ -195,6 +200,7 @@ async (page) => {
           await page.setViewportSize({ width, height: 850 });
           const expectedSplit = collapse ? width >= 991 : width >= 1060;
           await handle.waitFor({ state: expectedSplit ? 'visible' : 'hidden' });
+          await settleMotion();
           const bounds = await detail.evaluate(element => {
             const { left, right } = element.getBoundingClientRect();
             const parent = element.parentElement.getBoundingClientRect();

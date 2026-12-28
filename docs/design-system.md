@@ -238,7 +238,7 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 ### Checkbox / Radio
 - Box `size-4 rounded border border-primary bg-primary shadow-xs`; checked `bg-brand_solid border-brand_solid text-on-brand`, icon `size-3`.
 - Radio same with `rounded-full`, dot `size-1.5`.
-- Label `Label.sm font-medium text-secondary`, hint `Paragraph.xs text-tertiary`, `gap-2`, row `min-h-control-sm` (phone `min-h-control-lg`). Long labels wrap and grow the row.
+- Label `Label.sm font-medium text-secondary`, hint `Paragraph.xs text-tertiary`, `gap-2`, row `min-h-control-sm` (phone `min-h-control-lg`). Long labels wrap and grow the row; the box stays on the first line.
 
 ### Toggle
 - `sm`: track `h-4 w-7` thumb `size-3`; `md` (default): track `h-5 w-9` thumb `size-4`. Off track `bg-quaternary` with an inset `ring-1 ring-border-primary` (3:1 against white and dark surfaces), on `bg-brand_solid` with a transparent ring. Label `Label.sm font-medium text-secondary gap-2`.
@@ -261,13 +261,13 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 
 ### SegmentedControl (view switcher)
 - Container `inline-flex h-control max-w-full p-0.5 gap-0.5 rounded-lg bg-secondary`; long labels remain on one line and the group scrolls horizontally. Item `h-full px-3 rounded-md Label.sm text-tertiary hover:text-primary`; pressed uses a visible 2px `border-primary`, `bg-primary text-primary` and `shadow-xs`. The edge separates the selected tile from the track with at least 3:1 contrast in both themes. Icon `size-4`.
-- This is the only control for list/kanban/calendar and scope switching in page toolbars.
+- This is the only control for list/kanban/calendar and scope switching. On collection pages it sits inside the options panel, filling its width (`fill`); only the Work type switch stays in a toolbar.
 
 ### Tabs
 - `default` (underline): list `flex gap-4 border-b border-secondary`; tab `h-control px-1 -mb-px border-b-2 border-transparent Label.sm text-tertiary hover:text-primary data-[active]:border-b-4 data-[active]:border-brand data-[active]:text-primary`.
 - `pill` (Untitled button-gray): tab `h-control px-3 rounded-lg border border-transparent Label.sm text-tertiary hover:bg-secondary data-[active]:border-2 data-[active]:border-primary data-[active]:bg-secondary data-[active]:text-primary`.
 - Long labels remain on one line and the tab list scrolls horizontally. The 4px active underline or 2px active edge makes selection visible without relying on text or background color alone.
-- Tabs are for content sections (filter drawer, settings, detail). Not for view switching in page toolbars.
+- Tabs are for content sections (settings, detail). Not for view switching.
 
 ## 8. Composites
 
@@ -351,8 +351,14 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 ### Drawer
 - Panel `max-w-md` (filters, detail peeks) or `max-w-xl` (editors) with 8px inset, `rounded-xl border border-secondary shadow-xl`. Top and bottom panels cap at `max-h-[80dvh]` (dynamic viewport units, so a phone's collapsing address bar never pushes the panel off screen).
 - Header/Content/Footer paddings identical to Modal (`px-5`). Header `min-h-14`. Use `Drawer.Title` (a real `<h2>`, `Label.md`) for the heading beside a `Drawer.Close` button.
-- Filter drawers: group heading `Label.xs text-quaternary pb-2`; option grid `grid-cols-2 gap-x-4 gap-y-1`; checkbox rows `min-h-control-sm`.
-- One collection has one filter button (`CollectionToolbar.FilterButton`, "Filter", with the active-filter count) and one drawer. Streams combines two providers in that drawer: Filters and Sort tabs, each holding a YouTube and a Zoom section (`StreamProviderSection`) for the connected providers; Reset clears both.
+
+### CollectionOptions (`overlays/collection-options*.tsx`)
+- One collection has **one** options button, and everything that changes how it is shown lives behind it: view, scope, filters, sort. Nothing else sits beside the search field except the page's own actions, and there is no second toolbar row.
+- `CollectionOptions.Root` / `Button` (or `Trigger` around your own button) / `Panel` / `Group` / `Grid`. The panel is a `w-88` menu under its button on desktop, where the list updates beside it, and a bottom sheet on phones with Done and Reset.
+- Group order: View, Show (scope), then filters from most to least used, then Sort. No tabs; the panel scrolls when it has to. Sort is one Select whose options read as sentences ("Due date, soonest first").
+- Spacing: `gap-4` between groups (`gap-5` in the sheet), label `Label.xs text-tertiary pb-2`. `Grid` lays out checkboxes in two columns and takes back the padding inside each row, so the gap above and below a checkbox group equals the gap around any other control.
+- The button's badge counts applied filters, the scope included. `AppliedFilters` lists each one under the header as a removable chip, named in plain words ("Overdue", "Due from 20 Nov"), and renders nothing when everything is shown. View and sort never count as filters.
+- Streams puts a YouTube and a Zoom section (`StreamProviderSection`) in one panel for the connected providers; Reset clears both.
 
 ### Command menu (`overlays/command-menu*.tsx`)
 - Compound `CommandMenu.Root` / `Body` / `Input` / `List` / `Item` over Base UI Dialog and an inline Autocomplete. `Root` is the dialog (labelled by `label`, focus returns to whatever opened it); its children mount only while open, so a `Body` that reads data costs nothing when closed. `Body` takes already-filtered `groups` (`{ value, items }`), the `query`, and `onSelect`; it filters nothing itself. The highlighted result follows arrow keys, Enter activates it, Escape closes.
@@ -370,14 +376,14 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 ### Page header (`Page.Header`)
 - `flex flex-wrap items-center gap-3 pt-page-top pb-4 px-page-gutter min-h-control`.
 - Left: `Page.Title` (`title-h6`) + optional `Page.Description` (`Paragraph.sm text-tertiary`) stacked with `gap-1`.
-- Right (`Page.Actions`/`Page.Controls`): search `Input` (`w-64 max-w-full`), filter `Button variant="secondary"`, primary action `Button` — all `h-control`, `gap-2`.
+- Right (`Page.Actions`/`Page.Controls`): search `Input` (`w-64 max-w-full`), `CollectionOptions.Button`, primary action `Button` — all `h-control`, `gap-2`.
 - The page's create action is a `CollapsingActionButton` (`layout/collapsing-action-button.tsx`): a primary button with a verb-and-noun label ("New stream", "New checklist", "New broadcast", "New venue", "Add quote") that collapses to an icon button with a tooltip when the header container is narrower than 36rem or on phones. Never an unlabelled `+` icon button. A create menu (Checklists) wraps it in `Dropdown.Trigger`.
 - A page with a create dialog also opens it from `?create=<intent>` (`useCreateIntent`, `hooks/use-create-intent.ts`), which runs once and removes the parameter. The command menu's create actions link to these. Leave a handler undefined when the member may not create.
-- `Page.Toolbar`: `flex items-center gap-2 pb-4` holding the `SegmentedControl` and secondary scope controls.
+- `Page.Toolbar`: `flex items-center gap-2 pb-4` holding `AppliedFilters`, or a page's single `SegmentedControl` when it is the page's main navigation (Messages: Upcoming, History).
 - Content starts immediately below; no extra top margin.
 
 ### Work (calendar page)
-- Header (title, search), then **one** toolbar row: item-type `SegmentedControl` (the `leading` slot of `Calendar.Toolbar`), date navigation (`Previous`, `Today`, `Next`) with the period title, then the view `Select` and the filter on the right. Nothing else sits above the calendar. On narrower widths the row wraps (type control full width on phones, then navigation and title, then view and filter); it is never three stacked bars.
+- Header (title, search), then **one** toolbar row: item-type `SegmentedControl` (the `leading` slot of `Calendar.Toolbar`), date navigation (`Previous`, `Today`, `Next`) with the period title, then `ScheduleOptions` (calendar view and filters) on the right. Phones replace the type switch and options with one wide button that says what is shown ("All work · Agenda") and opens the same panel (`ScheduleSummaryOptions`). Nothing else sits above the calendar.
 - The toolbar has no date stamp tile: the period title (`Label.md`) and range (`Paragraph.sm text-tertiary`, hidden on small phones) share a baseline.
 - **Month grid keyboard model** (`display/calendar-month.tsx`, `useCalendarGridFocus`). The month is `role="grid"`: a header row of `columnheader`s, then one `role="row"` per week of `gridcell`s. It has **one tab stop**: today when it is in the month, otherwise the 1st (roving tabindex; the day you last focused keeps it). Arrow keys move a day (left/right) or a week (up/down), Home/End go to the Monday/Sunday of the week, PageUp/PageDown move a month and clamp the day (31 Jan becomes 28 Feb). Moving past the visible weeks asks the parent for that month through `onDateSelect` and focuses the day once it renders. Enter/Space press the focused day, which opens the day preview listing every item. Event chips inside a day (any element a custom `renderEvent` returns that accepts `tabIndex`) are tab stops only in the active day; on other days they take `tabIndex={-1}` but stay clickable. Keys pressed while focus is on a chip are never intercepted. The key map is the pure `getCalendarGridTarget` in `@moc/utils/calendar-grid-navigation`.
 - Week and day views draw an hour at `calendarHourHeight` = 56px (a day is 1344px); timed events shorter than an hour show title only. Collection month cells are `min-h-28`.

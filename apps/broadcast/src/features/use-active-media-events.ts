@@ -13,6 +13,7 @@ type ActiveMediaEventsOptions = {
 
 // HAVE_FUTURE_DATA: enough buffered to keep playing for a moment.
 const HAVE_FUTURE_DATA = 3
+const BUFFERING_NOTICE_MS = 300
 const BUFFERING_SYNC_EVENTS = ["waiting", "stalled", "playing", "canplay", "loadeddata", "emptied", "ended"] as const
 
 /**
@@ -34,6 +35,7 @@ export function useActiveMediaEvents({ activeDeck, activeItemKey, mediaRefs, onP
     }
 
     const media: HTMLMediaElement = element
+    let bufferingDelay: ReturnType<typeof setTimeout> | undefined
 
     function syncElapsed() {
       setElapsedSeconds(media.currentTime)
@@ -43,8 +45,21 @@ export function useActiveMediaEvents({ activeDeck, activeItemKey, mediaRefs, onP
       setLoadedDuration(Number.isFinite(media.duration) ? media.duration : 0)
     }
 
+    // Every seek and track change waits for data for a moment. Only a wait long
+    // enough to notice counts, so the controls hold still while scrubbing.
     function syncBuffering() {
-      setIsBuffering(!media.paused && media.readyState < HAVE_FUTURE_DATA)
+      const isWaiting = !media.paused && media.readyState < HAVE_FUTURE_DATA
+      if (isWaiting) {
+        bufferingDelay ??= setTimeout(showBuffering, BUFFERING_NOTICE_MS)
+        return
+      }
+      clearTimeout(bufferingDelay)
+      bufferingDelay = undefined
+      setIsBuffering(false)
+    }
+
+    function showBuffering() {
+      setIsBuffering(true)
     }
 
     function handlePlay() {
@@ -69,6 +84,7 @@ export function useActiveMediaEvents({ activeDeck, activeItemKey, mediaRefs, onP
     for (const eventName of BUFFERING_SYNC_EVENTS) media.addEventListener(eventName, syncBuffering)
 
     return () => {
+      clearTimeout(bufferingDelay)
       media.removeEventListener("timeupdate", syncElapsed)
       media.removeEventListener("seeked", syncElapsed)
       media.removeEventListener("durationchange", syncDuration)

@@ -1,5 +1,6 @@
 import { createElement, forwardRef } from 'react'
 import {
+    ArrowClockwise as PhosphorArrowClockwise,
     ArrowCounterClockwise as PhosphorArrowCounterClockwise,
     ArrowLeft as PhosphorArrowLeft,
     ArrowRight as PhosphorArrowRight,
@@ -51,6 +52,7 @@ function regular(Glyph: Icon, name: string): Icon {
     return RegularGlyph
 }
 
+export const ArrowClockwise = /*#__PURE__*/ regular(PhosphorArrowClockwise, 'ArrowClockwise')
 export const ArrowCounterClockwise = /*#__PURE__*/ regular(PhosphorArrowCounterClockwise, 'ArrowCounterClockwise')
 export const ArrowLeft = /*#__PURE__*/ regular(PhosphorArrowLeft, 'ArrowLeft')
 export const ArrowRight = /*#__PURE__*/ regular(PhosphorArrowRight, 'ArrowRight')

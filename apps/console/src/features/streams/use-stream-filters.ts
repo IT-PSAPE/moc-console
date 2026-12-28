@@ -1,6 +1,9 @@
 import { useCallback, useMemo, useState } from "react"
+import type { AppliedFilter } from "@moc/ui/components/layout/applied-filters"
 import type { Stream, StreamStatus, StreamPrivacy } from "@moc/types/streams/stream"
+import { streamPrivacyLabel, streamStatusLabel } from "@moc/types/streams/stream-constants"
 import { isWithinCalendarDateRange } from "@moc/utils/calendar-date-range"
+import { describeDateRange, describeSelection } from "@/utils/describe-filter"
 
 export type StreamSortField = "title" | "scheduledStartTime" | "createdAt" | "status"
 export type SortDirection = "asc" | "desc"
@@ -109,15 +112,24 @@ export function useStreamFilters(streams: Stream[]) {
     setFilters(defaultFilters)
   }, [])
 
-  const hasDateRange = filters.scheduledDateRange.start !== "" || filters.scheduledDateRange.end !== ""
-  const activeFilterCount = filters.statuses.size + filters.privacies.size + (hasDateRange ? 1 : 0) + (filters.showCompleted ? 1 : 0)
-  const hasActiveFilters = activeFilterCount > 0
+  function clearStatuses() { setFilters((f) => ({ ...f, statuses: defaultFilters.statuses })) }
+  function clearPrivacies() { setFilters((f) => ({ ...f, privacies: defaultFilters.privacies })) }
+  function clearDateRange() { setScheduledDateRange("", "") }
+  function clearShowCompleted() { setShowCompleted(false) }
+
+  const applied: AppliedFilter[] = []
+  const dateRangeLabel = describeDateRange(filters.scheduledDateRange, "Scheduled")
+  if (filters.statuses.size > 0) applied.push({ label: describeSelection(filters.statuses, streamStatusLabel, "statuses"), onRemove: clearStatuses })
+  if (filters.showCompleted) applied.push({ label: "Completed included", onRemove: clearShowCompleted })
+  if (filters.privacies.size > 0) applied.push({ label: describeSelection(filters.privacies, streamPrivacyLabel, "visibilities"), onRemove: clearPrivacies })
+  if (dateRangeLabel) applied.push({ label: dateRangeLabel, onRemove: clearDateRange })
+  const hasChanges = applied.length > 0 || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection
 
   return {
     filters,
     filtered: results,
-    hasActiveFilters,
-    activeFilterCount,
+    applied,
+    hasChanges,
     setSearch,
     toggleStatus,
     togglePrivacy,

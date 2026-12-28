@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { UpcomingScheduledMessage } from '@moc/sdk/overview'
 import type { Venue, VenueEvent } from '@moc/types/venues'
@@ -32,9 +32,7 @@ export function useOverview() {
   const now = useCurrentTime()
   const quote = useOverviewQuote(currentWorkspaceId, now)
   const [searchParams, setSearchParams] = useSearchParams()
-  const [filtersOpen, setFiltersOpen] = useState(false)
   const [agendaRetryState, setAgendaRetryState] = useState<{ scope: string; pending: boolean } | null>(null)
-  const filterTriggerRef = useRef<HTMLButtonElement | null>(null)
   const scope = `${user?.id ?? 'none'}:${currentWorkspaceId ?? 'none'}`
   const agendaRetrying = agendaRetryState?.scope === scope && agendaRetryState.pending
   const canReadMessages = role?.can_update === true
@@ -105,11 +103,10 @@ export function useOverview() {
     setSearchParams(updateOverviewFilterQuery(searchParams, scope, next), { replace: true })
   }
   function resetKinds(): void { setSearchParams(updateOverviewFilterQuery(searchParams, scope, null), { replace: true }) }
-  function openFilters(): void { setFiltersOpen(true) }
   const filterOptions = overviewItemOptions.filter((option) => allowedKinds.includes(option.value))
   return {
-    state: { groups, kinds, filtersOpen, overridden, loading: loading || agendaRetrying, agendaRetrying, error, emptyTitle: kinds.length === 0 ? 'Choose what you want to see' : 'Nothing coming up', quoteError: quote.error, quoteLoading: quote.isLoading, quoteRetrying: quote.isRetrying, quoteText: quote.quote?.text ?? null, quoteImageUrl: quote.imageUrl, attribution: quote.quote?.attribution, greeting: getOverviewGreeting(profile?.name, now), dateLabel: getOverviewDateLabel(now), filtersDisabled: preferences.isLoading },
-    actions: { changeKinds, resetKinds, setFiltersOpen, openFilters, retryAgenda, retryQuote: quote.retry, hideQuoteImage: quote.hideImage },
-    meta: { filterOptions, filterTriggerRef },
+    state: { groups, kinds, overridden, loading: loading || agendaRetrying, agendaRetrying, error, emptyTitle: kinds.length === 0 ? 'Choose what you want to see' : 'Nothing coming up', quoteError: quote.error, quoteLoading: quote.isLoading, quoteRetrying: quote.isRetrying, quoteText: quote.quote?.text ?? null, quoteImageUrl: quote.imageUrl, attribution: quote.quote?.attribution, greeting: getOverviewGreeting(profile?.name, now), dateLabel: getOverviewDateLabel(now), filtersDisabled: preferences.isLoading },
+    actions: { changeKinds, resetKinds, retryAgenda, retryQuote: quote.retry, hideQuoteImage: quote.hideImage },
+    meta: { filterOptions },
   }
 }

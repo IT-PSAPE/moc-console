@@ -11,11 +11,10 @@ export function OverviewPage() {
             </Page.Container>
             <Page.Content width="standard" className="pt-6">
                 <Section>
-                    <Section.Header title="Coming up" actions={<Overview.FilterTrigger />} />
+                    <Section.Header title="Coming up" actions={<Overview.Filter />} />
                     <Overview.Agenda />
                 </Section>
             </Page.Content>
         </Page>
-        <Overview.Filters />
     </Overview.Root>
 }

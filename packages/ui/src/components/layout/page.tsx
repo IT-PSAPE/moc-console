@@ -41,7 +41,7 @@ type PageHeaderProps = HTMLAttributes<HTMLElement> & {
 
 function PageHeader({ children, className, width = 'wide', ...props }: PageHeaderProps) {
     return (
-        <header className={cn('@container/collection-toolbar mx-auto flex w-full min-h-control flex-wrap items-center gap-3 pt-page-top pr-[max(var(--spacing-page-gutter),env(safe-area-inset-right))] pb-4 pl-[max(var(--spacing-page-gutter),env(safe-area-inset-left))]', widthClassName[width], className)} {...props}>
+        <header className={cn('@container/page-header mx-auto flex w-full min-h-control flex-wrap items-center gap-3 pt-page-top pr-[max(var(--spacing-page-gutter),env(safe-area-inset-right))] pb-4 pl-[max(var(--spacing-page-gutter),env(safe-area-inset-left))]', widthClassName[width], className)} {...props}>
             {children}
         </header>
     )

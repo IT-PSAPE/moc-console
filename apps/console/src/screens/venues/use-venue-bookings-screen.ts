@@ -2,7 +2,6 @@ import { useEffect } from "react"
 import { useVenueBookingFilters } from "@/features/venues/use-venue-booking-filters"
 import { useVenueBookings } from "@/features/venues/venue-bookings-provider"
 import { useViewQuery } from "@/hooks/use-view-query"
-import { useIsLandscape } from "@moc/ui/hooks/use-is-landscape"
 import type { VenueBooking } from "@moc/types/venues"
 import { useListDetailSelection } from "@/hooks/use-list-detail-selection"
 
@@ -10,7 +9,6 @@ const venueBookingViews = ["list", "kanban"] as const
 
 export function useVenueBookingsScreen() {
   const [activeView, setView] = useViewQuery(venueBookingViews, "list", "view", true)
-  const isLandscape = useIsLandscape()
   const {
     state: { bookings, isInitialLoading, error },
     actions: { loadBookings, retryBookings },
@@ -37,7 +35,6 @@ export function useVenueBookingsScreen() {
     meta: {
       filters,
       activeView,
-      isLandscape,
       isFiltered: filters.hasResultFilters || bookings.length > 0,
       emptyHidden: filters.hidesByDefault ? { title: "No active venue bookings", onShowAll: filters.showAll } : undefined,
       isInitialLoading,

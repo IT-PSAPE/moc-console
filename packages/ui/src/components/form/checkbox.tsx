@@ -49,8 +49,11 @@ export function Checkbox({
         onChange({ target, currentTarget: target } as unknown as ChangeEvent<HTMLInputElement>)
     }
 
+    // The box sits on the label's first line, so a label that wraps keeps it at the top.
+    const hasLabel = children !== null && children !== undefined && children !== false
+
     return (
-        <label className={cn("group flex min-h-control-sm max-w-full landscape:min-h-control-lg w-fit items-start landscape:items-center gap-2 has-[:disabled]:cursor-not-allowed *:even:mt-0.75 landscape:*:even:mt-0", className)}>
+        <label className={cn("group flex min-h-control-sm max-w-full landscape:min-h-control-lg w-fit gap-2 has-[:disabled]:cursor-not-allowed", hasLabel ? "items-start py-1.5 landscape:py-3" : "items-center", className)}>
             <BaseCheckbox.Root
                 checked={checked as boolean | undefined}
                 defaultChecked={defaultChecked as boolean | undefined}
@@ -64,7 +67,7 @@ export function Checkbox({
                 aria-labelledby={ariaLabelledby}
                 aria-describedby={ariaDescribedby}
                 onCheckedChange={handleCheckedChange}
-                className={checkboxControlVariants()}
+                className={cn(checkboxControlVariants(), hasLabel && "mt-0.5")}
             >
                 <BaseCheckbox.Indicator
                     keepMounted
@@ -73,7 +76,7 @@ export function Checkbox({
                     {indeterminate ? <Minus className="size-3" /> : <Check className="size-3" />}
                 </BaseCheckbox.Indicator>
             </BaseCheckbox.Root>
-            {children !== null && children !== undefined && children !== false
+            {hasLabel
                 ? <Label.sm className="min-w-0 font-medium text-secondary [overflow-wrap:anywhere]">{children}</Label.sm>
                 : null}
         </label>

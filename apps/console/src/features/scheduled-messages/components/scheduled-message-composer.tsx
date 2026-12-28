@@ -27,7 +27,7 @@ export function ScheduledMessageComposer() {
     function renderMember(member: (typeof meta.members)[number]) {
         if (!member.matchesSearch) return null
         return <ListItemCard.Root key={member.id} className="min-h-control flex-nowrap gap-3 py-0 hover:bg-secondary">
-            <Checkbox className="w-full flex-1 items-center *:even:mt-0" disabled={state.busy} value={member.id} checked={member.selected} onChange={actions.changeAttendee}>{member.name}</Checkbox>
+            <Checkbox className="w-full flex-1" disabled={state.busy} value={member.id} checked={member.selected} onChange={actions.changeAttendee}>{member.name}</Checkbox>
             {member.position ? <ListItemCard.Trailing className="@max-[36rem]/row:basis-auto @max-[36rem]/row:justify-end"><ListItemCard.MetaItem icon={<Hash />} className="tabular-nums text-tertiary paragraph-xs">{member.position}</ListItemCard.MetaItem></ListItemCard.Trailing> : null}
         </ListItemCard.Root>
     }

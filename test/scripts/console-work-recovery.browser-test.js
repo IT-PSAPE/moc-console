@@ -112,17 +112,16 @@ async (page) => {
     await calendar.waitFor();
     const scope = page.getByRole('group', { name: 'Work item types', exact: true });
     const navigation = page.getByRole('group', { name: 'Calendar navigation', exact: true });
-    const view = page.getByRole('combobox', { name: 'Calendar view', exact: true });
-    const filter = page.getByRole('button', { name: /^Filter work/ });
-    const [scopeBox, navigationBox, viewBox, filterBox] = await Promise.all([scope, navigation, view, filter].map(control => control.boundingBox()));
-    if (!scopeBox || !navigationBox || !viewBox || !filterBox
-      || scopeBox.x + scopeBox.width >= navigationBox.x || navigationBox.x + navigationBox.width >= viewBox.x
-      || viewBox.x + viewBox.width >= filterBox.x || Math.abs(scopeBox.y - filterBox.y) > 4) {
-      throw new Error(`Work toolbar controls are out of order: ${JSON.stringify({ scopeBox, navigationBox, viewBox, filterBox })}`);
+    const options = page.getByRole('button', { name: 'Work options', exact: true });
+    const [scopeBox, navigationBox, optionsBox] = await Promise.all([scope, navigation, options].map(control => control.boundingBox()));
+    if (!scopeBox || !navigationBox || !optionsBox
+      || scopeBox.x + scopeBox.width >= navigationBox.x || navigationBox.x + navigationBox.width >= optionsBox.x
+      || Math.abs(scopeBox.y - optionsBox.y) > 4) {
+      throw new Error(`Work toolbar controls are out of order: ${JSON.stringify({ scopeBox, navigationBox, optionsBox })}`);
     }
     const previous = navigation.getByRole('button', { name: 'Previous week', exact: true });
     await previous.focus();
-    for (const control of [today, navigation.getByRole('button', { name: 'Next week', exact: true }), view, filter]) {
+    for (const control of [today, navigation.getByRole('button', { name: 'Next week', exact: true }), options]) {
       await page.keyboard.press('Tab');
       if (!await control.evaluate(element => element === document.activeElement)) throw new Error('Work toolbar tab order does not match the visual order');
     }
@@ -130,28 +129,27 @@ async (page) => {
   }
 
   async function verifyWorkFilters() {
-    const menuButton = page.getByRole('button', { name: /^Filter work/ });
+    const menuButton = page.getByRole('button', { name: 'Work options', exact: true });
     const requestEvent = agenda.getByRole('link', { name: /Sunday production request/ });
     const venueEvent = agenda.getByRole('link', { name: /Choir practice/ });
     const chooseType = name => page.getByRole('group', { name: 'Work item types' }).getByRole('button', { name, exact: true }).click();
-    const group = name => page.getByRole('menuitem', { name, exact: true });
+    const panel = page.getByRole('dialog', { name: 'Options', exact: true });
+    const group = name => panel.getByRole('group', { name, exact: true });
 
     async function toggle(groupName, optionName, checked) {
-      await group(groupName).click();
-      const option = page.getByRole('menuitemcheckbox', { name: optionName, exact: true });
+      const option = group(groupName).getByRole('checkbox', { name: optionName, exact: true });
       await option.click();
       await option.and(page.locator(`[aria-checked="${checked}"]`)).waitFor();
-      await page.keyboard.press('Escape');
     }
 
     async function closeFilter() {
       await page.keyboard.press('Escape');
-      await menuButton.and(page.locator('[aria-expanded="false"]')).waitFor();
+      await panel.waitFor({ state: 'hidden' });
     }
 
     async function reset() {
       await menuButton.click();
-      await group('Reset filters').click();
+      await panel.getByRole('button', { name: 'Reset', exact: true }).click();
       await closeFilter();
     }
 
@@ -179,14 +177,15 @@ async (page) => {
 
     await chooseType('Equipment');
     await equipment.waitFor();
-    await menuButton.waitFor({ state: 'hidden' });
+    await menuButton.click();
+    await group('View').waitFor();
+    if (await panel.getByRole('checkbox').count()) throw new Error('The Equipment options include request or venue filters');
+    await closeFilter();
     await chooseType('Venue');
     await venueEvent.waitFor();
     await menuButton.click();
     if (await group('Request types').count()) throw new Error('The Venue menu includes request filters');
-    await group('Venue locations').click();
-    await page.getByRole('menuitemcheckbox', { name: venue.venueName, checked: true }).waitFor();
-    await page.keyboard.press('Escape');
+    await group('Venue locations').getByRole('checkbox', { name: venue.venueName, checked: true }).waitFor();
     await closeFilter();
     await reset();
 
@@ -205,8 +204,8 @@ async (page) => {
     const phone = await context.newPage();
     phone.on('pageerror', capturePageError);
     await context.route('**/api/**', routeApi);
-    const filter = phone.getByRole('button', { name: /^View and filters:/ });
-    const drawer = phone.getByRole('dialog', { name: 'View & filters', exact: true });
+    const filter = phone.getByRole('button', { name: /^Work options:/ });
+    const drawer = phone.getByRole('dialog', { name: 'Options', exact: true });
     const reset = drawer.getByRole('button', { name: 'Reset', exact: true });
     const video = drawer.getByRole('checkbox', { name: 'Video', exact: true });
     const focus = phone.locator(':focus');
@@ -219,7 +218,7 @@ async (page) => {
       const navigation = phone.getByRole('group', { name: 'Calendar navigation' });
       await navigation.waitFor();
       await filter.waitFor();
-      if (!/Requests · Week view · 1 filter/.test(await filter.getAttribute('aria-label'))) throw new Error(`The mobile display summary dropped the active scope or filter at ${width}px`);
+      if (!/Requests · Week · 1 filter/.test(await filter.getAttribute('aria-label'))) throw new Error(`The mobile display summary dropped the active scope or filter at ${width}px`);
       const controls = [...await navigation.getByRole('button').all(), filter];
       for (const control of controls) {
         const box = await control.boundingBox();
@@ -229,14 +228,14 @@ async (page) => {
       }
       await filter.tap();
       await drawer.waitFor();
-      const allWork = drawer.getByRole('radio', { name: 'All work', exact: true });
-      const agendaView = drawer.getByRole('radio', { name: 'Agenda view', exact: true });
+      const allWork = drawer.getByRole('button', { name: 'All work', exact: true });
+      const agendaView = drawer.getByRole('button', { name: 'Agenda', exact: true });
       await allWork.tap();
       await agendaView.tap();
       await drawer.getByRole('checkbox', { name: 'Photography', exact: true }).and(phone.locator('[aria-checked="true"]')).waitFor();
       await drawer.getByRole('button', { name: 'Done', exact: true }).tap();
       await drawer.waitFor({ state: 'hidden' });
-      if (!/All work · Agenda view · 1 filter/.test(await filter.getAttribute('aria-label'))) throw new Error(`The mobile display summary did not follow type and view changes at ${width}px`);
+      if (!/All work · Agenda · 1 filter/.test(await filter.getAttribute('aria-label'))) throw new Error(`The mobile display summary did not follow type and view changes at ${width}px`);
       await phone.goto(`${origin}/work?view=agenda`);
       await Promise.all([requestLink.waitFor(), bookingLink.waitFor()]);
       await filter.tap();
@@ -272,7 +271,7 @@ async (page) => {
     const landscapePage = await context.newPage();
     landscapePage.on('pageerror', capturePageError);
     await context.route('**/api/**', routeApi);
-    const options = landscapePage.getByRole('button', { name: /^View and filters:/ });
+    const options = landscapePage.getByRole('button', { name: /^Work options:/ });
     const search = landscapePage.getByRole('textbox', { name: 'Search work', exact: true });
     const list = landscapePage.getByRole('region', { name: 'Agenda', exact: true });
 
@@ -290,7 +289,7 @@ async (page) => {
         const agenda = document.querySelector('[aria-label="Agenda"]');
         const bottom = document.querySelector('[data-bottom-navigation]');
         const search = document.querySelector('[aria-label="Search work"]');
-        const options = [...document.querySelectorAll('button')].find(button => button.getAttribute('aria-label')?.startsWith('View and filters:'));
+        const options = [...document.querySelectorAll('button')].find(button => button.getAttribute('aria-label')?.startsWith('Work options:'));
         return {
           toolbar: toolbar?.getBoundingClientRect().toJSON(),
           agenda: agenda && { box: agenda.getBoundingClientRect().toJSON(), clientHeight: agenda.clientHeight, scrollHeight: agenda.scrollHeight },
@@ -341,10 +340,10 @@ async (page) => {
       if (await list.getByText('No work items', { exact: true }).count()) throw new Error('Work showed an empty state while its first source was loading');
       await loadingPage.screenshot({ path: 'output/playwright/work-initial-loading-phone.png' });
 
-      const options = loadingPage.getByRole('button', { name: /^View and filters:/ });
+      const options = loadingPage.getByRole('button', { name: /^Work options:/ });
       await options.click();
-      const drawer = loadingPage.getByRole('dialog', { name: 'View & filters', exact: true });
-      await drawer.getByRole('radio', { name: 'All work', exact: true }).click();
+      const drawer = loadingPage.getByRole('dialog', { name: 'Options', exact: true });
+      await drawer.getByRole('button', { name: 'All work', exact: true }).click();
       await drawer.getByRole('button', { name: 'Done', exact: true }).click();
       await drawer.waitFor({ state: 'hidden' });
 
@@ -422,9 +421,9 @@ async (page) => {
     const focused = collectionPage.locator(':focus');
     const workSearch = collectionPage.getByRole('textbox', { name: 'Search work', exact: true });
     const collections = [
-      { label: 'Requests', route: '/requests', heading: 'Requests', item: request.title, filter: 'Filter requests' },
-      { label: 'Equipment bookings', route: '/bookings', heading: 'Equipment bookings', item: booking.title, filter: 'Filter bookings' },
-      { label: 'Venue bookings', route: '/venues', heading: 'Venue bookings', item: venue.title, filter: 'Filter venue bookings' },
+      { label: 'Requests', route: '/requests', heading: 'Requests', item: request.title, filter: 'Request options' },
+      { label: 'Equipment bookings', route: '/bookings', heading: 'Equipment bookings', item: booking.title, filter: 'Booking options' },
+      { label: 'Venue bookings', route: '/venues', heading: 'Venue bookings', item: venue.title, filter: 'Venue booking options' },
     ];
     const expectedLinks = hasTouch ? collections.map(collection => collection.route) : ['/work', ...collections.map(collection => collection.route)];
 
@@ -501,7 +500,13 @@ async (page) => {
           if (operations.filter(key => key === 'requests.listArchived').length !== archivedReads + 1) throw new Error('The Archived filter did not load archived requests once');
           await collectionPage.screenshot({ path: 'output/playwright/work-collections-request-archive-390.png' });
         }
-        const view = collectionPage.getByRole('group', { name: 'Collection view', exact: true });
+        const options = collectionPage.getByRole('dialog', { name: 'Options', exact: true });
+        async function closeOptions() {
+          await collectionPage.keyboard.press('Escape');
+          await options.waitFor({ state: 'hidden' });
+        }
+        await button(collection.filter).click();
+        const view = options.getByRole('group', { name: 'Collection view', exact: true });
         const board = view.getByRole('button', { name: 'Board', exact: true });
         const list = view.getByRole('button', { name: 'List', exact: true });
         if (await view.getByRole('button').count() !== 2) throw new Error('Expected only List and Board');
@@ -512,9 +517,12 @@ async (page) => {
         }
         await collectionPage.waitForURL(url => url.pathname === collection.route && url.searchParams.get('view') === 'kanban');
         await board.and(collectionPage.locator('[aria-pressed="true"]')).waitFor();
+        await closeOptions();
         await item.waitFor();
+        await button(collection.filter).click();
         if (hasTouch) await list.tap(); else await list.click();
         await list.and(collectionPage.locator('[aria-pressed="true"]')).waitFor();
+        await closeOptions();
         await item.waitFor();
         await collectionPage.goBack();
         await collectionPage.waitForURL(returnUrl);
@@ -542,10 +550,10 @@ async (page) => {
     const initialAgendaBox = await agenda.boundingBox();
     unblockRequests();
     deferredRequests = null;
-    const displayOptions = page.getByRole('button', { name: /^View and filters:/ });
+    const displayOptions = page.getByRole('button', { name: /^Work options:/ });
     await displayOptions.click();
-    const optionsDrawer = page.getByRole('dialog', { name: 'View & filters', exact: true });
-    await optionsDrawer.getByRole('radio', { name: 'All work', exact: true }).click();
+    const optionsDrawer = page.getByRole('dialog', { name: 'Options', exact: true });
+    await optionsDrawer.getByRole('button', { name: 'All work', exact: true }).click();
     await optionsDrawer.getByRole('button', { name: 'Done', exact: true }).click();
     await optionsDrawer.waitFor({ state: 'hidden' });
     await Promise.all([equipment.waitFor(), groupedSourceFailure.waitFor(), allGroupedFailures.waitFor()]);

@@ -139,13 +139,33 @@ describe("media state mirroring", () => {
     await start(runtime)
     expect(runtime.rerender().state.isBuffering).toBe(false)
 
+    vi.useFakeTimers()
     first.readyState = 1
     first.emit("waiting")
+    vi.advanceTimersByTime(300)
     expect(runtime.rerender().state.isBuffering).toBe(true)
 
     first.readyState = 4
     first.emit("playing")
     expect(runtime.rerender().state.isBuffering).toBe(false)
+    vi.useRealTimers()
+  })
+
+  test("a wait too short to notice, as while scrubbing, is not reported", async () => {
+    const { first, runtime } = await renderPlayer(["one"])
+    await start(runtime)
+    vi.useFakeTimers()
+    for (let seek = 0; seek < 5; seek++) {
+      first.readyState = 1
+      first.emit("waiting")
+      vi.advanceTimersByTime(120)
+      expect(runtime.rerender().state.isBuffering).toBe(false)
+      first.readyState = 4
+      first.emit("canplay")
+    }
+    vi.advanceTimersByTime(1000)
+    expect(runtime.rerender().state.isBuffering).toBe(false)
+    vi.useRealTimers()
   })
 
   test("does not report buffering while paused", async () => {

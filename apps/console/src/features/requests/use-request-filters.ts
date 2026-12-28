@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
-import { statusLabel, type Request } from "@moc/types/requests";
+import type { AppliedFilter } from "@moc/ui/components/layout/applied-filters";
+import { statusLabel, type Request, type RequestCategoryDefinition } from "@moc/types/requests";
 import type { Status } from "@moc/types/requests/status";
 import { isWithinCalendarDateRange } from "@moc/utils/calendar-date-range";
+import { describeDateRange, describeSelection } from "@/utils/describe-filter";
 import { areSetsEqual } from "@/utils/sets";
 import { compareDueDates } from "./request-due-sort";
 import { readFilterDateRange, readFilterSet, readFilterSort, toggleFilterChange, useCollectionFilterQuery, writeFilterSort } from "@/hooks/use-collection-filter-query";
@@ -45,7 +47,7 @@ export function hasRequestResettableState(filters: RequestFilters, hasActiveFilt
 
 // ─── Hook ──────────────────────────────────────────────
 
-export function useRequestFilters(requests: Request[]) {
+export function useRequestFilters(requests: Request[], categories: RequestCategoryDefinition[] = []) {
     const { currentWorkspaceId } = useWorkspace();
     const { generation } = useWorkspaceCacheLifecycle();
     const { filterParams, search, setSearch: setUrlSearch, update } = useCollectionFilterQuery(filterKeys, currentWorkspaceId ?? "none");
@@ -138,13 +140,17 @@ export function useRequestFilters(requests: Request[]) {
         setPrivateSearch(null);
     }
 
+    function clearStatuses() { update({ status: null }); }
+    function clearCategory() { setCategory(null); }
+    function clearDateRange() { update({ start: null, end: null }); }
+
     // Each filter group counts once; search and sort have their own controls.
-    const activeFilterCount = [
-        filters.category !== null,
-        !areSetsEqual(filters.statuses, defaultFilters.statuses),
-        filters.dateRange.start !== "" || filters.dateRange.end !== "",
-    ].filter(Boolean).length;
-    const hasActiveFilters = activeFilterCount > 0;
+    const applied: AppliedFilter[] = [];
+    const dateRangeLabel = describeDateRange(filters.dateRange, "Due");
+    if (!areSetsEqual(filters.statuses, defaultFilters.statuses)) applied.push({ label: describeSelection(filters.statuses, statusLabel, "statuses"), onRemove: clearStatuses });
+    if (filters.category !== null) applied.push({ label: categories.find(({ key }) => key === filters.category)?.name ?? "Type", onRemove: clearCategory });
+    if (dateRangeLabel) applied.push({ label: dateRangeLabel, onRemove: clearDateRange });
+    const hasActiveFilters = applied.length > 0;
 
     // True when the current view includes archived requests, so callers know
     // they must have loaded them.
@@ -154,7 +160,7 @@ export function useRequestFilters(requests: Request[]) {
         filters,
         filtered,
         hasActiveFilters,
-        activeFilterCount,
+        applied,
         includesArchived,
         setSearch,
         clearPrivateSearch,

@@ -197,8 +197,14 @@ async (entryPage) => {
       document.dispatchEvent(new Event('selectionchange'));
     }
 
+    // Positions are only final once the entrance animations have finished.
+    async function settleMotion() {
+      await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => undefined))));
+    }
+
     async function checkInlineBlockTrigger(editor, trigger) {
       await trigger.waitFor();
+      await settleMotion();
       const addBounds = await trigger.boundingBox();
       const glyph = await trigger.locator('svg').boundingBox();
       const text = await editor.evaluate(element => {
