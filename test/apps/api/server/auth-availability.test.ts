@@ -3,8 +3,8 @@ import type { ApiRequest, ApiResponse } from "../../../../apps/api/server/http.j
 import type { ApiHandler } from "../../../../apps/api/server/route-dispatch.js"
 import { runWithSqlFixture, setSqlFixture } from "./sql-fixture.js"
 
-const dispatchAuth = vi.hoisted(() => vi.fn())
-vi.mock("../../../../packages/backend/src/auth/session.js", () => ({ dispatchAuth }))
+const lookUpAuthSession = vi.hoisted(() => vi.fn())
+vi.mock("../../../../packages/backend/src/auth/session.js", () => ({ lookUpAuthSession }))
 
 const { default: notifications } = await import("../../../../apps/api/api/notifications/[kind].js")
 const { default: platform } = await import("../../../../apps/api/api/platform/[capability].js")
@@ -78,7 +78,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs()
-  dispatchAuth.mockReset()
+  lookUpAuthSession.mockReset()
   vi.restoreAllMocks()
 })
 
@@ -88,7 +88,7 @@ test.each(authCases)("$request.url distinguishes auth outages from expired sessi
   await runWithSqlFixture(async () => {
     const queryRows = vi.fn(async () => [])
     setSqlFixture({ queryRows })
-    const fetchSession = dispatchAuth
+    const fetchSession = lookUpAuthSession
       .mockResolvedValueOnce(Response.json({ error: "Private auth dependency error" }, { status: 503 }))
       .mockResolvedValueOnce(Response.json(null, { status: 401 }))
     const unavailableResponse = captureResponse()
@@ -104,7 +104,7 @@ test.each(authCases)("$request.url distinguishes auth outages from expired sessi
 })
 
 test("the same assignment request succeeds once the session lookup recovers", async () => {
-  dispatchAuth
+  lookUpAuthSession
     .mockResolvedValueOnce(Response.json(null, { status: 503 }))
     .mockResolvedValueOnce(Response.json({ session: { id: "fixture" }, user: { id, email: "member@example.test" } }))
   const request: ApiRequest = {

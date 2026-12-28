@@ -179,3 +179,30 @@ it('synchronizes the durable Send now primary after creation rather than waiting
   await mutateScheduledMessages(actor,workspace,{op:'schedule.create',data:{idempotencyKey:key,messageType:'announcement',body:'Send now',groupChatId:'-100123',sendNow:true}})
   assert.deepEqual(calls,['commit-create','resolve-primary','dispatch-primary'])
 })
+
+describe('scheduled message failures', () => {
+  const workspaceId = '10000000-0000-4000-8000-000000000001'
+
+  async function readWith(failure: Error): Promise<{ status: number; body: unknown }> {
+    const cleanupAuth = configureAuthSessionTestEnvironment()
+    mockAuthSessionResponse('20000000-0000-4000-8000-000000000002', 'editor@example.test')
+    setSqlFixture({ queryRows: async () => { throw failure }, queryActor: async () => { throw failure } })
+    let status = 200
+    let body: unknown
+    const response: ApiResponse = { status(code) { status = code; return response }, json(value) { body = value }, setHeader() {} }
+    try {
+      await handleScheduledMessages({ method: 'GET', headers: { cookie: authCookieHeaders.cookie }, query: { workspaceId } }, response)
+      return { status, body }
+    } finally { cleanupAuth() }
+  }
+
+  it('keeps database details out of the reply', async () => {
+    const failure = Object.assign(new Error('relation "public.secret_table" does not exist'), { severity: 'ERROR', code: '42P01' })
+    assert.deepEqual(await readWith(failure), { status: 500, body: { error: 'Operation unavailable' } })
+  })
+
+  it('still explains a rule the database enforces', async () => {
+    const failure = Object.assign(new Error('Message cannot be sent'), { severity: 'ERROR', code: 'P0001' })
+    assert.deepEqual(await readWith(failure), { status: 400, body: { error: 'Message cannot be sent' } })
+  })
+})

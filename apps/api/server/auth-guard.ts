@@ -1,5 +1,5 @@
-import { getAuthConfiguration } from "../../../packages/backend/src/auth/configuration.js"
-import type { AuthHandler } from "../../../packages/backend/src/auth/session.js"
+import { getAuthConfiguration } from "@moc/backend/auth/configuration"
+import type { AuthHandler } from "@moc/backend/auth/session"
 import { createAuthSessionResolver, trustedAuthClientAddress } from "./auth-proxy.js"
 import { headerValue, type ApiResponse } from "./http.js"
 

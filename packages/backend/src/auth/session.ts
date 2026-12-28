@@ -1,11 +1,11 @@
-import { admitGoogleSessionUser, getAuth } from "./index.js"
+import { admitGoogleSessionUser, handleAuthRequest } from "./index.js"
 import { hasWorkspaceMembership } from "./invitations.js"
 
 export type AuthHandler = (request: Request) => Promise<Response>
 
 export async function dispatchAuth(
   request: Request,
-  handleAuth: AuthHandler = (input) => getAuth().handler(input),
+  handleAuth: AuthHandler = handleAuthRequest,
   hasMembership = hasWorkspaceMembership,
   admitUser = admitGoogleSessionUser,
 ): Promise<Response> {
@@ -39,4 +39,16 @@ export async function dispatchAuth(
   const headers = new Headers({ "Cache-Control": "no-store" })
   for (const cookie of response.headers.getSetCookie()) headers.append("Set-Cookie", cookie)
   return Response.json(null, { headers })
+}
+
+async function admitNobody(): Promise<boolean> {
+  return false
+}
+
+/**
+ * Session lookup for an API call. Membership is still checked every time, but
+ * pending invitations are only accepted when the browser asks for its session.
+ */
+export function lookUpAuthSession(request: Request): Promise<Response> {
+  return dispatchAuth(request, undefined, undefined, admitNobody)
 }

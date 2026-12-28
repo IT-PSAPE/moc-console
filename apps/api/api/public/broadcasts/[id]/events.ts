@@ -2,6 +2,7 @@ import type { PoolClient } from "pg"
 import { setTimeout as sleep } from "node:timers/promises"
 import { withActor } from "@moc/backend/database"
 import { applyCors } from "../../../../server/cors.js"
+import { guardPublicOperation } from "../../../../server/platform/rate-limit.js"
 import { headerValue, type ApiRequest, type ApiResponse } from "../../../../server/http.js"
 
 type StreamResponse = ApiResponse & {
@@ -12,7 +13,7 @@ type StreamResponse = ApiResponse & {
 }
 
 type RevisionRow = { revision: string; change_type: "changed" | "deleted" }
-type CursorRow = { oldest: string | null; latest: string | null; latest_type: "changed" | "deleted" | null }
+type CursorRow = { oldest: string | null; latest: string | null; latest_type: "changed" | "deleted" | null; present: boolean }
 
 const HEARTBEAT_MS = 15_000
 const MAX_LIFETIME_MS = 55_000
@@ -52,9 +53,28 @@ export default async function handler(request: ApiRequest, response: StreamRespo
     return
   }
 
+  if (!await guardPublicOperation(request, response, "broadcasts", "events")) return
+
   const lifecycle = new AbortController()
   function canWrite(): boolean { return !lifecycle.signal.aborted && !response.writableEnded }
   response.on("close", () => lifecycle.abort())
+
+  const [current] = await query<CursorRow>(
+    `SELECT min(revision)::text AS oldest,
+       (SELECT revision::text FROM public.broadcast_revision_counters WHERE broadcast_id = $1) AS latest,
+       (SELECT change_type FROM public.broadcast_revisions WHERE broadcast_id = $1
+         ORDER BY revision DESC LIMIT 1) AS latest_type,
+       EXISTS (SELECT 1 FROM public.broadcasts WHERE id = $1) AS present
+     FROM public.broadcast_revisions WHERE broadcast_id = $1 AND created_at >= now() - interval '24 hours'`,
+    [broadcastId],
+  )
+  if (!canWrite()) return
+  // A deleted broadcast still has its last revision to replay; an unknown one has nothing to wait for.
+  if (!current?.present && !current?.latest) {
+    response.status(404).json({ error: { code: "not_found", message: "Broadcast not found" } })
+    return
+  }
+
   response.status(200)
   response.setHeader("Content-Type", "text/event-stream; charset=utf-8")
   response.setHeader("Cache-Control", "no-cache, no-transform")
@@ -67,15 +87,6 @@ export default async function handler(request: ApiRequest, response: StreamRespo
   let cursor = requestedAfter(request)
 
   try {
-    const [current] = await query<CursorRow>(
-      `SELECT min(revision)::text AS oldest,
-         (SELECT revision::text FROM public.broadcast_revision_counters WHERE broadcast_id = $1) AS latest,
-         (SELECT change_type FROM public.broadcast_revisions WHERE broadcast_id = $1
-          ORDER BY revision DESC LIMIT 1) AS latest_type
-       FROM public.broadcast_revisions WHERE broadcast_id = $1 AND created_at >= now() - interval '24 hours'`,
-      [broadcastId],
-    )
-    if (!canWrite()) return
     const latest = current?.latest ?? "0"
     const earliest = current?.oldest ? BigInt(current.oldest) : BigInt(latest) + 1n
     if (!cursor || BigInt(cursor) > BigInt(latest) || BigInt(cursor) + 1n < earliest) {

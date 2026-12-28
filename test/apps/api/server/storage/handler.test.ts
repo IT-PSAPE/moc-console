@@ -3,8 +3,8 @@ import type { QueryResultRow } from "pg"
 import { runWithSqlFixture, setSqlFixture } from "../sql-fixture.js"
 import type { ApiRequest, ApiResponse } from "../../../../../apps/api/server/http"
 
-const dispatchAuth = vi.hoisted(() => vi.fn())
-vi.mock("../../../../../packages/backend/src/auth/session.js", () => ({ dispatchAuth }))
+const lookUpAuthSession = vi.hoisted(() => vi.fn())
+vi.mock("../../../../../packages/backend/src/auth/session.js", () => ({ lookUpAuthSession }))
 
 const { handleStorageRequest } = await import("../../../../../apps/api/server/storage/handler")
 const objectOwner = "22222222-2222-4222-8222-222222222222"
@@ -48,12 +48,12 @@ async function withStorageSession(work: () => Promise<void>): Promise<void> {
   vi.stubEnv("SUPABASE_STORAGE_S3_REGION", "us-east-1")
   vi.stubEnv("AWS_ACCESS_KEY_ID", "storage-test-id")
   vi.stubEnv("AWS_SECRET_ACCESS_KEY", "storage-test-secret")
-  dispatchAuth.mockImplementation(async () => Response.json({ session: { id: "session" }, user: { id: userId, email: "viewer@example.test" } }))
+  lookUpAuthSession.mockImplementation(async () => Response.json({ session: { id: "session" }, user: { id: userId, email: "viewer@example.test" } }))
   try {
     await runWithSqlFixture(work)
   } finally {
     vi.unstubAllEnvs()
-    dispatchAuth.mockReset()
+    lookUpAuthSession.mockReset()
   }
 }
 

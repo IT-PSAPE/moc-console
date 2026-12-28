@@ -1,4 +1,4 @@
-import { isAuthPath } from "../../../packages/backend/src/auth/routes.js"
+import { isAuthPath } from "@moc/backend/auth/routes"
 import type { ApiRequest, ApiResponse } from "./http.js"
 import { headerValue } from "./http.js"
 

@@ -31,7 +31,32 @@ export async function admitGoogleSessionUser(userId: string): Promise<boolean> {
   return true
 }
 
+let currentAuth: { key: string; auth: ReturnType<typeof createAuth> } | undefined
+
+/**
+ * A new instance reads the whole database structure before its first answer, so
+ * one is kept for as long as its configuration stays the same.
+ */
 export function getAuth() {
+  const key = JSON.stringify([
+    process.env.BETTER_AUTH_SECRET, process.env.NODE_ENV, process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET, getAuthConfiguration(),
+  ])
+  if (currentAuth?.key !== key) currentAuth = { key, auth: createAuth() }
+  return currentAuth.auth
+}
+
+/** A failed instance is dropped, so the next request starts clean instead of repeating a stored failure. */
+export async function handleAuthRequest(request: Request): Promise<Response> {
+  const auth = getAuth()
+  try {
+    return await auth.handler(request)
+  } catch (error) {
+    if (currentAuth?.auth === auth) currentAuth = undefined
+    throw error
+  }
+}
+
+function createAuth() {
   const secret = process.env.BETTER_AUTH_SECRET
   if (!secret && process.env.NODE_ENV === "production") throw new Error("BETTER_AUTH_SECRET is required in production")
   const { publicBaseUrl, secureCookies, trustedOrigins } = getAuthConfiguration()
@@ -40,6 +65,9 @@ export function getAuth() {
     database: getAuthPool(),
     baseURL: publicBaseUrl,
     trustedOrigins,
+    // Every API call looks its session up here, so the default of 100 requests
+    // would sign out a busy member. Sign-in keeps its own, stricter limits.
+    rateLimit: { customRules: { "/get-session": false } },
     onAPIError: { errorURL: `${publicBaseUrl}/login` },
     emailAndPassword: {
       enabled: true,

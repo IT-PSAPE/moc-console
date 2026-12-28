@@ -1,3 +1,4 @@
+import { platformFailure } from '../platform/errors.js'
 import { validateScheduledBody, validateScheduledAttendanceGroups, type ScheduledMessageType } from '@moc/notifications'
 import { requireAuthenticatedUser, AuthError, writeAuthServiceUnavailable } from '../auth-guard.js'
 import { applyCors, isAllowedOrigin } from '../cors.js'
@@ -186,6 +187,12 @@ export async function handleScheduledMessages(request: ApiRequest,response: ApiR
   } catch(error) {
     if (writeAuthServiceUnavailable(response,error)) return
     const status=error instanceof AuthError?401:error instanceof WorkspaceAccessError||(error instanceof Error&&error.message==='Not authorised')?403:400
+    // A database fault describes tables and values; only messages the rules raise on purpose are shown.
+    if(error instanceof Error&&'severity' in error&&'code' in error&&error.code!=='P0001'){
+      const failure=platformFailure(error)
+      console.error('Scheduled message operation failed',{source:'scheduled-messages.handler',code:error.code})
+      return response.status(failure.status).json({error:failure.message})
+    }
     response.status(status).json({error:error instanceof Error?error.message:'Scheduled message operation failed'})
   }
 }
