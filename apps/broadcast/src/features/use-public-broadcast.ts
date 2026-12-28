@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { BroadcastChange } from "@moc/sdk/broadcasts"
 import type { PublicBroadcast } from "@moc/types/broadcast/broadcast"
 import { fetchBroadcastById, fetchPublicBroadcast } from "@/data/fetch-public-broadcast"
@@ -8,6 +8,11 @@ import { useEffect, useLayoutEffect, useRef, type FocusEvent, type MouseEvent } 
 const DEBOUNCE_MS = 500
 const FALLBACK_REFRESH_MS = 60_000
 export const publicBroadcastQueryKey = (slug: string | undefined) => ["public-broadcast", slug ?? null] as const
+export const publicBroadcastQuery = (slug: string | undefined) => queryOptions({
+  queryKey: publicBroadcastQueryKey(slug),
+  queryFn: () => fetchPublicBroadcast(slug as string),
+  staleTime: FALLBACK_REFRESH_MS,
+})
 export const publicBroadcastByIdQueryKey = (id: string) => ["public-broadcast-by-id", id] as const
 
 export function usePublicBroadcast(slug: string | undefined) {
@@ -15,10 +20,8 @@ export function usePublicBroadcast(slug: string | undefined) {
   const refreshActions = useRef<{ schedule: () => void; refresh: () => void } | null>(null)
   const retryFocusSlug = useRef<string | null>(null)
   const query = useQuery({
-    queryKey: publicBroadcastQueryKey(slug),
-    queryFn: () => fetchPublicBroadcast(slug as string),
+    ...publicBroadcastQuery(slug),
     enabled: Boolean(slug),
-    staleTime: FALLBACK_REFRESH_MS,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })

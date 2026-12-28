@@ -7,18 +7,26 @@ type DateTimeParts = {
   second: string
 }
 
-function resolveTimeZone(timezone: string): string {
-  try {
-    new Intl.DateTimeFormat(undefined, { timeZone: timezone })
-    return timezone
-  } catch {
-    return "UTC"
+// Building a formatter costs far more than using one, and lists format hundreds of dates.
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+function getFormatter(locale: string | undefined, timezone: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = JSON.stringify([locale, timezone, options])
+  let formatter = formatters.get(key)
+  if (!formatter) {
+    try {
+      formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone: timezone })
+    } catch (error) {
+      if (timezone === "UTC") throw error
+      formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" })
+    }
+    formatters.set(key, formatter)
   }
+  return formatter
 }
 
-function getFormatter(timezone: string) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: resolveTimeZone(timezone),
+function getDateTimeParts(iso: string, timezone: string): DateTimeParts {
+  const parts = getFormatter("en-CA", timezone, {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -26,11 +34,7 @@ function getFormatter(timezone: string) {
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23",
-  })
-}
-
-function getDateTimeParts(iso: string, timezone: string): DateTimeParts {
-  const parts = getFormatter(timezone).formatToParts(new Date(iso))
+  }).formatToParts(new Date(iso))
 
   return {
     year: parts.find((part) => part.type === "year")?.value ?? "0000",
@@ -55,8 +59,7 @@ function parseShortOffset(offset: string): number {
 }
 
 function getOffsetMinutes(timezone: string, date: Date): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: resolveTimeZone(timezone),
+  const parts = getFormatter("en-US", timezone, {
     timeZoneName: "shortOffset",
     hour: "2-digit",
   }).formatToParts(date)
@@ -142,9 +145,5 @@ export function formatUtcIsoInTimezone(iso: string | null, timezone: string, opt
         minute: "2-digit",
       }
 
-  return new Intl.DateTimeFormat(undefined, {
-    ...defaultOptions,
-    ...formatOptions,
-    timeZone: resolveTimeZone(timezone),
-  }).format(new Date(iso))
+  return getFormatter(undefined, timezone, { ...defaultOptions, ...formatOptions }).format(new Date(iso))
 }

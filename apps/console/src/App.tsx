@@ -9,6 +9,8 @@ import { Page } from '@moc/ui/components/layout/page'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { Button } from '@moc/ui/components/controls/button'
 import { Question as HelpCircle } from '@moc/ui/icons'
+import { sessionHeadStart } from './data/fetch-session'
+import { workspaceDirectoryHeadStart } from './data/fetch-workspaces'
 import { useAuth } from './lib/auth-context'
 import { useWorkspace } from './lib/workspace-context'
 import { ConsoleBootScreen } from './components/feedback/console-boot-screen'
@@ -53,8 +55,10 @@ const ScheduledMessageComposeScreen = lazyRoute(routeModules.scheduledMessageCom
 
 const publicPaths = [routes.login, routes.privacy, routes.terms, routes.support, routes.zoomDocs, routes.zoomReviewTestPlan]
 
-// Signed-in screens need the app shell, so fetch it beside the session check instead of after it. Sign-in and public pages skip it.
+// Signed-in screens need the app shell and the workspace list, so ask for them beside the session instead of after it. Sign-in and public pages skip this.
 if (!publicPaths.some((path) => matchPath(path, window.location.pathname))) {
+    sessionHeadStart.start()
+    workspaceDirectoryHeadStart.start()
     routeModules.authenticatedApp().catch(() => undefined)
     const { pathname } = window.location
     if (pathname === '/') prefetchRoute(`/${routes.overview}`)

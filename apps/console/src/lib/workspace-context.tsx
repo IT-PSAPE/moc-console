@@ -108,7 +108,7 @@ export function WorkspaceProvider({ children, linkedWorkspaceId = null }: { chil
                 const queryKey = ["user", uid, "workspace-directory"]
                 if (restart) await queryClient.cancelQueries({ queryKey, exact: true })
                 if (!isCurrent()) return
-                const directory = await queryClient.fetchQuery({ queryKey, queryFn: fetchWorkspaceDirectory, staleTime: 0 })
+                const directory = await queryClient.fetchQuery({ queryKey, queryFn: () => fetchWorkspaceDirectory(uid), staleTime: 0 })
                 if (!isCurrent()) return
 
                 const roles = new Map<string, Role>()

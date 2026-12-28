@@ -52,12 +52,13 @@ export function useOverview() {
   const { loadBookings, retryBookings } = equipment.actions
   const { loadBookings: loadVenueBookings, retryBookings: retryVenueBookings } = venues.actions
   const { loadStreams, loadZoomMeetings, retryStreams, retryZoomMeetings } = streams.actions
-  const venueOptions = useWorkspaceResource({ workspaceId: currentWorkspaceId, resource: 'venues', fetcher: fetchVenues, emptyValue: emptyVenues, enabled: ready })
-  const eventOptions = useWorkspaceResource({ workspaceId: currentWorkspaceId, resource: 'venue-events', fetcher: fetchVenueEvents, emptyValue: emptyEvents, enabled: ready })
+  const venueOptions = useWorkspaceResource({ workspaceId: currentWorkspaceId, resource: 'venues', fetcher: fetchVenues, emptyValue: emptyVenues })
+  const eventOptions = useWorkspaceResource({ workspaceId: currentWorkspaceId, resource: 'venue-events', fetcher: fetchVenueEvents, emptyValue: emptyEvents })
   const messages = useWorkspaceResource({ workspaceId: currentWorkspaceId, resource: 'overview-messages', fetcher: fetchUpcomingMessages, emptyValue: emptyMessages, enabled: showMessages })
-  useEffect(() => { if (ready) void loadActiveRequests() }, [ready, loadActiveRequests])
-  useEffect(() => { if (ready) void loadBookings() }, [ready, loadBookings])
-  useEffect(() => { if (ready) void loadVenueBookings() }, [ready, loadVenueBookings])
+  // These load whatever the member chose to see, so they don't wait for those choices.
+  useEffect(() => { void loadActiveRequests() }, [loadActiveRequests])
+  useEffect(() => { void loadBookings() }, [loadBookings])
+  useEffect(() => { void loadVenueBookings() }, [loadVenueBookings])
   useEffect(() => {
     if (showStreams) { void loadStreams(); void loadZoomMeetings() }
   }, [showStreams, loadStreams, loadZoomMeetings])

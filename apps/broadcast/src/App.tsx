@@ -1,4 +1,6 @@
-import { createBrowserRouter, RouterProvider } from "react-router-dom"
+import { createBrowserRouter, matchPath, RouterProvider } from "react-router-dom"
+import { publicBroadcastQuery } from "@/features/use-public-broadcast"
+import { queryClient } from "@/lib/query-client"
 import { BroadcastRouteFallback } from "./screens/broadcast-route-fallback"
 import { routes } from "./screens/broadcast-routes"
 import { HomeScreen } from "./screens/home-screen"
@@ -14,6 +16,10 @@ const router = createBrowserRouter([
     ],
   },
 ])
+
+// Ask for the playlist while the page is still rendering for the first time.
+const openedSlug = matchPath(routes.broadcast, window.location.pathname)?.params.slug
+if (openedSlug) void queryClient.prefetchQuery(publicBroadcastQuery(openedSlug))
 
 function App() {
   return <RouterProvider router={router} />

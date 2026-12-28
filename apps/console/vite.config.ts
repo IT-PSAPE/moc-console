@@ -70,6 +70,20 @@ export default defineConfig(({ mode }) => {
       // "Invalid hook call". Dedupe pins both to one copy.
       dedupe: ['react', 'react-dom'],
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          // Without groups a first visit asks for about 200 small files. Code shared by several
+          // screens travels together; the rich text editor stays with the screens that open it.
+          codeSplitting: {
+            groups: [
+              { name: 'initial', tags: ['$initial'], priority: 30 },
+              { name: 'app-common', minShareCount: 4, priority: 10, test: (id: string) => !/prosemirror|tiptap|rich-text-editor/.test(id) },
+            ],
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       strictPort: true,
