@@ -4,7 +4,7 @@ import { RemoveAvatarModal } from "@/features/account/remove-avatar-modal"
 import { Button } from "@moc/ui/components/controls/button"
 import { Avatar } from "@moc/ui/components/display/avatar"
 import { Notification } from "@moc/ui/components/feedback/notification"
-import { Label, Paragraph } from "@moc/ui/components/display/text"
+import { Paragraph } from "@moc/ui/components/display/text"
 import { FormField } from "@moc/ui/components/form/form-field"
 import { Fieldset } from "@moc/ui/components/form/fieldset"
 import { Input } from "@moc/ui/components/form/input"
@@ -68,8 +68,8 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
         <Modal.Portal>
           <Modal.Backdrop />
           <Modal.Positioner>
-            <Modal.FullScreenPanel className="max-w-lg">
-              <Modal.Header><Label.md>Edit profile</Label.md></Modal.Header>
+            <Modal.Panel className="max-w-lg">
+              <Modal.Header>Edit profile</Modal.Header>
               <Modal.Form onSubmit={actions.save}>
               <Modal.Content aria-busy={state.isSaving}>
                 <Fieldset disabled={state.isSaving}>
@@ -85,7 +85,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
                           aria-label="Change profile photo"
                           variant="secondary"
                           icon={<Camera />}
-                          className="absolute -bottom-1 -right-1 rounded-full"
+                          className="absolute -bottom-2 -right-2 rounded-full"
                           disabled={state.isUploadingAvatar}
                           onClick={actions.pickAvatar}
                         />
@@ -156,7 +156,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
                 <Button type="submit" disabled={!meta.canSave}>{state.isSaving ? "Saving…" : "Save"}</Button>
               </Modal.Footer>
               </Modal.Form>
-            </Modal.FullScreenPanel>
+            </Modal.Panel>
           </Modal.Positioner>
         </Modal.Portal>
       </Modal>

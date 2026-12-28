@@ -33,7 +33,7 @@ export function AvatarCropperModal({ open, file, onCancel, onConfirm, onPickPhot
             <Modal.Portal>
                 <Modal.Backdrop />
                 <Modal.Positioner>
-                    <Modal.FullScreenPanel finalFocus={pickerButtonRef}>
+                    <Modal.Panel finalFocus={pickerButtonRef}>
                         <Modal.Header description={natural && <Paragraph.xs className="text-tertiary">
                             Drag to reposition, or use the arrow keys when the photo is focused. Use the slider to zoom.
                         </Paragraph.xs>}>
@@ -101,7 +101,7 @@ export function AvatarCropperModal({ open, file, onCancel, onConfirm, onPickPhot
                                 {isExporting ? 'Saving…' : natural ? 'Use photo' : 'Choose another photo'}
                             </Button>
                         </Modal.Footer>
-                    </Modal.FullScreenPanel>
+                    </Modal.Panel>
                 </Modal.Positioner>
             </Modal.Portal>
         </Modal>

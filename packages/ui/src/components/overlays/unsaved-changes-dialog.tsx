@@ -1,6 +1,6 @@
 import { Warning as WarningTriangle } from '../../icons'
 import { Button } from "../controls/button"
-import { Label, Paragraph } from "../display/text"
+import { Paragraph } from "../display/text"
 import { Modal } from "./modal"
 import { Alert } from "../feedback/alert"
 import type { ReactNode } from "react"
@@ -30,7 +30,7 @@ export function UnsavedChangesDialog({ open, onSave, onDiscard, onCancel, isSavi
                 <Modal.Backdrop />
                 <Modal.Positioner>
                     <Modal.Panel>
-                        <Modal.Header><Label.md>Unsaved changes</Label.md></Modal.Header>
+                        <Modal.Header>Unsaved changes</Modal.Header>
                         <Modal.Content className="flex-row items-start">
                             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning text-warning">
                                 <WarningTriangle className="size-5" aria-hidden="true" />

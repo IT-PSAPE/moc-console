@@ -42,7 +42,7 @@ export function VenueCatalogPage() {
         <Modal.Backdrop />
         <Modal.Positioner>
           <Modal.Panel>
-            <Modal.Header><Label.md>Add venue</Label.md></Modal.Header>
+            <Modal.Header>Add venue</Modal.Header>
             <Modal.Form onSubmit={actions.create}>
             {state.createError ? <Notification title={state.createError.title} description={state.createError.description} variant="error" /> : null}
             <Modal.Content>

@@ -2,6 +2,7 @@ import { Drawer as BaseDrawer } from '@base-ui/react/drawer'
 import { cn } from '@moc/utils/cn'
 import { useCallback, useMemo, useRef, useState, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
+import { useSheetResizeMotion } from '../../hooks/use-sheet-resize-motion'
 import { MobileSheetHandle, mobileDrawerStackContentClassName, mobileDrawerStackPopupClassName, mobileSheetSnapPoints } from './mobile-sheet'
 import { backdropMotionClassName, dialogMotionClassName, sheetBackdropMotionClassName } from './overlay-motion'
 import { useOverlayStack } from './overlay-provider'
@@ -151,14 +152,16 @@ function ModalPositioner({ children, className, ...props }: HTMLAttributes<HTMLD
 
 // ─── Panel ───────────────────────────────────────────────────────────
 
-type ModalPanelMode = 'compact' | 'full-screen' | 'edge-to-edge'
+type ModalPanelMode = 'sheet' | 'full-screen'
 type ModalPanelProps = HTMLAttributes<HTMLDivElement> & Pick<BaseDrawer.Popup.Props, 'initialFocus' | 'finalFocus'>
 
 function ModalPanelSurface({ children, className, mode, ...props }: ModalPanelProps & { mode: ModalPanelMode }) {
     const isLandscape = useIsLandscape()
+    const resizeMotionRef = useSheetResizeMotion(isLandscape && mode === 'sheet')
     return (
         <BaseDrawer.Popup
-            data-toast-safe-area={mode === 'edge-to-edge' ? undefined : ''}
+            ref={resizeMotionRef}
+            data-toast-safe-area={mode === 'full-screen' ? undefined : ''}
             data-base-ui-swipe-ignore={isLandscape ? undefined : ''}
             className={cn(
                 'pointer-events-auto flex w-full flex-col border border-secondary bg-primary shadow-xl outline-none',
@@ -166,39 +169,28 @@ function ModalPanelSurface({ children, className, mode, ...props }: ModalPanelPr
                     ? cn(
                         mobileDrawerStackPopupClassName,
                         '!max-w-none',
-                        mode === 'edge-to-edge'
+                        mode === 'full-screen'
                             ? 'h-[calc(100dvh-var(--drawer-keyboard-inset,0px))] rounded-none border-0 shadow-none'
-                            : cn(
-                                'rounded-t-xl border-b-0',
-                                mode === 'full-screen'
-                                    ? 'h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-max(0.5rem,env(safe-area-inset-top)))]'
-                                    : 'min-h-[min(40dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))] max-h-[min(90dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))]',
-                            ),
+                            : 'rounded-t-xl border-b-0 min-h-[min(40dvh,calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem))] max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-max(1rem,env(safe-area-inset-top)))]',
                     )
                     : cn('max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-1rem)] max-w-md rounded-xl', dialogMotionClassName),
                 className,
             )}
             {...props}
         >
-            {isLandscape && mode !== 'edge-to-edge' ? <MobileSheetHandle /> : null}
+            {isLandscape && mode !== 'full-screen' ? <MobileSheetHandle /> : null}
             <div className={isLandscape ? mobileDrawerStackContentClassName : 'flex min-h-0 flex-1 flex-col'}>{children}</div>
         </BaseDrawer.Popup>
     )
 }
 
 function ModalPanel(props: ModalPanelProps) {
-    return <ModalPanelSurface mode="compact" {...props} />
+    return <ModalPanelSurface mode="sheet" {...props} />
 }
 
-function ModalFullScreenPanelRoot(props: ModalPanelProps) {
+function ModalFullScreenPanel(props: ModalPanelProps) {
     return <ModalPanelSurface mode="full-screen" {...props} />
 }
-
-function ModalFullScreenPanelEdgeToEdge(props: ModalPanelProps) {
-    return <ModalPanelSurface mode="edge-to-edge" {...props} />
-}
-
-const ModalFullScreenPanel = Object.assign(ModalFullScreenPanelRoot, { EdgeToEdge: ModalFullScreenPanelEdgeToEdge })
 
 // ─── Header / Content / Footer ───────────────────────────────────────
 

@@ -9,5 +9,5 @@ type RequestTitleProps = {
 };
 
 export function RequestTitle({ value, onChange, className, disabled }: RequestTitleProps) {
-  return <InlineEditableText wrap aria-label="Request title" disabled={disabled} value={value} onSave={onChange} className={cn(className, disabled && "disabled:cursor-default disabled:text-tertiary disabled:opacity-80")} />;
+  return <InlineEditableText wrap aria-label="Request title" disabled={disabled} value={value} onSave={onChange} className={cn(className, disabled && "disabled:cursor-default disabled:opacity-100")} />;
 }

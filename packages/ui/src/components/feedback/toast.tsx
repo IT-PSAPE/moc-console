@@ -36,6 +36,7 @@ export function Toast({ toast }: ToastProps) {
     const { close } = BaseToast.useToastManager<ToastData>()
     const variant = toast.data?.variant ?? 'info'
     const dismissible = toast.data?.dismissible ?? true
+    const isSingleLine = !toast.description && !toast.data?.action && !toast.actionProps
     const actionPending = toast.data?.actionPending ?? false
 
     function dismissToastOnEscape(event: ReactKeyboardEvent<HTMLDivElement>): void {
@@ -65,8 +66,8 @@ export function Toast({ toast }: ToastProps) {
                 'data-[ending-style]:scale-96 data-[ending-style]:opacity-0 data-[ending-style]:duration-fast data-[ending-style]:ease-exit',
             )}
         >
-            <BaseToast.Content className="flex items-start gap-3 p-3">
-                <span className={cn('mt-0.5 shrink-0', variantIconColorMap[variant])}>{variantIcons[variant]}</span>
+            <BaseToast.Content className={cn('flex gap-3 p-3', isSingleLine ? 'items-center' : 'items-start')}>
+                <span className={cn('shrink-0', !isSingleLine && 'mt-0.5', variantIconColorMap[variant])}>{variantIcons[variant]}</span>
                 <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                     <BaseToast.Title render={<Label.sm className="text-primary" />} />
                     {toast.description ? <BaseToast.Description render={<Paragraph.sm className="mt-0.5 text-tertiary" />} /> : null}
@@ -77,7 +78,7 @@ export function Toast({ toast }: ToastProps) {
                     ) : null}
                 </div>
                 {dismissible ? (
-                    <BaseToast.Close aria-hidden={false} render={<Button.Icon aria-label="Dismiss" icon={<Xmark />} variant="ghost" size="sm" className="mt-0.5" />} />
+                    <BaseToast.Close aria-hidden={false} render={<Button.Icon aria-label="Dismiss" icon={<Xmark />} variant="ghost" size="sm" />} />
                 ) : null}
             </BaseToast.Content>
         </BaseToast.Root>

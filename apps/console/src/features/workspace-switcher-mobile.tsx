@@ -33,7 +33,7 @@ export function WorkspaceSwitcherMobile() {
             <Modal.Portal>
                 <Modal.Backdrop />
                 <Modal.Positioner>
-                    <Modal.FullScreenPanel.EdgeToEdge aria-label="Workspace and account" className="max-w-none">
+                    <Modal.FullScreenPanel aria-label="Workspace and account">
                         <Modal.Header className="pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pl-[max(1.25rem,env(safe-area-inset-left))]">Workspace and account</Modal.Header>
                         <Modal.Content className="gap-4 pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))]">
                             <WorkspaceAccountSummary {...meta} />
@@ -54,7 +54,7 @@ export function WorkspaceSwitcherMobile() {
                                 </Button>
                             </NavigationList.Root>
                         </Modal.Content>
-                    </Modal.FullScreenPanel.EdgeToEdge>
+                    </Modal.FullScreenPanel>
                 </Modal.Positioner>
             </Modal.Portal>
         </Modal>

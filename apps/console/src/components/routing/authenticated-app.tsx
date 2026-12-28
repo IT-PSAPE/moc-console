@@ -73,15 +73,16 @@ function WorkspaceAccessGate() {
                                     <SidebarProvider>
                                         <TopBarProvider>
                                             <AppShell>
-                                                <RouteErrorBoundary>
-                                                    <Suspense fallback={<Page.Loading />}>
+                                                {/* Outside the boundary that resets per page, so the current screen stays until the next is ready. */}
+                                                <Suspense fallback={<Page.Loading />}>
+                                                    <RouteErrorBoundary>
                                                         {linkedWorkspaceStatus === 'unavailable' ? (
                                                             <Page><Page.Content width="standard" className="py-16">
                                                                 <EmptyState headingLevel="h1" icon={<Lock />} title="Workspace unavailable" description="This link requires access to the workspace where the record was shared." />
                                                             </Page.Content></Page>
                                                         ) : <Outlet />}
-                                                    </Suspense>
-                                                </RouteErrorBoundary>
+                                                    </RouteErrorBoundary>
+                                                </Suspense>
                                             </AppShell>
                                         </TopBarProvider>
                                     </SidebarProvider>

@@ -26,7 +26,7 @@ export function ScheduleAgendaList({ groups, returnTo, emptyTitle = 'No work ite
     return <Label.xs role="status" aria-busy="true" className="block px-1 py-3 text-tertiary">Loading more work items…</Label.xs>;
   }
 
-  return <section aria-label="Agenda" aria-description="Scrollable work list" tabIndex={0} className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-page-gutter py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-brand', className)}>
+  return <section data-page-scroller="" aria-label="Agenda" aria-description="Scrollable work list" tabIndex={0} className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-page-gutter py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-brand', className)}>
     {groups.length ? <><GroupedList>{groups.map(renderGroup)}</GroupedList>{isLoading ? renderLoadingStatus() : null}</> : isLoading ? <ListSkeleton label="Loading work items" rowCount={2} /> : <EmptyState icon={<Calendar />} title={emptyTitle} />}
   </section>
 }

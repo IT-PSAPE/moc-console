@@ -4,7 +4,7 @@ import { cn } from "@moc/utils/cn";
 
 
 type AvatarProps = {
-    size?: '2xs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+    size?: '2xs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
     className?: string
 }
 
@@ -17,8 +17,7 @@ const variants = cv({
             sm: ['size-8 rounded-lg'],
             md: ['size-10 rounded-lg'],
             lg: ['size-12 rounded-lg'],
-            xl: ['size-14 rounded-lg'],
-            '2xl': ['size-24 rounded-full text-2xl'],
+            xl: ['size-24 rounded-full text-2xl'],
         },
     },
     defaultVariants: {

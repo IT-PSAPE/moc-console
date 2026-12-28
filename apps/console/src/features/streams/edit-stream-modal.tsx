@@ -1,4 +1,3 @@
-import { Label } from "@moc/ui/components/display/text";
 import { Modal } from "@moc/ui/components/overlays/modal";
 import type { Stream } from "@moc/types/streams/stream";
 import { StreamForm } from "./stream-form";
@@ -17,12 +16,12 @@ export function EditStreamModal({ open, onOpenChange, onSubmit, stream }: EditSt
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>
-          <Modal.FullScreenPanel className="max-w-lg landscape:!max-w-none">
+          <Modal.Panel className="max-w-lg">
             <Modal.Header>
-              <Label.md>Edit stream</Label.md>
+              Edit stream
             </Modal.Header>
             <StreamForm open={open} onOpenChange={onOpenChange} onSubmit={onSubmit} stream={stream} />
-          </Modal.FullScreenPanel>
+          </Modal.Panel>
         </Modal.Positioner>
       </Modal.Portal>
     </Modal>

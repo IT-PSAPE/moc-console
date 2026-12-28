@@ -4,7 +4,7 @@ import { createContext, useContext, useRef, useState, type ComponentProps, type 
 import { useIsLandscape } from '../../hooks/use-is-landscape'
 import { useSheetListActions } from '../../hooks/use-sheet-list-actions'
 import { Drawer } from './drawer'
-import { mobileSheetListContentClassName, mobileSheetPositionerClassName } from './mobile-sheet'
+import { mobileSheetListClassName, mobileSheetListContentClassName, mobileSheetPositionerClassName } from './mobile-sheet'
 import { popupMotionClassName } from './overlay-motion'
 import { useOverlayStack } from './overlay-provider'
 import { Check } from '../../icons'
@@ -126,8 +126,8 @@ function DropdownPanel({ children, className, ...props }: HTMLAttributes<HTMLDiv
                 <Menu.Portal container={overlayState.rootElement ?? undefined}>
                     <Menu.Positioner className={mobileSheetPositionerClassName}>
                         <Drawer.Panel aria-label={props['aria-label'] ?? (props['aria-labelledby'] ? undefined : 'Actions')} aria-labelledby={props['aria-labelledby']}>
-                            <Drawer.Content className={cn('gap-0 p-0', mobileSheetListContentClassName)}>
-                                <Menu.Popup className={cn('min-h-0 flex-1 overflow-y-auto p-1 outline-none', className)} {...props}>
+                            <Drawer.Content className={mobileSheetListContentClassName}>
+                                <Menu.Popup className={cn(mobileSheetListClassName, 'outline-none', className)} {...props}>
                                     {children}
                                 </Menu.Popup>
                             </Drawer.Content>

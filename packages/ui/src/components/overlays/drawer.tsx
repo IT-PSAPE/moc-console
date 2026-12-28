@@ -2,6 +2,7 @@ import { Drawer as BaseDrawer } from '@base-ui/react/drawer'
 import { cn } from '@moc/utils/cn'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
+import { useSheetResizeMotion } from '../../hooks/use-sheet-resize-motion'
 import { MobileSheetHandle, mobileDrawerStackContentClassName, mobileDrawerStackPopupClassName, mobileSheetSnapPoints } from './mobile-sheet'
 import { backdropMotionClassName, drawerMotionClassName, sheetBackdropMotionClassName } from './overlay-motion'
 import { useOverlayStack } from './overlay-provider'
@@ -208,10 +209,12 @@ const slideBySide: Record<Side, string> = {
 
 function DrawerPanel({ children, className, ...props }: HTMLAttributes<HTMLDivElement> & { initialFocus?: BaseDrawer.Popup.Props['initialFocus'] }) {
     const { state } = useDrawer()
+    const resizeMotionRef = useSheetResizeMotion(state.isSheet)
 
     return (
         <BaseDrawer.Viewport className="pointer-events-none fixed top-0 right-0 left-0 bottom-[var(--drawer-keyboard-inset,0px)] z-10">
             <BaseDrawer.Popup
+                ref={resizeMotionRef}
                 data-toast-safe-area=""
                 className={cn(
                     'pointer-events-auto fixed w-full outline-none',

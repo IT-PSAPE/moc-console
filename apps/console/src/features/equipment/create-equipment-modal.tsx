@@ -3,7 +3,6 @@ import { Button } from "@moc/ui/components/controls/button"
 import { Input } from "@moc/ui/components/form/input"
 import { FormField } from "@moc/ui/components/form/form-field"
 import { Select } from "@moc/ui/components/form/select"
-import { Label } from "@moc/ui/components/display/text"
 import { Alert } from "@moc/ui/components/feedback/alert"
 import { Notification } from "@moc/ui/components/feedback/notification"
 import type { EquipmentCategory } from "@moc/types/equipment"
@@ -28,9 +27,9 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>
-          <Modal.FullScreenPanel className="w-full max-w-md landscape:max-w-none">
+          <Modal.Panel className="max-w-md">
             <Modal.Header>
-              <Label.md>New equipment</Label.md>
+              New equipment
             </Modal.Header>
             <Modal.Form onSubmit={actions.submit}>
             {open && state.error && !state.error.reviewHref && !state.error.blocking ? <Notification title={state.error.title} description={state.error.description} variant="error" /> : null}
@@ -81,7 +80,7 @@ export function CreateEquipmentModal({ open, onOpenChange, onCreate }: CreateEqu
               <Button type="submit" disabled={!state.canSubmit}>{state.isSubmitting ? 'Creating…' : 'Create'}</Button>
             </Modal.Footer>
             </Modal.Form>
-          </Modal.FullScreenPanel>
+          </Modal.Panel>
         </Modal.Positioner>
       </Modal.Portal>
     </Modal>

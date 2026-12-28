@@ -11,7 +11,9 @@ export const mobileSheetPositionerClassName = cn(
 // or uniformly fast drag does.
 export const mobileSheetSnapPoints = [1]
 
-export const mobileSheetListContentClassName = 'overflow-hidden landscape:pb-[env(safe-area-inset-bottom)]'
+// Row text lines up with the 1.25rem margin every sheet uses: 0.625rem here plus the row's own.
+export const mobileSheetListContentClassName = 'gap-0 overflow-hidden p-0 landscape:pb-[env(safe-area-inset-bottom)]'
+export const mobileSheetListClassName = 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2.5 pb-2'
 
 // A sheet is as tall as its content. These have content that changes while it
 // is open (search results, a record still loading), so they hold one height.
@@ -46,7 +48,7 @@ export const mobileDrawerStackContentClassName = cn(
 
 export function MobileSheetHandle({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
     return (
-        <div className={cn('flex h-11 shrink-0 touch-none select-none items-center justify-center active:cursor-grabbing', className)} aria-hidden="true" {...props}>
+        <div className={cn('flex h-6 shrink-0 touch-none select-none items-center justify-center active:cursor-grabbing', className)} aria-hidden="true" {...props}>
             <div className="h-1.5 w-10 rounded-full bg-quaternary/70" />
         </div>
     )

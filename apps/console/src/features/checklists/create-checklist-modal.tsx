@@ -2,7 +2,6 @@ import { Modal } from '@moc/ui/components/overlays/modal'
 import { Button } from '@moc/ui/components/controls/button'
 import { Input } from '@moc/ui/components/form/input'
 import { FormField } from '@moc/ui/components/form/form-field'
-import { Label } from '@moc/ui/components/display/text'
 import { Alert } from '@moc/ui/components/feedback/alert'
 import { useCreateChecklistForm } from './use-create-checklist-form'
 
@@ -20,9 +19,9 @@ export function CreateChecklistModal({ open, onOpenChange, onCreate }: CreateChe
             <Modal.Portal>
                 <Modal.Backdrop />
                 <Modal.Positioner>
-                    <Modal.FullScreenPanel className="w-full max-w-lg landscape:max-w-none">
+                    <Modal.Panel className="max-w-lg">
                         <Modal.Header>
-                            <Label.md>New checklist</Label.md>
+                            New checklist
                         </Modal.Header>
                         <Modal.Form onSubmit={actions.submit}>
                         <Modal.Content>
@@ -55,7 +54,7 @@ export function CreateChecklistModal({ open, onOpenChange, onCreate }: CreateChe
                             <Button type="submit" disabled={!state.canSubmit}>{state.isSubmitting ? 'Creating…' : 'Create'}</Button>
                         </Modal.Footer>
                         </Modal.Form>
-                    </Modal.FullScreenPanel>
+                    </Modal.Panel>
                 </Modal.Positioner>
             </Modal.Portal>
         </Modal>

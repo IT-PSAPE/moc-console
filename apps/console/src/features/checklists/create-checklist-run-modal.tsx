@@ -3,7 +3,6 @@ import { Button } from '@moc/ui/components/controls/button'
 import { Input } from '@moc/ui/components/form/input'
 import { SelectField } from '@moc/ui/components/form/select-field'
 import { FormField } from '@moc/ui/components/form/form-field'
-import { Label } from '@moc/ui/components/display/text'
 import { Alert } from '@moc/ui/components/feedback/alert'
 import type { Checklist } from '@moc/types/checklists'
 import { useCreateChecklistRun, type ChecklistRunSubmit, type ChecklistTemplateSelection } from './use-create-checklist-run'
@@ -25,9 +24,9 @@ export function CreateChecklistRunModal({ open, onOpenChange, template, template
             <Modal.Portal>
                 <Modal.Backdrop />
                 <Modal.Positioner>
-                    <Modal.FullScreenPanel className="w-full max-w-lg landscape:max-w-none">
+                    <Modal.Panel className="max-w-lg">
                         <Modal.Header>
-                            <Label.md>{meta.title}</Label.md>
+                            {meta.title}
                         </Modal.Header>
                         <Modal.Form onSubmit={actions.submit}>
                         <Modal.Content>
@@ -52,7 +51,7 @@ export function CreateChecklistRunModal({ open, onOpenChange, template, template
                             </Button>
                         </Modal.Footer>
                         </Modal.Form>
-                    </Modal.FullScreenPanel>
+                    </Modal.Panel>
                 </Modal.Positioner>
             </Modal.Portal>
         </Modal>

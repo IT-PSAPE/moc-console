@@ -5,7 +5,7 @@ import { createContext, Fragment, useContext, useRef, useState, type KeyboardEve
 import { useIsLandscape } from '../../hooks/use-is-landscape'
 import { useSheetListActions } from '../../hooks/use-sheet-list-actions'
 import { Drawer } from '../overlays/drawer'
-import { mobileSheetListContentClassName, mobileSheetPositionerClassName, mobileSheetSearchPanelClassName } from '../overlays/mobile-sheet'
+import { mobileSheetListClassName, mobileSheetListContentClassName, mobileSheetPositionerClassName, mobileSheetSearchPanelClassName } from '../overlays/mobile-sheet'
 import { popupMotionClassName } from '../overlays/overlay-motion'
 import { useOverlayStack } from '../overlays/overlay-provider'
 
@@ -283,7 +283,7 @@ function ComboboxContent({ children, className, empty = 'No matches', footer, se
                         <Drawer.Panel className={mobileSheetSearchPanelClassName} aria-label={multiple ? 'Select options' : title}>
                             <Drawer.Content className={mobileSheetListContentClassName}>
                                 <BaseCombobox.Popup className="flex min-h-0 flex-1 flex-col outline-none">
-                                    <div className="flex shrink-0 flex-col gap-3 border-b border-secondary px-4 pb-3">
+                                    <div className="flex shrink-0 flex-col gap-3 border-b border-secondary px-5 pt-1 pb-3">
                                         <span className="label-md text-primary">{multiple ? 'Select options' : title}</span>
                                         <BaseCombobox.InputGroup className={cn(fieldShell, 'flex-nowrap')}>
                                             <BaseCombobox.Input
@@ -295,7 +295,7 @@ function ComboboxContent({ children, className, empty = 'No matches', footer, se
                                             </BaseCombobox.Icon>
                                         </BaseCombobox.InputGroup>
                                     </div>
-                                    <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-2">
+                                    <div className={cn(mobileSheetListClassName, 'pt-2')}>
                                         <BaseCombobox.Empty className="px-2 py-6 text-center paragraph-sm text-quaternary empty:p-0">
                                             {empty}
                                         </BaseCombobox.Empty>
@@ -303,7 +303,7 @@ function ComboboxContent({ children, className, empty = 'No matches', footer, se
                                     </div>
                                     {footer}
                                     {multiple ? (
-                                        <div className="shrink-0 border-t border-secondary p-3">
+                                        <div className="shrink-0 border-t border-secondary px-5 py-3">
                                             <BaseCombobox.Trigger className="flex h-control-lg w-full items-center justify-center rounded-lg bg-brand_solid px-3 label-sm text-on-brand hover:bg-brand_solid/90">
                                                 Done
                                             </BaseCombobox.Trigger>

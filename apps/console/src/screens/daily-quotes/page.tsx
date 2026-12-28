@@ -59,7 +59,7 @@ export function DailyQuotesScreen() {
     </Page.Content>
     {meta.canManage ? <>
       <Modal.Portal><Modal.Backdrop /><Modal.Positioner><Modal.Panel>
-        <Modal.Header><Label.md>{state.editingId ? 'Edit quote' : 'Add quote'}</Label.md></Modal.Header>
+        <Modal.Header>{state.editingId ? 'Edit quote' : 'Add quote'}</Modal.Header>
         <Modal.Form onSubmit={actions.save}>
         <Modal.Content className="flex flex-col gap-4">
           {state.revisedDraft ? <Paragraph.sm role="status" className="text-secondary">Retry the original save first. You can then apply your changes to the saved quote.</Paragraph.sm> : null}

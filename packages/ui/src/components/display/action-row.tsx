@@ -13,7 +13,7 @@ function ActionRowRoot({ children, className, ...props }: HTMLAttributes<HTMLDiv
 }
 
 function ActionRowMain({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("min-w-0 flex-1 [&>*]:hover:!bg-transparent [&>*]:active:!bg-transparent [&>*]:focus-visible:-outline-offset-2", className)} {...props}>{children}</div>;
+  return <div className={cn("min-w-0 flex-1 [&>*]:hover:!bg-transparent [&>*]:active:!bg-transparent [&>*]:focus-visible:!-outline-offset-2", className)} {...props}>{children}</div>;
 }
 
 function ActionRowAction({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {

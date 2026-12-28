@@ -20,9 +20,11 @@
 
   /* Gap between neighbours in a sequence. */
   --sequence-step: 30ms;
+  --sequence-duration: var(--transition-duration-slow);
 
   --animate-fade-in: fade-in 500ms ease-out backwards;
   --animate-slide-in: enter var(--transition-duration-slow) var(--ease-enter) backwards;
+  --animate-advance: advance 8s var(--ease-enter) both;
   --animate-pop-in: pop-in var(--transition-duration-slow) var(--ease-spring) backwards;
 
   /* Only the start is keyframed, so an element settles on whatever opacity it already has. */
@@ -33,6 +35,12 @@
   /* `--enter-x` / `--enter-y` say where an element arrives from; the default is slightly below. */
   @keyframes enter {
     from { opacity: 0; translate: var(--enter-x, 0) var(--enter-y, 0.5rem); }
+  }
+
+  /* Progress of unknown length: quick at first, then ever slower, never complete. */
+  @keyframes advance {
+    from { scale: 0 1; }
+    to { scale: 0.92 1; }
   }
 
   @keyframes pop-in {
@@ -59,13 +67,23 @@
 /* Going back returns to something already seen, so nothing re-enters. */
 [data-navigation="back"] {
   --sequence-animation: none;
+  --animate-fade-in: none;
 }
+
+/* A page seen before arrives as one piece: hopping between tabs stays quick. */
+[data-navigation="revisit"] {
+  --sequence-step: 0ms;
+  --sequence-duration: var(--transition-duration-base);
+  --enter-y: 0.25rem;
+  --animate-fade-in: none;
+}
+[data-navigation="revisit"] .sequence-groups > * { --sequence-start: 0ms; }
 
 /* Children arrive one after another. `--sequence-start` is inherited, so a
    list inside a page continues the page's sequence instead of restarting it. */
 @utility sequence {
   & > * {
-    animation: var(--sequence-animation, enter) var(--transition-duration-slow) var(--ease-enter) backwards;
+    animation: var(--sequence-animation, enter) var(--sequence-duration) var(--ease-enter) backwards;
     animation-delay: calc(var(--sequence-start, 0ms) + var(--sequence-index, 0) * var(--sequence-step));
   }
   /* Set explicitly: a nested first child would otherwise inherit its parent's index and arrive late. */

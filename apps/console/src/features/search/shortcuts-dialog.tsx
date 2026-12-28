@@ -32,7 +32,7 @@ export function ShortcutsDialog() {
                 <Modal.Backdrop />
                 <Modal.Positioner>
                     <Modal.Panel>
-                        <Modal.Header><Label.md>Keyboard shortcuts</Label.md></Modal.Header>
+                        <Modal.Header>Keyboard shortcuts</Modal.Header>
                         <Modal.Content>{shortcutGroups.map(renderGroup)}</Modal.Content>
                     </Modal.Panel>
                 </Modal.Positioner>

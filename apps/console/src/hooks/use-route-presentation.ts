@@ -24,14 +24,20 @@ export function useRoutePresentation(): void {
   const location = useLocation()
   const navigationType = useNavigationType()
   const previousPathname = useRef<string | null>(null)
+  const presentedPathname = useRef<string | null>(null)
+  const visitedPathnames = useRef(new Set<string>())
   const { pathname } = location
   const state = location.state as NavigationFocusState
 
-  // Read by motion.css: a page someone returns to is shown at once instead of entering again.
+  // Read by motion.css. Going back shows the page at once; a page seen before arrives in one quick step.
   useLayoutEffect(() => {
-    const isReturning = navigationType === 'POP' && location.key !== 'default'
-    document.documentElement.dataset.navigation = isReturning ? 'back' : 'forward'
-  }, [location.key, navigationType])
+    if (presentedPathname.current === pathname) return
+    const isReturning = navigationType === 'POP' && presentedPathname.current !== null
+    const isRevisit = visitedPathnames.current.has(pathname)
+    presentedPathname.current = pathname
+    visitedPathnames.current.add(pathname)
+    document.documentElement.dataset.navigation = isReturning ? 'back' : isRevisit ? 'revisit' : 'forward'
+  }, [navigationType, pathname])
 
   useEffect(() => {
     const isFirstRoute = previousPathname.current === null

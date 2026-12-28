@@ -2,7 +2,6 @@ import { useState, type ChangeEvent } from "react";
 import { Alert } from "@moc/ui/components/feedback/alert";
 import { Notification } from "@moc/ui/components/feedback/notification";
 import { Button } from "@moc/ui/components/controls/button";
-import { Label } from "@moc/ui/components/display/text";
 import { TextArea } from "@moc/ui/components/form/text-area";
 import { Modal } from "@moc/ui/components/overlays/modal";
 
@@ -49,7 +48,7 @@ export function VenueBookingCancelModal({ open, onCancel, onConfirm, isCancellin
                 <Modal.Positioner>
                     <Modal.Panel>
                 {open && error && !needsRefresh ? <Notification title={error.title} description={error.description} variant="error" /> : null}
-                        <Modal.Header><Label.md>Cancel booking?</Label.md></Modal.Header>
+                        <Modal.Header>Cancel booking?</Modal.Header>
                         <Modal.Content>
                             <TextArea
                                 aria-label="Cancellation reason"

@@ -1,7 +1,8 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { createBrowserRouter, Link, matchPath, Navigate, RouterProvider, useLocation } from 'react-router-dom'
 import { routes } from './screens/console-routes'
+import { lazyRoute } from './lib/lazy-route'
 import { routeModules } from './lib/route-modules'
 import { prefetchRoute } from './lib/route-prefetch'
 import { Page } from '@moc/ui/components/layout/page'
@@ -16,39 +17,39 @@ import { WorkspacePermissionRoute } from './components/routing/workspace-permiss
 import { RoutePresentationLayout } from './components/routing/route-presentation-layout'
 import { loginHref, readAuthReturnPath } from './lib/auth-return'
 
-const StreamsScreen = lazy(routeModules.streamsScreen)
-const BroadcastsScreen = lazy(routeModules.broadcastsScreen)
-const StreamDetailScreen = lazy(routeModules.streamDetailScreen)
-const MeetingDetailScreen = lazy(routeModules.meetingDetailScreen)
-const BookingsScreen = lazy(routeModules.bookingsScreen)
-const BookingDetailScreen = lazy(routeModules.bookingDetailScreen)
-const VenueBookingsScreen = lazy(routeModules.venueBookingsScreen)
-const VenueBookingDetailScreen = lazy(routeModules.venueBookingDetailScreen)
-const EquipmentScreen = lazy(routeModules.equipmentScreen)
-const EquipmentDetailScreen = lazy(routeModules.equipmentDetailScreen)
-const RequestsScreen = lazy(routeModules.requestsScreen)
-const MembersScreen = lazy(routeModules.membersScreen)
-const OverviewPage = lazy(routeModules.overviewPage)
-const DailyQuotesScreen = lazy(routeModules.dailyQuotesScreen)
-const TelegramPage = lazy(routeModules.telegramPage)
-const VenueCatalogPage = lazy(routeModules.venueCatalogPage)
-const SchedulePage = lazy(routeModules.schedulePage)
-const RequestDetailScreen = lazy(routeModules.requestDetailScreen)
-const ChecklistsScreen = lazy(routeModules.checklistsScreen)
-const ChecklistTemplatesScreen = lazy(routeModules.checklistTemplatesScreen)
-const ChecklistDetailScreen = lazy(routeModules.checklistDetailScreen)
-const AuthenticatedApp = lazy(routeModules.authenticatedApp)
-const LoginScreen = lazy(routeModules.loginScreen)
-const PrivacyPolicyScreen = lazy(routeModules.privacyPolicyScreen)
-const TermsOfUseScreen = lazy(routeModules.termsOfUseScreen)
-const SupportScreen = lazy(routeModules.supportScreen)
-const ZoomDocsScreen = lazy(routeModules.zoomDocsScreen)
-const ZoomReviewTestPlanScreen = lazy(routeModules.zoomReviewTestPlanScreen)
-const SettingsScreen = lazy(routeModules.settingsScreen)
-const MessageTemplateDetailScreen = lazy(routeModules.messageTemplateDetailScreen)
-const ScheduledMessagesLayout = lazy(routeModules.scheduledMessagesLayout)
-const ScheduledMessagesScreen = lazy(routeModules.scheduledMessagesScreen)
-const ScheduledMessageComposeScreen = lazy(routeModules.scheduledMessageComposeScreen)
+const StreamsScreen = lazyRoute(routeModules.streamsScreen)
+const BroadcastsScreen = lazyRoute(routeModules.broadcastsScreen)
+const StreamDetailScreen = lazyRoute(routeModules.streamDetailScreen)
+const MeetingDetailScreen = lazyRoute(routeModules.meetingDetailScreen)
+const BookingsScreen = lazyRoute(routeModules.bookingsScreen)
+const BookingDetailScreen = lazyRoute(routeModules.bookingDetailScreen)
+const VenueBookingsScreen = lazyRoute(routeModules.venueBookingsScreen)
+const VenueBookingDetailScreen = lazyRoute(routeModules.venueBookingDetailScreen)
+const EquipmentScreen = lazyRoute(routeModules.equipmentScreen)
+const EquipmentDetailScreen = lazyRoute(routeModules.equipmentDetailScreen)
+const RequestsScreen = lazyRoute(routeModules.requestsScreen)
+const MembersScreen = lazyRoute(routeModules.membersScreen)
+const OverviewPage = lazyRoute(routeModules.overviewPage)
+const DailyQuotesScreen = lazyRoute(routeModules.dailyQuotesScreen)
+const TelegramPage = lazyRoute(routeModules.telegramPage)
+const VenueCatalogPage = lazyRoute(routeModules.venueCatalogPage)
+const SchedulePage = lazyRoute(routeModules.schedulePage)
+const RequestDetailScreen = lazyRoute(routeModules.requestDetailScreen)
+const ChecklistsScreen = lazyRoute(routeModules.checklistsScreen)
+const ChecklistTemplatesScreen = lazyRoute(routeModules.checklistTemplatesScreen)
+const ChecklistDetailScreen = lazyRoute(routeModules.checklistDetailScreen)
+const AuthenticatedApp = lazyRoute(routeModules.authenticatedApp)
+const LoginScreen = lazyRoute(routeModules.loginScreen)
+const PrivacyPolicyScreen = lazyRoute(routeModules.privacyPolicyScreen)
+const TermsOfUseScreen = lazyRoute(routeModules.termsOfUseScreen)
+const SupportScreen = lazyRoute(routeModules.supportScreen)
+const ZoomDocsScreen = lazyRoute(routeModules.zoomDocsScreen)
+const ZoomReviewTestPlanScreen = lazyRoute(routeModules.zoomReviewTestPlanScreen)
+const SettingsScreen = lazyRoute(routeModules.settingsScreen)
+const MessageTemplateDetailScreen = lazyRoute(routeModules.messageTemplateDetailScreen)
+const ScheduledMessagesLayout = lazyRoute(routeModules.scheduledMessagesLayout)
+const ScheduledMessagesScreen = lazyRoute(routeModules.scheduledMessagesScreen)
+const ScheduledMessageComposeScreen = lazyRoute(routeModules.scheduledMessageComposeScreen)
 
 const publicPaths = [routes.login, routes.privacy, routes.terms, routes.support, routes.zoomDocs, routes.zoomReviewTestPlan]
 

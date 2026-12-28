@@ -35,9 +35,19 @@ function DetailPageDivider({ className, ...props }: HTMLAttributes<HTMLDivElemen
     return <Divider className={cn("my-0", className)} {...props} />;
 }
 
+// Docked at the bottom edge, so it appears without moving the field that was just changed.
+function DetailPageEditBar({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
+    return (
+        <div role="group" className={cn("sticky bottom-0 z-10 -mb-6 overflow-hidden [--sequence-animation:none]", className)} {...props}>
+            <div className="flex animate-slide-in items-center gap-2 border-t border-secondary bg-primary px-page-gutter py-2 [--enter-x:0] [--enter-y:100%] *:flex-1">{children}</div>
+        </div>
+    );
+}
+
 export const DetailPage = Object.assign(DetailPageRoot, {
     Back: DetailPageBack,
     Divider: DetailPageDivider,
+    EditBar: DetailPageEditBar,
     Header: DetailPageHeader,
     Section: DetailPageSection,
 });

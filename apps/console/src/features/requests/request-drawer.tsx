@@ -135,7 +135,8 @@ export function RequestPanelContent({ request, onClose, open, isDirtyRef, reques
             <EditConflictFeedback {...detail.conflictFeedback} focusOnResolved={store.state.isDirty ? saveRef : closeRef} />
             <RequestMetaFields
               request={store.state.draft}
-              editable={detail.meta.canEdit}
+              editable={detail.meta.canUpdate}
+              isBusy={detail.meta.isBusy}
               dueDate={detail.dueDate}
               onFieldChange={store.actions.updateField}
             >

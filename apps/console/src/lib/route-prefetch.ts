@@ -35,6 +35,9 @@ const prefetchTargets: ReadonlyArray<readonly [string, RouteLoader]> = [
 
 const idleRoutes = [routes.overview, routes.work, routes.requests, routes.bookings, routes.equipment, routes.venues, routes.streams, routes.checklists, routes.scheduledMessages]
 
+// Records opened from those lists. They come second so a list never waits behind them.
+const idleDetailRoutes = [routes.requestsDetail, routes.bookingDetail, routes.equipmentDetail, routes.venueBookingDetail, routes.checklistDetail, routes.streamDetail, routes.meetingDetail]
+
 const requested = new Set<RouteLoader>()
 
 function loadOnce(load: RouteLoader): void {
@@ -55,6 +58,6 @@ export function prefetchRoute(href: string): void {
 export function prefetchRoutesWhenIdle(): () => void {
     const schedule = typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback : (callback: () => void) => window.setTimeout(callback, 2000)
     const cancel = typeof window.cancelIdleCallback === 'function' ? window.cancelIdleCallback : window.clearTimeout
-    const handle = schedule(() => idleRoutes.forEach((route) => prefetchRoute(`/${route}`)))
+    const handle = schedule(() => [...idleRoutes, ...idleDetailRoutes].forEach((route) => prefetchRoute(`/${route}`)))
     return () => cancel(handle)
 }

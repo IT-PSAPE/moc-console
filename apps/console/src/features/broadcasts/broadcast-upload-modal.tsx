@@ -1,5 +1,4 @@
 import type { Broadcast } from "@moc/types/broadcast/broadcast"
-import { Label } from "@moc/ui/components/display/text"
 import { Modal } from "@moc/ui/components/overlays/modal"
 import type { BroadcastUploadSubmit } from "./broadcast-editor-types"
 import { BroadcastUploadForm } from "./broadcast-upload-form"
@@ -19,12 +18,12 @@ export function BroadcastUploadModal({ broadcast, disabled, onOpenChange, onSubm
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>
-          <Modal.FullScreenPanel className="w-full !max-w-lg landscape:!max-w-none">
+          <Modal.Panel className="max-w-lg">
             <Modal.Header>
-              <Label.md>Upload files</Label.md>
+              Upload files
             </Modal.Header>
             <BroadcastUploadForm kind={broadcast.kind} editor={editor} />
-          </Modal.FullScreenPanel>
+          </Modal.Panel>
         </Modal.Positioner>
       </Modal.Portal>
     </Modal>

@@ -6,7 +6,7 @@ import { createContext, useContext, useRef, useState, type ComponentProps, type 
 import { useIsLandscape } from "../../hooks/use-is-landscape";
 import { useSheetListActions } from "../../hooks/use-sheet-list-actions";
 import { Drawer } from "../overlays/drawer";
-import { mobileSheetListContentClassName, mobileSheetPositionerClassName } from "../overlays/mobile-sheet";
+import { mobileSheetListClassName, mobileSheetListContentClassName, mobileSheetPositionerClassName } from "../overlays/mobile-sheet";
 import { popupMotionClassName } from "../overlays/overlay-motion";
 import { useOverlayStack } from "../overlays/overlay-provider";
 
@@ -146,7 +146,7 @@ function SelectContent({ children, className, 'aria-label': ariaLabel, 'aria-lab
                         <Drawer.Panel initialFocus={getInitialFocus} aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : fieldLabel)} aria-labelledby={ariaLabelledBy}>
                             <Drawer.Content className={mobileSheetListContentClassName}>
                                 <BaseSelect.Popup className="flex min-h-0 flex-1 flex-col outline-none">
-                                    <BaseSelect.List ref={listRef} aria-label={ariaLabel ?? fieldLabel} aria-labelledby={ariaLabelledBy} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
+                                    <BaseSelect.List ref={listRef} aria-label={ariaLabel ?? fieldLabel} aria-labelledby={ariaLabelledBy} className={mobileSheetListClassName}>
                                         {children}
                                     </BaseSelect.List>
                                 </BaseSelect.Popup>

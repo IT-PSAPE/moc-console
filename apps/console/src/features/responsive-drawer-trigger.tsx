@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { InteractiveSurface } from '@moc/ui/components/controls/interactive-surface'
 import { Drawer } from '@moc/ui/components/overlays/drawer'
+import { PrefetchLink } from '@/components/routing/prefetch-link'
 import { useIsLandscape } from '@moc/ui/hooks/use-is-landscape'
 import { useResponsiveDetailLink } from '@/hooks/use-detail-return'
 
@@ -18,7 +18,7 @@ function ResponsiveDrawerTriggerRoot({ children, className, mobileHref, focusKey
 
     if (isLandscape) {
         return (
-            <InteractiveSurface.Link render={<Link {...link} />} className={className}>
+            <InteractiveSurface.Link render={<PrefetchLink {...link} />} className={className}>
                 {children}
             </InteractiveSurface.Link>
         )
@@ -38,7 +38,7 @@ function ResponsiveDrawerCardTrigger({ children, className, mobileHref, focusKey
     const link = useResponsiveDetailLink(mobileHref, focusKey)
 
     if (isLandscape) {
-        return <InteractiveSurface.CardLink render={<Link {...link} />} className={className}>{children}</InteractiveSurface.CardLink>
+        return <InteractiveSurface.CardLink render={<PrefetchLink {...link} />} className={className}>{children}</InteractiveSurface.CardLink>
     }
 
     return <Drawer.Trigger><InteractiveSurface.Card className={className} data-detail-trigger={focusKey}>{children}</InteractiveSurface.Card></Drawer.Trigger>

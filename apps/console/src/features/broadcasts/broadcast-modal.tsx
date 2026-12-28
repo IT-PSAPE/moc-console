@@ -1,4 +1,3 @@
-import { Label } from "@moc/ui/components/display/text"
 import { Modal } from "@moc/ui/components/overlays/modal"
 import type { BroadcastFormSubmit } from "./broadcast-editor-types"
 import { BroadcastForm } from "./broadcast-form"
@@ -15,12 +14,12 @@ export function BroadcastModal({ onOpenChange, onSubmit, open }: BroadcastModalP
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>
-          <Modal.FullScreenPanel className="w-full !max-w-lg landscape:!max-w-none">
+          <Modal.Panel className="max-w-lg">
             <Modal.Header>
-              <Label.md>New broadcast</Label.md>
+              New broadcast
             </Modal.Header>
             <BroadcastForm open={open} onOpenChange={onOpenChange} onSubmit={onSubmit} />
-          </Modal.FullScreenPanel>
+          </Modal.Panel>
         </Modal.Positioner>
       </Modal.Portal>
     </Modal>

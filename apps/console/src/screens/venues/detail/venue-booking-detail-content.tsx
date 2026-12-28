@@ -1,8 +1,8 @@
+import { ReturnLink } from "@/components/routing/return-link"
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { useDetailReturn } from "@/hooks/use-detail-return"
 import { RequestLinkField } from "@/features/request-links/request-link-field"
 import { Prohibit as Prohibition, DotsThreeVertical as MoreVert, ArrowCounterClockwise as Undo, X as Xmark } from '@moc/ui/icons'
-import { Link } from "react-router-dom"
 import { VenueBookingDecisionButtons } from "@/features/venues/venue-booking-decision-buttons"
 import { VenueBookingMetaFields } from "@/features/venues/venue-booking-meta-fields"
 import { VenueBookingCancellationAudit } from "@/features/venues/venue-booking-cancellation-audit"
@@ -63,7 +63,7 @@ export function VenueBookingDetailContent({ booking }: VenueBookingDetailContent
 
   return (
     <DetailPage>
-      <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
+      <DetailPage.Back render={<ReturnLink to={back.href} />}>{back.label}</DetailPage.Back>
 
       <TopBarActions>
         {canApprove && <VenueBookingDecisionButtons onApprove={handleApprove} onReject={handleOpenReject} disabled={decision.state.isSubmitting} />}

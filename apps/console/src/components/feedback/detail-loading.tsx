@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { ReturnLink } from '@/components/routing/return-link'
 import { Page } from '@moc/ui/components/layout/page'
 import { DetailPage } from '@moc/ui/components/layout/detail-page'
 import { useDetailReturn } from '@/hooks/use-detail-return'
@@ -11,7 +11,7 @@ export function DetailLoading({ fallbackHref, fallbackLabel }: DetailLoadingProp
 
   return (
     <DetailPage>
-      <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
+      <DetailPage.Back render={<ReturnLink to={back.href} />}>{back.label}</DetailPage.Back>
       <Page.ContentLoading />
     </DetailPage>
   )

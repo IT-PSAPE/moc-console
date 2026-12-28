@@ -4,6 +4,7 @@ import { useAppShell } from './use-app-shell'
 import { EditProfileModal } from './account/edit-profile-modal'
 import { useIsLandscape } from '@moc/ui/hooks/use-is-landscape'
 import { AppNavigation } from './app-navigation'
+import { LoadingBar } from '@moc/ui/components/feedback/loading-bar'
 import { ScrollArea } from '@moc/ui/components/display/scroll-area'
 import { TopBar } from './topbar'
 import { WorkspaceSwitcher } from './workspace-switcher'
@@ -31,6 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             {!isLandscape ? <AppNavigation.Content /> : null}
                             <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                                 {isLandscape ? <TopBar><WorkspaceSwitcher /></TopBar> : <TopBar />}
+                                <div className="relative">{state.isRouteLoading ? <LoadingBar label="Loading page" /> : null}</div>
                                 <ScrollArea id="main-content" tabIndex={-1} className="flex-1 min-h-0 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-border-brand">
                                     <ScrollArea.Viewport>
                                         {/* Vertical scrolling only: Base UI sizes content to fit-content, which lets one long line widen the whole page. */}

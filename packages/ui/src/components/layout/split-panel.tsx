@@ -149,7 +149,7 @@ function SplitPanelPrimary({ children, className, style, ...props }: HTMLAttribu
     const paneStyle = state.isSplit ? { flex: `${state.primaryRatio} 1 0px`, ...style } : style
 
     return (
-        <div ref={primaryRef} className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto', state.isDesktopOpen && !state.isSplit && 'hidden', className)} style={paneStyle} {...props}>
+        <div ref={primaryRef} data-page-scroller="" className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto', state.isDesktopOpen && !state.isSplit && 'hidden', className)} style={paneStyle} {...props}>
             {children}
         </div>
     )

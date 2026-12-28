@@ -1,6 +1,6 @@
 import type { MouseEventHandler, ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { InteractiveSurface } from '@moc/ui/components/controls/interactive-surface'
+import { PrefetchLink } from '@/components/routing/prefetch-link'
 import { useIsLandscape } from '@moc/ui/hooks/use-is-landscape'
 import { useResponsiveDetailLink } from '@/hooks/use-detail-return'
 
@@ -17,7 +17,7 @@ type DetailLinkProps = Omit<ResponsiveDetailActionProps, 'onActivate'>
 // The desktop layout opens the split pane and must not re-render on every URL change.
 function DetailCardLink({ children, className, mobileHref }: DetailLinkProps) {
     const link = useResponsiveDetailLink(mobileHref)
-    return <InteractiveSurface.CardLink render={<Link {...link} />} className={className}>{children}</InteractiveSurface.CardLink>
+    return <InteractiveSurface.CardLink render={<PrefetchLink {...link} />} className={className}>{children}</InteractiveSurface.CardLink>
 }
 
 function ResponsiveDetailCardAction({ children, className, mobileHref, onActivate }: ResponsiveDetailActionProps) {

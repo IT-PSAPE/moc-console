@@ -43,9 +43,9 @@ export function BookingItemRow({ item, isScanned, canRemove, disabled, onRemove,
                 {isScanned && <ListItemCard.MetaItem icon={<CheckCircle />} className="text-success">Scanned</ListItemCard.MetaItem>}
               </ListItemCard.Meta>
             </ListItemCard.Content>
-            <ListItemCard.Trailing className="@max-[36rem]/row:basis-auto">
+            <ListItemCard.Accessory>
               <CaretRight className="size-4 shrink-0 text-quaternary" aria-hidden="true" />
-            </ListItemCard.Trailing>
+            </ListItemCard.Accessory>
           </ListItemCard.Root>
         </InteractiveSurface.CardLink>
         {canRemove && <Button.Icon className="mr-3" aria-label={`Remove ${item.equipmentName} from booking`} icon={<X />} variant="ghost" onClick={remove} disabled={disabled} />}

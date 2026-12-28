@@ -1,8 +1,10 @@
+import { DetailEditActions } from "@/features/detail-edit-actions"
+import { ReturnLink } from "@/components/routing/return-link"
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { useDetailReturn } from "@/hooks/use-detail-return"
 import { RequestLinkField } from "@/features/request-links/request-link-field"
 import { useCallback, useRef } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { Dropdown } from "@moc/ui/components/overlays/dropdown"
 import { BookingItemsSection } from "@/features/equipment/booking-items-section"
@@ -19,7 +21,6 @@ import { routes } from "@/screens/console-routes"
 import { Alert } from "@moc/ui/components/feedback/alert"
 import { EditConflictFeedback } from "@moc/ui/components/feedback/edit-conflict-feedback"
 import { Button } from "@moc/ui/components/controls/button"
-import { ButtonGroup } from "@moc/ui/components/controls/button-group"
 import { Header } from "@moc/ui/components/display/header"
 import { MetaRow } from "@moc/ui/components/display/meta-row"
 import { Paragraph } from "@moc/ui/components/display/text"
@@ -27,7 +28,7 @@ import { Input } from "@moc/ui/components/form/input"
 import { DetailPage } from "@moc/ui/components/layout/detail-page"
 import { Page } from "@moc/ui/components/layout/page"
 import type { Booking } from "@moc/types/equipment"
-import { Clock, ArrowsClockwise as Refresh, DotsThreeVertical as MoreVert, FloppyDisk, QrCode as ScanQrCode, Trash, ArrowCounterClockwise as UndoAction, User } from '@moc/ui/icons'
+import { Clock, ArrowsClockwise as Refresh, DotsThreeVertical as MoreVert, QrCode as ScanQrCode, Trash, User } from '@moc/ui/icons'
 
 export function BookingDetailContent({ booking }: { booking: Booking }) {
   const back = useDetailReturn(`/${routes.bookings}`, "Back to bookings")
@@ -43,15 +44,9 @@ export function BookingDetailContent({ booking }: { booking: Booking }) {
 
   return (
     <DetailPage>
-        <DetailPage.Back render={<Link ref={backRef} to={back.href} />}>{back.label}</DetailPage.Back>
+        <DetailPage.Back render={<ReturnLink ref={backRef} to={back.href} />}>{back.label}</DetailPage.Back>
         <TopBarActions>
           {!store.state.isDirty && editor.quickAction.isVisible && editor.meta.canUpdate && <BookingQuickActionButton size="md" label={editor.quickAction.label} pendingLabel={editor.quickAction.pendingLabel} isPending={editor.quickAction.isPending} reason={editor.quickAction.reason} disabled={editor.quickAction.isDisabled} onRun={editor.quickAction.run} />}
-          {store.state.isDirty && (
-            <ButtonGroup aria-label="Unsaved booking changes">
-              <Button variant="ghost" icon={<UndoAction />} onClick={editor.actions.discard} disabled={store.state.isSaving}>Discard</Button>
-              <Button icon={<FloppyDisk />} ref={saveRef} onClick={editor.actions.save} disabled={store.state.isSaving || store.state.hasConflicts || !editor.meta.canEdit}>{store.state.isSaving ? "Saving…" : "Save"}</Button>
-            </ButtonGroup>
-          )}
           {hasMoreActions && <Dropdown placement="bottom">
             <Dropdown.Trigger><Button.Icon aria-label="More booking actions" variant="secondary" icon={<MoreVert />} /></Dropdown.Trigger>
             <Dropdown.Panel>
@@ -69,7 +64,7 @@ export function BookingDetailContent({ booking }: { booking: Booking }) {
         </TopBarActions>
 
         <DetailPage.Header>
-          <Header.Lead className="gap-3">
+          <Header.Lead className="flex-row items-center gap-3">
             <BookingThumbnail />
             <div className="min-w-0">
               <Page.Title className="whitespace-normal [overflow-wrap:anywhere]">{draft.title}</Page.Title>
@@ -96,6 +91,7 @@ export function BookingDetailContent({ booking }: { booking: Booking }) {
 
         <DetailPage.Divider />
         <DetailPage.Section><ItemDiscussionPanel kind="booking" itemId={booking.id} /></DetailPage.Section>
+        {store.state.isDirty && <DetailEditActions label="Unsaved booking changes" canSave={!store.state.hasConflicts && editor.meta.canEdit} isSaving={store.state.isSaving} onDiscard={editor.actions.discard} onSave={editor.actions.save} saveRef={saveRef} />}
         <UnsavedChangesModal open={guard.state.isBlocked} onSave={editor.meta.canUpdate && !store.state.hasConflicts ? guard.actions.saveAndContinue : undefined} message={store.state.hasConflicts ? "Return to the editor to resolve conflicting edits before saving." : undefined} onDiscard={guard.actions.discardAndContinue} onCancel={guard.actions.cancel} isSaving={store.state.isSaving} error={editor.state.saveError} />
         <ConfirmationDialog {...editor.deleteDialog} />
         <ConfirmationDialog {...editor.reviewDialog} />

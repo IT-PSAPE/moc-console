@@ -1,7 +1,8 @@
+import { ReturnLink } from "@/components/routing/return-link"
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { useDetailReturn } from "@/hooks/use-detail-return"
 import { RequestLinkField } from "@/features/request-links/request-link-field"
-import { Link, useParams } from "react-router-dom"
+import { useParams } from "react-router-dom"
 import { Badge } from "@moc/ui/components/display/badge"
 import { Button } from "@moc/ui/components/controls/button"
 import { Paragraph } from "@moc/ui/components/display/text"
@@ -64,7 +65,7 @@ export function StreamDetailScreen() {
 
   return (
     <DetailPage>
-      <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
+      <DetailPage.Back render={<ReturnLink to={back.href} />}>{back.label}</DetailPage.Back>
       <TopBarActions>
         <ProviderRecordActions
           recordLabel="stream"
