@@ -203,6 +203,22 @@ async (page) => {
   await page.waitForURL('**/equipment/audit-camera');
   results.push({id:'Q043-Q044-Q095-equipment',pass:true,url:page.url()});
 
+  // Turning a phone upright swaps the detail pane for a sheet. A dialog that is already open must stay in front of it.
+  await page.setViewportSize({width:844,height:390});
+  await page.goto(`${origin}/equipment?selected=audit-camera`);
+  await location.fill('Rotated draft');
+  await page.getByRole('button',{name:'Close equipment',exact:true}).click();
+  await prompt.waitFor();
+  for (const size of [{width:390,height:844},{width:844,height:390},{width:390,height:844}]) {
+    await page.setViewportSize(size);
+    await page.waitForFunction(()=>document.activeElement?.closest('[role="dialog"]')?.textContent.startsWith('Unsaved changes'));
+    await prompt.getByRole('button',{name:'Cancel',exact:true}).click({trial:true});
+  }
+  await prompt.getByRole('button',{name:'Cancel',exact:true}).click();
+  await prompt.waitFor({state:'hidden'});
+  check((await location.inputValue())==='Rotated draft','Turning the phone lost the draft');
+  results.push({id:'rotation-keeps-dialog-in-front',pass:true});
+
   await page.setViewportSize({width:1440,height:1000});
   await page.goto(`${origin}/requests`);
   await page.getByRole('button',{name:/^Sunday service livestream/}).click();
