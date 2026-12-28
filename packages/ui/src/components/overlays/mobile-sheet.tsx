@@ -33,6 +33,8 @@ export const mobileDrawerStackPopupClassName = cn(
     drawerMotionClassName,
     // The sheet stays opaque while it travels: it is one solid object, not a fade.
     'data-[starting-style]:[transform:translateY(100%)] data-[ending-style]:[transform:translateY(100%)]',
+    // It goes on below the edge of the screen, so pulling it up never shows what is behind it.
+    "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-16 after:bg-primary after:content-['']",
     'data-[nested-drawer-open]:h-[var(--sheet-stack-height)] data-[nested-drawer-open]:overflow-hidden',
 )
 
