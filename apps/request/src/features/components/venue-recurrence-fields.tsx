@@ -81,7 +81,7 @@ export function VenueRecurrenceFields({ value, bookingDate, errors, onChange }: 
   }
 
   return (
-    <section className="flex flex-col gap-4 border-t border-secondary pt-5">
+    <section className="flex flex-col gap-4 border-t border-secondary pt-4">
       <FormField label="Repeat" htmlFor="venue-repeat">
         <Select.Root name="venue-repeat" items={venueRecurrencePresetItems} value={preset} onValueChange={handlePresetChange}>
           <Select.Trigger id="venue-repeat" aria-label="Repeat booking" />

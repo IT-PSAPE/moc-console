@@ -31,10 +31,6 @@ function DetailPageSection({ children, className, ...props }: HTMLAttributes<HTM
     return <section className={cn("px-page-gutter py-5", className)} {...props}>{children}</section>;
 }
 
-function DetailPageDivider({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-    return <Divider className={cn("my-0", className)} {...props} />;
-}
-
 // Docked at the bottom edge, so it appears without moving the field that was just changed.
 function DetailPageEditBar({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
     return (
@@ -46,7 +42,7 @@ function DetailPageEditBar({ children, className, ...props }: HTMLAttributes<HTM
 
 export const DetailPage = Object.assign(DetailPageRoot, {
     Back: DetailPageBack,
-    Divider: DetailPageDivider,
+    Divider,
     EditBar: DetailPageEditBar,
     Header: DetailPageHeader,
     Section: DetailPageSection,

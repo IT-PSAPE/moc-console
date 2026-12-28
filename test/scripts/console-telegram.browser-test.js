@@ -114,7 +114,7 @@ async (page) => {
     await verifySettingsConnections(workspaces[1], false);
     await openTelegram();
     await page.getByText('No groups yet', { exact: true }).waitFor();
-    await page.getByText('No linked members found.', { exact: true }).waitFor();
+    await page.getByText('No linked members yet', { exact: true }).waitFor();
     await assertReviewAbsent();
     await switchWorkspace(workspaces[0].name, false);
     await verifySettingsConnections(workspaces[0], false);

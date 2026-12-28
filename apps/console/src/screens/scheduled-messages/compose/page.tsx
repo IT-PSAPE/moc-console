@@ -12,9 +12,9 @@ export function ScheduledMessageComposeScreen() {
     const { state, actions, meta } = useScheduledMessagesContext()
     const sendNow = state.draft.sendMode === 'now'
     return <>
-        <SplitPanel.Header className="h-auto items-start py-3">
+        <SplitPanel.Header>
             <SplitPanel.Close aria-label="Close message composer" />
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-1"><Label.md>New message</Label.md></div>
+            <Label.md className="min-w-0 flex-1">New message</Label.md>
         </SplitPanel.Header>
         <SplitPanel.Content className="@container">
             <Suspense fallback={<LoadingSpinner size="lg" />}><ScheduledMessages.Composer /></Suspense>

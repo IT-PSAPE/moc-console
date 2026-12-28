@@ -2,10 +2,11 @@ import { MagnifyingGlass as Search } from '@moc/ui/icons'
 import { DividedList } from '@moc/ui/components/display/divided-list'
 import { Section } from '@moc/ui/components/display/section'
 import { Alert } from '@moc/ui/components/feedback/alert'
+import { FormField } from '@moc/ui/components/form/form-field'
 import { Input } from '@moc/ui/components/form/input'
 import { Button } from '@moc/ui/components/controls/button'
 import { SelectField } from '@moc/ui/components/form/select-field'
-import { Label, Paragraph } from '@moc/ui/components/display/text'
+import { Paragraph } from '@moc/ui/components/display/text'
 import { Page } from '@moc/ui/components/layout/page'
 import { RetryNotification } from '@moc/ui/components/feedback/retry-notification'
 import { ConfirmationDialog } from '@moc/ui/components/overlays/confirmation-dialog'
@@ -40,17 +41,15 @@ export function MembersContent() {
               {meta.canManage && <Section>
                 <Section.Header title="Invitations" />
                 <Section.Body className="gap-4">
-                  <form onSubmit={actions.submitInvitation} className="flex flex-col gap-2">
-                    <div className="flex flex-wrap items-end gap-2">
-                      <div className="flex min-w-56 flex-1 flex-col gap-2">
-                        <Label.sm>Email address</Label.sm>
+                  <form onSubmit={actions.submitInvitation} className="flex flex-col gap-4">
+                    <div className="flex flex-wrap items-end gap-x-2 gap-y-4">
+                      <FormField label="Email address" htmlFor="member-invite-email" required fieldClassName="min-w-56 flex-1">
                         <Input id="member-invite-email" aria-label="Email address to invite" name="invite-email" autoComplete="email" type="email" placeholder="person@example.com" disabled={state.isBusy} value={state.email} onChange={actions.changeEmail} required />
-                      </div>
-                      <div className="flex w-40 flex-col gap-2 landscape:w-full">
-                        <Label.sm>Role</Label.sm>
+                      </FormField>
+                      <FormField label="Role" fieldClassName="w-40 landscape:w-full">
                         <SelectField name="invite-role" label="Role for invitation" className="capitalize" items={meta.roleItems} disabled={state.isBusy} value={state.inviteRoleId} onValueChange={actions.changeInviteRole} />
-                      </div>
-                      <Button type="submit" disabled={state.isBusy}>{state.isInviting ? "Sending…" : "Invite"}</Button>
+                      </FormField>
+                      <Button type="submit" className="landscape:w-full" disabled={state.isBusy}>{state.isInviting ? "Sending…" : "Invite"}</Button>
                     </div>
                     {state.invitationError && <Alert {...state.invitationError} variant="error" />}
                   </form>

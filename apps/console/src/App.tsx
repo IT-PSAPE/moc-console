@@ -145,20 +145,18 @@ const router = createBrowserRouter([{ element: <RoutePresentationLayout />, chil
             { path: routes.checklistTemplates, element: <ChecklistTemplatesScreen /> },
             { path: routes.checklistDetail, element: <ChecklistDetailScreen /> },
             { path: '*', element: (
-                <Page>
-                    <Page.Content width="standard" className="py-16">
-                        <EmptyState
-                            icon={<HelpCircle />}
-                            headingLevel="h1"
-                            title="Page not found"
-                            action={
-                                <Button.Link variant="secondary" render={<Link to={`/${routes.overview}`} />}>
-                                    Go to Overview
-                                </Button.Link>
-                            }
-                        />
-                    </Page.Content>
-                </Page>
+                <Page.Message>
+                    <EmptyState
+                        icon={<HelpCircle />}
+                        headingLevel="h1"
+                        title="Page not found"
+                        action={
+                            <Button.Link variant="secondary" render={<Link to={`/${routes.overview}`} />}>
+                                Go to Overview
+                            </Button.Link>
+                        }
+                    />
+                </Page.Message>
             ) },
         ],
     },

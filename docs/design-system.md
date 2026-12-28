@@ -49,9 +49,15 @@ Everything sits on a 4px grid (`--spacing: 0.25rem`). Allowed step values:
 | `gap-2`                                 | 8     | Between sibling controls; between avatar + text |
 | `gap-3`                                 | 12    | Between a section heading and its body          |
 | `gap-4`                                 | 16    | Between form fields; card padding               |
-| `gap-6`                                 | 24    | Between page sections                           |
+| `gap-6`                                 | 24    | Between groups in a list, sections in a form    |
+| `gap-8`                                 | 32    | Between titled sections of a Settings-style page |
 | `px-page-gutter` (24 desktop, 12 phone) | –     | Page horizontal gutter                          |
 | `pt-page-top` (24)                      | –     | Page top padding                                |
+
+Two bordered or filled surfaces never touch: a message, field, card or button always
+has at least `gap-2` to its neighbour. Give the parent a `gap`; do not rely on a margin
+that only one of several conditional children carries. `Divider` has no margin of its own,
+so the space above and below it is always the parent's gap.
 
 Named control heights (tokens, so `h-control`, `min-h-control`, `size-control` work):
 
@@ -380,7 +386,9 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - The page's create action is a `CollapsingActionButton` (`layout/collapsing-action-button.tsx`): a primary button with a verb-and-noun label ("New stream", "New checklist", "New broadcast", "New venue", "Add quote") that collapses to an icon button with a tooltip when the header container is narrower than 36rem or on phones. Never an unlabelled `+` icon button. A create menu (Checklists) wraps it in `Dropdown.Trigger`.
 - A page with a create dialog also opens it from `?create=<intent>` (`useCreateIntent`, `hooks/use-create-intent.ts`), which runs once and removes the parameter. The command menu's create actions link to these. Leave a handler undefined when the member may not create.
 - `Page.Toolbar`: `flex items-center gap-2 pb-4` holding `AppliedFilters`, or a page's single `SegmentedControl` when it is the page's main navigation (Messages: Upcoming, History).
+- Search always sits in `Page.Controls`, never on a row of its own under the title.
 - Content starts immediately below; no extra top margin.
+- A page that only says one thing (not found, no access, couldn't load) is `Page.Message` around an `EmptyState` or `ResourceLoadError`.
 
 ### Work (calendar page)
 - Header (title, search), then **one** toolbar row: item-type `SegmentedControl` (the `leading` slot of `Calendar.Toolbar`), date navigation (`Previous`, `Today`, `Next`) with the period title, then `ScheduleOptions` (calendar view and filters) on the right. Phones replace the type switch and options with one wide button that says what is shown ("All work · Agenda") and opens the same panel (`ScheduleSummaryOptions`). Nothing else sits above the calendar.
@@ -411,7 +419,7 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Card `max-w-sm w-full rounded-xl border border-secondary bg-primary shadow-xs p-6 flex flex-col gap-5`; title `title-h5`; fields `gap-4`; submit full width `h-control`. "Continue with Google" is the page's single `primary` action; while connecting it swaps the Google mark for the Gather loader.
 - The boot screen (session and workspace check) shows the brand mark and Gather loader after the 250ms delay.
 - Public documents: `max-w-content-sm`, `title-h5` page title, `Label.md` section titles, `Paragraph.md` body.
-- MOC Request pages follow the same rules: `title-h5` page titles with `outline-none` (the heading takes programmatic focus but must not draw a box), default `rounded-lg` buttons (no pills), `gap-4` between fields, and `my-8`/`mt-6` around the progress bar and actions. The friendly home cards and illustrations stay.
+- MOC Request pages follow the same rules: `title-h5` page titles with `outline-none` (the heading takes programmatic focus but must not draw a box), default `rounded-lg` buttons (no pills), `gap-4` between fields, and `my-8`/`mt-6` around the progress bar and actions. The `Back` button is pulled out by its own padding (`-ml-3`) so its arrow lines up with the title and fields. Messages about the step sit in `PublicFlow.Actions`, above the button. The friendly home cards and illustrations stay.
 
 ### Quote banner (Overview)
 - `OverviewBanner`: `rounded-xl`, `min-h-[12.5rem]` (about 200px; 9.5rem on phones with a short art band above the quote card), no hard-coded colours. Surface `bg-quote-art`, attribution rule `border-quote-accent` (both tokens in `index.css` with dark values), quote card `bg-primary rounded-lg`. In dark mode the illustration and any uploaded image are dimmed (`dark:opacity-60/70`). It fades in once on load (`motion-safe:animate-fade-in`). The serif quote and the illustration are deliberate and stay.
@@ -421,7 +429,7 @@ attribute (`@custom-variant dark` in `index.css`), not to the OS media query, so
 - Secondary sidebar: width `16rem`; header `h-14 px-3 border-b`; group title `px-3 pt-4 pb-1 Label.xs text-quaternary`; items `h-control px-3 gap-2.5 rounded-lg Label.sm text-secondary hover:bg-tertiary` active `bg-brand text-brand`; icon `size-5 text-quaternary` (inherits on active).
 - Attention counts: `NavigationBadge` (`navigation/navigation-badge.tsx`, exposed as `Sidebar.Badge` and `BottomNavigation.Badge`) is a 16px error-tone count on Work, Requests, Equipment bookings and Venue bookings. Rail and bottom items take it through their `badge` slot (overlaid on the icon corner), secondary items through `trailing`. It is `aria-hidden`; the item's `aria-label` states the count (`Requests, 3 need attention`), and nothing renders at zero.
 - Top bar: `h-header (48px) px-3 gap-2 border-b`. Desktop shows it only when a page portals actions into it; phone always shows it with the workspace switcher at the start and the icon-only `Search.IconTrigger` at the end. Desktop search opens from `Search.RailTrigger` at the top of the rail (tooltip names ⌘K / Ctrl K). Detail pages portal their actions in before the trailing trigger (`TopBarActions`); actions are default `h-control` (36) centred in the 48px bar.
-- Side panel (`SplitPanel`): collections open their record in a right-hand detail pane rather than a new page. Header `h-14` with close/expand on the left and record actions on the right (all `size="sm"`); content `px-5 py-4 gap-4` with a title block, `MetaRow`s, then `Section.Header size="sm"` sections split by `Divider my-0`. The pane is resizable via the hairline handle and remembers its width; on phones it becomes a bottom drawer.
+- Side panel (`SplitPanel`): collections open their record in a right-hand detail pane rather than a new page. Header `h-14 gap-2` with close/expand on the left and record actions on the right (all `size="sm"`); content `px-5 py-4 gap-4` with a title block, `MetaRow`s, then `Section.Header size="sm"` sections split by `Divider`. The pane is resizable via the hairline handle and remembers its width; on phones it becomes a bottom drawer.
 
 ### Caching and offline
 

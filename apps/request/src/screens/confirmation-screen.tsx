@@ -47,7 +47,7 @@ export function ConfirmationScreen() {
         {state.shareFeedback && <span key={state.shareFeedback.attempt}>{state.shareFeedback.message}</span>}
       </Paragraph.sm>
 
-      <PublicFlow.Actions className="mx-auto mt-5 max-w-sm">
+      <PublicFlow.Actions className="mx-auto max-w-sm">
         {confirmationState.detailsChanged && <Button onClick={actions.viewSubmittedRecord}>View submitted record</Button>}
         {state.canStartAnother && <Button variant="secondary" onClick={actions.startAnother} disabled={state.startingAnother}>Start another with these changes</Button>}
         {state.draftError && <Alert variant="error" title={state.draftError} />}

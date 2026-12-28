@@ -1,5 +1,5 @@
 import { cn } from '@moc/utils/cn'
-import type { HTMLAttributes, Ref } from 'react'
+import type { HTMLAttributes, ReactNode, Ref } from 'react'
 import { ListSkeleton } from '../display/list-skeleton'
 import { DelayedVisibility } from '../feedback/delayed-visibility'
 import { Spinner } from '../feedback/spinner'
@@ -122,6 +122,11 @@ function PageCollectionLoading({ label = 'Loading' }: { label?: string }) {
     return <div className="min-h-[40dvh]"><DelayedVisibility delay={120}><ListSkeleton label={label} /></DelayedVisibility></div>
 }
 
+/** A whole page that only says one thing: not found, no access, couldn't load. */
+function PageMessage({ children }: { children: ReactNode }) {
+    return <PageRoot><PageContent width="standard" className="py-16">{children}</PageContent></PageRoot>
+}
+
 function PageCollectionContent({ children, className, ...props }: Omit<PageContainerProps, 'width'>) {
     return (
         <PageContainer className={cn('max-w-none pb-[max(1.5rem,env(safe-area-inset-bottom))]', className)} {...props}>
@@ -142,6 +147,7 @@ export const Page = Object.assign(PageRoot, {
     Header: PageHeader,
     Loading: PageLoading,
     Main: PageMain,
+    Message: PageMessage,
     Heading: PageHeading,
     Title: PageTitle,
     Toolbar: PageToolbar,

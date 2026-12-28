@@ -72,7 +72,7 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
 
   return (
     <>
-      <SplitPanel.Header className="flex items-center gap-1">
+      <SplitPanel.Header>
         <Button.Icon ref={closeRef} aria-label="Close booking" variant="ghost" size="sm" icon={<Xmark />} onClick={guard.actions.requestClose} />
         <div className="flex-1" />
         {editor.quickAction.isVisible && editor.meta.canUpdate && <BookingQuickActionButton label={editor.quickAction.label} pendingLabel={editor.quickAction.pendingLabel} isPending={editor.quickAction.isPending} reason={editor.quickAction.reason} disabled={editor.quickAction.isDisabled} onRun={editor.quickAction.run} />}
@@ -100,7 +100,7 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
         <EditConflictFeedback {...editor.state.conflictFeedback} focusOnResolved={store.state.isDirty ? saveRef : closeRef} />
 
         <BookingItemsSection booking={draft} allocation={editor.allocation} scannedItemIds={collection.state.scannedItemIds} />
-        <Divider className="my-0" />
+        <Divider />
         {/* Properties */}
         <div className="space-y-3">
           {/* Status */}
@@ -136,7 +136,7 @@ export function BookingPanelContent({ booking, open, onClose, isDirtyRef, reques
 
         </div>
 
-        <Divider className="my-0" />
+        <Divider />
         <ItemDiscussionPanel kind="booking" itemId={booking.id} enabled={open} />
       </SplitPanel.Content>
 

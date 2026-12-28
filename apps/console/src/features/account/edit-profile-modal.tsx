@@ -74,7 +74,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
               <Modal.Content aria-busy={state.isSaving}>
                 <Fieldset disabled={state.isSaving}>
                 {profile ? (
-                  <div className="flex flex-col gap-5">
+                  <div className="flex flex-col gap-4">
                     <div className="flex flex-col items-center gap-2 py-2">
                       <div className="relative">
                         {profile.avatarUrl
@@ -98,7 +98,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
                       <Input aria-label="Profile photo" ref={fileInputRef} name="avatar" type="file" accept="image/*" onChange={actions.selectAvatar} style="ghost" className="hidden" />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 portrait:grid-cols-1">
+                    <div className="grid grid-cols-2 gap-4 portrait:grid-cols-1">
                       <FormField label="First name" htmlFor="given-name" required>
                         <Input id="given-name" aria-label="First name" autoComplete="given-name" name="given-name" value={state.name} onChange={handleNameChange} />
                       </FormField>

@@ -77,9 +77,9 @@ function WorkspaceAccessGate() {
                                                 <Suspense fallback={<Page.Loading />}>
                                                     <RouteErrorBoundary>
                                                         {linkedWorkspaceStatus === 'unavailable' ? (
-                                                            <Page><Page.Content width="standard" className="py-16">
+                                                            <Page.Message>
                                                                 <EmptyState headingLevel="h1" icon={<Lock />} title="Workspace unavailable" description="This link requires access to the workspace where the record was shared." />
-                                                            </Page.Content></Page>
+                                                            </Page.Message>
                                                         ) : <Outlet />}
                                                     </RouteErrorBoundary>
                                                 </Suspense>

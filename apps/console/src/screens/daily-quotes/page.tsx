@@ -33,7 +33,7 @@ export function DailyQuotesScreen() {
       </Table.Cell>
       <Table.Cell className="landscape:px-2"><Toggle checked={quote.active} onChange={actions.changeActiveFor(quote)} disabled={!meta.canManage || state.isSaving} aria-label={`Quote active: ${quote.text}`}><span className="landscape:hidden">{quote.active ? 'Active' : 'Inactive'}</span></Toggle></Table.Cell>
       <Table.Cell className="text-right landscape:px-2"><div className="flex items-center justify-end gap-1">
-        {quote.active ? <Button aria-label={`Use today: ${quote.text}`} icon={<SunLight />} variant="ghost" size="sm" className="landscape:w-control-lg landscape:px-0" disabled={!meta.canUseToday(quote)} onClick={actions.selectTodayFor(quote)}><span className="landscape:hidden">Use today</span></Button> : null}
+        {quote.active ? <Button aria-label={`Use today: ${quote.text}`} icon={<SunLight />} variant="ghost" size="sm" className="shrink-0 whitespace-nowrap landscape:w-control-lg landscape:px-0" disabled={!meta.canUseToday(quote)} onClick={actions.selectTodayFor(quote)}><span className="landscape:hidden">Use today</span></Button> : null}
         <Modal.Trigger><Button.Icon aria-label={`Edit quote: ${quote.text}`} icon={<EditPencil />} variant="ghost" size="sm" disabled={!meta.canManage || state.isSaving} onClick={actions.editQuoteFor(quote)} /></Modal.Trigger>
       </div></Table.Cell>
     </Table.Row>

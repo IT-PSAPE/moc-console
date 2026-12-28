@@ -63,10 +63,13 @@ export function ScheduledMessageComposer() {
     function renderDestination() {
         const linkHint = meta.canManageTelegram ? '' : 'Ask a workspace administrator to link a Telegram group.'
         const destinationHint = meta.destinationError ? `The draft's destination is no longer available. ${linkHint}`.trim() : linkHint
-        if (!meta.destinationItems.length) return <EmptyState id={meta.destinationId} role="group" tabIndex={-1} aria-label="No linked Telegram groups" icon={<Message />} title="No linked Telegram groups"
-            description={destinationHint || undefined}
-            action={meta.canManageTelegram ? <Button.Link variant="secondary" render={<Link to={`/${routes.telegram}`} />}>Telegram settings</Button.Link> : undefined}
-        />
+        if (!meta.destinationItems.length) return <Section>
+            <Section.Header size="sm" title="Where to send" />
+            <EmptyState id={meta.destinationId} role="group" tabIndex={-1} aria-label="No linked Telegram groups" icon={<Message />} title="No linked Telegram groups" className="py-6"
+                description={destinationHint || undefined}
+                action={meta.canManageTelegram ? <Button.Link variant="secondary" render={<Link to={`/${routes.telegram}`} />}>Telegram settings</Button.Link> : undefined}
+            />
+        </Section>
         const errorId = `${meta.destinationId}-error`
         return <Section>
             <Section.Header size="sm" title="Where to send" />

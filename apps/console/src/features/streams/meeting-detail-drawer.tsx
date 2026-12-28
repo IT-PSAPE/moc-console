@@ -34,7 +34,7 @@ export function MeetingDetailPanel({ meeting, onClose, onEdit, onDelete }: Meeti
 
   return (
     <>
-      <SplitPanel.Header className="flex items-center gap-1">
+      <SplitPanel.Header>
         <Button.Icon aria-label="Close meeting" variant="ghost" size="sm" icon={<Xmark />} onClick={drawer.actions.close} />
         <Button.Icon aria-label="Open full page" variant="ghost" size="sm" icon={<Expand />} onClick={drawer.actions.openFullPage} />
         <div className="flex-1" />

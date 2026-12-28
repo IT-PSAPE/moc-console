@@ -62,7 +62,7 @@ export function BroadcastDetailPanel({ broadcast, canDelete, onDelete }: Broadca
   return (
     <>
       <Paragraph.xs role="status" aria-live="polite" className="sr-only">{state.isSaving ? "Saving broadcast…" : ""}</Paragraph.xs>
-      <SplitPanel.Header className="flex items-center gap-1">
+      <SplitPanel.Header>
         <SplitPanel.Close aria-label="Close broadcast" size="sm" />
         <div className="flex-1" />
         {canDelete ? <Button.Icon aria-label="Delete broadcast" variant="danger-secondary" size="sm" icon={<Trash />} disabled={state.isSaving} onClick={handleDelete} /> : null}

@@ -72,10 +72,9 @@ export function RequestScreen() {
           {meta.isLastStep && <RequestReview data={state.data} categoryName={state.categoryName} dueDateLabel={state.dueDateLabel} />}
         </PublicFlow.Step>
 
-        {categoryOptions.state.error && <Alert title="Request categories unavailable" description="Your details are saved. Check your connection and try again." variant="error" action={<Button type="button" variant="secondary" size="sm" onClick={categoryOptions.actions.retry}>Retry</Button>} />}
-        {!categoryOptions.state.loading && !categoryOptions.state.error && categoryOptions.state.categories.length === 0 && <Alert title="No request categories are available" description="Try again later." variant="warning" style="filled" />}
-
         <PublicFlow.Actions>
+          {categoryOptions.state.error && <Alert title="Request categories unavailable" description="Your details are saved. Check your connection and try again." variant="error" action={<Button type="button" variant="secondary" size="sm" onClick={categoryOptions.actions.retry}>Retry</Button>} />}
+          {!categoryOptions.state.loading && !categoryOptions.state.error && categoryOptions.state.categories.length === 0 && <Alert title="No request categories are available" description="Try again later." variant="warning" style="filled" />}
           {state.categoryIssue && <Alert title="Request category unavailable" description={state.categoryIssue} variant="error" action={<Button type="button" variant="secondary" size="sm" onClick={actions.recoverCategory}>Choose another category</Button>} />}
           {state.error && <Alert title="Submission failed" description={state.error} variant="error" />}
           <Button type="submit" disabled={state.submitting}>

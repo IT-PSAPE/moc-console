@@ -85,7 +85,7 @@ export function VenueBookingPanelContent({ booking, open, onClose }: VenueBookin
 
   return (
     <>
-      <SplitPanel.Header className="flex items-center gap-1">
+      <SplitPanel.Header>
         <Button.Icon aria-label="Close booking" variant="ghost" size="sm" icon={<Xmark />} onClick={onClose} />
         <Button.IconLink aria-label="Open full page" variant="ghost" size="sm" icon={<Expand />} render={<Link state={linkState} to={`/${routes.venues}/${booking.id}`} />} />
         <div className="flex-1" />
@@ -127,11 +127,11 @@ export function VenueBookingPanelContent({ booking, open, onClose }: VenueBookin
 
         {isCancelled && (
           <>
-            <Divider className="my-0" />
+            <Divider />
             <VenueBookingCancellationAudit booking={booking} />
           </>
         )}
-        <Divider className="my-0" />
+        <Divider />
         <ItemDiscussionPanel kind="venue-booking" itemId={booking.id} enabled={open} />
       </SplitPanel.Content>
 

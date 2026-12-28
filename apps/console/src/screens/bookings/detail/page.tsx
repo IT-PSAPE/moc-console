@@ -17,14 +17,14 @@ export function BookingDetailScreen() {
   if (state.isLoading) return <DetailLoading fallbackHref={`/${routes.bookings}`} fallbackLabel="Back to bookings" />;
 
   if (state.error) {
-    return <Page><Page.Content width="standard" className="py-16"><ResourceLoadError title="Couldn't load booking" error={state.error} onRetry={actions.retry} /></Page.Content></Page>
+    return <Page.Message><ResourceLoadError title="Couldn't load booking" error={state.error} onRetry={actions.retry} /></Page.Message>
   }
 
   if (!state.booking) {
     return (
-      <Page><Page.Content width="standard" className="py-16">
+      <Page.Message>
         <EmptyState headingLevel="h1" icon={<TaskList />} title="Booking not found" description="This booking may have been deleted, or the link is no longer valid." />
-      </Page.Content></Page>
+      </Page.Message>
     )
   }
 

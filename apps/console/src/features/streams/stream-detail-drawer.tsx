@@ -27,7 +27,7 @@ export function StreamDetailPanel({ stream, onClose, onEdit, onDelete }: StreamD
 
   return (
     <>
-      <SplitPanel.Header className="flex items-center gap-1">
+      <SplitPanel.Header>
         <Button.Icon aria-label="Close stream" variant="ghost" size="sm" icon={<Xmark />} onClick={drawer.actions.close} />
         <Button.Icon aria-label="Open full page" variant="ghost" size="sm" icon={<Expand />} onClick={drawer.actions.openFullPage} />
         <div className="flex-1" />

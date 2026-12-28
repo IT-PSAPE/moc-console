@@ -88,7 +88,7 @@ export function RequestPanelContent({ request, onClose, open, isDirtyRef, reques
     <>
       {/* Toolbar */}
       <RequestShareActions.Root request={store.state.draft} targetRef={shareTargetRef}>
-        <SplitPanel.Header className="gap-2">
+        <SplitPanel.Header>
           <Button.Icon ref={closeRef} aria-label="Close request" variant="ghost" size="sm" icon={<Xmark />} onClick={guard.actions.requestClose} />
           <Button.Icon
             variant="ghost"
@@ -144,17 +144,17 @@ export function RequestPanelContent({ request, onClose, open, isDirtyRef, reques
               <RequestLinkedRecords request={request} enabled={open} />
             </RequestMetaFields>
 
-            <Divider className="my-0" />
+            <Divider />
             <RequestFiveW request={store.state.draft} />
 
             {store.state.draft.flow && (
               <>
-                <Divider className="my-0" />
+                <Divider />
                 <RequestFlow request={store.state.draft} />
               </>
             )}
 
-            <Divider className="my-0" />
+            <Divider />
             <ItemDiscussionPanel kind="request" itemId={request.id} enabled={open} />
           </div>
         </SplitPanel.Content>

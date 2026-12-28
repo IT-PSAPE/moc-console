@@ -82,7 +82,7 @@ export function MeetingDetailScreen() {
         />
       </TopBarActions>
 
-      <DetailPage.Header className="pt-8">
+      <DetailPage.Header>
         <div className="flex w-full items-start gap-4 landscape:flex-col">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-secondary bg-secondary text-quaternary">
             <StreamProviderIcon provider="zoom" decorative className="size-5" />

@@ -58,7 +58,7 @@ export function SchedulePage() {
 
   return (
     <Page className="flex h-full min-h-0 min-w-0 flex-col">
-      <Page.Header className="!max-w-none landscape:flex-nowrap landscape:gap-2 landscape:pb-2 portrait:flex-wrap">
+      <Page.Header className="!max-w-none landscape:flex-nowrap landscape:pb-2 portrait:flex-wrap">
         <Page.Heading><Page.Title>Work</Page.Title></Page.Heading>
         <Page.Controls className="landscape:flex-1 landscape:w-auto landscape:justify-start portrait:w-full portrait:flex-none">
           <Input aria-label="Search work" name="work-search" autoComplete="off" icon={<Search />} placeholder="Search work…" className="w-64 max-w-full" value={state.search} onChange={handleSearchChange} />

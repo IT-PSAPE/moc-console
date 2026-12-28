@@ -105,6 +105,9 @@ async (initialPage) => {
   }
 
   async function checkFullscreenControls(width, playlistOpen) {
+    // Pressed buttons spring back to full size, and controls fade in, before they are measured.
+    await page.evaluate(() => Promise.allSettled(document.getAnimations()
+      .filter(animation => animation.effect?.getComputedTiming().endTime !== Infinity).map(animation => animation.finished)))
     const controls = await page.evaluate(() =>
       [...document.fullscreenElement.querySelectorAll('section[aria-label="Player controls"] button')].map(button => {
         const { x, y, width, height } = button.getBoundingClientRect()

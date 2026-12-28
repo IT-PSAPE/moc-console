@@ -98,7 +98,6 @@ export function VenueScreen() {
           )}
         </PublicFlow.Step>
 
-
         <PublicFlow.Actions>
           {state.issue && <Alert title={state.issue.title} description={state.issue.description} variant="error" action={
             <Button type="button" variant="secondary" size="sm" onClick={actions.recoverSelection} disabled={state.submitting}>{state.issue.actionLabel}</Button>

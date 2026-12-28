@@ -75,7 +75,7 @@ export function StreamDetailScreen() {
         />
       </TopBarActions>
 
-      <DetailPage.Header className="pt-8">
+      <DetailPage.Header>
         <div className="flex w-full items-start gap-4 landscape:flex-col">
           {stream.thumbnailUrl && (
             <img
