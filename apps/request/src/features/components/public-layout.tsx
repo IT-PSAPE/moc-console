@@ -19,7 +19,7 @@ export function PublicLayout({ children, className}: { children: ReactNode; clas
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip bg-primary">
       <SkipLink />
-      <header className="sticky top-0 z-30 border-b border-secondary bg-primary/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-secondary bg-primary">
         <div className="mx-auto flex h-14 w-full max-w-content-md items-center px-page-gutter">
           <Button.Unstyled type="button" className="flex items-center gap-2 cursor-pointer" onClick={handleHome}>
             <div className="size-10 shrink-0 rounded-xl bg-linear-to-t from-background-brand_solid to-border-brand" >

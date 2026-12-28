@@ -17,18 +17,10 @@ export function BookingReview({ data, checkoutLabel, expectedReturnLabel }: Book
       <section className="flex flex-col gap-3">
         <Label.xs className="text-tertiary uppercase tracking-wider">Equipment request summary</Label.xs>
         <div className="flex flex-col gap-3">
-          <MetaRow icon={<Page />} label="Title">
-            <Label.sm>{data.title}</Label.sm>
-          </MetaRow>
-          <MetaRow icon={<User />} label="Requested by">
-            <Label.sm>{data.bookedBy}</Label.sm>
-          </MetaRow>
-          <MetaRow icon={<Calendar />} label="Checkout">
-            <Label.sm>{checkoutLabel}</Label.sm>
-          </MetaRow>
-          <MetaRow icon={<CalendarCheck />} label="Expected return">
-            <Label.sm>{expectedReturnLabel}</Label.sm>
-          </MetaRow>
+          <MetaRow icon={<Page />} label="Title">{data.title}</MetaRow>
+          <MetaRow icon={<User />} label="Requested by">{data.bookedBy}</MetaRow>
+          <MetaRow icon={<Calendar />} label="Checkout">{checkoutLabel}</MetaRow>
+          <MetaRow icon={<CalendarCheck />} label="Expected return">{expectedReturnLabel}</MetaRow>
         </div>
       </section>
       <Divider />

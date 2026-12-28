@@ -14,12 +14,12 @@ export function RequestDetailsSummary({ who, what, whenText, whereText, why, how
       <section className="flex min-w-0 flex-col gap-3 [overflow-wrap:anywhere]">
         <Label.xs className="text-tertiary uppercase tracking-wider">Details</Label.xs>
         <div className="flex flex-col gap-3 whitespace-pre-wrap">
-          <MetaRow icon={<Group />} label="Who"><Label.sm>{who}</Label.sm></MetaRow>
-          <MetaRow icon={<Archery />} label="What"><Label.sm>{what}</Label.sm></MetaRow>
-          <MetaRow icon={<Clock />} label="When"><Label.sm>{whenText}</Label.sm></MetaRow>
-          <MetaRow icon={<MapPin />} label="Where"><Label.sm>{whereText}</Label.sm></MetaRow>
-          <MetaRow icon={<LightBulb />} label="Why"><Label.sm>{why}</Label.sm></MetaRow>
-          <MetaRow icon={<Wrench />} label="How"><Label.sm>{how}</Label.sm></MetaRow>
+          <MetaRow icon={<Group />} label="Who">{who}</MetaRow>
+          <MetaRow icon={<Archery />} label="What">{what}</MetaRow>
+          <MetaRow icon={<Clock />} label="When">{whenText}</MetaRow>
+          <MetaRow icon={<MapPin />} label="Where">{whereText}</MetaRow>
+          <MetaRow icon={<LightBulb />} label="Why">{why}</MetaRow>
+          <MetaRow icon={<Wrench />} label="How">{how}</MetaRow>
         </div>
       </section>
       {flow && (

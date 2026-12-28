@@ -6,6 +6,7 @@ import { Alert } from '@moc/ui/components/feedback/alert'
 import { Button } from '@moc/ui/components/controls/button'
 import { VENUE_EVENT_OTHER_ID } from '@moc/types/venues'
 import { CalendarX as CalendarXmark } from '@moc/ui/icons'
+import { Paragraph } from '@moc/ui/components/display/text'
 import { FieldError } from '@/features/components/field-error'
 import { VenueRecurrenceFields } from '@/features/components/venue-recurrence-fields'
 import type { VenueRecurrenceAction } from '@/features/venue-recurrence'
@@ -45,6 +46,8 @@ export function VenueBookingDetails({ data, venues, events, listsLoading, listsE
   // The date is pre-set to today, so the venue is the only thing standing
   // between arriving on this step and seeing times.
   const hasVenueAndDate = Boolean(data.venueId && data.bookingDate)
+
+  const hasSlots = !slotsLoading && hasVenueAndDate && slots.length > 0
 
   const eventItems = [
     ...events.map((event) => ({ label: event.name, value: event.id })),
@@ -128,9 +131,10 @@ export function VenueBookingDetails({ data, venues, events, listsLoading, listsE
             {!slotsLoading && !slotsError && hasVenueAndDate && slots.length === 0 && (
               <DateSlotPicker.Empty icon={<CalendarXmark />} title="No times available" description="Try a different date." />
             )}
-            {!slotsLoading && hasVenueAndDate && slots.length > 0 && slots.map(renderSlot)}
+            {hasSlots && slots.map(renderSlot)}
           </DateSlotPicker.Slots>
         </DateSlotPicker.Root>
+        {hasSlots && <Paragraph.xs className="text-tertiary">To book longer, choose a second time.</Paragraph.xs>}
         <FieldError id="venue-slots-error" message={errors['venue-slots']} />
       </div>
 

@@ -10,7 +10,7 @@ import { useDateSlotPickerCalendar } from './use-date-slot-picker-calendar'
 
 // A cal.com-style date + time picker: a month calendar on the left, the
 // selected day's slots in a scrollable column on the right (stacked
-// vertically on mobile). It knows nothing about what a "slot" represents —
+// as a grid of times on mobile). It knows nothing about what a "slot" represents —
 // every label, slot and selection comes in via props/composition, so it can
 // be reused for any domain that needs to pick one contiguous run of slots on
 // a single day.
@@ -68,8 +68,8 @@ export function findLeadSlotId(slots: DateSlotPickerSlotData[]): string | null {
 /**
  * Clicking a free slot starts a single-slot selection. Clicking a second free
  * slot extends the run to it, but only when every slot in between is also
- * available — otherwise the extension is refused and the selection is left
- * unchanged. Clicking the single selected slot again clears it. Clicking any
+ * available — otherwise the clicked slot starts a new selection, so a click on
+ * a free slot always does something. Clicking the single selected slot again clears it. Clicking any
  * slot while a multi-slot range is already selected starts a fresh
  * single-slot selection at that slot.
  */
@@ -88,12 +88,13 @@ export function computeSlotRangeSelection(slots: DateSlotPickerSlotData[], selec
   const end = Math.max(anchorIndex, clickedIndex)
   const range = slots.slice(start, end + 1)
 
-  return range.every((slot) => slot.available) ? range.map((slot) => slot.id) : selectedIds
+  return range.every((slot) => slot.available) ? range.map((slot) => slot.id) : [clickedId]
 }
 
 export function getDateSlotPickerSlotClassName(available: boolean, selected: boolean): string {
   return cn(
-    'w-full justify-center',
+    // The fill already marks a chosen slot, so it takes no pressed ring.
+    'w-full justify-center aria-pressed:ring-0',
     available && !selected && 'hover:border-brand/40 hover:bg-brand_solid/10',
   )
 }
@@ -225,13 +226,15 @@ function DateSlotPickerSlots({ children, className, 'aria-label': ariaLabel = 'A
     // A definite height, not `h-full`: the grid row is auto-sized, so a
     // percentage height resolved to auto and the column grew to fit every
     // slot — which is what made the whole page scroll instead of the list.
-    <ScrollArea className={cn('h-96 tablet:h-72', className)}>
-      <ScrollArea.Viewport ref={viewportRef}>
-        <ScrollArea.Content aria-label={ariaLabel} role="group" className="flex flex-col gap-2 p-1">
+    // Stacked under the calendar the page does scroll, so every slot shows in a
+    // grid: a list scrolling inside a scrolling page would catch the thumb.
+    <ScrollArea className={cn('h-96 tablet:h-auto tablet:overflow-visible', className)}>
+      <ScrollArea.Viewport ref={viewportRef} className="tablet:overflow-visible">
+        <ScrollArea.Content aria-label={ariaLabel} role="group" className="flex flex-col gap-2 p-1 pr-4 sequence tablet:grid tablet:min-h-64 tablet:grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] tablet:content-start tablet:p-0 tablet:[&>:not(button)]:col-span-full">
           {children}
         </ScrollArea.Content>
       </ScrollArea.Viewport>
-      <ScrollArea.Scrollbar>
+      <ScrollArea.Scrollbar className="tablet:hidden">
         <ScrollArea.Thumb />
       </ScrollArea.Scrollbar>
     </ScrollArea>

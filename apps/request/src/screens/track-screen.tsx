@@ -110,7 +110,7 @@ export function TrackScreen() {
               {state.canModify && !state.needsDeleteRefresh && (
                 <PublicFlow.Actions>
                   <Button data-tracking-edit variant="secondary" icon={<EditPencil />} onClick={actions.beginEdit}>Edit details</Button>
-                  <Button variant="danger" icon={<Trash />} onClick={actions.openDelete}>Delete submission</Button>
+                  <Button variant="danger-secondary" icon={<Trash />} onClick={actions.openDelete}>Delete submission</Button>
                 </PublicFlow.Actions>
               )}
             </>

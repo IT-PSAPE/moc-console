@@ -18,7 +18,9 @@ export function useTrackingFocus(result: TrackingResult | null, editing: boolean
     const target = editing
       ? content.querySelector<HTMLElement>('input:not(:disabled), textarea:not(:disabled), [role="combobox"]:not([aria-disabled="true"])')
       : before.editing ? content.querySelector<HTMLElement>('[data-tracking-edit]') : content
-    content.scrollIntoView({ block: 'start' })
+    // Leave the page where it is unless the new content starts out of sight.
+    const { top } = content.getBoundingClientRect()
+    if (top < 0 || top > window.innerHeight / 2) content.scrollIntoView({ block: 'start' })
     const focusTarget = target ?? content
     focusTarget.focus({ preventScroll: true })
   }, [deleteRecovery, editing, resultVersion])

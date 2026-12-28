@@ -39,7 +39,7 @@ function PublicFlowStep({ step, className, children, ...props }: ComponentPropsW
   const registerStep = useStepFocus(step)
   const direction = useStepDirection(step)
   return (
-    <div ref={registerStep} tabIndex={-1} role="group" className={cn("min-w-0 scroll-mt-20 outline-none", className)} {...props}>
+    <div ref={registerStep} tabIndex={-1} role="group" className={cn("min-w-0 outline-none", className)} {...props}>
       <div key={step} className={stepEntranceClassName[direction]}>{children}</div>
     </div>
   )
