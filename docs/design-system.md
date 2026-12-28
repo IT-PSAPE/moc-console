@@ -463,7 +463,7 @@ rules, so the gates see what production serves.
 | --- | --- |
 | HTML and every other unhashed top-level file (`/`, `/sw.js`, `/manifest.webmanifest`) | `no-store, max-age=0, must-revalidate` |
 | `/assets/<hashed-name>` (a single segment) | `public, max-age=31536000, immutable` |
-| `/icons/*`, `/logo.svg`, `/favicon.svg`, `/theme-init.js`, Console `/resources/*` (provider logos) and Request `/assets/light/*` and `/assets/dark/*` illustrations | `public, max-age=86400, stale-while-revalidate=604800` |
+| Console and Request `/icons/*`, `/logo.svg`, `/favicon.svg` and `/theme-init.js`, Console `/resources/*` (provider logos) and Request `/assets/light/*` and `/assets/dark/*` illustrations | `public, max-age=86400, stale-while-revalidate=604800` |
 
 The security headers (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`,
 `Permissions-Policy`, `X-Frame-Options`) ride on the HTML rule; asset rules repeat only

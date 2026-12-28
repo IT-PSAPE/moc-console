@@ -110,6 +110,11 @@ async (page) => {
     ), { label, pressed })
   }
 
+  // Positions are only final once the entrance animations have finished.
+  async function settleMotion() {
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => undefined))))
+  }
+
   await page.goto(origin)
   await openReview(false)
   const loadingError = recoveryAlert("Availability couldn't be loaded")
@@ -122,6 +127,7 @@ async (page) => {
   if (submitted.length !== 0) throw new Error('An unsent draft could submit with no slot data')
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 })
+    await settleMotion()
     const errorBounds = await loadingError.boundingBox()
     const buttonBounds = await submitButton().boundingBox()
     if (!errorBounds || !buttonBounds || buttonBounds.y - errorBounds.y - errorBounds.height > 24) throw new Error('Review recovery is detached from Submit at ' + width)

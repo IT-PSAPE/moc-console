@@ -5,45 +5,62 @@ import { createMockReactModule, HookRuntime } from '../../../../apps/broadcast/s
 vi.doMock('react', () => ({ ...React, ...createMockReactModule() }))
 const { useSheetFlick } = await import('../../../../../packages/ui/src/hooks/use-sheet-flick')
 
-type Step = [y: number, time: number]
+/** How far the finger has pulled the sheet, and when. */
+type Step = [travel: number, time: number]
+type Options = { enabled?: boolean; leaving?: boolean }
 
-function drag(steps: Step[], liftedAt: number, attributes = ['data-swiping'], enabled = true) {
+function drag(steps: Step[], liftedAt: number, { enabled = true, leaving = false }: Options = {}) {
+    let travel = 0
     const ownerDocument = new EventTarget()
-    const sheet = Object.assign(new EventTarget(), { ownerDocument, hasAttribute: (name: string) => attributes.includes(name) })
+    const sheet = Object.assign(new EventTarget(), {
+        ownerDocument,
+        style: { getPropertyValue: () => `${travel}px` },
+        hasAttribute: (name: string) => leaving && name === 'data-ending-style',
+    })
     const close = vi.fn()
     const runtime = new HookRuntime((isEnabled: boolean) => useSheetFlick(isEnabled, close))
     const watch = runtime.render(enabled) as (node: unknown) => (() => void) | undefined
     const stop = watch(sheet)
-    const fire = (target: EventTarget, type: string, timeStamp: number, y = 0) => {
+    // Like Base UI, which moves the sheet and then stops the event at the document.
+    ownerDocument.addEventListener('touchmove', (event) => event.stopImmediatePropagation(), { capture: true })
+    // The sheet itself hears nothing: only the document does.
+    function fire(type: string, timeStamp: number): void {
         const event = new Event(type)
-        Object.defineProperties(event, { timeStamp: { value: timeStamp }, touches: { value: [{ clientY: y }] } })
-        target.dispatchEvent(event)
+        Object.defineProperty(event, 'timeStamp', { value: timeStamp })
+        ownerDocument.dispatchEvent(event)
     }
-    fire(sheet, 'touchstart', 0)
-    for (const [y, time] of steps) fire(sheet, 'touchmove', time, y)
-    fire(ownerDocument, 'touchend', liftedAt)
+    function gesture(): void {
+        fire('touchstart', 0)
+        for (const [next, time] of steps) {
+            fire('touchmove', time)
+            travel = next
+        }
+        fire('touchend', liftedAt)
+    }
+    gesture()
     stop?.()
-    fire(ownerDocument, 'touchend', liftedAt)
+    gesture()
     return close
 }
 
-const slowStartThenFlick: Step[] = [[100, 0], [104, 200], [108, 400], [130, 416], [155, 432], [180, 448]]
+const slowStartThenFlick: Step[] = [[0, 0], [4, 200], [8, 400], [30, 416], [55, 432], [80, 448], [105, 464]]
 
 test('closes on a flick even when the finger started slowly, once', () => {
-    expect(drag(slowStartThenFlick, 450)).toHaveBeenCalledOnce()
+    expect(drag(slowStartThenFlick, 470)).toHaveBeenCalledOnce()
 })
 
-test.each([
+test.each<[string, Step[], number]>([
     ['the finger rested before lifting', slowStartThenFlick, 900],
-    ['the drag was slow', [[100, 0], [110, 100], [120, 200], [130, 300]], 316],
-    ['the finger only twitched', [[100, 0], [108, 8]], 10],
-    ['the flick went up', [[200, 0], [150, 16], [100, 32]], 34],
-] as [string, Step[], number][])('stays when %s', (_reason, steps, liftedAt) => {
+    ['the finger paused briefly before lifting', slowStartThenFlick, 550],
+    ['the drag was slow', [[0, 0], [10, 100], [20, 200], [30, 300], [32, 316]], 330],
+    ['the finger only twitched', [[0, 0], [8, 8], [8, 16]], 18],
+    ['the sheet was pulled up', [[0, 0], [-7, 16], [-10, 32]], 34],
+    ['the finger moved something else, such as a row that scrolls sideways', [[0, 0], [0, 16], [0, 32], [0, 48]], 50],
+])('stays when %s', (_reason, steps, liftedAt) => {
     expect(drag(steps, liftedAt)).not.toHaveBeenCalled()
 })
 
-test('leaves scrolling content, a sheet already closing, and desktop panels alone', () => {
-    expect(drag(slowStartThenFlick, 450, [])).not.toHaveBeenCalled()
-    expect(drag(slowStartThenFlick, 450, ['data-swiping', 'data-ending-style'])).not.toHaveBeenCalled()
-    expect(drag(slowStartThenFlick, 450, ['data-swiping'], false)).not.toHaveBeenCalled()
+test('leaves a sheet that is already closing, and desktop panels, alone', () => {
+    expect(drag(slowStartThenFlick, 470, { leaving: true })).not.toHaveBeenCalled()
+    expect(drag(slowStartThenFlick, 470, { enabled: false })).not.toHaveBeenCalled()
 })
