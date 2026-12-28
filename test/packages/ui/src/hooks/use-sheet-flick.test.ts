@@ -21,9 +21,8 @@ function drag(steps: Step[], liftedAt: number, { enabled = true, leaving = false
     const runtime = new HookRuntime((isEnabled: boolean) => useSheetFlick(isEnabled, close))
     const watch = runtime.render(enabled) as (node: unknown) => (() => void) | undefined
     const stop = watch(sheet)
-    // Like Base UI, which moves the sheet and then stops the event at the document.
-    ownerDocument.addEventListener('touchmove', (event) => event.stopImmediatePropagation(), { capture: true })
-    // The sheet itself hears nothing: only the document does.
+    // Base UI stops these events at the document, so the sheet itself never hears one.
+    // The order of listeners in a real page is covered by `verifySheetTouch` in the browser suite.
     function fire(type: string, timeStamp: number): void {
         const event = new Event(type)
         Object.defineProperty(event, 'timeStamp', { value: timeStamp })

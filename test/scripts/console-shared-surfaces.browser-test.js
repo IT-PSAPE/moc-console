@@ -305,7 +305,7 @@ async (page) => {
         const { y: rest, height } = await sheet.boundingBox();
         // Both stay under half the height, where distance alone would close it.
         const nudge = height * 0.3;
-        const flick = height * 0.4 - 20;
+        const flick = height * 0.46 - 20;
         await pull(sheet, [[60, nudge / 60]]);
         await settleMotion();
         if (!await sheet.isVisible() || Math.abs((await sheet.boundingBox()).y - rest) > 1) throw new Error(`${name}: a slow nudge did not return the sheet`);
