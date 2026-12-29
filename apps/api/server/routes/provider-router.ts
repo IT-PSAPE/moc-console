@@ -1,7 +1,11 @@
 import type { ApiRequest, ApiResponse } from "../http.js"
 import { routeParameterSegments, type ApiHandler } from "../route-dispatch.js"
 
-const OAUTH_ACTIONS = new Set(["start", "exchange", "refresh", "revoke"])
+const OAUTH_ACTIONS = {
+  youtube: new Set(["start", "exchange", "refresh", "revoke"]),
+  // Zoom also calls back when an account removes the app.
+  zoom: new Set(["start", "exchange", "refresh", "revoke", "webhook"]),
+}
 
 export type ProviderRouteDependencies = { oauth: ApiHandler; proxy: ApiHandler }
 
@@ -19,7 +23,7 @@ export function createProviderRouter(dependencies: ProviderRouteDependencies, ap
     const rewrittenActions = url?.searchParams.getAll("oauthAction") ?? []
     const oauthAction = kind === "oauth" ? action
       : (kind === "_oauth" || placeholder) && rewrittenActions.length === 1 ? rewrittenActions[0] : undefined
-    if (oauthAction && OAUTH_ACTIONS.has(oauthAction)) {
+    if (oauthAction && OAUTH_ACTIONS[apiFamily].has(oauthAction)) {
       request.query = { ...request.query, action: oauthAction }
       await dependencies.oauth(request, response)
       return

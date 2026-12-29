@@ -14,7 +14,7 @@ export function BroadcastCover({ alt, className, coverUrl, iconClassName, title 
   return (
     <div className={cn("flex shrink-0 items-center justify-center overflow-hidden bg-tertiary", className)}>
       {coverUrl ? (
-        <img src={coverUrl} alt={alt ?? `Cover art for ${title}`} className="size-full object-cover" />
+        <img key={coverUrl} src={coverUrl} alt={alt ?? `Cover art for ${title}`} className="size-full animate-fade-in object-cover" />
       ) : (
         <MusicNote className={cn("text-quaternary", iconClassName)} aria-hidden="true" />
       )}

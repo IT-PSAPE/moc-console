@@ -1,6 +1,6 @@
 import { ListItemCard } from "@moc/ui/components/display/list-item-card"
 import type { ZoomMeeting } from "@moc/types/streams/zoom"
-import { formatDateTime } from "@moc/utils/date-format"
+import { formatDateTime, formatDuration } from "@moc/utils/date-format"
 import { Calendar, Clock } from '@moc/ui/icons'
 import { ResponsiveDetailAction } from "@/features/responsive-detail-action"
 import { routes } from "@/screens/console-routes"
@@ -9,13 +9,6 @@ import { StreamProviderIcon } from "./stream-provider-icon"
 type MeetingListItemProps = {
   meeting: ZoomMeeting
   onSelect: (meeting: ZoomMeeting) => void
-}
-
-function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes}m`
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  return m > 0 ? `${h}h ${m}m` : `${h}h`
 }
 
 // Past or upcoming follows from the date, and the recurrence is in the detail

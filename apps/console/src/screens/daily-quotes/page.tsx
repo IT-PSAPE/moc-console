@@ -33,7 +33,7 @@ export function DailyQuotesScreen() {
       </Table.Cell>
       <Table.Cell className="landscape:px-2"><Toggle checked={quote.active} onChange={actions.changeActiveFor(quote)} disabled={!meta.canManage || state.isSaving} aria-label={`Quote active: ${quote.text}`}><span className="landscape:hidden">{quote.active ? 'Active' : 'Inactive'}</span></Toggle></Table.Cell>
       <Table.Cell className="text-right landscape:px-2"><div className="flex items-center justify-end gap-1">
-        {quote.active ? <Button aria-label={`Use today: ${quote.text}`} icon={<SunLight />} variant="ghost" size="sm" className="landscape:w-control-lg landscape:px-0" disabled={!meta.canUseToday(quote)} onClick={actions.selectTodayFor(quote)}><span className="landscape:hidden">Use today</span></Button> : null}
+        {quote.active ? <Button aria-label={`Use today: ${quote.text}`} icon={<SunLight />} variant="ghost" size="sm" className="shrink-0 whitespace-nowrap landscape:w-control-lg landscape:px-0" disabled={!meta.canUseToday(quote)} onClick={actions.selectTodayFor(quote)}><span className="landscape:hidden">Use today</span></Button> : null}
         <Modal.Trigger><Button.Icon aria-label={`Edit quote: ${quote.text}`} icon={<EditPencil />} variant="ghost" size="sm" disabled={!meta.canManage || state.isSaving} onClick={actions.editQuoteFor(quote)} /></Modal.Trigger>
       </div></Table.Cell>
     </Table.Row>
@@ -52,14 +52,14 @@ export function DailyQuotesScreen() {
     <Page.Content>
       {meta.refreshError ? <RetryNotification title="Couldn't refresh quotes" description={meta.refreshError.message} onRetry={actions.retry} /> : null}
       {meta.selectionError ? <RetryNotification title="Couldn't load today's quote" description={meta.selectionError.message} onRetry={actions.retrySelection} /> : null}
-      {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load daily quotes" error={meta.error} onRetry={actions.retry} /> : state.visibleQuotes.length ? <Card><Table className="w-full table-fixed">
+      {meta.isInitialLoading ? <Page.CollectionLoading label="Loading daily quotes" /> : meta.error ? <ResourceLoadError title="Couldn't load daily quotes" error={meta.error} onRetry={actions.retry} /> : state.visibleQuotes.length ? <Card><Table className="w-full table-fixed">
         <Table.Head><Table.Row><Table.Header className="landscape:px-3">Quote</Table.Header><Table.Header className="w-36 landscape:w-20 landscape:px-2">Status</Table.Header><Table.Header className="w-44 text-right landscape:w-28 landscape:px-2">Actions</Table.Header></Table.Row></Table.Head>
         <Table.Body>{state.visibleQuotes.map(renderQuote)}</Table.Body>
       </Table></Card> : <EmptyState icon={<Quote />} title={state.search ? 'No quotes match your search' : 'No daily quotes yet'} />}
     </Page.Content>
     {meta.canManage ? <>
       <Modal.Portal><Modal.Backdrop /><Modal.Positioner><Modal.Panel>
-        <Modal.Header><Label.md>{state.editingId ? 'Edit quote' : 'Add quote'}</Label.md></Modal.Header>
+        <Modal.Header>{state.editingId ? 'Edit quote' : 'Add quote'}</Modal.Header>
         <Modal.Form onSubmit={actions.save}>
         <Modal.Content className="flex flex-col gap-4">
           {state.revisedDraft ? <Paragraph.sm role="status" className="text-secondary">Retry the original save first. You can then apply your changes to the saved quote.</Paragraph.sm> : null}

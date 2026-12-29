@@ -8,6 +8,7 @@ import { isCurrentWorkspaceCacheScope } from '@/data/workspace-cache-scope';
 import { loadWorkspaceResource } from '@/data/workspace-resource-cache';
 import { queueWorkspaceMutation } from '@/data/workspace-mutation-queue';
 import { useTaskLifetime } from '@/hooks/use-task-lifetime';
+import { getErrorMessage } from "@moc/utils/get-error-message";
 
 const emptyMemberTypes: MemberType[] = [];
 
@@ -19,7 +20,7 @@ export function useMemberTypes(onAssigned: (userId: string, typeId: string) => v
   const { start, finish } = useTaskLifetime(`${currentWorkspaceId}:${cacheScope?.session}`);
   const showError = useCallback((error: unknown): void => {
     const task = start();
-    if (!task.signal.aborted && cacheScope && isCurrentWorkspaceCacheScope(cacheScope)) toast({ title: "Member type update failed", description: error instanceof Error ? error.message : "Try again", variant: "error" });
+    if (!task.signal.aborted && cacheScope && isCurrentWorkspaceCacheScope(cacheScope)) toast({ title: "Couldn't update member type", description: getErrorMessage(error, "Try again"), variant: "error" });
     finish(task);
   }, [cacheScope, finish, start, toast]);
 

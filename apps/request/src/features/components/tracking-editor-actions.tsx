@@ -28,12 +28,12 @@ export function TrackingEditorActions({ saving, isDirty, onSave, registerEditorG
 
   return (
       <PublicFlow.Actions>
-        {error && <Alert title="Update failed" description={error} variant="error" />}
+        {error && <Alert title="Couldn't save changes" description={error} variant="error" />}
         <EditConflictFeedback {...conflictFeedback} focusOnResolved={saveDisabled || !isDirty ? cancelRef : saveRef} />
         {notice && <Alert title="Review your changes" description={notice} />}
         {canRefresh && <Button type="button" variant="secondary" onClick={onRefresh} disabled={refreshing}>{refreshing ? 'Loading latest details…' : 'Load latest details'}</Button>}
-        <Button type="button" variant="secondary" ref={cancelRef} onClick={onCancel}>Cancel</Button>
         <Button ref={saveRef} type="submit" disabled={saveDisabled}>{saving ? <Spinner size="sm" /> : "Save changes"}</Button>
+        <Button type="button" variant="secondary" ref={cancelRef} onClick={onCancel}>Cancel</Button>
       </PublicFlow.Actions>
   )
 }

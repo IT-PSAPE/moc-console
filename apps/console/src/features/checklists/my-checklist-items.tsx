@@ -25,7 +25,7 @@ export function MyChecklistItems({ search }: { search: string }) {
             return (
                 <ListItemCard.Root id={meta.itemRowId(item.id)} key={item.id} className="min-h-control-sm">
                     {meta.canEdit
-                        ? <Checkbox className="w-full min-w-0 items-center *:even:mt-0 [&>span]:[overflow-wrap:anywhere]" checked={item.checked} onChange={complete} disabled={Boolean(state.loadError)}>{item.label}</Checkbox>
+                        ? <Checkbox className="w-full items-center *:mt-0" checked={item.checked} onChange={complete} disabled={Boolean(state.loadError)}>{item.label}</Checkbox>
                         : <Paragraph.sm className="min-w-0 [overflow-wrap:anywhere]">{item.label}</Paragraph.sm>}
                 </ListItemCard.Root>
             )
@@ -44,7 +44,7 @@ export function MyChecklistItems({ search }: { search: string }) {
 
     function renderItems() {
         if (!state.hasData && state.loadError) return <ResourceLoadError title="Couldn't load your checklist items" error={state.loadError} onRetry={actions.retry} isRetrying={state.fetching} />
-        if (state.loading) return <Page.ContentLoading />
+        if (state.loading) return <Page.CollectionLoading label="Loading checklist items" />
         return <>
             {state.loadError && <Alert title="Couldn't refresh your checklist items" variant="error" action={<Button size="sm" variant="secondary" onClick={actions.retry} disabled={state.fetching}>Retry</Button>} />}
             {state.groups.length > 0 ? state.groups.map(renderRun) : <EmptyState icon={<ListChecks />} title={search.trim() ? "No assigned items match your search" : "No unfinished items assigned to you"} />}

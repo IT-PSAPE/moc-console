@@ -98,12 +98,11 @@ export function VenueScreen() {
           )}
         </PublicFlow.Step>
 
-
         <PublicFlow.Actions>
           {state.issue && <Alert title={state.issue.title} description={state.issue.description} variant="error" action={
             <Button type="button" variant="secondary" size="sm" onClick={actions.recoverSelection} disabled={state.submitting}>{state.issue.actionLabel}</Button>
           } />}
-          {state.error && <Alert title="Submission failed" description={state.error} variant="error" />}
+          {state.error && <Alert title="Couldn't send booking" description={state.error} variant="error" />}
           <Button type="submit" disabled={state.submitting}>
             {state.submitting || state.loadingAvailability ? <Spinner size="sm" /> : null}
             {state.submitting ? 'Submitting…' : state.loadingAvailability ? 'Loading availability…' : meta.isLastStep ? 'Submit' : 'Next'}

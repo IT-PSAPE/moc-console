@@ -32,7 +32,7 @@ export function AssignedMemberList({ assignees, onRemove, emptyLabel, isPending,
             <ListItemCard.Title>{assignee.name} {assignee.surname}</ListItemCard.Title>
             {assignee.duty ? <ListItemCard.Meta><ListItemCard.MetaItem>{assignee.duty}</ListItemCard.MetaItem></ListItemCard.Meta> : null}
           </ListItemCard.Content>
-          {onRemove && <ListItemCard.Trailing className="@max-[36rem]/row:basis-auto @max-[36rem]/row:justify-end">
+          {onRemove && <ListItemCard.Accessory>
             <Button.Icon
               aria-label={`Remove ${assignee.name} ${assignee.surname}`}
               icon={<Xmark />}
@@ -42,7 +42,7 @@ export function AssignedMemberList({ assignees, onRemove, emptyLabel, isPending,
               data-user-id={assignee.id}
               onClick={handleRemove}
             />
-          </ListItemCard.Trailing>}
+          </ListItemCard.Accessory>}
         </ListItemCard.Root>
     );
   }

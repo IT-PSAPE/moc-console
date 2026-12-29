@@ -52,7 +52,7 @@ async function createResource<T extends { id: string }>(path: string, body: unkn
 
 async function readResource<T>(path: string, attempt: ProviderCreateAttempt): Promise<T> {
   const response = await youtubeApiFetch(path, { workspaceId: attempt.workspaceId!, generation: attempt.generation! })
-  if (!response.ok) throw await providerRequestError(response, "Failed to confirm the known YouTube resource")
+  if (!response.ok) throw await providerRequestError(response, "Couldn't confirm the known YouTube resource")
   const data = await response.json() as { items?: T[] }
   if (!data.items?.[0]) throw new Error("The known YouTube resource is unavailable.")
   return data.items[0]
@@ -66,7 +66,7 @@ export async function ensureYouTubeResources(attempt: ProviderCreateAttempt, bro
     ? await readResource<CreatedIngestion>(`/liveStreams?part=snippet,cdn&id=${encodeURIComponent(attempt.remoteIds.streamId)}`, attempt)
     : await createResource<CreatedIngestion>("/liveStreams?part=snippet,cdn", { snippet: { title: `${title} - Stream` }, cdn: { frameRate: "variable", ingestionType: "rtmp", resolution: "variable" } }, "streamId", attempt)
   const response = await youtubeApiFetch(`/liveBroadcasts/bind?id=${encodeURIComponent(broadcast.id)}&part=id,contentDetails&streamId=${encodeURIComponent(ingestion.id)}`, { method: "POST", workspaceId: attempt.workspaceId!, generation: attempt.generation! })
-  if (!response.ok) throw await providerRequestError(response, "Failed to bind the known YouTube stream. Retry to finish setup.")
+  if (!response.ok) throw await providerRequestError(response, "Couldn't bind the known YouTube stream. Retry to finish setup.")
   return { broadcast, ingestion }
 }
 

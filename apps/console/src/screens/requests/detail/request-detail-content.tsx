@@ -1,9 +1,10 @@
+import { DetailEditActions } from "@/features/detail-edit-actions"
+import { ReturnLink } from "@/components/routing/return-link"
 import { useUnsavedNavigationGuard } from "@/hooks/use-unsaved-navigation-guard"
 import { useDetailReturn } from "@/hooks/use-detail-return"
 import { RequestLinkedRecords } from "@/features/request-links/request-linked-records"
 import { useRef } from "react"
-import { Link } from "react-router-dom"
-import { Archive, UploadSimple as UploadSquare, DotsThreeVertical as MoreVert, FloppyDisk, Trash, ArrowCounterClockwise as UndoAction } from '@moc/ui/icons'
+import { Archive, UploadSimple as UploadSquare, DotsThreeVertical as MoreVert, Trash } from '@moc/ui/icons'
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { RequestAssigneeList } from "@/features/requests/request-assignee-list"
 import { RequestFiveW } from "@/features/requests/request-five-w"
@@ -43,12 +44,6 @@ export function RequestDetailContent({ request, syncRequest }: RequestDetailCont
   const actions = detail.actions
   const canManageRequest = detail.meta.canEdit || detail.meta.canDelete
   const menuLabel = canManageRequest ? "More request actions" : "Share request"
-  const editActions = store.state.isDirty && (
-    <>
-      <Button variant="ghost" icon={<UndoAction />} onClick={actions.discard} disabled={store.state.isSaving}>Discard</Button>
-      {detail.meta.canUpdate && <Button icon={<FloppyDisk />} ref={saveRef} onClick={actions.handleSave} disabled={store.state.isSaving || store.state.hasConflicts || !detail.meta.canEdit}>{store.state.isSaving ? "Saving…" : "Save"}</Button>}
-    </>
-  )
 
   function handleTitleChange(value: string) {
     store.actions.updateField("title", value)
@@ -56,15 +51,9 @@ export function RequestDetailContent({ request, syncRequest }: RequestDetailCont
 
   return (
     <DetailPage>
-        <DetailPage.Back render={<Link ref={backRef} to={back.href} />}>{back.label}</DetailPage.Back>
-        {isPhone && editActions && (
-          <Page.Actions role="group" aria-label="Request changes" className="sticky top-0 z-10 justify-end border-b border-secondary bg-primary px-page-gutter py-2">
-            {editActions}
-          </Page.Actions>
-        )}
+        <DetailPage.Back render={<ReturnLink ref={backRef} to={back.href} />}>{back.label}</DetailPage.Back>
         <RequestShareActions.Root request={store.state.draft} targetRef={shareTargetRef}>
           <TopBarActions>
-            {!isPhone && editActions}
             {!isPhone && (
               <>
                 <RequestShareActions.LinkButton />
@@ -82,7 +71,7 @@ export function RequestDetailContent({ request, syncRequest }: RequestDetailCont
                     <Dropdown.Item disabled={!detail.meta.canEdit || store.state.isDirty} onSelect={actions.handleArchiveToggle}>
                       {request.status === "archived" ? <><UploadSquare className="size-4" />Unarchive</> : <><Archive className="size-4" />Archive</>}
                     </Dropdown.Item>
-                    <Dropdown.Item disabled={!detail.meta.canDelete} onSelect={actions.openDeleteModal}><Trash className="size-4 text-error" /><span className="text-error">Delete</span></Dropdown.Item>
+                    <Dropdown.Item tone="danger" disabled={!detail.meta.canDelete} onSelect={actions.openDeleteModal}><Trash className="size-4" />Delete</Dropdown.Item>
                   </>
                 )}
               </Dropdown.Panel>
@@ -95,7 +84,7 @@ export function RequestDetailContent({ request, syncRequest }: RequestDetailCont
         {detail.saveError && <Alert {...detail.saveError} variant="error" className="mx-page-gutter" />}
 
             <DetailPage.Section>
-              <RequestMetaFields request={store.state.draft} editable={detail.meta.canEdit} dueDate={detail.dueDate} onFieldChange={store.actions.updateField}>
+              <RequestMetaFields request={store.state.draft} editable={detail.meta.canUpdate} isBusy={detail.meta.isBusy} dueDate={detail.dueDate} onFieldChange={store.actions.updateField}>
                 <RequestAssigneeList {...detail.assigneeList} />
                 <RequestLinkedRecords request={request} />
               </RequestMetaFields>
@@ -107,6 +96,7 @@ export function RequestDetailContent({ request, syncRequest }: RequestDetailCont
             <DetailPage.Section><ItemDiscussionPanel kind="request" itemId={request.id} /></DetailPage.Section>
           </div>
         </RequestShareActions.Root>
+        {store.state.isDirty && <DetailEditActions label="Request changes" canSave={!store.state.hasConflicts && detail.meta.canEdit} isSaving={store.state.isSaving} onDiscard={actions.discard} onSave={detail.meta.canUpdate ? actions.handleSave : undefined} saveRef={saveRef} />}
 
         <UnsavedChangesModal open={guard.state.isBlocked} onSave={detail.meta.canUpdate && !store.state.hasConflicts ? guard.actions.saveAndContinue : undefined} message={store.state.hasConflicts ? "Return to the editor to resolve conflicting edits before saving." : undefined} onDiscard={guard.actions.discardAndContinue} onCancel={guard.actions.cancel} isSaving={store.state.isSaving} error={detail.saveError} />
         <ConfirmationDialog {...detail.deleteDialog} />

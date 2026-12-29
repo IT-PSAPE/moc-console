@@ -1,5 +1,4 @@
 import type { CreateMeetingParams } from "@/data/mutate-zoom"
-import { Label } from "@moc/ui/components/display/text"
 import { Modal } from "@moc/ui/components/overlays/modal"
 import { Tabs } from "@moc/ui/components/layout/tabs"
 import type { StreamPreset } from "@moc/types/streams/stream"
@@ -33,8 +32,8 @@ export function CreateStreamModal({ open, initialTab, onOpenChange, youtubeAvail
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>
-          <Modal.FullScreenPanel className="w-full !max-w-lg landscape:!max-w-none">
-            <Modal.Header><Label.md>{drafts.state.title}</Label.md></Modal.Header>
+          <Modal.Panel className="max-w-lg">
+            <Modal.Header>{drafts.state.title}</Modal.Header>
             <CreateStreamDraftsContext value={drafts.context}>
               <Tabs value={drafts.state.tab} onValueChange={drafts.actions.changeTab} className="flex min-h-0 flex-1 flex-col">
                 <Tabs.List className="shrink-0 px-5">
@@ -65,7 +64,7 @@ export function CreateStreamModal({ open, initialTab, onOpenChange, youtubeAvail
                 </Tabs.Panels>
               </Tabs>
             </CreateStreamDraftsContext>
-          </Modal.FullScreenPanel>
+          </Modal.Panel>
         </Modal.Positioner>
       </Modal.Portal>
     </Modal>

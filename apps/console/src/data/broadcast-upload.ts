@@ -4,6 +4,7 @@ import type { BroadcastKind } from "@moc/types/broadcast/broadcast"
 import { BROADCAST_CAPTIONS_MAX_BYTES, BROADCAST_CAPTIONS_MIME_TYPE, BROADCAST_FLAC_FILE_EXTENSION, BROADCAST_FLAC_MIME_ALIAS, BROADCAST_FLAC_MIME_TYPE } from "@moc/types/broadcast/broadcast-constants"
 import { matchesAccept } from "@moc/utils/file-constraints"
 import { isWebVtt } from "@moc/utils/is-webvtt"
+import { getErrorMessage } from "@moc/utils/get-error-message"
 
 export type BroadcastUploadStatus = "queued" | "uploading" | "complete" | "error"
 export type BroadcastUploadFile = { clientId: string; file: File; captionFile?: File | null }
@@ -76,7 +77,7 @@ export async function uploadBroadcastFiles(params: { files: BroadcastUploadFile[
         durationSeconds = await requireDecodableFile(upload.file, params.kind)
         params.signal?.throwIfAborted()
       } catch (error) {
-        if (!params.signal?.aborted) params.onStatusChange?.(upload.clientId, "error", error instanceof Error ? error.message : "This file is not playable.")
+        if (!params.signal?.aborted) params.onStatusChange?.(upload.clientId, "error", getErrorMessage(error, "This file is not playable."))
         throw error
       }
       let result: Awaited<ReturnType<typeof moc.storage.upload>>
@@ -84,7 +85,7 @@ export async function uploadBroadcastFiles(params: { files: BroadcastUploadFile[
         result = await moc.storage.upload({ purpose: storagePurpose(params.kind), workspaceId: params.workspaceId, file: getStorageFile(upload.file, params.kind), signal: params.signal })
         params.signal?.throwIfAborted()
       } catch (error) {
-        if (!params.signal?.aborted) params.onStatusChange?.(upload.clientId, "error", error instanceof Error ? error.message : "The file could not be uploaded.")
+        if (!params.signal?.aborted) params.onStatusChange?.(upload.clientId, "error", getErrorMessage(error, "The file could not be uploaded."))
         throw error
       }
       const item = { uploadId: result.uploadId, clientId: upload.clientId, durationSeconds, file: upload.file, publicUrl: result.url, storagePath: result.path, storageBucket: result.bucket }

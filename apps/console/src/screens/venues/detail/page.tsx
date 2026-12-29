@@ -17,14 +17,14 @@ export function VenueBookingDetailScreen() {
   if (detail.state.isLoading) return <DetailLoading fallbackHref={`/${routes.venues}`} fallbackLabel="Back to venue bookings" />;
 
   if (detail.state.error) {
-    return <Page><Page.Content width="standard" className="py-16"><ResourceLoadError title="Couldn't load booking" error={detail.state.error} onRetry={detail.actions.retry} /></Page.Content></Page>
+    return <Page.Message><ResourceLoadError title="Couldn't load booking" error={detail.state.error} onRetry={detail.actions.retry} /></Page.Message>
   }
 
   if (!detail.state.booking) {
     return (
-      <Page><Page.Content width="standard" className="py-16">
+      <Page.Message>
         <EmptyState headingLevel="h1" icon={<MapPin />} title="Booking not found" description="This venue booking may have been deleted, or the link is no longer valid." />
-      </Page.Content></Page>
+      </Page.Message>
     )
   }
 

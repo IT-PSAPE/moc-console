@@ -1,5 +1,5 @@
 import { ItemDiscussionPanel } from '@/features/item-discussion/item-discussion-panel'
-import { Label, Paragraph } from '@moc/ui/components/display/text'
+import { Paragraph } from '@moc/ui/components/display/text'
 import { Modal } from '@moc/ui/components/overlays/modal'
 import { useScheduledMessagesContext } from '../scheduled-messages-context'
 
@@ -12,8 +12,8 @@ export function ScheduledOccurrenceHistory() {
             <Modal.Portal>
                 <Modal.Backdrop />
                 <Modal.Positioner>
-                    <Modal.FullScreenPanel className="max-w-lg landscape:!max-w-none">
-                        <Modal.Header><Label.md>{occurrence?.label ?? 'Message activity'}</Label.md></Modal.Header>
+                    <Modal.Panel className="max-w-lg">
+                        <Modal.Header>{occurrence?.label ?? 'Message activity'}</Modal.Header>
                         <Modal.Content>
                             {occurrence && (
                                 <>
@@ -22,7 +22,7 @@ export function ScheduledOccurrenceHistory() {
                                 </>
                             )}
                         </Modal.Content>
-                    </Modal.FullScreenPanel>
+                    </Modal.Panel>
                 </Modal.Positioner>
             </Modal.Portal>
         </Modal>

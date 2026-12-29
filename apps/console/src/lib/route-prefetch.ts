@@ -35,6 +35,9 @@ const prefetchTargets: ReadonlyArray<readonly [string, RouteLoader]> = [
 
 const idleRoutes = [routes.overview, routes.work, routes.requests, routes.bookings, routes.equipment, routes.venues, routes.streams, routes.checklists, routes.scheduledMessages]
 
+// Records opened from those lists. They come second so a list never waits behind them.
+const idleDetailRoutes = [routes.requestsDetail, routes.bookingDetail, routes.equipmentDetail, routes.venueBookingDetail, routes.checklistDetail, routes.streamDetail, routes.meetingDetail]
+
 const requested = new Set<RouteLoader>()
 
 function loadOnce(load: RouteLoader): void {
@@ -51,10 +54,32 @@ export function prefetchRoute(href: string): void {
     }
 }
 
-/** Warms the main destinations once the browser is idle. Returns a function that cancels the pending work. */
+type ConnectionHints = { saveData?: boolean; effectiveType?: string }
+
+function isConnectionLimited(): boolean {
+    const connection = (navigator as Navigator & { connection?: ConnectionHints }).connection
+    return Boolean(connection?.saveData) || /(^|-)2g$|^3g$/.test(connection?.effectiveType ?? '')
+}
+
+// Long enough for the first screen to have its records: before that, these files would compete with them.
+const FIRST_SCREEN_MS = 4000
+
+/** Warms the main destinations after the first screen has settled. Returns a function that cancels the pending work. */
 export function prefetchRoutesWhenIdle(): () => void {
-    const schedule = typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback : (callback: () => void) => window.setTimeout(callback, 2000)
-    const cancel = typeof window.cancelIdleCallback === 'function' ? window.cancelIdleCallback : window.clearTimeout
-    const handle = schedule(() => idleRoutes.forEach((route) => prefetchRoute(`/${route}`)))
-    return () => cancel(handle)
+    if (isConnectionLimited()) return () => undefined
+    let idleHandle: number | undefined
+
+    function warm() {
+        [...idleRoutes, ...idleDetailRoutes].forEach((route) => prefetchRoute(`/${route}`))
+    }
+
+    const timer = window.setTimeout(() => {
+        if (typeof window.requestIdleCallback === 'function') idleHandle = window.requestIdleCallback(warm)
+        else warm()
+    }, FIRST_SCREEN_MS)
+
+    return () => {
+        window.clearTimeout(timer)
+        if (idleHandle !== undefined) window.cancelIdleCallback(idleHandle)
+    }
 }

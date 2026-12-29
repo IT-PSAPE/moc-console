@@ -31,10 +31,10 @@ export function SubmissionDrafts({ drafts, discardOpen, onContinue, onRequestDis
           <Paragraph.xs className="text-tertiary">{draft.description}</Paragraph.xs>
         </div>
         <div className="-my-1 flex flex-wrap items-center gap-x-4">
-          <Button.Unstyled type="button" onClick={handleDiscard} className="min-h-11 rounded-sm text-secondary underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">
+          <Button.Unstyled type="button" onClick={handleDiscard} className="min-h-control landscape:min-h-control-lg rounded-sm text-secondary underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">
             <Label.sm className="text-[inherit]">Discard</Label.sm>
           </Button.Unstyled>
-          <Button.Unstyled type="button" onClick={handleContinue} className="min-h-11 rounded-sm text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">
+          <Button.Unstyled type="button" onClick={handleContinue} className="min-h-control landscape:min-h-control-lg rounded-sm text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">
             <Label.sm className="text-[inherit]">{draft.canReviewEarlierSubmission ? 'Review earlier submission' : 'Continue'}</Label.sm>
           </Button.Unstyled>
         </div>

@@ -20,7 +20,9 @@ export function useRichTextBlockPicker(editor: Editor | null) {
 
     useEffect(() => {
         if (!editor || editor.isDestroyed) return
+        const currentEditor = editor
         const content = editor.view.dom
+        const page = content.ownerDocument
 
         function focusAddBlock(event: KeyboardEvent): void {
             if (event.target !== content || event.key !== 'Tab' || event.defaultPrevented || event.isComposing) return
@@ -32,8 +34,21 @@ export function useRichTextBlockPicker(editor: Editor | null) {
             button.focus()
         }
 
+        // Placed while the page around it was still moving in, the button would stay where the line was then.
+        function followSettledPage(event: Event): void {
+            const isAround = event.target instanceof Node && event.target.contains(content)
+            if (!isAround || !trigger.current?.isConnected || currentEditor.isDestroyed) return
+            currentEditor.view.dispatch(currentEditor.state.tr.setMeta(richTextBlockPickerKey, 'updatePosition'))
+        }
+
         content.addEventListener('keydown', focusAddBlock)
-        return () => content.removeEventListener('keydown', focusAddBlock)
+        page.addEventListener('animationend', followSettledPage)
+        page.addEventListener('transitionend', followSettledPage)
+        return () => {
+            content.removeEventListener('keydown', focusAddBlock)
+            page.removeEventListener('animationend', followSettledPage)
+            page.removeEventListener('transitionend', followSettledPage)
+        }
     }, [editor])
 
     function hide(): void {

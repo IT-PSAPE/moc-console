@@ -1,6 +1,7 @@
 import { DividedList } from '@moc/ui/components/display/divided-list'
 import { Section } from '@moc/ui/components/display/section'
-import { Paragraph } from '@moc/ui/components/display/text'
+import { EmptyState } from '@moc/ui/components/feedback/empty-state'
+import { UsersThree as Group } from '@moc/ui/icons'
 import { Page } from '@moc/ui/components/layout/page'
 import { ConnectEventsModal } from '@/features/notifications/connect-events-modal'
 import { useWorkspace } from '@/lib/workspace-context'
@@ -43,7 +44,7 @@ function TelegramPageContent() {
               ) : state.linkedUsers.length > 0 ? (
                 <DividedList>{state.linkedUsers.map(renderUser)}</DividedList>
               ) : (
-                <Paragraph.sm className="py-8 text-center text-tertiary">No linked members found.</Paragraph.sm>
+                <EmptyState icon={<Group />} title="No linked members yet" />
               )}
             </Section.Body>
           </Section>

@@ -86,20 +86,24 @@ async (page) => {
     return focused;
   }
 
-  async function finishWithKeyboard(surface) {
+  // Tab through the open options: phones reach Done, the desktop menu ends at Reset and closes with Escape.
+  async function finishWithKeyboard(surface, trigger, isPhone) {
     const visited = [];
+    const last = isPhone ? 'Done' : 'Reset';
+    const options = page.getByRole('dialog', { name: 'Options', exact: true });
     for (let index = 0; index < 90; index += 1) {
       await page.keyboard.press('Tab');
       const focused = await checkFocusedControl(surface);
       visited.push(focused.name);
-      if (focused.name === 'Done') {
-        if (!surface.endsWith(' sort')) await page.screenshot({ path: `output/playwright/filter-keyboard-${surface.replaceAll(' ', '-').toLowerCase()}.png` });
-        await page.keyboard.press('Enter');
-        await page.getByRole('button', { name: 'Done', exact: true }).waitFor({ state: 'hidden' });
+      if (focused.name === last) {
+        await page.screenshot({ path: `output/playwright/filter-keyboard-${surface.replaceAll(' ', '-').toLowerCase()}.png` });
+        await page.keyboard.press(isPhone ? 'Enter' : 'Escape');
+        await options.waitFor({ state: 'hidden' });
+        await trigger.and(page.locator(':focus')).waitFor();
         return visited;
       }
     }
-    throw new Error(`${surface}: Done was not reachable using Tab: ${visited.join(', ')}`);
+    throw new Error(`${surface}: ${last} was not reachable using Tab: ${visited.join(', ')}`);
   }
 
   async function testNavigation(touch) {
@@ -271,11 +275,11 @@ async (page) => {
   }
 
   const surfaces = [
-    { path: '/requests?view=list&workView=all', title: 'Requests', trigger: 'Filter requests' },
-    { path: '/bookings?view=list', title: 'Equipment bookings', trigger: 'Filter bookings' },
-    { path: '/equipment', title: 'Equipment', trigger: 'Filter equipment' },
-    { path: '/venues?view=list', title: 'Venue bookings', trigger: 'Filter venue bookings' },
-    { path: '/streams', title: 'Streams', trigger: 'Filter streams' },
+    { path: '/requests?view=list&workView=all', title: 'Requests', trigger: 'Request options' },
+    { path: '/bookings?view=list', title: 'Equipment bookings', trigger: 'Booking options' },
+    { path: '/equipment', title: 'Equipment', trigger: 'Equipment options' },
+    { path: '/venues?view=list', title: 'Venue bookings', trigger: 'Venue booking options' },
+    { path: '/streams', title: 'Streams', trigger: 'Stream options' },
   ];
   const touch = await page.context().newCDPSession(page);
   try {
@@ -311,47 +315,38 @@ async (page) => {
         await initialReset.focus();
         await initialReset.press('Enter');
         await expectControlState(initialReset, ':disabled, [aria-disabled="true"]', `${label}: Reset did not remain available in its inactive state`);
-        const visited = await finishWithKeyboard(label);
-        if (visited[0] !== 'Done') throw new Error(`${label}: Reset lost its place before Done in the keyboard order: ${visited.join(', ')}`);
+        const isPhone = width < 768;
+        await checkbox.focus();
+        const visited = await finishWithKeyboard(label, trigger, isPhone);
         await trigger.click();
         await waitForDialog();
-        await page.getByRole('tab', { name: 'Sort', exact: true }).click();
-        const reset = page.getByRole('dialog').getByRole('button', { name: 'Reset', exact: true });
-        if (['Filter equipment', 'Filter bookings'].includes(surface.trigger) && await reset.isEnabled()) {
-          await reset.click();
-          await expectControlState(reset, ':disabled, [aria-disabled="true"]', `${label}: Reset did not clear the filters before sorting`);
-        }
-        const radios = page.getByRole('dialog').getByRole('radio');
-        let choice;
-        for (const radio of await radios.all()) {
-          if (await radio.getAttribute('aria-checked') !== 'true') { choice = radio; break; }
-        }
-        if (!choice) throw new Error(`${label}: no alternate sort option`);
-        await choice.locator('..').locator(':scope > span').last().click();
-        await expectControlState(choice, '[aria-checked="true"]', `${label}: visible radio label did not select`);
-        if (width < 768 && (await choice.locator('..').boundingBox()).height < 44) throw new Error(`${label}: radio target is smaller than 44px`);
-        if (['Filter equipment', 'Filter bookings'].includes(surface.trigger)) {
-          await reset.waitFor();
-          await reset.click();
-          await expectControlState(choice, '[aria-checked="false"]', `${label}: sort-only Reset did not restore default`);
-        }
-        await finishWithKeyboard(`${label} sort`);
-        await trigger.click();
-        await waitForDialog();
-        await page.getByRole('button', { name: 'Done', exact: true }).click();
-        await page.getByRole('button', { name: 'Done', exact: true }).waitFor({ state: 'hidden' });
-        await trigger.click();
-        await waitForDialog();
-        const done = page.getByRole('button', { name: 'Done', exact: true });
-        await done.waitFor();
+        const options = page.getByRole('dialog', { name: 'Options', exact: true });
+        const sort = options.getByRole('combobox', { name: 'Sort', exact: true }).last();
+        const initialSort = await sort.textContent();
+        await sort.click();
+        const choice = page.getByRole('option').and(page.locator('[aria-selected="false"]')).first();
+        if (isPhone && (await choice.boundingBox()).height < 44) throw new Error(`${label}: sort option target is smaller than 44px`);
+        const nextSort = (await choice.textContent()).trim();
+        await choice.click();
+        await sort.filter({ hasText: nextSort }).waitFor();
+        await initialReset.click();
+        await sort.filter({ hasText: initialSort.trim() }).waitFor();
         await page.screenshot({ path: `output/playwright/filter-access-${surface.trigger.replaceAll(' ', '-').toLowerCase()}-${width}-${theme}.png` });
+        if (!isPhone) {
+          // The menu leaves the page usable: a click beside it closes it.
+          await page.mouse.click(width / 3, 800);
+          await options.waitFor({ state: 'hidden' });
+          evidence.push({ surface: label, keyboard: visited, mouse: 'Outside click closed' });
+          continue;
+        }
+        const done = options.getByRole('button', { name: 'Done', exact: true });
         const bounds = await done.boundingBox();
         if (!bounds || bounds.y < 0 || bounds.y + bounds.height > 844) throw new Error(`${label}: Done is outside the touch viewport`);
         const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
         await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
         await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await done.waitFor({ state: 'hidden' });
-        evidence.push({ surface: label, keyboard: visited, mouse: 'Done closed', touch: 'Done closed' });
+        evidence.push({ surface: label, keyboard: visited, touch: 'Done closed' });
       }
     }
     }
@@ -362,5 +357,5 @@ async (page) => {
   }
   if (pageErrors.length) throw new Error(`Browser exceptions: ${pageErrors.join('; ')}`);
   if (missing.size) throw new Error(`Missing fixtures: ${[...missing].join(', ')}`);
-  return { passed: ['five form filters at 1440px, 390px, and 320px in light and dark', 'visible checkbox and radio label activation with 44px phone targets', 'Tab focus stays visible and unclipped', 'keyboard Enter, mouse, and touch Done activation', 'filter and sort tab paths', 'bottom navigation order, routes, touch targets, active state, Search everything entry, full-screen workspace/account dialog, responsive layout and permission-filtered More sheet at 320px and 390px', 'desktop default destination and compact preview pinning preserve the current route'], evidence };
+  return { passed: ['options on five collections at 1440px, 390px, and 320px in light and dark', 'visible checkbox label activation with 44px phone targets', 'Tab focus stays visible and unclipped', 'keyboard and touch Done activation on phones, Escape and outside click on desktop', 'sort choice and Reset', 'bottom navigation order, routes, touch targets, active state, Search everything entry, full-screen workspace/account dialog, responsive layout and permission-filtered More sheet at 320px and 390px', 'desktop default destination and compact preview pinning preserve the current route'], evidence };
 }

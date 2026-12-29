@@ -2,7 +2,7 @@ import { cn } from "@moc/utils/cn"
 import { CAPTION_LANGUAGE } from "./caption-track"
 import { useBroadcastDecks } from "./use-broadcast-decks"
 
-const deckClassName = "absolute inset-0 size-full object-contain transition-opacity duration-150 motion-reduce:transition-none"
+const deckClassName = "absolute inset-0 size-full object-contain transition-opacity"
 
 export function BroadcastVideoDecks() {
   const {

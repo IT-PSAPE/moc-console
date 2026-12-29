@@ -41,10 +41,12 @@ async (page) => {
     }
   }
   async function setRange(start, end) {
-    await page.getByRole('button', { name: 'Filter requests', exact: true }).click();
-    await page.getByLabel('Request timeline start date', { exact: true }).fill(start);
-    await page.getByLabel('Request timeline end date', { exact: true }).fill(end);
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'Request options', exact: true }).click();
+    const dates = page.getByRole('group', { name: 'Due date', exact: true });
+    await dates.getByLabel('From', { exact: true }).fill(start);
+    await dates.getByLabel('To', { exact: true }).fill(end);
+    await page.keyboard.press('Escape');
+    await dates.waitFor({ state: 'hidden' });
   }
   try {
     for (const timeZone of timeZones) {

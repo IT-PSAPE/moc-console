@@ -17,9 +17,9 @@ const statusIcon: Record<Status, ReactNode> = { not_started: <Circle />, in_prog
 const statuses: Status[] = ["not_started", "in_progress", "completed", "archived"];
 const statusItems = statuses.map((value) => ({ label: statusLabel[value], value }));
 
-type RequestMetaFieldsProps = RequestMetaFieldsOptions & { dueDate: CivilDateTimeField; children?: ReactNode };
+type RequestMetaFieldsProps = RequestMetaFieldsOptions & { dueDate: CivilDateTimeField; isBusy?: boolean; children?: ReactNode };
 
-export function RequestMetaFields({ request, editable = false, dueDate, onFieldChange, children }: RequestMetaFieldsProps) {
+export function RequestMetaFields({ request, editable = false, isBusy = false, dueDate, onFieldChange, children }: RequestMetaFieldsProps) {
   const { state, actions, meta } = useRequestMetaFields({ request, editable, onFieldChange });
   function renderStatus(value: Status) { return <Select.Item key={value} value={value}>{statusLabel[value]}</Select.Item>; }
   function getCategoryKey(category: RequestCategoryDefinition) { return category.key; }
@@ -27,7 +27,8 @@ export function RequestMetaFields({ request, editable = false, dueDate, onFieldC
   function getCategoryActive(category: RequestCategoryDefinition) { return category.active; }
 
   return (
-    <div className="space-y-3">
+    // Busy blocks input without changing the layout, so saving does not make the form jump.
+    <div className="space-y-3" inert={isBusy}>
       <MetaRow icon={<Refresh />} label="Status">{state.isEditable ? <Select.Root name="request-status" items={statusItems} value={request.status} onValueChange={actions.changeStatus}><Select.Trigger aria-label="Request status" style="ghost" /><Select.Content>{statuses.map(renderStatus)}</Select.Content></Select.Root> : <Badge label={statusLabel[request.status]} icon={statusIcon[request.status]} color={statusColor[request.status]} />}</MetaRow>
       <MetaRow icon={<Label />} label="Type" aria-busy={(state.isEditable && state.isLoadingTypes) || undefined}>
         {state.isEditable ? (

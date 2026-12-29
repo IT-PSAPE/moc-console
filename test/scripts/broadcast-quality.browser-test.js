@@ -366,6 +366,10 @@ async (page) => {
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await retry.and(focused).waitFor()
+  // The screen rises into place, and a pressed button springs back, before it is measured.
+  const settleMotion = () => page.evaluate(() => Promise.allSettled(document.getAnimations()
+    .filter(animation => animation.effect?.getComputedTiming().endTime !== Infinity).map(animation => animation.finished)))
+  await settleMotion()
   const retryBounds = await retry.boundingBox()
   const heldRetry = Promise.withResolvers()
   allowSlugRead = heldRetry.promise
@@ -373,11 +377,12 @@ async (page) => {
     await page.keyboard.press('Enter')
     const pending = page.getByRole('button', { name: 'Retrying…', exact: true })
     await pending.and(focused).waitFor()
+    await settleMotion()
     const pendingBounds = await pending.boundingBox()
     const shifted = ['x', 'y', 'width', 'height'].some(property => Math.abs(retryBounds[property] - pendingBounds[property]) > 1)
     if (!await unavailable.isVisible() || !await pending.isDisabled() || await pending.getAttribute('aria-busy') !== 'true'
       || shifted) {
-      throw new Error('Broadcast retry must retain focus, feedback and button geometry while pending')
+      throw new Error('Broadcast retry must retain focus, feedback and button geometry while pending: ' + JSON.stringify({ retryBounds, pendingBounds, disabled: await pending.isDisabled(), busy: await pending.getAttribute('aria-busy') }))
     }
     await page.screenshot({ path: 'output/playwright/broadcast-retrying-320.png' })
   } finally {

@@ -11,7 +11,7 @@ export function BookingRowAction({ booking }: { booking: Booking }) {
 
   return (
     <ActionRow.Action>
-      <BookingQuickActionButton label={state.action.label} pendingLabel={state.action.pendingLabel} isPending={state.isPending} reason={state.blockedReason} aria-label={`${state.action.label} ${booking.title}`} disabled={state.isDisabled} onRun={actions.run} />
+      <BookingQuickActionButton variant="secondary" label={state.action.label} pendingLabel={state.action.pendingLabel} isPending={state.isPending} reason={state.blockedReason} aria-label={`${state.action.label} ${booking.title}`} disabled={state.isDisabled} onRun={actions.run} />
       <ConfirmationDialog {...reviewDialog} />
     </ActionRow.Action>
   );

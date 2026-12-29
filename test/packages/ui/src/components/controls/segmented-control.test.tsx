@@ -39,7 +39,7 @@ describe('SegmentedControl selection', () => {
         const disabledGroup = renderToStaticMarkup(<SegmentedControl defaultValue="list" disabled><SegmentedControl.Item value="list">List</SegmentedControl.Item></SegmentedControl>)
         const disabledItem = renderToStaticMarkup(<SegmentedControl defaultValue="list"><SegmentedControl.Item value="list">List</SegmentedControl.Item><SegmentedControl.Item value="calendar" disabled>Calendar</SegmentedControl.Item></SegmentedControl>)
 
-        expect(disabledGroup).toMatch(/<button[^>]*disabled=""[^>]*>List<\/button>/)
+        expect(disabledGroup).toMatch(/<button[^>]*disabled=""[^>]*>(?:<span[^>]*><\/span>)?List<\/button>/)
         expect(disabledItem).toMatch(/<button[^>]*disabled=""[^>]*>Calendar<\/button>/)
     })
 })

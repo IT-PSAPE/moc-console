@@ -17,7 +17,7 @@ export function ChecklistPanelContent({ checklist, open, onClose }: { checklist:
 
   return (
     <ChecklistAssignees.Root key={meta.activitySessionId} checklistId={checklist.kind === "instance" ? checklist.id : ""} activitySessionId={meta.activitySessionId}>
-      <SplitPanel.Header className="flex items-center gap-1">
+      <SplitPanel.Header>
         <Button.Icon aria-label="Close checklist" variant="ghost" size="sm" icon={<Xmark />} onClick={actions.close} />
         <Button.Icon aria-label="Open full page" variant="ghost" size="sm" icon={<Expand />} onClick={actions.openFullPage} />
         <div className="flex-1" />
@@ -38,7 +38,7 @@ export function ChecklistPanelContent({ checklist, open, onClose }: { checklist:
 
         <ChecklistEditorContent checklist={checklist} onUpdate={actions.update} addRequest={state.addRequest} onAddRequestDismiss={actions.dismissAdd} />
 
-        <Divider className="my-0" />
+        <Divider />
         <ItemDiscussionPanel kind="checklist" itemId={checklist.id} enabled={open} />
       </SplitPanel.Content>
 

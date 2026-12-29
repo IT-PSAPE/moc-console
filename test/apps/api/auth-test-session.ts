@@ -12,12 +12,12 @@ export const authCookieHeaders = {
   origin: "http://localhost:5173",
 }
 
-let mock: ReturnType<typeof vi.spyOn<typeof session, "dispatchAuth">> | undefined
+let mock: ReturnType<typeof vi.spyOn<typeof session, "lookUpAuthSession">> | undefined
 
 export function configureAuthSessionTestEnvironment(): () => void {
   const previous = Object.fromEntries(Object.keys(AUTH_ENVIRONMENT).map((key) => [key, process.env[key]]))
   Object.assign(process.env, AUTH_ENVIRONMENT)
-  mock = vi.spyOn(session, "dispatchAuth")
+  mock = vi.spyOn(session, "lookUpAuthSession")
   return () => {
     mock?.mockRestore()
     mock = undefined

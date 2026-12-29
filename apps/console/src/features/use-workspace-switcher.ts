@@ -6,8 +6,10 @@ import type { Workspace } from "@moc/types/workspace"
 
 export function useWorkspaceSwitcher() {
   const { profile, user } = useAuth()
-  const displayName = profile ? `${profile.name} ${profile.surname}`.trim() : user?.email ?? "Your account"
-  const initials = profile ? `${profile.name[0] ?? ""}${profile.surname[0] ?? ""}` : (user?.email?.[0] ?? "?").toUpperCase()
+  // The session knows the name before the profile arrives, so the avatar does not change letters.
+  const { name = "", surname = "" } = profile ?? user ?? {}
+  const displayName = `${name} ${surname}`.trim() || user?.email || "Your account"
+  const initials = `${name[0] ?? ""}${surname[0] ?? ""}` || (user?.email[0] ?? "?").toUpperCase()
   const { workspaces, currentWorkspace, currentWorkspaceId, setCurrentWorkspaceId, role } = useWorkspace()
   const roleName = role?.name ? role.name[0].toUpperCase() + role.name.slice(1).toLowerCase() : ""
   const { toast } = useFeedback()

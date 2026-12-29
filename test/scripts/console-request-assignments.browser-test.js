@@ -98,9 +98,29 @@ async (initialPage) => {
   function preview(page, count) { return exactButton(page, `View ${count} assignee${count === 1 ? '' : 's'}`); }
   function dialog(page) { return page.getByRole('dialog', { name: 'Assigned members', exact: true }); }
 
+  function scopeControl(page) { return page.getByRole('group', { name: 'Request scope', exact: true }); }
+
+  async function openOptions(page) {
+    await exactButton(page, 'Request options').click();
+    await scopeControl(page).waitFor();
+  }
+
+  async function closeOptions(page) {
+    await page.keyboard.press('Escape');
+    await scopeControl(page).waitFor({ state: 'hidden' });
+  }
+
   async function scope(page, present, hidden) {
-    for (const key of ['All', present, 'Due soon', 'Overdue']) await exactButton(page, key).waitFor();
-    await exactButton(page, hidden).waitFor({ state: 'hidden' });
+    await openOptions(page);
+    for (const key of ['All', present, 'Due soon', 'Overdue']) await exactButton(scopeControl(page), key).waitFor();
+    await exactButton(scopeControl(page), hidden).waitFor({ state: 'hidden' });
+    await closeOptions(page);
+  }
+
+  async function chooseScope(page, name) {
+    await openOptions(page);
+    await exactButton(scopeControl(page), name).click();
+    await closeOptions(page);
   }
 
   async function capture(page, name) {
@@ -159,7 +179,7 @@ async (initialPage) => {
     await dialog(page).waitFor({ state: 'hidden' });
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'View 3 assignees');
 
-    await exactButton(page, 'Unassigned').click();
+    await chooseScope(page, 'Unassigned');
     await requestRow(page, 0).waitFor();
     await requestRow(page, 1).waitFor({ state: 'hidden' });
     let finishRead;
@@ -231,7 +251,7 @@ async (initialPage) => {
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await removeMember.waitFor();
     await page.keyboard.press('Escape');
-    await exactButton(page, 'All').click();
+    await chooseScope(page, 'All');
     await requestRow(page, 0).waitFor();
     await requestRow(page, 0).locator('..').locator('..').getByRole('button', { name: 'View 1 assignee', exact: true }).waitFor();
 
@@ -246,7 +266,7 @@ async (initialPage) => {
       if (new URL(phone.url()).pathname !== '/requests') throw new Error('Tapping the assignees opened the request record.');
       await phone.getByRole('heading', { name: 'Requests', exact: true }).tap();
       await dialog(phone).waitFor({ state: 'hidden' });
-      await exactButton(phone, 'Mine').tap();
+      await chooseScope(phone, 'Mine');
       await requestRow(phone, 0, 'link').waitFor();
       await requestRow(phone, 1, 'link').waitFor({ state: 'hidden' });
       const target = await preview(phone, 1).boundingBox();
@@ -263,7 +283,7 @@ async (initialPage) => {
     await notifications.getByText('Removed Casey', { exact: true }).waitFor();
     await manage.getByText('Assign members…', { exact: true }).waitFor();
     await page.keyboard.press('Escape');
-    await exactButton(page, 'Unassigned').click();
+    await chooseScope(page, 'Unassigned');
     await requestRow(page, 0).waitFor();
     failDetailRead = true;
     await page.goto(origin + '/requests/fixture-0');

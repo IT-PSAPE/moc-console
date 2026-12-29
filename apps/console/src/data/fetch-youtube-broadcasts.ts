@@ -40,7 +40,7 @@ export async function fetchYouTubeBroadcasts(workspaceId: string, generation: st
       }
       const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""
       const response = await youtubeApiFetch(`/liveBroadcasts?part=${BROADCAST_PART}&broadcastStatus=${broadcastStatus}&broadcastType=all&maxResults=50${pageParam}`, { workspaceId, generation, signal })
-      if (!response.ok) throw await providerRequestError(response, "Failed to fetch broadcasts")
+      if (!response.ok) throw await providerRequestError(response, "Couldn't fetch broadcasts")
       const responseData: unknown = await response.json()
       if (!isBroadcastListPage(responseData)) throw new Error("YouTube returned an incomplete broadcast list. Review again to retry.")
       const data = responseData

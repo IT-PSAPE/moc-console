@@ -1,13 +1,15 @@
 import { createPortal } from 'react-dom'
 import { cn } from '@moc/utils/cn'
 import { X as Xmark } from '../../icons'
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type HTMLAttributes, type RefObject } from 'react'
+import { createContext, memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type HTMLAttributes, type ReactNode, type RefObject } from 'react'
 import { Button } from '../controls/button'
 import { ResizeHandle } from '../controls/resize-handle'
 import { OverlayContent, OverlayFooter, OverlayHeader, type OverlayFooterProps } from '../overlays/overlay-primitives'
+import { mobileSheetRecordPanelClassName } from '../overlays/mobile-sheet'
 import { LANDSCAPE_BREAKPOINT, useIsLandscape } from '../../hooks/use-is-landscape'
 import { useSplitPanelSize } from '../../hooks/use-split-panel-size'
 import { Drawer } from '../overlays/drawer'
+import { OverlayProvider, useOverlayStack } from '../overlays/overlay-provider'
 import { DelayedVisibility } from '../feedback/delayed-visibility'
 import { LoadingSpinner } from '../feedback/spinner'
 
@@ -148,11 +150,18 @@ function SplitPanelPrimary({ children, className, style, ...props }: HTMLAttribu
     const paneStyle = state.isSplit ? { flex: `${state.primaryRatio} 1 0px`, ...style } : style
 
     return (
-        <div ref={primaryRef} className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto', state.isDesktopOpen && !state.isSplit && 'hidden', className)} style={paneStyle} {...props}>
+        <div ref={primaryRef} data-page-scroller="" className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto', state.isDesktopOpen && !state.isSplit && 'hidden', className)} style={paneStyle} {...props}>
             {children}
         </div>
     )
 }
+
+// Keeps showing the last record while the phone sheet slides away: the consumer
+// has already cleared its selection by then and would render an empty panel.
+const RetainedContent = memo(
+    function RetainedContent({ children }: { children: ReactNode; isActive: boolean }) { return children },
+    (_previous, next) => !next.isActive,
+)
 
 function SplitPanelDetail({ children, className, style, ...props }: HTMLAttributes<HTMLDivElement>) {
     const { state, actions, meta: { detailLabel, detailRef, primaryRef } } = useSplitPanel()
@@ -163,26 +172,47 @@ function SplitPanelDetail({ children, className, style, ...props }: HTMLAttribut
         host.className = 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
         return host
     })
+    // Dialogs opened from the detail move with it. Left in the page's own root, one that is
+    // open while a phone is turned upright would end up behind the sheet, out of reach.
+    const [overlayHost] = useState(() => {
+        if (typeof document === 'undefined') return undefined
+        const host = document.createElement('div')
+        // An opening sheet hides everything around it from screen readers, except live regions. "off" announces nothing.
+        host.setAttribute('aria-live', 'off')
+        return host
+    })
+    const { state: { rootElement: overlayRoot } } = useOverlayStack()
     const attachContent = useCallback((element: HTMLDivElement | null) => {
         if (element && contentHost) element.appendChild(contentHost)
     }, [contentHost])
+    const attachOverlays = useCallback((element: HTMLDivElement | null) => {
+        if (element && overlayHost) element.appendChild(overlayHost)
+    }, [overlayHost])
+    const isSheetOpen = state.isOpen && state.isLandscape
+    const [isSheetPresent, setSheetPresent] = useState(isSheetOpen)
+    if (isSheetOpen && !isSheetPresent) setSheetPresent(true)
+    if (!state.isLandscape && isSheetPresent) setSheetPresent(false)
     const lastFocusedDetailRef = useRef<HTMLElement | null>(null)
     const previousLandscapeRef = useRef(state.isLandscape)
 
     useLayoutEffect(() => {
-        if (!contentHost) return
-        const host = contentHost
+        if (!overlayHost || state.isLandscape) return
+        overlayRoot?.appendChild(overlayHost)
+        return () => overlayHost.remove()
+    }, [overlayHost, overlayRoot, state.isLandscape])
 
+    useLayoutEffect(() => {
         function rememberDetailFocus(event: FocusEvent) {
-            const target = event.target
-            if (target instanceof HTMLElement && host.contains(target)) {
-                lastFocusedDetailRef.current = target
-            }
+            if (event.target instanceof HTMLElement) lastFocusedDetailRef.current = event.target
         }
 
-        host.addEventListener('focusin', rememberDetailFocus)
-        return () => host.removeEventListener('focusin', rememberDetailFocus)
-    }, [contentHost])
+        contentHost?.addEventListener('focusin', rememberDetailFocus)
+        overlayHost?.addEventListener('focusin', rememberDetailFocus)
+        return () => {
+            contentHost?.removeEventListener('focusin', rememberDetailFocus)
+            overlayHost?.removeEventListener('focusin', rememberDetailFocus)
+        }
+    }, [contentHost, overlayHost])
 
     useLayoutEffect(() => {
         const detail = detailRef.current
@@ -209,34 +239,40 @@ function SplitPanelDetail({ children, className, style, ...props }: HTMLAttribut
         if (previousIsLandscape === state.isLandscape || !state.isOpen) return
 
         const focusTarget = lastFocusedDetailRef.current
-        const ownerWindow = contentHost?.ownerDocument.defaultView
-        if (!focusTarget || !contentHost?.contains(focusTarget) || !ownerWindow) return
+        const ownerWindow = focusTarget?.ownerDocument.defaultView
+        if (!focusTarget || !ownerWindow) return
 
-        const frameId = ownerWindow.requestAnimationFrame(() => {
-            if (focusTarget.isConnected && contentHost.contains(focusTarget)) {
-                focusTarget.focus({ preventScroll: true })
-            }
+        // The sheet takes focus on its first frame, so hand it back on the next one.
+        let frameId = ownerWindow.requestAnimationFrame(() => {
+            frameId = ownerWindow.requestAnimationFrame(() => {
+                if (focusTarget.isConnected) focusTarget.focus({ preventScroll: true })
+            })
         })
 
         return () => ownerWindow.cancelAnimationFrame(frameId)
-    }, [contentHost, state.isLandscape, state.isOpen])
+    }, [state.isLandscape, state.isOpen])
 
-    if (!state.isOpen) return null
+    function handleSheetOpenChangeComplete(isSheetOpen: boolean) {
+        if (!isSheetOpen) setSheetPresent(false)
+    }
+
+    const isPresent = state.isOpen || isSheetPresent
 
     return (
-        <Drawer open={state.isLandscape} onOpenChange={actions.setOpen} mobileSide="bottom" defaultSnapPoint={1}>
+        <Drawer open={isSheetOpen} onOpenChangeComplete={handleSheetOpenChangeComplete} onOpenChange={actions.setOpen} mobileSide="bottom">
             {/* Keep the stable portal inside the drawer context so its dialogs dismiss first. */}
-            {contentHost && createPortal(children, contentHost)}
+            {contentHost && isPresent && createPortal(<OverlayProvider rootElement={overlayHost}><RetainedContent isActive={state.isOpen}>{children}</RetainedContent></OverlayProvider>, contentHost)}
             {state.isLandscape ? (
                 <Drawer.Portal>
                     <Drawer.Backdrop />
-                    <Drawer.Panel aria-label={detailLabel}><div ref={attachContent} className="flex min-h-0 flex-1 flex-col">{!contentHost && children}</div></Drawer.Panel>
+                    <Drawer.Panel aria-label={detailLabel} className={mobileSheetRecordPanelClassName}><div ref={attachContent} className="flex min-h-0 flex-1 flex-col">{!contentHost && children}</div></Drawer.Panel>
+                    <div ref={attachOverlays} />
                 </Drawer.Portal>
-            ) : (
+            ) : state.isOpen ? (
                 <div
                     ref={detailRef}
                     aria-label={detailLabel}
-                    className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-primary outline-none', className)}
+                    className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-primary outline-none animate-slide-in [--enter-x:1rem] [--enter-y:0]', className)}
                     role="region"
                     style={paneStyle}
                     tabIndex={-1}
@@ -244,7 +280,7 @@ function SplitPanelDetail({ children, className, style, ...props }: HTMLAttribut
                 >
                     <div ref={attachContent} className="flex min-h-0 flex-1 flex-col">{!contentHost && children}</div>
                 </div>
-            )}
+            ) : null}
         </Drawer>
     )
 }
@@ -274,7 +310,7 @@ function SplitPanelResizeHandle({ className, ...props }: HTMLAttributes<HTMLDivE
 }
 
 function SplitPanelHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-    return <OverlayHeader className={cn('h-14', className)} {...props} />
+    return <OverlayHeader className={cn('h-14 gap-2', className)} {...props} />
 }
 
 function SplitPanelContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -294,7 +330,7 @@ function SplitPanelClose({ 'aria-label': ariaLabel = 'Close detail panel', ...pr
 function SplitPanelPending({ 'aria-label': closeLabel = 'Close detail panel' }: { 'aria-label'?: string }) {
     return (
         <>
-            <SplitPanelHeader className="gap-2"><SplitPanelClose aria-label={closeLabel} size="sm" /></SplitPanelHeader>
+            <SplitPanelHeader><SplitPanelClose aria-label={closeLabel} size="sm" /></SplitPanelHeader>
             <SplitPanelContent className="items-center justify-center"><DelayedVisibility><LoadingSpinner size="lg" /></DelayedVisibility></SplitPanelContent>
         </>
     )

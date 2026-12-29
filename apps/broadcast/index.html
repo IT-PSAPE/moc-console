@@ -6,11 +6,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#171717" />
   <meta name="description" content="Public player for MOC broadcast playlists." />
+  <link rel="preload" href="../../packages/ui/src/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
   <title>MOC Broadcast</title>
 </head>
 
 <body>
-  <div id="root"></div>
+  <!-- Shown until the script runs; test/apps/boot-shell.test.tsx keeps it equal to the React boot screen. -->
+  <div id="root"><main class="flex min-h-dvh items-center justify-center bg-primary"><span role="presentation" aria-label="Loading" class="inline-flex shrink-0 text-quaternary size-8 gather-spinner" style="--gather-duration:1600ms" aria-hidden="true"><span class="gather-spinner__cluster" aria-hidden="true"><span class="gather-spinner__block gather-spinner__block--top-left"></span><span class="gather-spinner__block gather-spinner__block--top-right"></span><span class="gather-spinner__block gather-spinner__block--bottom-left"></span><span class="gather-spinner__block gather-spinner__block--bottom-right"></span></span></span><span role="status" class="sr-only">Loading broadcast</span></main></div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 

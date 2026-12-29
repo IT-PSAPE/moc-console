@@ -4,6 +4,7 @@ import { scheduledMessagePreview } from './scheduled-message-preview'
 import { followUpMinutes, type NewMessageDraft } from './scheduled-message-payload'
 import { notifyDestinationKey } from '@moc/types/streams/notify-destination'
 import { attendanceFollowUp, rescheduleDateInput, scheduledRescheduleField, type ScheduledRescheduleField } from './scheduled-timestamps'
+import { getErrorMessage } from '@moc/utils/get-error-message'
 
 export type ScheduledMessageOccurrenceIssue = { label: string; tone: 'error' | 'warning' }
 
@@ -30,7 +31,7 @@ function followUpErrorMessage(draft: ScheduledMessageDraft): string {
         followUpMinutes(draft.followUpAmount, draft.followUpUnit)
         return ''
     } catch (reason) {
-        return reason instanceof Error ? reason.message : 'Enter a valid follow-up delay'
+        return getErrorMessage(reason, 'Enter a valid follow-up delay')
     }
 }
 

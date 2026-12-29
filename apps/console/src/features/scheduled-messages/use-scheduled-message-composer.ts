@@ -10,6 +10,7 @@ import { createScheduledMessagePayload, followUpMinutes, preAttendanceSendOn, ty
 import { scheduledMessageDraftFromOccurrence, type ScheduledMessageDraft } from './scheduled-message-drafts'
 import { useScheduledAttendanceGroupEditor } from './use-scheduled-attendance-group-editor'
 import type { useScheduledMessageDrafts } from './use-scheduled-message-drafts'
+import { getErrorMessage } from '@moc/utils/get-error-message'
 
 type Destination = { label: string; groupChatId: string; threadId: number | null }
 type DestinationItem = Destination & { value: string }
@@ -106,7 +107,7 @@ export function useScheduledMessageComposer({ drafts, composeOpen, workspaceTime
         setError('')
         let payload
         try { payload = createScheduledMessagePayload(draft, workspaceTimezone, snapshot.members) }
-        catch (reason) { setError(reason instanceof Error ? reason.message : 'Check message details'); return }
+        catch (reason) { setError(getErrorMessage(reason, 'Check message details')); return }
         const repeat = frequencyLabels.find(item => item.value === draft.frequency)?.label ?? 'Does not repeat'
         const followUp = `${draft.followUpAmount} ${draft.followUpUnit}`
         const repetition = `${repeat}${draft.frequency !== 'once' && draft.untilOn ? ` through ${draft.untilOn}` : ''}`

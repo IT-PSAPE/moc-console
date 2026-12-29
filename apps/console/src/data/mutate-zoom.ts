@@ -47,7 +47,7 @@ async function connectionForMutation(workspaceId: string): Promise<ZoomConnectio
 }
 async function readCanonicalMeeting(id: number, workspaceId: string, generation: string): Promise<ZoomProviderMeeting> {
   const response = await zoomApiFetch(`/meetings/${id}`, { workspaceId, generation })
-  if (!response.ok) throw await providerRequestError(response, 'Failed to load the Zoom meeting details')
+  if (!response.ok) throw await providerRequestError(response, "Couldn't load the Zoom meeting details")
   const meeting = await response.json() as ZoomProviderMeeting
   assertZoomMeetingDetail(meeting, id)
   return meeting
@@ -106,7 +106,7 @@ async function createZoomMeetingWithinOperation(params: CreateMeetingParams, wor
     await checkpointProviderCreateAttempt(attempt, { stage: 'creating', operation: 'meeting', message: null })
     try {
       const response = await zoomApiFetch('/users/me/meetings', { workspaceId, generation, method: 'POST', body: JSON.stringify(body) })
-      if (!response.ok) throw await providerRequestError(response, 'Failed to create Zoom meeting')
+      if (!response.ok) throw await providerRequestError(response, "Couldn't create Zoom meeting")
       provider = await response.json() as ZoomProviderMeeting
       if (!Number.isSafeInteger(provider.id)) throw new Error('Zoom did not return the created meeting identity')
     } catch (error) {
@@ -149,7 +149,7 @@ async function createZoomMeetingWithinOperation(params: CreateMeetingParams, wor
     const rejected = error instanceof MocApiError && error.status >= 400 && error.status < 500 && ![408, 409, 429].includes(error.status)
     if (readConfirmed && rejected) {
       const cleanup = await zoomApiFetch(`/meetings/${provider.id}`, { workspaceId, generation, method: 'DELETE' })
-      const removed = cleanup.ok || cleanup.status === 204 || (await providerRequestError(cleanup, 'Could not confirm Zoom cleanup')).isMissingUpstream
+      const removed = cleanup.ok || cleanup.status === 204 || (await providerRequestError(cleanup, "Couldn't confirm Zoom cleanup")).isMissingUpstream
       if (removed) {
         await checkpointProviderCreateAttempt(attempt, { stage: 'ready', operation: null, remoteIds: {}, message: error.message })
         throw error
@@ -205,7 +205,7 @@ async function updateZoomMeetingWithinOperation(original: ZoomMeeting, values: P
   }
   if (!Object.keys(body).length) return { meeting: await meetingForCapturedConnection(latest, generation), reconciliationWarning: zoomMeetingReconciliationWarning(latest.providerDetailsVerified) }
   const response = await zoomApiFetch(`/meetings/${meeting.zoomMeetingId}`, { workspaceId: meeting.workspaceId, generation, method: 'PATCH', body: JSON.stringify(body) })
-  if (!response.ok) throw await providerRequestError(response, 'Failed to update Zoom meeting')
+  if (!response.ok) throw await providerRequestError(response, "Couldn't update Zoom meeting")
   try {
     const detail = await readCanonicalMeeting(meeting.zoomMeetingId, meeting.workspaceId, generation)
     meeting = { ...meeting, ...zoomMeetingFields(detail, meeting), providerDetailsVerified: hasCompleteZoomCreateDetails(detail) }
@@ -242,7 +242,7 @@ async function deleteZoomMeetingWithinOperation(meeting: ZoomMeeting): Promise<v
   })
 
   if (!response.ok && response.status !== 204 && response.status !== 404) {
-    throw await providerRequestError(response, "Failed to delete Zoom meeting")
+    throw await providerRequestError(response, "Couldn't delete Zoom meeting")
   }
 
   await moc.streams.deleteZoomMeeting(meeting.id, meeting.workspaceId, connection.generation)

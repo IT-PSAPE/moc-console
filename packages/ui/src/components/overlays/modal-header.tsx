@@ -17,7 +17,7 @@ export function ModalHeader({ children, className, description, ...props }: Moda
     return (
         <div className={cn(overlayHeaderClassName, className)} {...props}>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <BaseDrawer.Title render={<h2 />}>{children}</BaseDrawer.Title>
+                <BaseDrawer.Title render={<h2 />} className="label-md text-primary">{children}</BaseDrawer.Title>
                 {description ? <BaseDrawer.Description render={<div />}>{description}</BaseDrawer.Description> : null}
             </div>
             <BaseDrawer.Close render={<Button.Icon variant="ghost" size="sm" aria-label="Close" icon={<X />} className="shrink-0" />} />

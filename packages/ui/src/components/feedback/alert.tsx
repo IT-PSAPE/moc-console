@@ -23,7 +23,7 @@ const variantIcons: Record<FeedbackVariant, ReactNode> = {
 // ─── Variants ───────────────────────────────────────────────────────
 
 const alertVariants = cv({
-    base: ['flex flex-wrap items-start gap-3 rounded-lg p-3'],
+    base: ['make-room flex flex-wrap items-start gap-3 rounded-lg p-3'],
     variants: {
         variant: {
             error: [''],

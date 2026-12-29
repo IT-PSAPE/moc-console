@@ -37,8 +37,8 @@ export function SidebarSecondary({ className, style, ...props }: HTMLAttributes<
                 inert={isHidden}
                 aria-hidden={isHidden || undefined}
                 className={cn(
-                    'flex min-h-0 min-w-0 flex-none flex-col overflow-hidden landscape:flex-1 motion-reduce:transition-none',
-                    state.isResizing ? 'transition-none' : 'transition-[width,opacity] duration-200 landscape:transition-none',
+                    'flex min-h-0 min-w-0 flex-none flex-col overflow-hidden landscape:flex-1',
+                    state.isResizing ? 'transition-none' : 'transition-[width,opacity] duration-base ease-standard landscape:transition-none',
                     state.isCollapsed ? 'w-0 opacity-0 landscape:w-auto landscape:opacity-100' : 'landscape:w-auto',
                     className,
                 )}

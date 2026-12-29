@@ -144,8 +144,10 @@ async (page) => {
       for (const label of noticeLabels) {
         const notice = page.getByRole('region', { name: 'Notifications', exact: true }).locator(`[role="dialog"][aria-labelledby="${label}"]`);
         if (!(await notice.count())) continue;
-        await notice.getByRole('button', { name: 'Dismiss', exact: true }).click();
-        await notice.waitFor({ state: 'detached' });
+        // A success notice leaves on its own after four seconds, perhaps under the pointer.
+        const gone = notice.waitFor({ state: 'detached' });
+        await Promise.race([gone, notice.getByRole('button', { name: 'Dismiss', exact: true }).click()]);
+        await gone;
       }
     }
   } catch (error) {

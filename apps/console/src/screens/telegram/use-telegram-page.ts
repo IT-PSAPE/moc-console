@@ -13,6 +13,7 @@ import { invalidateWorkspaceScope } from '@/data/workspace-entity-cache'
 import { queueWorkspaceMutation } from '@/data/workspace-mutation-queue'
 import { useTaskLifetime } from '@/hooks/use-task-lifetime'
 import { countActiveGroupRoutes, disableGroupDescription } from './telegram-group-routes'
+import { getErrorMessage } from '@moc/utils/get-error-message'
 
 type PendingGroups = { scope: string; chatIds: string[] }
 type DisableTarget = { chatId: string; title: string; description: string }
@@ -68,7 +69,7 @@ export function useTelegramPage() {
       })
     } catch (error) {
       if (!task.signal.aborted && isCurrentWorkspaceCacheScope(scope)) {
-        toast({ title: "Couldn't update group", description: error instanceof Error ? error.message : 'Unknown error', variant: 'error' })
+        toast({ title: "Couldn't update group", description: getErrorMessage(error, 'Unknown error'), variant: 'error' })
       }
     } finally {
       finish(task)

@@ -4,6 +4,7 @@ import type { MoCSession, MoCUser } from "@moc/sdk/auth"
 import { MocApiError } from "@moc/sdk/error"
 import type { User as Profile } from "@moc/types/requests/assignee"
 import { clearCurrentWorkspaceCache } from "@/data/current-workspace"
+import { sessionHeadStart } from "@/data/fetch-session"
 import { moc } from "@/lib/moc-client"
 import { disableWebPush, reconcileWebPushOwner } from "@/data/web-push"
 import { googleCallbackUrls, readLoginCallbackError } from "./auth-return"
@@ -44,7 +45,7 @@ function sameSession(first: MoCSession | null, second: MoCSession | null): boole
 
 async function readSession(): Promise<MoCSession | null> {
   try {
-    return await moc.auth.getSession()
+    return await (sessionHeadStart.take() ?? moc.auth.getSession())
   } catch (error) {
     if (error instanceof MocApiError && (error.status === 401 || error.status === 403)) return null
     throw error

@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ClockCounterClockwise as ClockRotateRight, ArrowCounterClockwise as Restart, Chat as Message, DotsThreeVertical as MoreActions, Plus, ArrowsClockwise as RefreshDouble } from '@moc/ui/icons'
 import { Page } from '@moc/ui/components/layout/page'
-import { CollectionToolbar } from '@moc/ui/components/layout/collection-toolbar'
 import { SegmentedControl } from '@moc/ui/components/controls/segmented-control'
 import { Button } from '@moc/ui/components/controls/button'
 import { Dropdown } from '@moc/ui/components/overlays/dropdown'
@@ -26,15 +25,13 @@ export function ScheduledMessagesScreen() {
                 </Dropdown>
             </Page.Actions>
         </Page.Header>
-        <CollectionToolbar>
-            <CollectionToolbar.Views>
-                <SegmentedControl value={state.tab} onValueChange={actions.setTab}>
-                    <SegmentedControl.Item value="upcoming" icon={<Message />} className="whitespace-nowrap">Upcoming</SegmentedControl.Item>
-                    <SegmentedControl.Item value="history" icon={<ClockRotateRight />} className="whitespace-nowrap">History</SegmentedControl.Item>
-                </SegmentedControl>
-            </CollectionToolbar.Views>
-        </CollectionToolbar>
-        <Page.Content>{state.isInitialLoading ? <Page.ContentLoading /> : state.loadError ? <ResourceLoadError title="Couldn't load messages" error={state.loadError} onRetry={actions.reload} isRetrying={state.loading} /> : <>
+        <Page.Toolbar>
+            <SegmentedControl aria-label="Message list" value={state.tab} onValueChange={actions.setTab} className="landscape:w-full">
+                <SegmentedControl.Item value="upcoming" icon={<Message />} className="whitespace-nowrap">Upcoming</SegmentedControl.Item>
+                <SegmentedControl.Item value="history" icon={<ClockRotateRight />} className="whitespace-nowrap">History</SegmentedControl.Item>
+            </SegmentedControl>
+        </Page.Toolbar>
+        <Page.Content>{state.isInitialLoading ? <Page.CollectionLoading label="Loading messages" /> : state.loadError ? <ResourceLoadError title="Couldn't load messages" error={state.loadError} onRetry={actions.reload} isRetrying={state.loading} /> : <>
             <ScheduledMessages.List />
         </>}</Page.Content>
     </Page>

@@ -20,7 +20,8 @@ import { Tooltip } from "../overlays/tooltip";
  * 36rem — a kanban card, a drawer, a phone — Trailing drops onto its own line
  * under Content and left-aligns, so Content never gets squeezed. This is a
  * container query, not a viewport tier, so it works inside narrow columns on
- * desktop too.
+ * desktop too. Accessory is the slot for one icon-sized control or a chevron,
+ * which always fits beside Content and never drops.
  */
 function ListItemCardRoot({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
@@ -118,7 +119,12 @@ function ListItemCardTrailing({ children, className, ...props }: HTMLAttributes<
   );
 }
 
+function ListItemCardAccessory({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn("flex shrink-0 items-center gap-2", className)} {...props}>{children}</div>;
+}
+
 export const ListItemCard = Object.assign(ListItemCardRoot, {
+  Accessory: ListItemCardAccessory,
   Content: ListItemCardContent,
   Issue: ListItemCardIssue,
   Leading: ListItemCardLeading,

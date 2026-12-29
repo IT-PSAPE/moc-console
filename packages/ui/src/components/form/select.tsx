@@ -4,8 +4,10 @@ import { cv } from "@moc/utils/cv";
 import { Check, CaretDown as NavArrowDown } from '../../icons';
 import { createContext, useContext, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { useIsLandscape } from "../../hooks/use-is-landscape";
+import { useSheetListActions } from "../../hooks/use-sheet-list-actions";
 import { Drawer } from "../overlays/drawer";
-import { mobileSheetListContentClassName, mobileSheetPositionerClassName } from "../overlays/mobile-sheet";
+import { mobileSheetListClassName, mobileSheetListContentClassName, mobileSheetPositionerClassName } from "../overlays/mobile-sheet";
+import { popupMotionClassName } from "../overlays/overlay-motion";
 import { useOverlayStack } from "../overlays/overlay-provider";
 
 type SelectRootProps<Value> = Omit<BaseSelect.Root.Props<Value, false>, "onOpenChange"> & {
@@ -23,6 +25,7 @@ function SelectRoot<Value>({ defaultOpen, onOpenChange, open, ...props }: Select
     const isLandscape = useIsLandscape();
     const triggerRef = useRef<HTMLElement | null>(null);
     const openedByKeyboard = useRef(false);
+    const { actionsRef, handleSheetOpenChangeComplete } = useSheetListActions();
     const [fieldLabel, setFieldLabel] = useState('Select an option');
     const isControlled = open !== undefined;
     const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen ?? false);
@@ -54,13 +57,13 @@ function SelectRoot<Value>({ defaultOpen, onOpenChange, open, ...props }: Select
 
     const select = (
         <SelectContext.Provider value={{ state: { isLandscape, isOpen, fieldLabel }, actions: {}, meta: { openedByKeyboard } }}>
-            <BaseSelect.Root {...props} modal={isLandscape ? false : props.modal} open={isOpen} onOpenChange={handleOpenChange} />
+            <BaseSelect.Root {...props} actionsRef={isLandscape ? actionsRef : props.actionsRef} modal={isLandscape ? false : props.modal} open={isOpen} onOpenChange={handleOpenChange} />
         </SelectContext.Provider>
     );
 
     if (!isLandscape) return select;
 
-    return <Drawer mobileSide="bottom" open={isOpen} onOpenChange={handleDrawerOpenChange} triggerRef={triggerRef}>{select}</Drawer>;
+    return <Drawer mobileSide="bottom" open={isOpen} onOpenChange={handleDrawerOpenChange} onOpenChangeComplete={handleSheetOpenChangeComplete} triggerRef={triggerRef}>{select}</Drawer>;
 }
 
 type SelectTriggerProps = Omit<ComponentProps<typeof BaseSelect.Trigger>, "children" | "className"> & {
@@ -111,7 +114,7 @@ function SelectTrigger({ children, className, placeholder, size, state, style = 
         <BaseSelect.Trigger data-ui-control data-ui-property-control={style === 'ghost' ? 'choice' : undefined} className={cn(triggerVariants({ size, state, style }), className)} {...props} {...(props['aria-label'] ? { 'aria-labelledby': props['aria-labelledby'] } : {})}>
             {children ?? (
                 <>
-                    <BaseSelect.Value className="min-w-0 flex-1 truncate" placeholder={placeholder} />
+                    <BaseSelect.Value className="min-w-0 flex-1 truncate leading-5" placeholder={placeholder} />
                     <BaseSelect.Icon className="shrink-0 text-quaternary">
                         <NavArrowDown className="size-4" />
                     </BaseSelect.Icon>
@@ -143,7 +146,7 @@ function SelectContent({ children, className, 'aria-label': ariaLabel, 'aria-lab
                         <Drawer.Panel initialFocus={getInitialFocus} aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : fieldLabel)} aria-labelledby={ariaLabelledBy}>
                             <Drawer.Content className={mobileSheetListContentClassName}>
                                 <BaseSelect.Popup className="flex min-h-0 flex-1 flex-col outline-none">
-                                    <BaseSelect.List ref={listRef} aria-label={ariaLabel ?? fieldLabel} aria-labelledby={ariaLabelledBy} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
+                                    <BaseSelect.List ref={listRef} aria-label={ariaLabel ?? fieldLabel} aria-labelledby={ariaLabelledBy} className={mobileSheetListClassName}>
                                         {children}
                                     </BaseSelect.List>
                                 </BaseSelect.Popup>
@@ -154,13 +157,11 @@ function SelectContent({ children, className, 'aria-label': ariaLabel, 'aria-lab
             </Drawer.Portal>
         ) : (
             <BaseSelect.Portal container={overlayState.rootElement ?? undefined}>
-                <BaseSelect.Positioner alignItemWithTrigger={false} sideOffset={6} className="z-[9050] outline-none">
+                <BaseSelect.Positioner alignItemWithTrigger={false} sideOffset={6} className="z-popup outline-none">
                     <BaseSelect.Popup
                         className={cn(
                             "pointer-events-auto max-h-[min(var(--available-height),16rem)] min-w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-hidden rounded-lg border border-secondary bg-primary shadow-lg outline-none",
-                            "origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 motion-reduce:transition-none",
-                            "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
-                            "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
+                            popupMotionClassName,
                             className,
                         )}
                     >

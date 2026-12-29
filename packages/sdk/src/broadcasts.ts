@@ -65,30 +65,60 @@ function writeInput(input: BroadcastCreateInput | BroadcastPlaylistInput, option
 export type BroadcastChange = { revision: string; type: "changed" | "deleted" | "reset" }
 export type BroadcastSubscription = (change: BroadcastChange) => void
 
+const SOURCE_CLOSED = 2
+const RECONNECT_MIN_MS = 5_000
+const RECONNECT_MAX_MS = 60_000
+
 export function createBroadcastsClient(transport: MocTransport) {
   function call<T>(operation: string, input?: unknown, workspaceId?: string): Promise<T> {
     return transport.call<T>("broadcasts", operation, input, workspaceId)
   }
 
   function subscribe(broadcastId: string, onChange: BroadcastSubscription, after?: string): () => void {
-    const query = after ? `?after=${encodeURIComponent(after)}` : ""
-    const source = new EventSource(transport.url(`/api/public/broadcasts/${encodeURIComponent(broadcastId)}/events${query}`), { withCredentials: true })
+    let revision = after
+    let source: EventSource | null = null
+    let failures = 0
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
 
     function receive(event: MessageEvent<string>) {
       try {
         const value = JSON.parse(event.data) as { revision?: unknown; type?: unknown }
         if (typeof value.revision !== "string" || !/^\d{1,19}$/.test(value.revision)
           || (value.type !== "changed" && value.type !== "deleted" && value.type !== "reset")) return
+        revision = value.revision
         onChange({ revision: value.revision, type: value.type })
       } catch {
         // Ignore malformed events and let the next revision or periodic read recover.
       }
     }
 
-    source.addEventListener("changed", receive as EventListener)
-    source.addEventListener("deleted", receive as EventListener)
-    source.addEventListener("reset", receive as EventListener)
-    return () => source.close()
+    function handleOpen(): void {
+      failures = 0
+    }
+
+    // The browser reconnects when a stream ends, but gives up for good once a
+    // reply is anything but a stream: a full rate limit, a restarting database.
+    function handleError(): void {
+      if (source?.readyState !== SOURCE_CLOSED) return
+      const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_MIN_MS * 2 ** failures)
+      failures += 1
+      clearTimeout(retryTimer)
+      // Spread out, so everyone in one building does not come back in the same second.
+      retryTimer = setTimeout(connect, delay * (0.5 + Math.random() / 2))
+    }
+
+    function connect(): void {
+      const query = revision ? `?after=${encodeURIComponent(revision)}` : ""
+      source = new EventSource(transport.url(`/api/public/broadcasts/${encodeURIComponent(broadcastId)}/events${query}`), { withCredentials: true })
+      source.addEventListener("changed", receive as EventListener)
+      source.addEventListener("deleted", receive as EventListener)
+      source.addEventListener("reset", receive as EventListener)
+      source.addEventListener("open", handleOpen)
+      source.addEventListener("error", handleError)
+    }
+
+    connect()
+    return () => { clearTimeout(retryTimer); source?.close() }
   }
 
   return {

@@ -4,6 +4,7 @@ import { useWorkspace } from "@/lib/workspace-context";
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider";
 import { useChecklists } from "./checklists-provider";
 import { useChecklistPermissions } from "./use-checklist-permissions";
+import { getErrorMessage } from "@moc/utils/get-error-message";
 
 export function useCreateChecklistTemplate(checklist: Checklist | null) {
   const { actions: { createChecklistTemplateFromRun } } = useChecklists();
@@ -19,7 +20,7 @@ export function useCreateChecklistTemplate(checklist: Checklist | null) {
         await createChecklistTemplateFromRun(checklist);
         if (!signal.aborted) toast({ title: "Checklist template created", variant: "success" });
       } catch (error) {
-        if (!signal.aborted) toast({ title: "Couldn't create checklist template", description: error instanceof Error ? error.message : "The checklist template could not be created.", variant: "error" });
+        if (!signal.aborted) toast({ title: "Couldn't create checklist template", description: getErrorMessage(error, "The checklist template could not be created."), variant: "error" });
       }
     });
   }

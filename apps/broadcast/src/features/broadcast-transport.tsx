@@ -14,7 +14,7 @@ export function BroadcastTransport({ secondaryAction, trailingAction }: Broadcas
   const { state, actions } = useBroadcastPlaybackContext()
   const { isBuffering, isPlaying, isSeekable } = state
   const { moveToNext, moveToPrevious, togglePlayback } = actions
-  const playIcon = isPlaying ? <Pause weight="fill" /> : <Play weight="fill" />
+  const playIcon = isPlaying ? <Pause weight="fill" className="animate-pop-in" /> : <Play weight="fill" className="animate-pop-in" />
 
   return (
     <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center">

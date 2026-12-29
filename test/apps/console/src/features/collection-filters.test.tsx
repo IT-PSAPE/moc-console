@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, test, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import type { Booking } from '@moc/types/equipment'
 import type { Equipment } from '@moc/types/equipment/equipment'
 import type { Request } from '@moc/types/requests'
@@ -35,13 +35,21 @@ function item(id: string, name: string, status: Equipment['status']): Equipment 
   return { id, name, serialNumber: id, category: 'camera', status, bookedBy: null, lastActiveDate: '2026-11-0' + id.length } as Equipment
 }
 
+function labels({ applied }: { applied: { label: string }[] }): string[] {
+  return applied.map(({ label }) => label)
+}
+
+// Labels leave the year out only while it is the current one.
+beforeAll(() => { vi.useFakeTimers({ now: new Date('2026-11-20T12:00:00Z') }) })
+afterAll(() => { vi.useRealTimers() })
+
 describe('request filters', () => {
   const requests = [request('undated', ''), request('later', '2026-12-01'), request('sooner', '2026-11-25'), request('overdue', '2026-11-01')]
 
   test('default to due date ascending with undated requests last and no active filters', () => {
-    const { filtered, activeFilterCount } = read('/', () => useRequestFilters(requests))
+    const { filtered, applied } = read('/', () => useRequestFilters(requests))
     expect(filtered.map((entry) => entry.id)).toEqual(['overdue', 'sooner', 'later', 'undated'])
-    expect(activeFilterCount).toBe(0)
+    expect(applied).toEqual([])
   })
 
   test('undated requests stay last when the direction is reversed', () => {
@@ -51,9 +59,9 @@ describe('request filters', () => {
 
   test('counts each non-default filter group once and ignores search and sort', () => {
     const counted = read('/?filterScope=workspace&category=event&status=completed,archived&start=2026-11-01&end=2026-11-30&q=x&sort=title-asc', () => useRequestFilters(requests))
-    expect(counted.activeFilterCount).toBe(3)
-    expect(read('/?filterScope=workspace&q=sooner&sort=createdAt-desc', () => useRequestFilters(requests)).activeFilterCount).toBe(0)
-    expect(read('/?filterScope=workspace&start=2026-11-01', () => useRequestFilters(requests)).activeFilterCount).toBe(1)
+    expect(labels(counted)).toEqual(['Completed, Archived', 'Type', 'Due 1 Nov – 30 Nov'])
+    expect(read('/?filterScope=workspace&q=sooner&sort=createdAt-desc', () => useRequestFilters(requests)).applied).toEqual([])
+    expect(labels(read('/?filterScope=workspace&start=2026-11-01', () => useRequestFilters(requests)))).toEqual(['Due from 1 Nov'])
   })
 })
 
@@ -66,14 +74,14 @@ describe('booking filters', () => {
   ]
 
   test('default to the next relevant time ascending and hide returned bookings', () => {
-    const { filtered, activeFilterCount } = read('/', () => useBookingFilters(bookings))
+    const { filtered, applied } = read('/', () => useBookingFilters(bookings))
     expect(filtered.map((entry) => entry.id)).toEqual(['return-soon', 'collect-soon', 'collect-later'])
-    expect(activeFilterCount).toBe(0)
+    expect(applied).toEqual([])
   })
 
   test('searches the tracking code and counts a changed status filter', () => {
     expect(read('/?q=trk-done&status=returned', () => useBookingFilters(bookings)).filtered.map((entry) => entry.id)).toEqual(['done'])
-    expect(read('/?status=returned', () => useBookingFilters(bookings)).activeFilterCount).toBe(1)
+    expect(labels(read('/?status=returned', () => useBookingFilters(bookings)))).toEqual(['Returned'])
   })
 })
 
@@ -81,16 +89,16 @@ describe('equipment filters', () => {
   const equipment = [item('2', 'Zoom H6', 'booked_out'), item('3', 'Atem Mini', 'maintenance'), item('4', 'Camera', 'available'), item('5', 'Light', 'booked')]
 
   test('show every status by default, sorted by name', () => {
-    const { filtered, activeFilterCount } = read('/', () => useEquipmentFilters(equipment))
+    const { filtered, applied } = read('/', () => useEquipmentFilters(equipment))
     expect(filtered.map((entry) => entry.name)).toEqual(['Atem Mini', 'Camera', 'Light', 'Zoom H6'])
-    expect(activeFilterCount).toBe(0)
+    expect(applied).toEqual([])
   })
 
   test('count category and status groups and reset to all statuses', () => {
     const narrowed = read('/?category=camera&status=available', () => useEquipmentFilters(equipment))
-    expect(narrowed.activeFilterCount).toBe(2)
+    expect(labels(narrowed)).toEqual(['Available', 'Camera'])
     expect(narrowed.filtered.map((entry) => entry.name)).toEqual(['Camera'])
-    expect(read('/?status=available,booked,booked_out,maintenance', () => useEquipmentFilters(equipment)).activeFilterCount).toBe(0)
+    expect(read('/?status=available,booked,booked_out,maintenance', () => useEquipmentFilters(equipment)).applied).toEqual([])
   })
 })
 
@@ -101,12 +109,12 @@ describe('venue booking filters', () => {
   const bookings = [venue('later', 'approved', '2026-11-25T09:00:00Z'), venue('pending', 'auto', '2026-11-23T09:00:00Z'), venue('rejected', 'rejected', '2026-11-22T09:00:00Z'), venue('soonest', 'approved', '2026-11-21T09:00:00Z')]
 
   test('keep approved bookings by default and list the earliest start first', () => {
-    const { filtered, activeFilterCount } = read('/', () => useVenueBookingFilters(bookings))
+    const { filtered, applied } = read('/', () => useVenueBookingFilters(bookings))
     expect(filtered.map((entry) => entry.id)).toEqual(['soonest', 'pending', 'later'])
-    expect(activeFilterCount).toBe(0)
+    expect(applied).toEqual([])
   })
 
   test('count the phase, venue and date groups', () => {
-    expect(read('/?filterScope=workspace&phase=booked&venue=hall&start=2026-11-01', () => useVenueBookingFilters(bookings)).activeFilterCount).toBe(3)
+    expect(labels(read('/?filterScope=workspace&phase=booked&venue=hall&start=2026-11-01', () => useVenueBookingFilters(bookings)))).toEqual(['Booked', 'Venue', 'Booked from 1 Nov'])
   })
 })

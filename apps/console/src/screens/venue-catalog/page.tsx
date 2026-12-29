@@ -35,14 +35,14 @@ export function VenueCatalogPage() {
       </Page.Controls>
     </Page.Header>
     <Page.Content>
-      {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load venues" error={meta.error} onRetry={actions.retry} /> : state.visibleVenues.length === 0 ? <EmptyState icon={<MapPin />} title={state.search.trim() ? "No venues match your search" : "No venues yet"} action={state.search.trim() ? <Button variant="secondary" onClick={actions.resetSearch}>Clear search</Button> : undefined} /> : <Card><Table className="w-full table-fixed"><Table.Head><Table.Row><Table.Header className="landscape:px-2">Name</Table.Header><Table.Header className="w-32 landscape:w-20 landscape:px-2">Available</Table.Header><Table.Header className="w-32 text-right landscape:w-28 landscape:px-2">Actions</Table.Header></Table.Row></Table.Head><Table.Body>{state.visibleVenues.map(renderVenue)}</Table.Body></Table></Card>}
+      {meta.isInitialLoading ? <Page.CollectionLoading label="Loading venues" /> : meta.error ? <ResourceLoadError title="Couldn't load venues" error={meta.error} onRetry={actions.retry} /> : state.visibleVenues.length === 0 ? <EmptyState icon={<MapPin />} title={state.search.trim() ? "No venues match your search" : "No venues yet"} action={state.search.trim() ? <Button variant="secondary" onClick={actions.resetSearch}>Clear search</Button> : undefined} /> : <Card><Table className="w-full table-fixed"><Table.Head><Table.Row><Table.Header className="landscape:px-2">Name</Table.Header><Table.Header className="w-32 landscape:w-20 landscape:px-2">Available</Table.Header><Table.Header className="w-32 text-right landscape:w-28 landscape:px-2">Actions</Table.Header></Table.Row></Table.Head><Table.Body>{state.visibleVenues.map(renderVenue)}</Table.Body></Table></Card>}
     </Page.Content>
     {meta.canCreate ? <Modal open={state.createOpen} onOpenChange={actions.changeCreateOpen} closeOnEscape={!state.saving} closeOnBackdropClick={!state.saving}>
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>
           <Modal.Panel>
-            <Modal.Header><Label.md>Add venue</Label.md></Modal.Header>
+            <Modal.Header>Add venue</Modal.Header>
             <Modal.Form onSubmit={actions.create}>
             {state.createError ? <Notification title={state.createError.title} description={state.createError.description} variant="error" /> : null}
             <Modal.Content>

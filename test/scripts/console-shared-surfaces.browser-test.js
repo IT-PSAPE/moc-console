@@ -1,7 +1,7 @@
 // Run with Playwright CLI against an isolated loopback Console build.
 // Every API call is intercepted; this script performs no live writes.
-async (page) => {
-  const origin = new URL(page.url()).origin;
+async (initialPage) => {
+  const origin = new URL(initialPage.url()).origin;
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error('Use a loopback preview.');
   const now = '2026-11-18T12:00:00Z';
   const workspaceId = 'surface-workspace';
@@ -25,10 +25,11 @@ async (page) => {
   const errors = [];
   const missing = new Set();
   const evidence = [];
+  // Earlier checks can leave a fake clock on the shared page, which would overwrite the times of the touches below.
+  const context = await initialPage.context().browser().newContext();
+  const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
-  page.removeAllListeners('dialog');
   page.on('dialog', dialog => dialog.accept());
-  await page.unroute('**/api/**');
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/auth/get-session') return route.fulfill({ json: { session: { id: 'surface-session', userId: user.id, expiresAt: '2099-01-01T00:00:00Z' }, user } });
@@ -160,6 +161,11 @@ async (page) => {
     if (!await control.evaluate(element => document.activeElement === element)) throw new Error(`${label}: Escape lost opener focus`);
   }
 
+  // Positions are only final once the entrance animations have finished.
+  async function settleMotion() {
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => undefined))));
+  }
+
   async function verifyEquipmentSplit() {
     const ratioKey = 'moc.split-panel.equipment-details';
     const navigationKey = 'moc.sidebar.width';
@@ -195,6 +201,7 @@ async (page) => {
           await page.setViewportSize({ width, height: 850 });
           const expectedSplit = collapse ? width >= 991 : width >= 1060;
           await handle.waitFor({ state: expectedSplit ? 'visible' : 'hidden' });
+          await settleMotion();
           const bounds = await detail.evaluate(element => {
             const { left, right } = element.getBoundingClientRect();
             const parent = element.parentElement.getBoundingClientRect();
@@ -253,6 +260,65 @@ async (page) => {
           else localStorage.setItem(key, value);
         }
       }, stored);
+    }
+  }
+
+  // Real touches, because a sheet answers to the speed and the path of a finger.
+  async function verifySheetTouch() {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const cdp = await page.context().newCDPSession(page);
+    const frame = 0.016;
+    let time = 0;
+    async function touch(type, y) {
+      time += frame;
+      await cdp.send('Input.dispatchTouchEvent', { type, timestamp: time, touchPoints: type === 'touchEnd' ? [] : [{ x: 195, y }] });
+    }
+    async function pull(sheet, steps) {
+      let y = (await sheet.boundingBox()).y + 12;
+      time = Date.now() / 1000;
+      await touch('touchStart', y);
+      for (const [count, distance] of steps) for (let index = 0; index < count; index += 1) await touch('touchMove', y += distance);
+      await touch('touchEnd');
+    }
+    function watchTop(sheet) {
+      return sheet.evaluate(element => new Promise(resolve => {
+        const tops = [];
+        function record() {
+          if (!element.isConnected) { resolve(tops); return; }
+          tops.push(Math.round(element.getBoundingClientRect().top));
+          requestAnimationFrame(record);
+        }
+        record();
+      }));
+    }
+
+    try {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      for (const [path, opener, name] of [
+        ['/streams/stream/surface-stream', 'More stream actions', 'Stream actions'],
+        ['/daily-quotes', 'Add quote', 'Add quote'],
+      ]) {
+        await go(path, 'light');
+        const trigger = page.getByRole('button', { name: opener, exact: true });
+        const sheet = page.getByRole('dialog', { name, exact: true });
+        await trigger.click();
+        await waitForOverlayAnimation(sheet);
+        const { y: rest, height } = await sheet.boundingBox();
+        // Both stay under half the height, where distance alone would close it.
+        const nudge = height * 0.3;
+        const flick = height * 0.46 - 20;
+        await pull(sheet, [[60, nudge / 60]]);
+        await settleMotion();
+        if (!await sheet.isVisible() || Math.abs((await sheet.boundingBox()).y - rest) > 1) throw new Error(`${name}: a slow nudge did not return the sheet`);
+        const leaving = watchTop(sheet);
+        await pull(sheet, [[40, 0.5], [3, flick / 3]]);
+        await sheet.waitFor({ state: 'detached', timeout: 3000 }).catch(() => { throw new Error(`${name}: a short flick did not close the sheet`); });
+        const tops = await leaving;
+        if (new Set(tops.filter(top => top > rest + 100)).size < 3) throw new Error(`${name}: the sheet vanished instead of sliding away: ${tops.join(' ')}`);
+      }
+    } finally {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      await cdp.detach();
     }
   }
 
@@ -369,11 +435,13 @@ async (page) => {
     }
   }
   await page.emulateMedia({ colorScheme: 'light' });
+  await verifySheetTouch();
   await verifyEquipmentSplit();
   await verifySystemTheme('light');
   await page.emulateMedia({ colorScheme: 'dark' });
   await verifySystemTheme('dark');
   if (errors.length) throw new Error(`Browser exceptions: ${errors.join('; ')}`);
   if (missing.size) throw new Error(`Missing API fixtures: ${[...missing].join(', ')}`);
+  await context.close();
   return { evidence, missing: [...missing] };
 }

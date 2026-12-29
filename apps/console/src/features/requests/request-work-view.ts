@@ -1,6 +1,6 @@
 import type { Request } from "@moc/types/requests";
 import { getBrowserTimeZone } from "@moc/utils/browser-date-time";
-import { isDateOnly } from "@moc/utils/date-format";
+import { getDayKey, isDateOnly } from "@moc/utils/date-format";
 import { parseDateTimeInputToUtcIso } from "@moc/utils/zoned-date-time";
 
 export type RequestWorkView = "all" | "assigned" | "unassigned" | "due-soon" | "attention";
@@ -41,11 +41,8 @@ function calendarDay(value: string | Date, timezone: string): number | null {
     }
   }
   if (Number.isNaN(instant.getTime())) return null;
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(instant);
-  const year = Number(parts.find((part) => part.type === "year")?.value);
-  const month = Number(parts.find((part) => part.type === "month")?.value);
-  const day = Number(parts.find((part) => part.type === "day")?.value);
-  return Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day) ? Date.UTC(year, month - 1, day) : null;
+  const [year, month, day] = getDayKey(instant, timezone).split("-").map(Number);
+  return Date.UTC(year, month - 1, day);
 }
 
 function isOpenRequest(request: Request): boolean {

@@ -17,6 +17,8 @@ export type DateFormatOptions = {
     now?: Date
     /** Returned when the value is missing or not a valid date. */
     fallback?: string
+    /** Adds the zone to a time (`09:00 GMT+2`), for a time that belongs to another place. */
+    showZone?: boolean
 }
 
 type Parts = { weekday: string; day: string; month: string; year: string; hour: string; minute: string }
@@ -69,8 +71,25 @@ export function getDayKey(date: Date, timeZone?: string): string {
     return formatter.format(date)
 }
 
-function renderTime(parts: Parts): string {
-    return `${parts.hour}:${parts.minute}`
+const zoneFormatters = new Map<string, Intl.DateTimeFormat>()
+
+function getZoneName(date: Date, timeZone: string | undefined): string {
+    const key = timeZone ?? ''
+    let formatter = zoneFormatters.get(key)
+    if (!formatter) {
+        try {
+            formatter = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' })
+        } catch {
+            formatter = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', timeZoneName: 'shortOffset' })
+        }
+        zoneFormatters.set(key, formatter)
+    }
+    return formatter.formatToParts(date).find(part => part.type === 'timeZoneName')?.value ?? ''
+}
+
+function renderTime({ date, parts }: { date: Date; parts: Parts }, options: DateFormatOptions | undefined): string {
+    const time = `${parts.hour}:${parts.minute}`
+    return options?.showZone ? `${time} ${getZoneName(date, options.timeZone)}` : time
 }
 
 function renderDate(parts: Parts, withWeekday: boolean, showYear: boolean): string {
@@ -94,7 +113,7 @@ function fallbackOf(options: DateFormatOptions | undefined): string {
 /** `09:00` */
 export function formatTime(value: DateInput, options?: DateFormatOptions): string {
     const resolved = resolve(value, options)
-    return resolved ? renderTime(resolved.parts) : fallbackOf(options)
+    return resolved ? renderTime(resolved, options) : fallbackOf(options)
 }
 
 /** `Sat 22 Nov`, or `Sat 22 Nov 2027` outside the current year. */
@@ -112,7 +131,7 @@ export function formatShortDate(value: DateInput, options?: DateFormatOptions): 
 /** `Sat 22 Nov, 09:00` */
 export function formatDateTime(value: DateInput, options?: DateFormatOptions): string {
     const resolved = resolve(value, options)
-    return resolved ? `${renderDate(resolved.parts, true, resolved.showYear)}, ${renderTime(resolved.parts)}` : fallbackOf(options)
+    return resolved ? `${renderDate(resolved.parts, true, resolved.showYear)}, ${renderTime(resolved, options)}` : fallbackOf(options)
 }
 
 export function formatDateOrDateTime(value: DateInput, options?: DateFormatOptions): string {
@@ -147,4 +166,12 @@ export function getRelativeDayLabel(value: DateInput, options?: DateFormatOption
     if (day === getDayKey(new Date(now.getTime() + 86_400_000), options?.timeZone)) return 'Tomorrow'
     if (day === getDayKey(new Date(now.getTime() - 86_400_000), options?.timeZone)) return 'Yesterday'
     return null
+}
+
+/** `45 min`, `2 h` or `1 h 30 min`. */
+export function formatDuration(minutes: number): string {
+    const hours = Math.floor(minutes / 60)
+    const rest = minutes % 60
+    if (hours === 0) return `${rest} min`
+    return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }

@@ -17,14 +17,14 @@ export function RequestDetailScreen() {
   if (detail.state.isLoading) return <DetailLoading fallbackHref={`/${routes.requests}`} fallbackLabel="Back to requests" />;
 
   if (detail.state.error) {
-    return <Page><Page.Content width="standard" className="py-16"><ResourceLoadError title="Couldn't load request" error={detail.state.error} onRetry={detail.actions.retry} /></Page.Content></Page>
+    return <Page.Message><ResourceLoadError title="Couldn't load request" error={detail.state.error} onRetry={detail.actions.retry} /></Page.Message>
   }
 
   if (!detail.state.request) {
     return (
-      <Page><Page.Content width="standard" className="py-16">
+      <Page.Message>
         <EmptyState headingLevel="h1" icon={<Drawer />} title="Request not found" description="This request may have been deleted, or the link is no longer valid." />
-      </Page.Content></Page>
+      </Page.Message>
     )
   }
 

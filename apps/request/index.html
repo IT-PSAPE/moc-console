@@ -8,6 +8,7 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preload" href="../../packages/ui/src/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
   <title>PE Church Request Portal</title>
   <meta name="description" content="Request production and media support or equipment, book a venue, and track your submission with PE Church." />
   <meta name="application-name" content="PE Church" />
@@ -21,7 +22,8 @@
 </head>
 
 <body>
-  <div id="root"></div>
+  <!-- Shown until the script runs; test/apps/boot-shell.test.tsx keeps it equal to the React boot screen. -->
+  <div id="root"><main class="flex min-h-dvh items-center justify-center bg-primary"><span class="inline-flex shrink-0 overflow-hidden bg-brand_solid size-12 rounded-xl"><img src="/logo.svg" alt="" width="32" height="32" class="size-full" /></span><span role="status" class="sr-only">Loading PE Church</span></main></div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 

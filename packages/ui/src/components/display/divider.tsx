@@ -4,6 +4,6 @@ import type { HTMLAttributes } from "react";
 
 export function Divider({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
     return (
-        <Separator className={cn("my-0.5 h-px w-full bg-border-secondary", className)} {...props} />
+        <Separator className={cn("h-px w-full shrink-0 bg-border-secondary", className)} {...props} />
     )
 }

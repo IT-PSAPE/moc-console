@@ -1,6 +1,6 @@
 import { Modal } from '@moc/ui/components/overlays/modal'
 import { Button } from '@moc/ui/components/controls/button'
-import { Label, Paragraph } from '@moc/ui/components/display/text'
+import { Paragraph } from '@moc/ui/components/display/text'
 import { LoadingSpinner } from '@moc/ui/components/feedback/spinner'
 import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 import { type NotificationEventDefinition } from '@moc/notifications'
@@ -44,15 +44,15 @@ export function ConnectEventsModal({ target, onClose }: ConnectEventsModalProps)
             <Modal.Portal>
                 <Modal.Backdrop />
                 <Modal.Positioner>
-                    <Modal.FullScreenPanel className="w-full max-w-lg landscape:max-w-none">
+                    <Modal.Panel className="max-w-lg">
                         <Modal.Header description={<Paragraph.xs className="min-w-0 wrap-anywhere text-tertiary">{state.destinationLabel}</Paragraph.xs>}>
-                            <Label.md>Connect events</Label.md>
+                            Connect events
                         </Modal.Header>
                         <Modal.Content>
                             {renderContent()}
                         </Modal.Content>
                         <Modal.Footer><Modal.Close><Button variant="secondary">Done</Button></Modal.Close></Modal.Footer>
-                    </Modal.FullScreenPanel>
+                    </Modal.Panel>
                 </Modal.Positioner>
             </Modal.Portal>
         </Modal>

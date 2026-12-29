@@ -4,6 +4,7 @@ import { cn } from '@moc/utils/cn'
 import { useCalendarGridFocus } from '../../hooks/use-calendar-grid-focus'
 import { useCalendarMonth } from '../../hooks/use-calendar-month'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
+import { usePeriodMotion } from '../../hooks/use-period-motion'
 import { Drawer } from '../overlays/drawer'
 import { Button } from '../controls/button'
 import { X as Xmark } from '../../icons'
@@ -21,6 +22,7 @@ export function CalendarMonth<T = unknown>({ date, today, events = [], renderDay
     const todayKey = getCalendarDateKey(currentDay)
     const isTodayVisible = currentDay.getMonth() === date.getMonth() && currentDay.getFullYear() === date.getFullYear()
     const { state: gridState, actions: gridActions, meta: { gridRef } } = useCalendarGridFocus(state.days, isTodayVisible ? currentDay : new Date(date.getFullYear(), date.getMonth(), 1), onDateSelect)
+    usePeriodMotion(gridRef, '[data-calendar-month-days]', date.getFullYear() * 12 + date.getMonth())
     const weeks = Array.from({ length: state.days.length / 7 }, (_, week) => state.days.slice(week * 7, week * 7 + 7))
     function renderWeekday(day: string) {
         return <div key={day} role="columnheader" className="flex min-h-8 min-w-0 items-center justify-center border-r border-b border-secondary px-2 py-1 label-xs text-tertiary">{day}</div>

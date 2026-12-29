@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { createTelegramLinkToken, unlinkTelegram } from "@/data/fetch-users"
 import { useAuth } from "@/lib/auth-context"
 import { useFeedback } from "@moc/ui/components/feedback/feedback-provider"
+import { getErrorMessage } from "@moc/utils/get-error-message"
 
 const BOT_USERNAME = import.meta.env.VITE_TELEGRAM_BOT_USERNAME as string | undefined
 
@@ -58,7 +59,7 @@ export function useTelegramLink(userId: string, telegramChatId: string | null) {
       if (popup && !popup.closed) popup.close()
       toast({
         title: "Couldn't start Telegram link",
-        description: error instanceof Error ? error.message : "Please try again.",
+        description: getErrorMessage(error, "Please try again."),
         variant: "error",
       })
     } finally {
@@ -84,7 +85,7 @@ export function useTelegramLink(userId: string, telegramChatId: string | null) {
     } catch (error) {
       toast({
         title: "Couldn't disconnect Telegram",
-        description: error instanceof Error ? error.message : "Please try again.",
+        description: getErrorMessage(error, "Please try again."),
         variant: "error",
       })
     } finally {

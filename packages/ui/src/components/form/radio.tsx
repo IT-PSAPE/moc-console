@@ -22,13 +22,15 @@ type RadioGroupProps = {
 }
 
 export function RadioGroup({ children, className, defaultValue, disabled, name, onValueChange, value }: RadioGroupProps) {
+    function changeValue(next: unknown): void { onValueChange?.(String(next)); }
+
     return (
         <BaseRadioGroup
             className={className}
             defaultValue={defaultValue}
             disabled={disabled}
             name={name}
-            onValueChange={(next) => onValueChange?.(String(next))}
+            onValueChange={changeValue}
             value={value}
         >
             {children}
@@ -70,7 +72,7 @@ export function Radio({ value, children, className, disabled, "aria-label": aria
             >
                 <BaseRadio.Indicator
                     keepMounted
-                    className="size-1.5 rounded-full bg-white opacity-0 transition-opacity data-[checked]:opacity-100"
+                    className="size-1.5 rounded-full bg-white scale-0 opacity-0 transition-[opacity,scale] duration-base ease-spring data-[checked]:scale-100 data-[checked]:opacity-100"
                 />
             </BaseRadio.Root>
             {showLabel ? <Label.sm id={labelId} className="min-w-0 font-medium text-secondary [overflow-wrap:anywhere]">{children}</Label.sm> : null}

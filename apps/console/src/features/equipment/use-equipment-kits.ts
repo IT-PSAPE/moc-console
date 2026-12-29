@@ -7,6 +7,7 @@ import { useWorkspace } from '@/lib/workspace-context'
 import { inlineErrorQueryMeta } from '@/lib/console-query-policy'
 import { workspaceResourceKey } from '@/data/workspace-cache-key'
 import { createEquipmentKit, deleteEquipmentKit, fetchEquipmentKits, updateEquipmentKit } from '@/data/equipment-kits'
+import { getErrorMessage } from '@moc/utils/get-error-message'
 
 type KitEditor = {
   id: string
@@ -152,7 +153,7 @@ export function useEquipmentKits(workspaceId: string) {
       cancelEditor()
     } catch (reason) {
       if (reason instanceof MocApiError && (reason.code === 'stale_equipment_kit' || reason.code === 'not_found')) retry()
-      setError(reason instanceof Error ? reason.message : 'Try saving the kit again.')
+      setError(getErrorMessage(reason, 'Try saving the kit again.'))
     } finally {
       submittingRef.current = false
       setSubmitting(false)
@@ -184,7 +185,7 @@ export function useEquipmentKits(workspaceId: string) {
       cancelEditor()
     } catch (reason) {
       if (reason instanceof MocApiError && reason.code === 'stale_delete') retry()
-      setDeleteError(reason instanceof Error ? reason.message : 'Try deleting the kit again.')
+      setDeleteError(getErrorMessage(reason, 'Try deleting the kit again.'))
     } finally {
       submittingRef.current = false
       setSubmitting(false)

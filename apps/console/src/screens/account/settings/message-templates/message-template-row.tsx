@@ -25,9 +25,9 @@ export function MessageTemplateRow({ type, customised }: MessageTemplateRowProps
                         {customised && <ListItemCard.MetaItem icon={<PencilSimple />}>Customised</ListItemCard.MetaItem>}
                     </ListItemCard.Meta>
                 </ListItemCard.Content>
-                <ListItemCard.Trailing className="@max-[36rem]/row:basis-auto @max-[36rem]/row:justify-end">
+                <ListItemCard.Accessory>
                     <NavArrowRight className="size-4 shrink-0 text-quaternary" aria-hidden="true" />
-                </ListItemCard.Trailing>
+                </ListItemCard.Accessory>
             </ListItemCard.Root>
         </InteractiveSurface.CardLink>
     )

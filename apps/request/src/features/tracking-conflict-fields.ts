@@ -3,7 +3,8 @@ import { formatVenueRecurrenceEndLabel, formatVenueRecurrenceLabel, VENUE_EVENT_
 import type { DateTimeFieldsDraftValue } from '@moc/ui/hooks/use-date-time-fields'
 import { getEditConflictDetails, type EditConflictDetail, type EditConflictFields } from '@moc/utils/edit-conflict-details'
 import type { EditConflictChoice, EditFieldGroup } from '@moc/utils/reconcile-edit'
-import { formatBrowserDateTimeInput, formatDate, formatTime } from '@/lib/utils'
+import { formatDate, formatTime } from '@moc/utils/date-format'
+import { formatBrowserDateTimeInput } from '@/lib/utils'
 import { venueRecurrenceWeekdays } from '@/features/venue-recurrence'
 import type { BookingFormData } from '@/types/booking'
 import type { RequestFormData } from '@/types/request'
@@ -57,7 +58,7 @@ type Option = { id: string; name: string }
 
 export function getVenueConflictFields(venues: readonly Option[], events: readonly Option[], timeZone: string): EditConflictFields<VenueBookingFormData> {
   function formatSchedule(data: VenueBookingFormData): string {
-    function formatSlot(slot: string): string { return formatTime(slot, timeZone, 'shortOffset') }
+    function formatSlot(slot: string): string { return formatTime(slot, { timeZone, showZone: true }) }
     const weekdays = data.recurrence?.weekdays ?? []
     const weekdayLabels = venueRecurrenceWeekdays.filter(day => weekdays.includes(day.value)).map(day => day.label)
     return [

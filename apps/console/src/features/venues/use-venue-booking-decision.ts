@@ -6,7 +6,7 @@ export function useVenueBookingDecision(surface = "board") {
     const rejection = useVenueBookingConfirmation(surface, {
         save: rejectVenueBooking,
         successTitle: "Booking rejected",
-        errorTitle: "Failed to reject booking",
+        errorTitle: "Couldn't reject booking",
         errorMessage: "The booking could not be rejected.",
     });
     const approval = useVenueBookingApproval(surface);

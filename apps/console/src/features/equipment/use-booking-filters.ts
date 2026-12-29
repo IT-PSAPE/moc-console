@@ -1,6 +1,8 @@
 import { useMemo } from "react";
+import type { AppliedFilter } from "@moc/ui/components/layout/applied-filters";
 import { bookingStatusLabel } from "@moc/types/equipment";
 import type { Booking, BookingStatus } from "@moc/types/equipment";
+import { describeSelection } from "@/utils/describe-filter";
 import { areSetsEqual } from "@/utils/sets";
 import { useCurrentTime } from "@moc/ui/hooks/use-current-time";
 import { attentionScopeKey, readAttentionScope, writeAttentionScope, type AttentionScope } from "@/features/schedule/attention-scope";
@@ -105,9 +107,14 @@ export function useBookingFilters(bookings: Booking[]) {
     update({ q: null, status: null, [attentionScopeKey]: null, sort: null });
   }
 
+  function clearScope() { update({ [attentionScopeKey]: null }); }
+  function clearStatuses() { update({ status: null }); }
+
   // Each filter group counts once; search and sort have their own controls.
-  const activeFilterCount = areSetsEqual(filters.statuses, defaultFilters.statuses) ? 0 : 1;
-  const hasResultFilters = Boolean(filters.search.trim()) || activeFilterCount > 0 || filters.scope !== defaultFilters.scope;
+  const applied: AppliedFilter[] = [];
+  if (filters.scope !== defaultFilters.scope) applied.push({ label: "Attention", onRemove: clearScope });
+  if (!areSetsEqual(filters.statuses, defaultFilters.statuses)) applied.push({ label: describeSelection(filters.statuses, bookingStatusLabel, "statuses"), onRemove: clearStatuses });
+  const hasResultFilters = Boolean(filters.search.trim()) || applied.length > 0;
   // Only the default status filter can be hiding bookings: nothing else is narrowing the list.
   const hidesByDefault = bookings.length > 0 && !hasResultFilters;
   const hasActiveFilters = hasResultFilters || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection;
@@ -116,7 +123,7 @@ export function useBookingFilters(bookings: Booking[]) {
     filters,
     filtered,
     hasActiveFilters,
-    activeFilterCount,
+    applied,
     hasResultFilters,
     hidesByDefault,
     setSearch,

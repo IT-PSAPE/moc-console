@@ -30,8 +30,15 @@ function ensureOverlayRoot() {
     return nextRoot
 }
 
-export function OverlayProvider({ children }: { children: ReactNode }) {
+type OverlayProviderProps = {
+    children: ReactNode
+    /** Collects the overlays opened by `children` in this element. Defaults to one root shared by the whole page. */
+    rootElement?: HTMLElement
+}
+
+export function OverlayProvider({ children, rootElement: ownRoot }: OverlayProviderProps) {
     const [rootElement] = useState<HTMLElement | null>(() => {
+        if (ownRoot) return ownRoot
         if (typeof document === 'undefined') {
             return null
         }

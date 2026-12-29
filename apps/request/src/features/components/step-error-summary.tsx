@@ -28,5 +28,5 @@ export function StepErrorSummary({ errors }: StepErrorSummaryProps) {
 
   if (entries.length === 0) return null
 
-  return <Alert title="Check this step" variant="error" style="filled" aria-live="polite" className="[&>span:last-child]:w-full" action={<ul className="flex flex-col gap-1">{entries.map(renderEntry)}</ul>} />
+  return <Alert title="Check this step" variant="error" style="filled" aria-live="polite" className="mb-4 [&>span:last-child]:w-full" action={<ul className="flex flex-col gap-1">{entries.map(renderEntry)}</ul>} />
 }

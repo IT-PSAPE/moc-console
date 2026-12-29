@@ -1,5 +1,6 @@
 import { cn } from '@moc/utils/cn'
-import type { HTMLAttributes, Ref } from 'react'
+import type { HTMLAttributes, ReactNode, Ref } from 'react'
+import { ListSkeleton } from '../display/list-skeleton'
 import { DelayedVisibility } from '../feedback/delayed-visibility'
 import { Spinner } from '../feedback/spinner'
 
@@ -19,7 +20,7 @@ type PageMainProps = Omit<HTMLAttributes<HTMLElement>, 'width'> & { width?: Page
 
 function PageRoot({ children, className, ...props }: HTMLAttributes<HTMLElement>) {
     return (
-        <section className={cn('min-w-0', className)} {...props}>
+        <section className={cn('min-w-0 sequence', className)} {...props}>
             {children}
         </section>
     )
@@ -40,7 +41,7 @@ type PageHeaderProps = HTMLAttributes<HTMLElement> & {
 
 function PageHeader({ children, className, width = 'wide', ...props }: PageHeaderProps) {
     return (
-        <header className={cn('@container/collection-toolbar mx-auto flex w-full min-h-control flex-wrap items-center gap-3 pt-page-top pr-[max(var(--spacing-page-gutter),env(safe-area-inset-right))] pb-4 pl-[max(var(--spacing-page-gutter),env(safe-area-inset-left))]', widthClassName[width], className)} {...props}>
+        <header className={cn('@container/page-header mx-auto flex w-full min-h-control flex-wrap items-center gap-3 pt-page-top pr-[max(var(--spacing-page-gutter),env(safe-area-inset-right))] pb-4 pl-[max(var(--spacing-page-gutter),env(safe-area-inset-left))]', widthClassName[width], className)} {...props}>
             {children}
         </header>
     )
@@ -80,7 +81,7 @@ function PageActions({ children, className, ...props }: HTMLAttributes<HTMLDivEl
 
 function PageControls({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
     return (
-        <div className={cn('flex min-w-0 flex-wrap items-center justify-end gap-2 landscape:w-full [&>[data-ui-control]]:w-64 [&>[data-ui-control]]:max-w-full landscape:[&>[data-ui-control]]:w-auto landscape:[&>[data-ui-control]]:min-w-0 landscape:[&>[data-ui-control]]:flex-1', className)} {...props}>
+        <div className={cn('flex min-w-0 flex-wrap items-center justify-end gap-2 landscape:w-full [&>[data-ui-control]]:w-64 [&>[data-ui-control]]:max-w-64 [&>[data-ui-control]]:grow [&>[data-ui-control]]:basis-32 landscape:[&>[data-ui-control]]:w-auto landscape:[&>[data-ui-control]]:max-w-full landscape:[&>[data-ui-control]]:min-w-0 landscape:[&>[data-ui-control]]:flex-1', className)} {...props}>
             {children}
         </div>
     )
@@ -111,9 +112,19 @@ function PageLoading({ className, ...props }: HTMLAttributes<HTMLElement>) {
     return <section className={cn('flex min-h-[calc(100dvh-var(--spacing-header)-1rem)] items-center justify-center landscape:min-h-[calc(100dvh-var(--spacing-header))]', className)} {...props}><DelayedVisibility><Spinner size="lg" /></DelayedVisibility></section>
 }
 
-/** Inline loader for the content region, so the header and toolbar stay visible while data arrives. */
+/** Inline loader for a content region of unknown shape, so the header and toolbar stay visible while data arrives. */
 function PageContentLoading({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
     return <div className={cn('flex min-h-[40dvh] items-center justify-center', className)} {...props}><DelayedVisibility><Spinner size="lg" /></DelayedVisibility></div>
+}
+
+/** The same for a collection: rows hold their place, so the page does not jump when the records arrive. */
+function PageCollectionLoading({ label = 'Loading' }: { label?: string }) {
+    return <div className="min-h-[40dvh]"><DelayedVisibility delay={120}><ListSkeleton label={label} /></DelayedVisibility></div>
+}
+
+/** A whole page that only says one thing: not found, no access, couldn't load. */
+function PageMessage({ children }: { children: ReactNode }) {
+    return <PageRoot><PageContent width="standard" className="py-16">{children}</PageContent></PageRoot>
 }
 
 function PageCollectionContent({ children, className, ...props }: Omit<PageContainerProps, 'width'>) {
@@ -128,6 +139,7 @@ export const Page = Object.assign(PageRoot, {
     Actions: PageActions,
     Container: PageContainer,
     CollectionContent: PageCollectionContent,
+    CollectionLoading: PageCollectionLoading,
     Content: PageContent,
     ContentLoading: PageContentLoading,
     Controls: PageControls,
@@ -135,6 +147,7 @@ export const Page = Object.assign(PageRoot, {
     Header: PageHeader,
     Loading: PageLoading,
     Main: PageMain,
+    Message: PageMessage,
     Heading: PageHeading,
     Title: PageTitle,
     Toolbar: PageToolbar,

@@ -19,7 +19,8 @@ export function useStepFocus(step: number): (element: HTMLDivElement | null) => 
     if (!region) return
     const control = region.querySelector<HTMLElement>(focusableControls)
     const target = control ?? region
-    region.scrollIntoView({ block: 'start' })
+    // Every step opens at the top, so Back, the title and the progress bar stay in view.
+    window.scrollTo({ top: 0 })
     target.focus({ preventScroll: true })
   }, [step])
 

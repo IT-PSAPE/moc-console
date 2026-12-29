@@ -1,7 +1,9 @@
+import { DetailEditActions } from "@/features/detail-edit-actions"
+import { ReturnLink } from "@/components/routing/return-link"
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { useDetailReturn } from "@/hooks/use-detail-return"
 import { useCallback, useRef } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import { ConfirmationDialog } from "@moc/ui/components/overlays/confirmation-dialog"
 import { EquipmentBookingsSection } from "@/features/equipment/equipment-bookings-section"
 import { EquipmentPropertiesSection } from "@/features/equipment/equipment-properties-section"
@@ -20,7 +22,7 @@ import { Paragraph } from "@moc/ui/components/display/text"
 import { DetailPage } from "@moc/ui/components/layout/detail-page"
 import { Page } from "@moc/ui/components/layout/page"
 import type { Equipment } from "@moc/types/equipment"
-import { FloppyDisk, Trash, ArrowCounterClockwise as UndoAction } from '@moc/ui/icons'
+import { Trash } from '@moc/ui/icons'
 
 export function EquipmentDetailContent({ equipment }: { equipment: Equipment }) {
   const back = useDetailReturn(`/${routes.equipment}`, "Back to equipment")
@@ -35,19 +37,13 @@ export function EquipmentDetailContent({ equipment }: { equipment: Equipment }) 
 
   return (
     <DetailPage>
-        <DetailPage.Back render={<Link ref={backRef} to={back.href} />}>{back.label}</DetailPage.Back>
+        <DetailPage.Back render={<ReturnLink ref={backRef} to={back.href} />}>{back.label}</DetailPage.Back>
         <TopBarActions>
-          {store.state.isDirty && (
-            <>
-              <Button variant="ghost" icon={<UndoAction />} onClick={editor.actions.discard} disabled={store.state.isSaving}>Discard</Button>
-              <Button icon={<FloppyDisk />} ref={saveRef} onClick={editor.actions.save} disabled={store.state.isSaving || store.state.hasConflicts || !editor.meta.canEdit}>{store.state.isSaving ? "Saving…" : "Save"}</Button>
-            </>
-          )}
           {editor.meta.canDelete && <Button.Icon aria-label="Delete equipment" variant="danger-secondary" icon={<Trash />} onClick={editor.actions.openDelete} />}
         </TopBarActions>
 
         <DetailPage.Header>
-          <Header.Lead className="gap-3">
+          <Header.Lead className="flex-row items-center gap-3">
             <EquipmentThumbnail equipment={draft} size="lg" />
             <div className="min-w-0 [overflow-wrap:anywhere]">
               <Page.Title className="min-w-0 whitespace-normal">{draft.name}</Page.Title>
@@ -67,6 +63,7 @@ export function EquipmentDetailContent({ equipment }: { equipment: Equipment }) 
         <DetailPage.Divider />
         <DetailPage.Section><ItemDiscussionPanel kind="equipment" itemId={equipment.id} /></DetailPage.Section>
 
+        {store.state.isDirty && <DetailEditActions label="Unsaved equipment changes" canSave={!store.state.hasConflicts && editor.meta.canEdit} isSaving={store.state.isSaving} onDiscard={editor.actions.discard} onSave={editor.actions.save} saveRef={saveRef} />}
         <UnsavedChangesModal open={guard.state.isBlocked} onSave={editor.meta.canUpdate && !store.state.hasConflicts ? guard.actions.saveAndContinue : undefined} message={store.state.hasConflicts ? "Return to the editor to resolve conflicting edits before saving." : undefined} onDiscard={guard.actions.discardAndContinue} onCancel={guard.actions.cancel} isSaving={store.state.isSaving} error={editor.state.saveError} />
         <ConfirmationDialog {...editor.deleteDialog} />
     </DetailPage>

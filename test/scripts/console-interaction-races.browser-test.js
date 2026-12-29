@@ -112,7 +112,7 @@ async (page) => {
     await page.waitForFunction(name => Array.from(document.querySelectorAll('button')).filter(button => button.textContent.startsWith(name)).length === 1, name);
   }
   async function enableStatus(capability, label) {
-    await page.getByRole('button', { name: `Filter ${capability}`, exact: true }).click();
+    await page.getByRole('button', { name: `${capability[0].toUpperCase()}${capability.slice(1, capability === 'equipment' ? undefined : -1)} options`, exact: true }).click();
     const status = page.getByRole('checkbox', { name: label, exact: true });
     // Some statuses are on by default. The checkbox is controlled by the URL filter, which commits after
     // the click, so wait for the checked state instead of check(), which reads it once.
@@ -120,7 +120,7 @@ async (page) => {
       await status.click();
       await status.and(page.locator('[aria-checked=true]')).waitFor();
     }
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.keyboard.press('Escape');
     await status.waitFor({ state: 'hidden' });
   }
   async function exerciseMoves(scenario) {
@@ -179,11 +179,13 @@ async (page) => {
     await page.getByRole('button', { name: /^Race camera/ }).waitFor();
     await moveCard('Race camera', 'Booked');
     await scenario.began;
+    await page.getByRole('button', { name: 'Equipment options', exact: true }).click();
     const listButton = page.getByRole('button', { name: 'List', exact: true });
     await listButton.focus();
     await listButton.press('Enter');
     await page.waitForURL(url => url.searchParams.get('view') !== 'kanban');
     await page.waitForFunction(() => Array.from(document.querySelectorAll('button')).some(element => element.textContent.trim() === 'List' && element.getAttribute('aria-pressed') === 'true'));
+    await page.keyboard.press('Escape');
     const completed = page.waitForResponse(response => response.url().endsWith('/api/platform/equipment') && response.request().postDataJSON().operation === (failFirst ? 'getById' : 'updateStatus'));
     scenario.release();
     await completed;

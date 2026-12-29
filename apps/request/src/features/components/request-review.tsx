@@ -12,18 +12,12 @@ export function RequestReview({ data, categoryName, dueDateLabel }: { data: Requ
       <section className="flex flex-col gap-3">
         <Label.xs className="text-tertiary uppercase tracking-wider">Basic info</Label.xs>
         <div className="flex flex-col gap-3">
-          <MetaRow icon={<Page />} label="Title">
-            <Label.sm>{data.title}</Label.sm>
-          </MetaRow>
-          <MetaRow icon={<User />} label="Requested by">
-            <Label.sm>{data.requestedBy}</Label.sm>
-          </MetaRow>
+          <MetaRow icon={<Page />} label="Title">{data.title}</MetaRow>
+          <MetaRow icon={<User />} label="Requested by">{data.requestedBy}</MetaRow>
           <MetaRow icon={<LabelIcon />} label="Category">
             <Badge label={categoryName || data.category} color="blue" variant="outline" className="max-w-full" />
           </MetaRow>
-          <MetaRow icon={<Calendar />} label="Due date">
-            <Label.sm>{dueDateLabel}</Label.sm>
-          </MetaRow>
+          <MetaRow icon={<Calendar />} label="Due date">{dueDateLabel}</MetaRow>
         </div>
       </section>
 

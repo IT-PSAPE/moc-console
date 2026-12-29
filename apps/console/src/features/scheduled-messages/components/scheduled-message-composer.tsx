@@ -27,7 +27,7 @@ export function ScheduledMessageComposer() {
     function renderMember(member: (typeof meta.members)[number]) {
         if (!member.matchesSearch) return null
         return <ListItemCard.Root key={member.id} className="min-h-control flex-nowrap gap-3 py-0 hover:bg-secondary">
-            <Checkbox className="w-full flex-1 items-center *:even:mt-0" disabled={state.busy} value={member.id} checked={member.selected} onChange={actions.changeAttendee}>{member.name}</Checkbox>
+            <Checkbox className="w-full flex-1" disabled={state.busy} value={member.id} checked={member.selected} onChange={actions.changeAttendee}>{member.name}</Checkbox>
             {member.position ? <ListItemCard.Trailing className="@max-[36rem]/row:basis-auto @max-[36rem]/row:justify-end"><ListItemCard.MetaItem icon={<Hash />} className="tabular-nums text-tertiary paragraph-xs">{member.position}</ListItemCard.MetaItem></ListItemCard.Trailing> : null}
         </ListItemCard.Root>
     }
@@ -63,10 +63,13 @@ export function ScheduledMessageComposer() {
     function renderDestination() {
         const linkHint = meta.canManageTelegram ? '' : 'Ask a workspace administrator to link a Telegram group.'
         const destinationHint = meta.destinationError ? `The draft's destination is no longer available. ${linkHint}`.trim() : linkHint
-        if (!meta.destinationItems.length) return <EmptyState id={meta.destinationId} role="group" tabIndex={-1} aria-label="No linked Telegram groups" icon={<Message />} title="No linked Telegram groups"
-            description={destinationHint || undefined}
-            action={meta.canManageTelegram ? <Button.Link variant="secondary" render={<Link to={`/${routes.telegram}`} />}>Telegram settings</Button.Link> : undefined}
-        />
+        if (!meta.destinationItems.length) return <Section>
+            <Section.Header size="sm" title="Where to send" />
+            <EmptyState id={meta.destinationId} role="group" tabIndex={-1} aria-label="No linked Telegram groups" icon={<Message />} title="No linked Telegram groups" className="py-6"
+                description={destinationHint || undefined}
+                action={meta.canManageTelegram ? <Button.Link variant="secondary" render={<Link to={`/${routes.telegram}`} />}>Telegram settings</Button.Link> : undefined}
+            />
+        </Section>
         const errorId = `${meta.destinationId}-error`
         return <Section>
             <Section.Header size="sm" title="Where to send" />

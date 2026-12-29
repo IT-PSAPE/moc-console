@@ -1,8 +1,8 @@
+import { ReturnLink } from "@/components/routing/return-link"
 import { ChecklistAssignees } from "@/features/checklists/checklist-assignees"
 import { ChecklistAddMenu } from "@/features/checklists/checklist-add-menu"
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import { useDetailReturn } from "@/hooks/use-detail-return"
-import { Link } from "react-router-dom"
 import { routes } from "@/screens/console-routes"
 import { TopBarActions } from "@/features/topbar"
 import { Button } from "@moc/ui/components/controls/button"
@@ -39,7 +39,7 @@ export function ChecklistDetailScreen() {
             headingLevel="h1"
             icon={<TaskList />}
             title="Checklist not found"
-            action={<Button.Link render={<Link to={back.href} />} variant="secondary">{back.label}</Button.Link>}
+            action={<Button.Link render={<ReturnLink to={back.href} />} variant="secondary">{back.label}</Button.Link>}
           />
         </Page.Content>
       </Page>
@@ -49,7 +49,7 @@ export function ChecklistDetailScreen() {
   return (
     <ChecklistAssignees.Root key={meta.activitySessionId} checklistId={checklist.kind === "instance" ? checklist.id : ""} activitySessionId={meta.activitySessionId}>
       <DetailPage>
-        <DetailPage.Back render={<Link to={back.href} />}>{back.label}</DetailPage.Back>
+        <DetailPage.Back render={<ReturnLink to={back.href} />}>{back.label}</DetailPage.Back>
         <TopBarActions>
           {meta.canDelete && <Button.Icon aria-label="Delete checklist" variant="danger-secondary" icon={<Trash />} onClick={actions.openDelete} />}
           {meta.canCreate && checklist.kind === "instance" && <Button.Icon aria-label="Save as checklist template" variant="secondary" icon={<MultiplePagesPlus />} onClick={actions.createTemplate} disabled={state.isCreatingTemplate} />}

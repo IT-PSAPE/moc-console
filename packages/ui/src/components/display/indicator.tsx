@@ -43,4 +43,14 @@ function IndicatorDot({ className, ...props }: IndicatorProps) {
     return <IndicatorRoot className={cn('size-1.5 shrink-0 [&>span]:size-full [&>span]:p-0', className)} {...props} />
 }
 
-export const Indicator = Object.assign(IndicatorRoot, { Dot: IndicatorDot })
+/** A status dot and its name, for the header above a group or a board column. */
+function IndicatorLabel({ children, color }: Pick<IndicatorProps, 'children' | 'color'>) {
+    return (
+        <>
+            <IndicatorDot color={color} className="size-2" />
+            <span className="min-w-0 truncate">{children}</span>
+        </>
+    )
+}
+
+export const Indicator = Object.assign(IndicatorRoot, { Dot: IndicatorDot, Label: IndicatorLabel })

@@ -101,7 +101,7 @@ export function FileDropzone({ accept, className, disabled = false, fileName, fi
         type="button"
         disabled={disabled}
         className={cn(
-          "flex flex-col min-h-24 w-full items-center gap-2 rounded-xl border border-dashed bg-primary p-6 text-left transition-colors",
+          "flex flex-col min-h-24 w-full items-center gap-2 rounded-xl border border-dashed bg-primary p-6 text-center transition-colors",
           "border-primary hover:border-brand hover:bg-tertiary",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand",
           disabled && "cursor-not-allowed opacity-50",

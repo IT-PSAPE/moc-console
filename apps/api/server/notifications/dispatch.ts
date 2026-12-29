@@ -52,6 +52,12 @@ export type {
   VenueBookingRequesterMutationPayload,
 } from "./dispatch-payloads.js"
 
+/** Names, tracking codes and message text stay out of the logs; the record can be found from its ids. */
+function payloadIds(payload: unknown): Record<string, string> {
+  if (!payload || typeof payload !== "object") return {}
+  return Object.fromEntries(Object.entries(payload).filter((entry): entry is [string, string] => entry[0].endsWith("Id") && typeof entry[1] === "string"))
+}
+
 async function logDeliveryFailure(args: {
   workspaceId: string
   eventType: NotificationEventKey
@@ -76,7 +82,7 @@ async function logDeliveryFailure(args: {
     userId: args.userId ?? null,
     errorCode: args.errorCode,
     description: args.description,
-    payload: args.payload,
+    record: payloadIds(args.payload),
   })
 }
 

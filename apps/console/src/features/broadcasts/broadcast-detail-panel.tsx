@@ -1,5 +1,6 @@
 import { ItemDiscussionPanel } from "@/features/item-discussion/item-discussion-panel"
 import type { Broadcast } from "@moc/types/broadcast/broadcast"
+import { CopyMetaRow } from "@/components/copy-meta-row"
 import { Button } from "@moc/ui/components/controls/button"
 import { DividedList } from "@moc/ui/components/display/divided-list"
 import { MetaRow } from "@moc/ui/components/display/meta-row"
@@ -8,7 +9,7 @@ import { SortableList } from "@moc/ui/components/display/sortable-list"
 import { Paragraph, Title } from "@moc/ui/components/display/text"
 import { InlineEditableText } from "@moc/ui/components/form/inline-editable-text"
 import { SplitPanel } from "@moc/ui/components/layout/split-panel"
-import { Check, Clock, Copy, Link, Playlist, Trash, Upload } from '@moc/ui/icons'
+import { Clock, Link, Playlist, Trash, Upload } from '@moc/ui/icons'
 import type { ReactNode } from "react"
 import type { BroadcastEditorItem } from "./broadcast-editor-types"
 import { BroadcastPlaylistItem } from "./broadcast-playlist-item"
@@ -23,10 +24,6 @@ type BroadcastDetailPanelProps = {
 
 export function BroadcastDetailPanel({ broadcast, canDelete, onDelete }: BroadcastDetailPanelProps) {
   const { state, actions, meta } = useBroadcastDetail(broadcast)
-
-  function handleCopy(): void {
-    void actions.copyPublicUrl()
-  }
 
   function handleDelete(): void {
     onDelete(state.broadcast)
@@ -62,7 +59,7 @@ export function BroadcastDetailPanel({ broadcast, canDelete, onDelete }: Broadca
   return (
     <>
       <Paragraph.xs role="status" aria-live="polite" className="sr-only">{state.isSaving ? "Saving broadcast…" : ""}</Paragraph.xs>
-      <SplitPanel.Header className="flex items-center gap-1">
+      <SplitPanel.Header>
         <SplitPanel.Close aria-label="Close broadcast" size="sm" />
         <div className="flex-1" />
         {canDelete ? <Button.Icon aria-label="Delete broadcast" variant="danger-secondary" size="sm" icon={<Trash />} disabled={state.isSaving} onClick={handleDelete} /> : null}
@@ -82,12 +79,7 @@ export function BroadcastDetailPanel({ broadcast, canDelete, onDelete }: Broadca
           <MetaRow icon={<Playlist />} label="Playlist"><Paragraph.sm>{meta.playlistLabel}</Paragraph.sm></MetaRow>
           <MetaRow icon={<Clock />} label="Last updated"><Paragraph.sm>{meta.updatedAt}</Paragraph.sm></MetaRow>
           {meta.publicUrl ? (
-            <MetaRow icon={<Link />} label="Public link">
-              <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                <Paragraph.sm className="min-w-0 flex-1 truncate">{meta.publicUrl}</Paragraph.sm>
-                <Button.Icon aria-label="Copy public link" variant="ghost" size="sm" icon={state.copiedField === "link" ? <Check className="text-success" /> : <Copy />} onClick={handleCopy} />
-              </div>
-            </MetaRow>
+            <CopyMetaRow icon={<Link />} label="Public link" value={meta.publicUrl} copyLabel="Copy public link" />
           ) : null}
         </div>
 

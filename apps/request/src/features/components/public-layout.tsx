@@ -17,9 +17,9 @@ export function PublicLayout({ children, className}: { children: ReactNode; clas
   }
 
   return (
-    <div className="min-h-dvh bg-primary flex flex-col isolate relative">
+    <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip bg-primary">
       <SkipLink />
-      <header className="sticky top-0 z-30 border-b border-secondary bg-primary/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-secondary bg-primary">
         <div className="mx-auto flex h-14 w-full max-w-content-md items-center px-page-gutter">
           <Button.Unstyled type="button" className="flex items-center gap-2 cursor-pointer" onClick={handleHome}>
             <div className="size-10 shrink-0 rounded-xl bg-linear-to-t from-background-brand_solid to-border-brand" >
@@ -32,7 +32,7 @@ export function PublicLayout({ children, className}: { children: ReactNode; clas
           )}
         </div>
       </header>
-      <main id="main-content" tabIndex={-1} className={cn('mx-auto w-full max-w-content-md flex-1 px-page-gutter outline-none', className)}>
+      <main id="main-content" tabIndex={-1} className={cn('mx-auto w-full max-w-content-md flex-1 px-page-gutter outline-none sequence', className)}>
         {children}
       </main>
     </div>

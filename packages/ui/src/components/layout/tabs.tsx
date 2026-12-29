@@ -2,6 +2,7 @@ import { Tabs as BaseTabs } from "@base-ui/react/tabs"
 import { cn } from "@moc/utils/cn"
 import { cv } from "@moc/utils/cv"
 import { createContext, useContext, type ComponentProps, type HTMLAttributes } from "react"
+import { SelectionMarker } from "../controls/selection-marker"
 
 type TabsVariant = 'default' | 'pill'
 
@@ -18,7 +19,7 @@ type TabsRootProps = Omit<ComponentProps<typeof BaseTabs.Root>, 'className' | 'd
 }
 
 const tabsListVariants = cv({
-    base: ['flex max-w-full min-w-0 overflow-x-auto overscroll-x-contain py-0.5 scrollbar-hidden'],
+    base: ['isolate flex max-w-full min-w-0 overflow-x-auto overscroll-x-contain py-0.5 scrollbar-hidden'],
     variants: {
         variant: {
             default: ['gap-4 px-0 border-b border-secondary'],
@@ -31,15 +32,25 @@ const tabsListVariants = cv({
 // Active styling keys off Base UI's `data-active` attribute rather than the
 // previous computed `${variant}-${active|inactive}` state string.
 const tabsTabVariants = cv({
-    base: ['flex h-control min-w-max flex-none cursor-pointer items-center justify-center whitespace-nowrap label-sm text-tertiary transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-border-brand motion-reduce:transition-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 disabled:cursor-not-allowed disabled:opacity-50 landscape:h-control-lg'],
+    base: ['relative flex h-control min-w-max flex-none cursor-pointer items-center justify-center whitespace-nowrap label-sm text-tertiary transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-border-brand data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 disabled:cursor-not-allowed disabled:opacity-50 landscape:h-control-lg'],
     variants: {
         variant: {
-            default: ['px-1 -mb-px border-b-2 border-transparent hover:text-primary data-[active]:border-b-4 data-[active]:border-brand data-[active]:text-primary'],
+            default: ['px-1 -mb-px border-b-2 border-transparent hover:text-primary data-[active]:text-primary'],
             pill: [
                 'px-3 rounded-lg border border-transparent',
                 'hover:bg-secondary',
-                'data-[active]:border-2 data-[active]:border-primary data-[active]:bg-secondary data-[active]:text-primary',
+                'data-[active]:text-primary',
             ],
+        },
+    },
+    defaultVariants: { variant: 'default' },
+})
+
+const tabsMarkerVariants = cv({
+    variants: {
+        variant: {
+            default: ['top-auto -bottom-0.5 h-1 bg-border-brand'],
+            pill: ['-inset-px rounded-lg border-2 border-primary bg-secondary'],
         },
     },
     defaultVariants: { variant: 'default' },
@@ -69,18 +80,24 @@ function TabsList({ children, className, ...props }: Styled<ComponentProps<typeo
     const variant = useContext(VariantContext)
     return (
         <BaseTabs.List className={cn(tabsListVariants({ variant }), className)} {...props}>
-            {children}
+            <SelectionMarker.Group>{children}</SelectionMarker.Group>
         </BaseTabs.List>
     )
 }
 
 function TabsTab({ children, className, value, ...props }: Styled<Omit<ComponentProps<typeof BaseTabs.Tab>, 'value'>> & { value: string }) {
     const variant = useContext(VariantContext)
-    return (
-        <BaseTabs.Tab value={value} className={cn(tabsTabVariants({ variant }), className)} {...props}>
-            {children}
-        </BaseTabs.Tab>
-    )
+
+    function renderTab(tabProps: ComponentProps<'button'>, state: { active: boolean }) {
+        return (
+            <button {...tabProps}>
+                {state.active ? <SelectionMarker.Indicator className={tabsMarkerVariants({ variant })} /> : null}
+                {children}
+            </button>
+        )
+    }
+
+    return <BaseTabs.Tab value={value} className={cn(tabsTabVariants({ variant }), className)} render={renderTab} {...props} />
 }
 
 // Base UI has no plural "Panels" wrapper — panels live directly under Root — so

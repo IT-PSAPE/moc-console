@@ -4,7 +4,7 @@ import { Page } from '@moc/ui/components/layout/page'
 import { EmptyState } from '@moc/ui/components/feedback/empty-state'
 import { Lock } from '@moc/ui/icons'
 import { ErrorBoundary } from '@/components/feedback/error-boundary'
-import { BootScreen } from '@/components/feedback/boot-screen'
+import { ConsoleBootScreen } from '@/components/feedback/console-boot-screen'
 import { ResourceLoadError } from '@/components/feedback/resource-load-error'
 import { AppShell } from '@/features/app-shell'
 import { RequestsProvider } from '@/features/requests/request-provider'
@@ -18,6 +18,7 @@ import { TopBarProvider } from '@/features/topbar'
 import { UserPreferencesProvider } from '@/features/preferences/user-preferences-provider'
 import { WorkspaceProvider, useWorkspace } from '@/lib/workspace-context'
 import { useAuth } from '@/lib/auth-context'
+import { usePageKey } from '@/hooks/use-page-key'
 import { useSignOut } from '@/hooks/use-sign-out'
 import { AuthLayout } from '@/screens/auth/auth-layout'
 import { WorkspaceAccessRequired } from '@/screens/auth/workspace-access-required'
@@ -51,7 +52,7 @@ function WorkspaceAccessGate() {
     }
 
     if (loading || linkedWorkspaceStatus === 'switching') {
-        return <BootScreen />
+        return <ConsoleBootScreen />
     }
 
     if (error) {
@@ -73,15 +74,16 @@ function WorkspaceAccessGate() {
                                     <SidebarProvider>
                                         <TopBarProvider>
                                             <AppShell>
-                                                <RouteErrorBoundary>
-                                                    <Suspense fallback={<Page.Loading />}>
+                                                {/* Outside the boundary that resets per page, so the current screen stays until the next is ready. */}
+                                                <Suspense fallback={<Page.Loading />}>
+                                                    <RouteErrorBoundary>
                                                         {linkedWorkspaceStatus === 'unavailable' ? (
-                                                            <Page><Page.Content width="standard" className="py-16">
+                                                            <Page.Message>
                                                                 <EmptyState headingLevel="h1" icon={<Lock />} title="Workspace unavailable" description="This link requires access to the workspace where the record was shared." />
-                                                            </Page.Content></Page>
+                                                            </Page.Message>
                                                         ) : <Outlet />}
-                                                    </Suspense>
-                                                </RouteErrorBoundary>
+                                                    </RouteErrorBoundary>
+                                                </Suspense>
                                             </AppShell>
                                         </TopBarProvider>
                                     </SidebarProvider>
@@ -95,7 +97,10 @@ function WorkspaceAccessGate() {
     )
 }
 
+// Each page starts fresh, but a page with a panel at its own address (a new message
+// over the message list) stays mounted, so the panel can slide in and out over it.
 function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
-    const location = useLocation()
-    return <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
+    const { pathname } = useLocation()
+    const pageKey = usePageKey()
+    return <ErrorBoundary key={pageKey} resetKey={pathname}>{children}</ErrorBoundary>
 }

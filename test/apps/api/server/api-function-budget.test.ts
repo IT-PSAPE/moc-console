@@ -41,8 +41,8 @@ describe("Vercel API function budget", () => {
     assert.match(readFileSync(`${apiDirectory}/notifications/[kind].ts`, "utf8"), /notifications\/router/)
     assert.ok(config.rewrites?.some(({ source, destination }) =>
       source === "/api/notifications/internal/([a-z-]+)" && destination === "/api/notifications/internal?notificationEvent=$1"))
-    for (const provider of ["youtube", "zoom"]) {
-      assert.ok(config.rewrites?.some(({ source, destination }) => source === `/api/${provider}/oauth/(start|exchange|refresh|revoke)` && destination === `/api/${provider}/_oauth?oauthAction=$1`))
+    for (const [provider, actions] of [["youtube", "start|exchange|refresh|revoke"], ["zoom", "start|exchange|refresh|revoke|webhook"]]) {
+      assert.ok(config.rewrites?.some(({ source, destination }) => source === `/api/${provider}/oauth/(${actions})` && destination === `/api/${provider}/_oauth?oauthAction=$1`))
     }
     assert.ok(config.rewrites?.some(({ source, destination }) => source === "/api/youtube/v3/(.*)" && destination === "/api/youtube/_proxy?rewrittenPath=$1"))
     assert.ok(config.rewrites?.some(({ source, destination }) => source === "/api/zoom/v2/(.*)" && destination === "/api/zoom/_proxy?rewrittenPath=$1"))

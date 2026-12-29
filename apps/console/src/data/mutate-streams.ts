@@ -125,7 +125,7 @@ export async function deleteStream(stream: Stream): Promise<void> {
   )
 
   if (!response.ok && response.status !== 404) {
-    throw await providerRequestError(response, "Failed to delete broadcast on YouTube; the stream was kept")
+    throw await providerRequestError(response, "Couldn't delete broadcast on YouTube; the stream was kept")
   }
 
   await moc.streams.deleteStream(stream.id, stream.workspaceId, generation)

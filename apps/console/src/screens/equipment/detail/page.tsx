@@ -17,14 +17,14 @@ export function EquipmentDetailScreen() {
   if (state.isLoading) return <DetailLoading fallbackHref={`/${routes.equipment}`} fallbackLabel="Back to equipment" />;
 
   if (state.error) {
-    return <Page><Page.Content width="standard" className="py-16"><ResourceLoadError title="Couldn't load equipment" error={state.error} onRetry={actions.retry} /></Page.Content></Page>
+    return <Page.Message><ResourceLoadError title="Couldn't load equipment" error={state.error} onRetry={actions.retry} /></Page.Message>
   }
 
   if (!state.equipment) {
     return (
-      <Page><Page.Content width="standard" className="py-16">
+      <Page.Message>
         <EmptyState headingLevel="h1" icon={<Box />} title="Equipment not found" description="This item may have been deleted, or the link is no longer valid." />
-      </Page.Content></Page>
+      </Page.Message>
     )
   }
 

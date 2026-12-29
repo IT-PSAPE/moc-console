@@ -37,8 +37,8 @@ export function ScheduledOccurrenceList() {
         function duplicateMessage() { actions.duplicateMessage(occurrence.id) }
         function deleteMessage() { actions.requestDelete(occurrence.id) }
 
-        return <ListItemCard.Root key={occurrence.id} className="flex-wrap">
-            <ListItemCard.Content className="w-auto flex-1 portrait:w-full portrait:flex-none">
+        return <ListItemCard.Root key={occurrence.id}>
+            <ListItemCard.Content className="w-auto flex-1">
                 <Button.Unstyled aria-label={accessibleLabel} onClick={openMessage} className="flex w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand">
                     <ListItemCard.TitleRow className="max-w-full">
                         <ListItemCard.Title title={occurrence.label}>{occurrence.label}</ListItemCard.Title>
@@ -51,7 +51,7 @@ export function ScheduledOccurrenceList() {
                     </ListItemCard.Meta>
                 </Button.Unstyled>
             </ListItemCard.Content>
-            <ListItemCard.Trailing className="ml-auto gap-2">
+            <ListItemCard.Accessory>
                 <Dropdown placement="bottom-end">
                     <Dropdown.Trigger><Button.Icon aria-label={`More actions for ${occurrence.label}`} variant="ghost" size="sm" icon={<MoreVert />} disabled={state.busy} /></Dropdown.Trigger>
                     <Dropdown.Panel>
@@ -61,10 +61,10 @@ export function ScheduledOccurrenceList() {
                         {occurrence.canResend ? <Dropdown.Item onSelect={resendMessage}><Undo className="size-4" aria-hidden="true" />Resend</Dropdown.Item> : null}
                         {occurrence.canDuplicate ? <Dropdown.Item onSelect={duplicateMessage}><Copy className="size-4" aria-hidden="true" />Duplicate</Dropdown.Item> : null}
                         <Dropdown.Separator />
-                        <Dropdown.Item onSelect={deleteMessage} disabled={state.busy || !occurrence.canDelete}><Trash className="size-4 text-error" aria-hidden="true" /><span className="text-error">Delete</span></Dropdown.Item>
+                        <Dropdown.Item tone="danger" onSelect={deleteMessage} disabled={state.busy || !occurrence.canDelete}><Trash className="size-4" aria-hidden="true" />Delete</Dropdown.Item>
                     </Dropdown.Panel>
                 </Dropdown>
-            </ListItemCard.Trailing>
+            </ListItemCard.Accessory>
         </ListItemCard.Root>
     }
 

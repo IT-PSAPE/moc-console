@@ -38,7 +38,7 @@ export async function updateBroadcastFields(original: Stream, changes: Partial<S
   const changed = fields.filter((field) => field in changes)
   if (!changed.length) return {}
   const existingResponse = await youtubeApiFetch(`/liveBroadcasts?part=snippet,status,contentDetails&id=${encodeURIComponent(original.youtubeBroadcastId)}`, { workspaceId: original.workspaceId, generation })
-  if (!existingResponse.ok) throw await providerRequestError(existingResponse, "Failed to load broadcast before update")
+  if (!existingResponse.ok) throw await providerRequestError(existingResponse, "Couldn't load broadcast before update")
   const data = await existingResponse.json() as { items?: Broadcast[] }
   const existing = data.items?.[0]
   if (!existing?.etag || !existing.contentDetails?.boundStreamId) throw new Error("The broadcast's current version and ingestion binding could not be confirmed. Refresh streams before updating.")
@@ -80,7 +80,7 @@ export async function updateBroadcastFields(original: Stream, changes: Partial<S
     headers: { "If-Match": existing.etag },
     json: { id: original.youtubeBroadcastId, ...Object.fromEntries(parts) },
   })
-  if (!response.ok) throw await providerRequestError(response, "Failed to update broadcast")
+  if (!response.ok) throw await providerRequestError(response, "Couldn't update broadcast")
   let accepted = await response.json() as Broadcast
   if (changed.some((field) => { const [part, property] = BROADCAST_FIELDS[field]; return accepted[part]?.[property] === undefined })) {
     const readback = await youtubeApiFetch(`/liveBroadcasts?part=snippet,status,contentDetails&id=${encodeURIComponent(original.youtubeBroadcastId)}`, { workspaceId: original.workspaceId, generation })

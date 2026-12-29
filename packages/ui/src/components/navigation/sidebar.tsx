@@ -159,7 +159,7 @@ function SidebarMenuItem({ title, icon, trailing, active = false, render, ...pro
             role={render ? 'link' : undefined}
             {...props}
         >
-            <div className="flex flex-1 items-center gap-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
                 <div className={cn('flex size-5 shrink-0 items-center justify-center overflow-hidden', active ? 'text-inherit' : 'text-quaternary')}>
                     {icon}
                 </div>

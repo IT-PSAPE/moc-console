@@ -2,7 +2,6 @@ import { useEffect } from "react"
 import { useRequestFilters } from "@/features/requests/use-request-filters"
 import { useRequests } from "@/features/requests/request-provider"
 import { useViewQuery } from "@/hooks/use-view-query"
-import { useIsLandscape } from "@moc/ui/hooks/use-is-landscape"
 import type { Request } from "@moc/types/requests"
 import { useListDetailSelection } from "@/hooks/use-list-detail-selection"
 import { useRequestWorkView } from "@/features/requests/use-request-work-view"
@@ -18,12 +17,11 @@ export function useRequestsScreen() {
   const [view, setView] = useViewQuery(requestViews, "list", "view", true)
   const [searchParams, setSearchParams] = useSearchParams()
   const { currentWorkspaceId, role } = useWorkspace()
-  const isLandscape = useIsLandscape()
   const {
-    state: { allRequests, isInitialLoadingActive, isInitialLoadingArchived, isInitialLoadingCategories, activeError, archivedError, categoriesError },
+    state: { allRequests, requestCategories, isInitialLoadingActive, isInitialLoadingArchived, isInitialLoadingCategories, activeError, archivedError, categoriesError },
     actions: { loadActiveRequests, loadArchivedRequests, retryActiveRequests, retryArchivedRequests, retryCategories },
   } = useRequests()
-  const filters = useRequestFilters(allRequests)
+  const filters = useRequestFilters(allRequests, requestCategories)
   const lookup = useRequestTrackingLookup(filters.filters.search)
   const activeView = lookup.isTrackingQuery ? "list" : view
   const { includesArchived } = filters
@@ -46,6 +44,11 @@ export function useRequestsScreen() {
   const { close: closeDetail, select: selectListRequest } = detail.actions
   const workViewType = workView.meta.view
   const canResetResultFilters = filters.hasActiveFilters || Boolean(filters.filters.search.trim()) || workViewType !== "all"
+
+  function clearWorkView() { workView.actions.changeView("all") }
+
+  const scopeLabel = workView.meta.options.find(({ value }) => value === workViewType)?.label
+  const applied = workViewType !== "all" && scopeLabel ? [{ label: scopeLabel, onRemove: clearWorkView }, ...filters.applied] : filters.applied
 
   useEffect(() => {
     void loadActiveRequests()
@@ -97,6 +100,7 @@ export function useRequestsScreen() {
     actions: { changeView, closeDetail, selectRequest: activeView === view ? selectListRequest : selectTrackingResult, retryCollection, retryCategories, resetFilters: filters.reset, changeWorkView: workView.actions.changeView },
     meta: {
       filters,
+      applied,
       workView: workViewType,
       workViewOptions: workView.meta.options,
       workViewRequests: lookup.isTrackingQuery ? (lookup.request ? [lookup.request] : []) : workView.state.visibleRequests,
@@ -110,7 +114,6 @@ export function useRequestsScreen() {
       retryAssignees: workView.actions.retry,
       canResetResultFilters,
       activeView,
-      isLandscape,
       collectionError: lookup.isTrackingQuery ? lookup.error : workView.meta.error ?? activeError ?? (loadsArchived ? archivedError : null),
       collectionErrorTitle: lookup.isTrackingQuery ? "Couldn't look up the tracking code" : workView.meta.error ? (workViewType === "assigned" ? "Couldn't load your assigned requests" : "Couldn't load request assignments") : "Couldn't load requests",
       categoriesError,

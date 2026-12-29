@@ -1,22 +1,20 @@
 import { Input } from "@moc/ui/components/form/input";
 import { Page } from "@moc/ui/components/layout/page";
-import { Drawer } from "@moc/ui/components/overlays/drawer";
-import { ListChecks as TaskList, MagnifyingGlass as Search, FunnelSimple as FilterList } from '@moc/ui/icons';
+import { ListChecks as TaskList, MagnifyingGlass as Search } from '@moc/ui/icons';
 import type { ChangeEvent } from "react";
-import { BookingFilterDrawer } from "@/features/equipment/booking-filter-drawer";
 import { BookingListView } from "@/features/equipment/booking-list";
 import { BookingKanbanView } from "@/features/equipment/booking-kanban";
 import { CollectionEmptyState } from "@/components/feedback/collection-empty-state";
-import { AttentionScopeControl } from "@/features/schedule/attention-scope-control";
 import { useBookingsScreen } from "./use-bookings-screen";
 import { SplitPanel } from "@moc/ui/components/layout/split-panel";
 import { BookingPanelContent } from "@/features/equipment/booking-drawer";
-import { CollectionToolbar } from "@moc/ui/components/layout/collection-toolbar";
+import { BookingOptions } from "@/features/equipment/booking-options";
+import { AppliedFilters } from "@moc/ui/components/layout/applied-filters";
 import { ResourceLoadError } from "@/components/feedback/resource-load-error";
 
 export function BookingsScreen() {
   const { state, actions, meta } = useBookingsScreen();
-  const { filters, activeView, isLandscape } = meta;
+  const { filters, activeView } = meta;
   const CollectionContent = activeView === "kanban" ? Page.CollectionContent : Page.Content;
   const visibleBookings = filters.filtered;
 
@@ -34,22 +32,14 @@ export function BookingsScreen() {
         </Page.Heading>
         <Page.Controls>
           <Input aria-label="Search equipment bookings" name="booking-search" autoComplete="off" icon={<Search />} placeholder="Search equipment bookings…" value={filters.filters.search} onChange={handleSearch} />
-          <Drawer mobileSide="bottom" defaultSnapPoint={1}>
-            <Drawer.Trigger>
-              <CollectionToolbar.FilterButton icon={<FilterList />} count={filters.activeFilterCount} aria-label="Filter bookings">Filter</CollectionToolbar.FilterButton>
-            </Drawer.Trigger>
-            <BookingFilterDrawer filters={filters} />
-          </Drawer>
+          <BookingOptions filters={filters} view={activeView} onViewChange={actions.changeView} />
         </Page.Controls>
       </Page.Header>
 
-      <CollectionToolbar className="flex-wrap">
-        <CollectionToolbar.ListBoard value={activeView} onValueChange={actions.changeView} />
-        <AttentionScopeControl value={filters.filters.scope} onValueChange={filters.setScope} fill={isLandscape} />
-      </CollectionToolbar>
+      <AppliedFilters filters={filters.applied} />
 
       <CollectionContent className="flex flex-col gap-4">
-        {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load equipment bookings" error={meta.error} onRetry={actions.retry} /> : <>
+        {meta.isInitialLoading ? <Page.CollectionLoading label="Loading equipment bookings" /> : meta.error ? <ResourceLoadError title="Couldn't load equipment bookings" error={meta.error} onRetry={actions.retry} /> : <>
           {visibleBookings.length === 0 && <CollectionEmptyState
             icon={<TaskList />}
             title="No bookings yet"
@@ -59,7 +49,7 @@ export function BookingsScreen() {
             hidden={meta.emptyHidden}
           />}
           {activeView === "list" && visibleBookings.length > 0 && <BookingListView bookings={visibleBookings} onSelect={actions.selectBooking} />}
-          {activeView === "kanban" && <BookingKanbanView bookings={visibleBookings} />}
+          {activeView === "kanban" && visibleBookings.length > 0 && <BookingKanbanView bookings={visibleBookings} />}
         </>}
       </CollectionContent>
       </Page>

@@ -6,7 +6,7 @@ import { SelectField } from '@moc/ui/components/form/select-field'
 import { DateTimeFields } from '@moc/ui/components/form/date-time-fields'
 import { Modal } from '@moc/ui/components/overlays/modal'
 import { ConfirmationDialog } from '@moc/ui/components/overlays/confirmation-dialog'
-import { Label, Paragraph } from '@moc/ui/components/display/text'
+import { Paragraph } from '@moc/ui/components/display/text'
 import { Alert } from '@moc/ui/components/feedback/alert'
 import { LoadingSpinner } from '@moc/ui/components/feedback/spinner'
 import { useScheduledMessagesContext } from '../scheduled-messages-context'
@@ -32,8 +32,8 @@ export function ScheduledOccurrenceEditor() {
 
     return <>
         <Modal open={occurrence !== null} onOpenChange={actions.changeEditorOpen}>
-            <Modal.Portal><Modal.Backdrop /><Modal.Positioner><Modal.FullScreenPanel className="max-w-xl landscape:!max-w-none">
-                <Modal.Header><Label.md>Manage {meta.editingLabel}</Label.md></Modal.Header>
+            <Modal.Portal><Modal.Backdrop /><Modal.Positioner><Modal.Panel className="max-w-xl">
+                <Modal.Header>Manage {meta.editingLabel}</Modal.Header>
                 <Modal.Form onSubmit={actions.applyEdit}>
                 <Modal.Content>
                     <FormField label="Change"><SelectField name="edit-field" label="Change" items={meta.editFieldItems} value={state.edit.field} onValueChange={actions.changeEditField} /></FormField>
@@ -43,11 +43,11 @@ export function ScheduledOccurrenceEditor() {
                 </Modal.Content>
                 <Modal.Footer><Modal.Close><Button variant="secondary" disabled={state.busy}>Cancel</Button></Modal.Close><Button type="submit" disabled={state.busy}>{state.busy ? 'Applying…' : 'Apply change'}</Button></Modal.Footer>
                 </Modal.Form>
-            </Modal.FullScreenPanel></Modal.Positioner></Modal.Portal>
+            </Modal.Panel></Modal.Positioner></Modal.Portal>
         </Modal>
         {state.deleting ? <Modal open onOpenChange={actions.changeDeleteOpen}>
-            <Modal.Portal><Modal.Backdrop /><Modal.Positioner><Modal.FullScreenPanel className="max-w-lg landscape:!max-w-none">
-                <Modal.Header><Label.md>Delete {meta.deletingLabel || 'message'}</Label.md></Modal.Header>
+            <Modal.Portal><Modal.Backdrop /><Modal.Positioner><Modal.Panel className="max-w-lg">
+                <Modal.Header>Delete {meta.deletingLabel || 'message'}</Modal.Header>
                 <Modal.Form onSubmit={actions.deleteOccurrence}>
                 <Modal.Content>
                     {meta.showDeleteScope ? <FormField label="Delete"><SelectField name="delete-scope" label="Delete scope" items={meta.scopeItems} value={state.deleteScope} onValueChange={actions.changeDeleteScope} /></FormField> : null}
@@ -55,7 +55,7 @@ export function ScheduledOccurrenceEditor() {
                 </Modal.Content>
                 <Modal.Footer><Modal.Close><Button variant="secondary" disabled={state.busy}>Cancel</Button></Modal.Close><Button type="submit" variant="danger" disabled={state.busy}>{state.busy ? 'Deleting…' : 'Delete'}</Button></Modal.Footer>
                 </Modal.Form>
-            </Modal.FullScreenPanel></Modal.Positioner></Modal.Portal>
+            </Modal.Panel></Modal.Positioner></Modal.Portal>
         </Modal> : null}
         <ConfirmationDialog open={state.confirmation !== null} title={state.confirmation?.title ?? 'Confirm change'} description={state.confirmation?.description ?? ''} errorText={state.error} confirmLabel={state.confirmation?.label ?? 'Apply'} confirmVariant={state.confirmation?.op === 'draft.replace' ? 'secondary' : 'danger'} onConfirm={actions.confirm} onOpenChange={actions.changeConfirmationOpen} isConfirming={state.busy} />
     </>

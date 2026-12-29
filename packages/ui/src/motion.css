@@ -1,0 +1,129 @@
+/* Motion tokens and entrance sequences — see docs/design-system.md §11.
+   `static` keeps every token in the output, so scripts and app styles can read
+   them even when no utility does. */
+@theme static {
+  /* Entering: fast start, long settle. Exiting: accelerate away. Standard: between two resting states. */
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  /* A small overshoot for a control confirming a tap (tick, thumb). Never for layout. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --transition-duration-press: 100ms;
+  --transition-duration-fast: 140ms;
+  --transition-duration-base: 220ms;
+  --transition-duration-slow: 320ms;
+  --transition-duration-sheet: 420ms;
+  --default-transition-duration: 140ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Gap between neighbours in a sequence. */
+  --sequence-step: 30ms;
+  --sequence-duration: var(--transition-duration-slow);
+
+  --animate-fade-in: fade-in 500ms ease-out backwards;
+  --animate-slide-in: enter var(--transition-duration-slow) var(--ease-enter) backwards;
+  --animate-advance: advance 8s var(--ease-enter) both;
+  --animate-pop-in: pop-in var(--transition-duration-slow) var(--ease-spring) backwards;
+
+  /* Only the start is keyframed, so an element settles on whatever opacity it already has. */
+  @keyframes fade-in {
+    from { opacity: 0; }
+  }
+
+  /* `--enter-x` / `--enter-y` say where an element arrives from; the default is slightly below. */
+  @keyframes enter {
+    from { opacity: 0; translate: var(--enter-x, 0) var(--enter-y, 0.5rem); }
+  }
+
+  /* Progress of unknown length: quick at first, then ever slower, never complete. */
+  @keyframes advance {
+    from { scale: 0 1; }
+    to { scale: 0.92 1; }
+  }
+
+  @keyframes pop-in {
+    from { opacity: 0; scale: 0.6; }
+  }
+}
+
+/* The single reduced-motion rule. Every transition and entrance takes its time
+   from these tokens, so components never repeat `motion-reduce:` variants. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-duration-press: 0ms;
+    --transition-duration-fast: 0ms;
+    --transition-duration-base: 0ms;
+    --transition-duration-slow: 0ms;
+    --transition-duration-sheet: 0ms;
+    --default-transition-duration: 0ms;
+    --sequence-step: 0ms;
+    --animate-fade-in: none;
+    --sequence-animation: none;
+  }
+}
+
+/* Going back returns to something already seen, so nothing re-enters. */
+[data-navigation="back"] {
+  --sequence-animation: none;
+  --animate-fade-in: none;
+}
+
+/* A page seen before arrives as one piece: hopping between tabs stays quick. */
+[data-navigation="revisit"] {
+  --sequence-step: 0ms;
+  --sequence-duration: var(--transition-duration-base);
+  --enter-y: 0.25rem;
+  --animate-fade-in: none;
+}
+[data-navigation="revisit"] .sequence-groups > * { --sequence-start: 0ms; }
+
+/* Children arrive one after another. `--sequence-start` is inherited, so a
+   list inside a page continues the page's sequence instead of restarting it. */
+@utility sequence {
+  & > * {
+    animation: var(--sequence-animation, enter) var(--sequence-duration) var(--ease-enter) backwards;
+    animation-delay: calc(var(--sequence-start, 0ms) + var(--sequence-index, 0) * var(--sequence-step));
+  }
+  /* Set explicitly: a nested first child would otherwise inherit its parent's index and arrive late. */
+  & > :first-child { --sequence-index: 0; }
+  & > :nth-child(2) { --sequence-index: 1; }
+  & > :nth-child(3) { --sequence-index: 2; }
+  & > :nth-child(4) { --sequence-index: 3; }
+  & > :nth-child(5) { --sequence-index: 4; }
+  & > :nth-child(n + 6) { --sequence-index: 5; }
+}
+
+/* Offsets nested sequences without animating the groups themselves. */
+@utility sequence-groups {
+  & > * { --sequence-start: 40ms; }
+  & > :nth-child(2) { --sequence-start: 80ms; }
+  & > :nth-child(n + 3) { --sequence-start: 120ms; }
+}
+
+/* A message that turns up in a page makes room for itself, so what is below
+   slides down. Browsers that cannot animate to an automatic height only fade it.
+   The minimum height grows too: a flex column keeps items at their content height. */
+@utility make-room {
+  opacity: 1;
+  transition: opacity var(--transition-duration-base) var(--ease-enter);
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    overflow: hidden;
+    min-height: fit-content;
+    interpolate-size: allow-keywords;
+    transition-property: height, min-height, padding-block, opacity;
+
+    /* Important, because the element's own padding utility comes later. */
+    @starting-style {
+      height: 0;
+      min-height: 0;
+      padding-block: 0 !important;
+    }
+  }
+}

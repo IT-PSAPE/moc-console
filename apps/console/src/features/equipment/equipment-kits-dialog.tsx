@@ -34,8 +34,8 @@ export function EquipmentKitsDialog({ workspaceId }: { workspaceId: string }) {
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>
-          <Modal.FullScreenPanel>
-            <Modal.Header><Label.md>{state.editor ? state.editor.updatedAt ? 'Edit equipment kit' : 'New equipment kit' : 'Equipment kits'}</Label.md></Modal.Header>
+          <Modal.Panel>
+            <Modal.Header>{state.editor ? state.editor.updatedAt ? 'Edit equipment kit' : 'New equipment kit' : 'Equipment kits'}</Modal.Header>
             {state.editor ? (
               <Modal.Form onSubmit={actions.save}>
                 {state.error ? <Notification title="Couldn't save kit" description={state.error} variant="error" /> : null}
@@ -75,7 +75,7 @@ export function EquipmentKitsDialog({ workspaceId }: { workspaceId: string }) {
                 </Modal.Footer>
               </>
             )}
-          </Modal.FullScreenPanel>
+          </Modal.Panel>
         </Modal.Positioner>
       </Modal.Portal>
       <ConfirmationDialog open={Boolean(state.deleteKit)} onOpenChange={actions.changeDeleteOpen} onConfirm={actions.remove} finalFocus={actions.restoreDeleteFocus}

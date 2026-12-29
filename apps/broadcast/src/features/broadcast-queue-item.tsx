@@ -21,7 +21,7 @@ export function BroadcastQueueItem({ display, isActive, item, onSelect }: Broadc
     <li>
       <InteractiveSurface
         aria-current={isActive ? "true" : undefined}
-        className="flex w-full min-w-0 items-start gap-3 rounded-lg p-1.5 transition-colors hover:bg-secondary focus-visible:-outline-offset-2!"
+        className="flex w-full min-w-0 items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-secondary focus-visible:-outline-offset-2!"
         onClick={handleSelect}
       >
         <BroadcastCover alt="" className="size-10 rounded-md" coverUrl={display.coverUrl} iconClassName="size-4" title={display.title} />

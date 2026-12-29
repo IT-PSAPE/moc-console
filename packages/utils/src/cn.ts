@@ -1,6 +1,6 @@
 import { extendTailwindMerge } from "tailwind-merge";
 
-// Teach tailwind-merge the named spacing tokens from packages/ui/src/index.css so
+// Teach tailwind-merge the named spacing and motion tokens from packages/ui/src so
 // `h-control` / `size-control-sm` / `pt-page-top` etc. are recognised as members of
 // the height/width/padding groups and correctly override (or get overridden by)
 // numeric utilities such as `h-9`. Without this, both classes survive the merge
@@ -21,6 +21,10 @@ const twMerge = extendTailwindMerge({
                 "page-gutter",
                 "page-top",
             ],
+            ease: ["enter", "exit", "standard", "sheet", "spring"],
+        },
+        classGroups: {
+            duration: [{ duration: ["press", "fast", "base", "slow", "sheet"] }],
         },
     },
 });

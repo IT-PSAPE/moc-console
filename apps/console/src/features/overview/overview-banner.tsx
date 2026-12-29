@@ -8,7 +8,7 @@ import { useOverviewContext } from './overview-context'
 export function OverviewBanner() {
   const { state, actions } = useOverviewContext()
   return (
-    <Card role="region" aria-label="Daily quote" aria-busy={state.quoteLoading || undefined} className="relative isolate min-h-[12.5rem] flex-row items-center border-0 bg-quote-art p-4 shadow-none motion-safe:animate-fade-in tablet:p-3 landscape:min-h-[9.5rem] landscape:items-end landscape:pt-16 portrait:p-2 portrait:pt-14">
+    <Card role="region" aria-label="Daily quote" aria-busy={state.quoteLoading || undefined} className="relative isolate min-h-[12.5rem] flex-row items-center border-0 bg-quote-art p-4 shadow-none animate-fade-in tablet:p-3 landscape:min-h-[9.5rem] landscape:items-end landscape:pt-16 portrait:p-2 portrait:pt-14">
       <img src={landscape} alt="" className="pointer-events-none absolute inset-0 -z-20 size-full object-cover object-[76%_center] dark:opacity-60 landscape:object-[84%_center]" />
       {state.quoteImageUrl ? <img key={state.quoteImageUrl} src={state.quoteImageUrl} alt="" onError={actions.hideQuoteImage} className="pointer-events-none absolute inset-0 -z-10 size-full object-cover dark:opacity-70" /> : null}
       <Card.Content className="w-[54%] min-w-0 max-w-[42rem] rounded-lg border-0 bg-primary px-6 py-5 tablet:w-[60%] tablet:px-5 landscape:w-full landscape:max-w-none portrait:px-4 portrait:py-4">

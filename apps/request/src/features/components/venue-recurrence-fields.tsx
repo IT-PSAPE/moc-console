@@ -65,7 +65,7 @@ export function VenueRecurrenceFields({ value, bookingDate, errors, onChange }: 
   function renderWeekday(item: (typeof venueRecurrenceWeekdays)[number]) {
     return (
       <Checkbox key={item.value} value={String(item.value)} checked={value?.weekdays.includes(item.value) ?? false} onChange={handleWeekdayChange}>
-        <Paragraph.xs>{item.label}</Paragraph.xs>
+        {item.label}
       </Checkbox>
     )
   }
@@ -81,7 +81,7 @@ export function VenueRecurrenceFields({ value, bookingDate, errors, onChange }: 
   }
 
   return (
-    <section className="flex flex-col gap-4 border-t border-secondary pt-5">
+    <section className="flex flex-col gap-4 border-t border-secondary pt-4">
       <FormField label="Repeat" htmlFor="venue-repeat">
         <Select.Root name="venue-repeat" items={venueRecurrencePresetItems} value={preset} onValueChange={handlePresetChange}>
           <Select.Trigger id="venue-repeat" aria-label="Repeat booking" />

@@ -72,7 +72,7 @@ function FeedbackFixture() {
 
     return (
         <main id="feedback-surface" className="flex min-h-svh flex-col items-start gap-3 bg-primary p-6 text-primary">
-            <Label.lg>Notification verification</Label.lg>
+            <Label.md>Notification verification</Label.md>
             <Paragraph.sm>Render {renderCount} · Retries {retryCount}</Paragraph.sm>
             <Paragraph.sm data-testid="long-retry-count">Long retries: {longRetryCount}</Paragraph.sm>
             <Paragraph.sm data-testid="dedupe-ids">Feedback IDs: {dedupeIds.join(',')}</Paragraph.sm>

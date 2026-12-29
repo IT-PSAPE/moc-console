@@ -88,7 +88,7 @@ export function RequestPanelContent({ request, onClose, open, isDirtyRef, reques
     <>
       {/* Toolbar */}
       <RequestShareActions.Root request={store.state.draft} targetRef={shareTargetRef}>
-        <SplitPanel.Header className="gap-2">
+        <SplitPanel.Header>
           <Button.Icon ref={closeRef} aria-label="Close request" variant="ghost" size="sm" icon={<Xmark />} onClick={guard.actions.requestClose} />
           <Button.Icon
             variant="ghost"
@@ -120,9 +120,9 @@ export function RequestPanelContent({ request, onClose, open, isDirtyRef, reques
                 )}
               </Dropdown.Item>
               <Dropdown.Separator />
-              <Dropdown.Item disabled={!detail.meta.canDelete} onSelect={detail.actions.openDeleteModal}>
-                <Trash className="size-4 text-error" />
-                <span className="text-error">Delete</span>
+              <Dropdown.Item tone="danger" disabled={!detail.meta.canDelete} onSelect={detail.actions.openDeleteModal}>
+                <Trash className="size-4" />
+                Delete
               </Dropdown.Item>
             </Dropdown.Panel>
           </Dropdown>}
@@ -135,7 +135,8 @@ export function RequestPanelContent({ request, onClose, open, isDirtyRef, reques
             <EditConflictFeedback {...detail.conflictFeedback} focusOnResolved={store.state.isDirty ? saveRef : closeRef} />
             <RequestMetaFields
               request={store.state.draft}
-              editable={detail.meta.canEdit}
+              editable={detail.meta.canUpdate}
+              isBusy={detail.meta.isBusy}
               dueDate={detail.dueDate}
               onFieldChange={store.actions.updateField}
             >
@@ -143,17 +144,17 @@ export function RequestPanelContent({ request, onClose, open, isDirtyRef, reques
               <RequestLinkedRecords request={request} enabled={open} />
             </RequestMetaFields>
 
-            <Divider className="my-0" />
+            <Divider />
             <RequestFiveW request={store.state.draft} />
 
             {store.state.draft.flow && (
               <>
-                <Divider className="my-0" />
+                <Divider />
                 <RequestFlow request={store.state.draft} />
               </>
             )}
 
-            <Divider className="my-0" />
+            <Divider />
             <ItemDiscussionPanel kind="request" itemId={request.id} enabled={open} />
           </div>
         </SplitPanel.Content>

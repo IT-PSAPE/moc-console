@@ -10,8 +10,8 @@ export type BookingQuickAction = {
   errorTitle: string;
 };
 
-const checkOut: BookingQuickAction = { status: "checked_out", label: "Check out", pendingLabel: "Checking out…", successTitle: "Checked out", errorTitle: "Failed to check out" };
-const markReturned: BookingQuickAction = { status: "returned", label: "Mark returned", pendingLabel: "Marking returned…", successTitle: "Marked returned", errorTitle: "Failed to mark returned" };
+const checkOut: BookingQuickAction = { status: "checked_out", label: "Check out", pendingLabel: "Checking out…", successTitle: "Checked out", errorTitle: "Couldn't check out" };
+const markReturned: BookingQuickAction = { status: "returned", label: "Mark returned", pendingLabel: "Marking returned…", successTitle: "Marked returned", errorTitle: "Couldn't mark returned" };
 
 /** The next lifecycle step staff take from a booking's current status. */
 export function getBookingQuickAction(status: BookingStatus): BookingQuickAction | null {

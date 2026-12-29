@@ -61,7 +61,7 @@ export function TrackScreen() {
       <FlowHeader title="Track submission" description="Enter your tracking code to view its status." onBack={handleBack} />
 
       <PublicFlow>
-        <form onSubmit={handleSubmit} className="my-16 flex gap-2 portrait:my-10">
+        <form onSubmit={handleSubmit} className="my-8 flex gap-2 portrait:my-6">
           <Input
             ref={codeRef}
             aria-label="Tracking code"
@@ -78,7 +78,7 @@ export function TrackScreen() {
           </Button>
         </form>
 
-        {state.error && <Alert className="mb-5" title={state.error} variant="error" />}
+        {state.error && <Alert className="mb-4" title={state.error} variant="error" />}
 
         {!state.result && !state.loading && <RecentSubmissions items={recent.state.items} onSelect={actions.lookupRecent} onRemove={recent.actions.remove} />}
 
@@ -92,25 +92,25 @@ export function TrackScreen() {
 
           {state.result && !state.editing && (
             <>
-              {state.deleteRecovery === 'refreshing' && <Alert className="mb-5" title="Loading the latest submission details…" />}
+              {state.deleteRecovery === 'refreshing' && <Alert className="mb-4" title="Loading the latest submission details…" />}
               {state.deleteRecovery === 'retry' && (
                 <Alert
-                  className="mb-5"
-                  title="Could not load the latest details"
+                  className="mb-4"
+                  title="Couldn't load the latest details"
                   description="Refresh this submission before making any further changes."
                   variant="error"
                   action={<Button variant="secondary" size="sm" onClick={actions.retryDeleteRefresh}>Refresh details</Button>}
                 />
               )}
-              {state.deleteRecovery === 'review' && <Alert className="mb-5" title="This submission changed" description="Review the latest details below before confirming deletion again." />}
+              {state.deleteRecovery === 'review' && <Alert className="mb-4" title="This submission changed" description="Review the latest details below before confirming deletion again." />}
               {!state.canModify && !state.needsDeleteRefresh && (
-                <Alert className="mb-5" title="Changes are closed" description="This submission has already started or reached a final status, so it can no longer be edited or deleted with the tracking code." />
+                <Alert className="mb-4" title="Changes are closed" description="This submission has already started or reached a final status, so it can no longer be edited or deleted with the tracking code." />
               )}
               <TrackingResult data={state.result} />
               {state.canModify && !state.needsDeleteRefresh && (
                 <PublicFlow.Actions>
                   <Button data-tracking-edit variant="secondary" icon={<EditPencil />} onClick={actions.beginEdit}>Edit details</Button>
-                  <Button variant="danger" icon={<Trash />} onClick={actions.openDelete}>Delete submission</Button>
+                  <Button variant="danger-secondary" icon={<Trash />} onClick={actions.openDelete}>Delete submission</Button>
                 </PublicFlow.Actions>
               )}
             </>

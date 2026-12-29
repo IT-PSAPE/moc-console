@@ -18,8 +18,7 @@ export function RequestKanbanView({ requests }: { requests: Request[] }) {
                     return (
                         <KanbanBoard.Column key={group.key} id={group.key}>
                             <KanbanBoard.ColumnHeader>
-                                <Indicator.Dot color={group.color} />
-                                <span>{group.label}</span>
+                                <Indicator.Label color={group.color}>{group.label}</Indicator.Label>
                                 <Badge label={String(items.length)} />
                             </KanbanBoard.ColumnHeader>
                             <KanbanBoard.ColumnContent>

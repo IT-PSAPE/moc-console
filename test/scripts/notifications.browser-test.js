@@ -10,6 +10,11 @@ async (page) => {
         if (!condition) throw new Error(message);
     }
 
+    // Positions are only final once the entrance animations have finished.
+    async function settleMotion() {
+        await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => undefined))));
+    }
+
     async function reset(width = 1440, height = 900) {
         await page.setViewportSize({ width, height });
         await page.reload();
@@ -74,6 +79,7 @@ async (page) => {
     assert(persistentErrorCount === 1, `Expected one persistent error notification; found ${persistentErrorCount}: ${await region.innerText()}`);
 
     await reset();
+    await settleMotion();
     const desktop = await cards.last().boundingBox();
     assert(desktop && Math.abs(1440 - desktop.x - desktop.width - 24) < 2, 'Desktop placement is not bottom right');
     assert(desktop && Math.abs(900 - desktop.y - desktop.height - 24) < 2, 'Desktop bottom inset is incorrect');
@@ -144,6 +150,7 @@ async (page) => {
     await page.screenshot({ path: 'output/playwright/notifications/desktop-stack.png', scale: 'css' });
 
     await reset(390, 844);
+    await settleMotion();
     const mobile = await cards.last().boundingBox();
     assert(mobile && Math.abs(mobile.x + mobile.width / 2 - 195) < 2, 'Mobile notifications are not centered');
     assert(mobile && Math.abs(844 - mobile.y - mobile.height - 16) < 2, 'Mobile notifications are not at the bottom');
@@ -175,6 +182,7 @@ async (page) => {
     assert(longCardVisibility, 'Focusing a long notification did not scroll it into the notification viewport');
     await page.keyboard.press('Tab');
     assert(await longRetry.evaluate(element => element === document.activeElement), 'Tab did not reach the long notification Retry action');
+    await settleMotion();
     const longRetryBounds = await longRetry.boundingBox();
     const notificationBounds = await region.boundingBox();
     assert(longRetryBounds && notificationBounds && longRetryBounds.y >= notificationBounds.y && longRetryBounds.y + longRetryBounds.height <= notificationBounds.y + notificationBounds.height, 'The long notification Retry action is clipped outside the notification viewport');
@@ -183,20 +191,25 @@ async (page) => {
 
     await reset(320, 480);
     await page.getByRole('button', { name: 'Show six errors', exact: true }).click();
+    await settleMotion();
     const blankViewportTarget = await page.evaluate(() => {
         const viewport = document.querySelector('[aria-label="Notifications"]');
         const target = [...document.querySelectorAll('main button')].find(button => button.textContent?.trim() === 'Show deduped error');
         if (!viewport || !target) return null;
         const viewportBounds = viewport.getBoundingClientRect();
-        const targetBounds = target.getBoundingClientRect();
         const cards = [...viewport.querySelectorAll('[role="dialog"], [role="alertdialog"]')].map(card => card.getBoundingClientRect());
-        const x = targetBounds.x + targetBounds.width / 2;
-        for (let y = Math.ceil(targetBounds.top); y < targetBounds.bottom; y += 2) {
-            const inGap = cards.some((card, index) => index > 0 && cards[index - 1].bottom <= y && card.top >= y);
-            const inViewport = x >= viewportBounds.left && x <= viewportBounds.right && y >= viewportBounds.top && y <= viewportBounds.bottom;
-            const insideCard = cards.some(card => x >= card.left && x <= card.right && y >= card.top && y <= card.bottom);
-            const hit = document.elementFromPoint(x, y);
-            if (inViewport && inGap && !insideCard && (hit === target || target.contains(hit))) return { x, y, inGap, inViewport, insideCard, targetHit: true };
+        // Bring the button under the gap by scrolling, wherever the page's layout puts it.
+        for (let scrollTop = 0; scrollTop <= document.documentElement.scrollHeight - window.innerHeight; scrollTop += 4) {
+            window.scrollTo({ top: scrollTop, behavior: 'instant' });
+            const targetBounds = target.getBoundingClientRect();
+            const x = targetBounds.x + targetBounds.width / 2;
+            for (let y = Math.ceil(targetBounds.top); y < targetBounds.bottom; y += 2) {
+                const inGap = cards.some((card, index) => index > 0 && cards[index - 1].bottom <= y && card.top >= y);
+                const inViewport = x >= viewportBounds.left && x <= viewportBounds.right && y >= viewportBounds.top && y <= viewportBounds.bottom;
+                const insideCard = cards.some(card => x >= card.left && x <= card.right && y >= card.top && y <= card.bottom);
+                const hit = document.elementFromPoint(x, y);
+                if (inViewport && inGap && !insideCard && (hit === target || target.contains(hit))) return { x, y, inGap, inViewport, insideCard, targetHit: true };
+            }
         }
         return null;
     });
@@ -308,6 +321,7 @@ async (page) => {
         await page.locator('main button').filter({ hasText: 'Show six errors' }).evaluate(element => element.click());
         await settle();
         assert(await cards.count() === 12, `Expected the full notification stack at ${width}×${height}`);
+        await settleMotion();
         const compactDock = await region.boundingBox();
         assert(compactDock && compactDock.y <= 18, `Notifications did not move to the top at ${width}×${height}`);
         const compactViewport = await region.evaluate(element => ({ height: element.clientHeight, maxHeight: Number.parseFloat(getComputedStyle(element).maxHeight), scrollHeight: element.scrollHeight, inertCount: Array.from(element.children).filter(child => child.inert).length }));

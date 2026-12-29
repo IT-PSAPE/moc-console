@@ -3,8 +3,10 @@ import { cn } from '@moc/utils/cn'
 import { CaretDown as NavArrowDown, MagnifyingGlass as Search, X as Xmark } from '../../icons'
 import { createContext, Fragment, useContext, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useIsLandscape } from '../../hooks/use-is-landscape'
+import { useSheetListActions } from '../../hooks/use-sheet-list-actions'
 import { Drawer } from '../overlays/drawer'
-import { mobileSheetListContentClassName, mobileSheetPositionerClassName } from '../overlays/mobile-sheet'
+import { mobileSheetListClassName, mobileSheetListContentClassName, mobileSheetPositionerClassName, mobileSheetSearchPanelClassName } from '../overlays/mobile-sheet'
+import { popupMotionClassName } from '../overlays/overlay-motion'
 import { useOverlayStack } from '../overlays/overlay-provider'
 
 // A filterable select over `@base-ui/react/combobox`, in the same visual
@@ -68,6 +70,7 @@ function useComboboxContext(): ComboboxContextValue {
 function ComboboxRoot<Value>({ children, defaultOpen, itemToStringLabel, modal, multiple = false, onOpenChange, open, ...props }: ComboboxRootProps<Value>) {
     const isLandscape = useIsLandscape()
     const triggerRef = useRef<HTMLElement | null>(null)
+    const { actionsRef, handleSheetOpenChangeComplete } = useSheetListActions()
     const isControlled = open !== undefined
     const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen ?? false)
     const isOpen = isControlled ? open : uncontrolledOpen
@@ -91,17 +94,17 @@ function ComboboxRoot<Value>({ children, defaultOpen, itemToStringLabel, modal, 
     // multi-value generics, which a runtime-boolean wrapper can't express.
     // The cast is contained here.
     const Root = BaseCombobox.Root as unknown as (
-        p: ComboboxRootProps<Value>,
+        p: ComboboxRootProps<Value> & Pick<BaseCombobox.Root.Props<Value>, 'actionsRef'>,
     ) => React.JSX.Element
     const combobox = (
         <ComboboxContext.Provider value={{ isLandscape, itemToStringLabel: itemToStringLabel as ((item: unknown) => string) | undefined, multiple }}>
-            <Root {...props} itemToStringLabel={itemToStringLabel} modal={isLandscape ? false : modal} multiple={multiple} open={isOpen} onOpenChange={handleOpenChange}>{children}</Root>
+            <Root {...props} actionsRef={isLandscape ? actionsRef : undefined} itemToStringLabel={itemToStringLabel} modal={isLandscape ? false : modal} multiple={multiple} open={isOpen} onOpenChange={handleOpenChange}>{children}</Root>
         </ComboboxContext.Provider>
     )
 
     if (!isLandscape) return combobox
 
-    return <Drawer mobileSide="bottom" open={isOpen} onOpenChange={handleDrawerOpenChange} triggerRef={triggerRef}>{combobox}</Drawer>
+    return <Drawer mobileSide="bottom" open={isOpen} onOpenChange={handleDrawerOpenChange} onOpenChangeComplete={handleSheetOpenChangeComplete} triggerRef={triggerRef}>{combobox}</Drawer>
 }
 
 // Base UI allows `className` to be a function of component state. None of
@@ -277,10 +280,10 @@ function ComboboxContent({ children, className, empty = 'No matches', footer, se
                 <Drawer.Backdrop />
                 <BaseCombobox.Portal container={overlayState.rootElement ?? undefined}>
                     <BaseCombobox.Positioner className={mobileSheetPositionerClassName}>
-                        <Drawer.Panel aria-label={multiple ? 'Select options' : title}>
+                        <Drawer.Panel className={mobileSheetSearchPanelClassName} aria-label={multiple ? 'Select options' : title}>
                             <Drawer.Content className={mobileSheetListContentClassName}>
                                 <BaseCombobox.Popup className="flex min-h-0 flex-1 flex-col outline-none">
-                                    <div className="flex shrink-0 flex-col gap-3 border-b border-secondary px-4 pb-3">
+                                    <div className="flex shrink-0 flex-col gap-3 border-b border-secondary px-5 pt-1 pb-3">
                                         <span className="label-md text-primary">{multiple ? 'Select options' : title}</span>
                                         <BaseCombobox.InputGroup className={cn(fieldShell, 'flex-nowrap')}>
                                             <BaseCombobox.Input
@@ -292,7 +295,7 @@ function ComboboxContent({ children, className, empty = 'No matches', footer, se
                                             </BaseCombobox.Icon>
                                         </BaseCombobox.InputGroup>
                                     </div>
-                                    <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-2">
+                                    <div className={cn(mobileSheetListClassName, 'pt-2')}>
                                         <BaseCombobox.Empty className="px-2 py-6 text-center paragraph-sm text-quaternary empty:p-0">
                                             {empty}
                                         </BaseCombobox.Empty>
@@ -300,7 +303,7 @@ function ComboboxContent({ children, className, empty = 'No matches', footer, se
                                     </div>
                                     {footer}
                                     {multiple ? (
-                                        <div className="shrink-0 border-t border-secondary p-3">
+                                        <div className="shrink-0 border-t border-secondary px-5 py-3">
                                             <BaseCombobox.Trigger className="flex h-control-lg w-full items-center justify-center rounded-lg bg-brand_solid px-3 label-sm text-on-brand hover:bg-brand_solid/90">
                                                 Done
                                             </BaseCombobox.Trigger>
@@ -317,7 +320,7 @@ function ComboboxContent({ children, className, empty = 'No matches', footer, se
 
     return (
         <BaseCombobox.Portal container={overlayState.rootElement ?? undefined}>
-            <BaseCombobox.Positioner sideOffset={6} className="z-[9050] outline-none">
+            <BaseCombobox.Positioner sideOffset={6} className="z-popup outline-none">
                 <BaseCombobox.Popup
                     className={cn(
                         // `pointer-events-auto` is required: #overlay-root sets
@@ -325,9 +328,7 @@ function ComboboxContent({ children, className, empty = 'No matches', footer, se
                         // page behind it, and each popup surface opts back in. Without
                         // it the list renders but no item can be clicked or hovered.
                         'pointer-events-auto max-h-[min(var(--available-height),16rem)] w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border border-secondary bg-primary p-1 shadow-lg outline-none',
-                        'origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 motion-reduce:transition-none',
-                        'data-[starting-style]:scale-95 data-[starting-style]:opacity-0',
-                        'data-[ending-style]:scale-95 data-[ending-style]:opacity-0',
+                        popupMotionClassName,
                         className,
                     )}
                 >

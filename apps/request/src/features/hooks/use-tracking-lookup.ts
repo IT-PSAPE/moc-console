@@ -5,6 +5,7 @@ import type { TrackingResult } from '@/types/tracking'
 import type { TrackingEditGuard } from './use-tracking-editor'
 import { canRequesterModify } from '@/features/tracking-submission'
 import { removeRecentSubmission, renameRecentSubmission } from '@/data/recent-submissions'
+import { getErrorMessage } from '@moc/utils/get-error-message'
 
 type Continuation = () => Promise<void> | void
 
@@ -92,7 +93,7 @@ export function useTrackingLookup(initialTrackingCode = '') {
       }
     } catch (err) {
       if (!isCurrentLookup()) return
-      setError(err instanceof Error ? err.message : 'Failed to look up tracking code')
+      setError(getErrorMessage(err, "Couldn't look up tracking code"))
     } finally {
       if (currentRequest === requestVersion.current) setLoading(false)
     }
@@ -270,7 +271,7 @@ export function useTrackingLookup(initialTrackingCode = '') {
       } else if (err instanceof TrackingSubmissionError && err.status === 404) {
         showMissingSubmission()
       } else {
-        setDeleteError(err instanceof Error ? err.message : 'Failed to delete the submission')
+        setDeleteError(getErrorMessage(err, "Couldn't delete the submission"))
       }
     } finally {
       if (pendingDelete.current === currentRequest) pendingDelete.current = null

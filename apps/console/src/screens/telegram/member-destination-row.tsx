@@ -20,9 +20,9 @@ export function MemberDestinationRow({ user, onOpenConnect }: MemberDestinationR
           <ListItemCard.MetaItem icon={<Envelope />}>{user.email}</ListItemCard.MetaItem>
         </ListItemCard.Meta>
       </ListItemCard.Content>
-      <ListItemCard.Trailing>
+      <ListItemCard.Accessory>
         <Button.Icon size="sm" variant="ghost" icon={<Link />} onClick={handleOpenConnect} aria-label={`Connect events to ${user.name} ${user.surname}`} />
-      </ListItemCard.Trailing>
+      </ListItemCard.Accessory>
     </ListItemCard.Root>
   )
 }

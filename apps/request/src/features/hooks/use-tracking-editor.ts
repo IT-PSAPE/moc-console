@@ -6,6 +6,7 @@ import { lookupTrackingCode, TrackingSubmissionError } from '@/data/tracking-sub
 import { canRequesterModify } from '@/features/tracking-submission'
 import type { TrackingResult } from '@/types/tracking'
 import type { SetStateAction } from 'react'
+import { getErrorMessage } from '@moc/utils/get-error-message'
 
 type TrackingEditorOptions<Result extends TrackingResult, Data extends object> = {
   result: Result
@@ -115,7 +116,7 @@ export function useTrackingEditor<Result extends TrackingResult, Data extends ob
       setLocked(false)
       if (reconciled.conflicts.length === 0) setNotice('Latest saved details loaded. Your edits are kept. Review the form before saving again.')
     } catch {
-      if (operation.active) setError('Could not load the latest details. Your edits are kept. Check your connection and try again.')
+      if (operation.active) setError("Couldn't load the latest details. Your edits are kept. Check your connection and try again.")
     } finally {
       operation.pending = false
       if (operation.active) setBusy(null)
@@ -145,7 +146,7 @@ export function useTrackingEditor<Result extends TrackingResult, Data extends ob
       setNotice('Your submitted changes were saved. Newer edits are kept below. Review and save them when ready.')
     } catch (failure) {
       if (operation.active && !onFailure?.(failure, draft, editRef.current.draft)) {
-        setError(failure instanceof Error ? failure.message : 'The submission could not be updated.')
+        setError(getErrorMessage(failure, 'The submission could not be updated.'))
         if (failure instanceof TrackingSubmissionError && failure.status === 409
           && (failure.code === 'stale' || failure.code === 'locked')) {
           operation.requiresRefresh = true

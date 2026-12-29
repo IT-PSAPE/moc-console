@@ -6,10 +6,11 @@ import type { Broadcast } from "@moc/types/broadcast/broadcast"
 import { Decision } from "@moc/ui/components/display/decision"
 import { Button } from "@moc/ui/components/controls/button"
 import { EmptyState } from "@moc/ui/components/feedback/empty-state"
-import { LoadingSpinner, Spinner } from "@moc/ui/components/feedback/spinner"
+import { Spinner } from "@moc/ui/components/feedback/spinner"
 import { Radio as Antenna } from '@moc/ui/icons'
 import { useParams } from "react-router-dom"
 import { BroadcastLayout } from "@/features/broadcast-layout"
+import { BroadcastBootScreen } from "./broadcast-boot-screen"
 
 const emptyBroadcastTitle = "Nothing is queued yet"
 
@@ -40,7 +41,7 @@ export function PublicBroadcastScreen() {
   return (
     <Decision value={broadcast} loading={isLoading}>
       <Decision.Loading>
-        <BroadcastLayout><LoadingSpinner /></BroadcastLayout>
+        <BroadcastBootScreen />
       </Decision.Loading>
       <Decision.Empty>
         <BroadcastLayout>

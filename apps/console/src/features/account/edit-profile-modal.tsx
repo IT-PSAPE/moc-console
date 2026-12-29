@@ -4,7 +4,7 @@ import { RemoveAvatarModal } from "@/features/account/remove-avatar-modal"
 import { Button } from "@moc/ui/components/controls/button"
 import { Avatar } from "@moc/ui/components/display/avatar"
 import { Notification } from "@moc/ui/components/feedback/notification"
-import { Label, Paragraph } from "@moc/ui/components/display/text"
+import { Paragraph } from "@moc/ui/components/display/text"
 import { FormField } from "@moc/ui/components/form/form-field"
 import { Fieldset } from "@moc/ui/components/form/fieldset"
 import { Input } from "@moc/ui/components/form/input"
@@ -68,13 +68,13 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
         <Modal.Portal>
           <Modal.Backdrop />
           <Modal.Positioner>
-            <Modal.FullScreenPanel className="max-w-lg">
-              <Modal.Header><Label.md>Edit profile</Label.md></Modal.Header>
+            <Modal.Panel className="max-w-lg">
+              <Modal.Header>Edit profile</Modal.Header>
               <Modal.Form onSubmit={actions.save}>
               <Modal.Content aria-busy={state.isSaving}>
                 <Fieldset disabled={state.isSaving}>
                 {profile ? (
-                  <div className="flex flex-col gap-5">
+                  <div className="flex flex-col gap-4">
                     <div className="flex flex-col items-center gap-2 py-2">
                       <div className="relative">
                         {profile.avatarUrl
@@ -85,7 +85,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
                           aria-label="Change profile photo"
                           variant="secondary"
                           icon={<Camera />}
-                          className="absolute -bottom-1 -right-1 rounded-full"
+                          className="absolute -bottom-2 -right-2 rounded-full"
                           disabled={state.isUploadingAvatar}
                           onClick={actions.pickAvatar}
                         />
@@ -98,7 +98,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
                       <Input aria-label="Profile photo" ref={fileInputRef} name="avatar" type="file" accept="image/*" onChange={actions.selectAvatar} style="ghost" className="hidden" />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 portrait:grid-cols-1">
+                    <div className="grid grid-cols-2 gap-4 portrait:grid-cols-1">
                       <FormField label="First name" htmlFor="given-name" required>
                         <Input id="given-name" aria-label="First name" autoComplete="given-name" name="given-name" value={state.name} onChange={handleNameChange} />
                       </FormField>
@@ -156,7 +156,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
                 <Button type="submit" disabled={!meta.canSave}>{state.isSaving ? "Saving…" : "Save"}</Button>
               </Modal.Footer>
               </Modal.Form>
-            </Modal.FullScreenPanel>
+            </Modal.Panel>
           </Modal.Positioner>
         </Modal.Portal>
       </Modal>

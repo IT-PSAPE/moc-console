@@ -12,6 +12,7 @@ import type { CreateStreamParams, StreamMutationResult } from "./create-stream-t
 import { MocApiError } from "@moc/sdk"
 import { youtubeWatchUrl } from "@moc/utils/youtube-broadcast"
 import { assertNoProviderCreateIssues, youtubeCreateIssues } from "@/utils/provider-create-validation"
+import { getErrorMessage } from "@moc/utils/get-error-message"
 
 // YouTube requires a future timestamp, even when an operator wants to start immediately.
 const IMMEDIATE_START_LEAD_MS = 60_000
@@ -82,7 +83,7 @@ export async function createStream(params: CreateStreamParams, requestedWorkspac
       await releaseRejectedYouTubeAttempt(attempt, error)
       throw error
     }
-    const message = error instanceof Error ? error.message : "Retry to finish the known YouTube creation."
+    const message = getErrorMessage(error, "Retry to finish the known YouTube creation.")
     await noteProviderCreateFailure(attempt, message)
     if (Object.keys(attempt.remoteIds).length) throw new ProviderCreateOutcomeError(message, attempt)
     throw error

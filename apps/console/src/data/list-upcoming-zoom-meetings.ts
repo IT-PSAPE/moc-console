@@ -12,7 +12,7 @@ export async function listUpcomingZoomMeetings(workspaceId: string, generation: 
   do {
     const suffix = pageToken ? `&next_page_token=${encodeURIComponent(pageToken)}` : ""
     const response = await zoomApiFetch(`/users/me/meetings?type=upcoming&page_size=300${suffix}`, { workspaceId, generation })
-    if (!response.ok) throw await providerRequestError(response, "Failed to fetch Zoom meetings")
+    if (!response.ok) throw await providerRequestError(response, "Couldn't fetch Zoom meetings")
     const page = await response.json() as { meetings?: ZoomMeetingSummary[]; next_page_token?: string }
     meetings.push(...(page.meetings ?? []))
     pageToken = page.next_page_token

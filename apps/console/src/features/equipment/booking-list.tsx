@@ -1,6 +1,5 @@
 import { GroupedList } from "@moc/ui/components/display/grouped-list";
 import { Indicator } from "@moc/ui/components/display/indicator";
-import { Label } from "@moc/ui/components/display/text";
 import type { Booking } from "@moc/types/equipment";
 import { bookingStatusGroup } from "@moc/types/equipment";
 import { BookingListRow } from "./booking-list-row";
@@ -18,8 +17,7 @@ export function BookingListView({ bookings, onSelect }: { bookings: Booking[]; o
         return (
           <GroupedList.Group key={group.key}>
             <GroupedList.Header>
-              <Indicator.Dot color={group.color} className="size-2" />
-              <Label.xs className="text-quaternary">{group.label}</Label.xs>
+              <Indicator.Label color={group.color}>{group.label}</Indicator.Label>
             </GroupedList.Header>
             <GroupedList.Content>
               {items.map(renderBooking)}

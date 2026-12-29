@@ -68,7 +68,7 @@ export function EquipmentPanelContent({ equipment, onClose, open, isDirtyRef, re
   return (
     <>
       {/* Header */}
-      <SplitPanel.Header className="flex items-center gap-1">
+      <SplitPanel.Header>
         <Button.Icon ref={closeRef} aria-label="Close equipment" variant="ghost" size="sm" icon={<Xmark />} onClick={guard.actions.requestClose} />
         <Button.Icon
           variant="ghost"
@@ -106,10 +106,10 @@ export function EquipmentPanelContent({ equipment, onClose, open, isDirtyRef, re
           onUpdateField={store.actions.updateField} disabled={!editor.meta.canEdit}
         />
 
-        <Divider className="my-0" />
+        <Divider />
         <EquipmentBookingsSection equipmentId={equipment.id} />
 
-        <Divider className="my-0" />
+        <Divider />
         <ItemDiscussionPanel kind="equipment" itemId={equipment.id} enabled={open} />
       </SplitPanel.Content>
 

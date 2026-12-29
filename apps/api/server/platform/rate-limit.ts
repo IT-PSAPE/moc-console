@@ -3,7 +3,8 @@ import { consumeRateLimit, hashRateLimitRequestSubject, RATE_LIMIT_POLICIES, wri
 
 export function publicOperationRateLimitSubject(request: ApiRequest, capability: string, operation: string): string {
   const mutation = capability === "publicSubmissions" && operation.startsWith("submit")
-  const category = capability === "broadcasts" ? "broadcast-read" : mutation ? "submission-mutation" : "submission-lookup"
+  // A congregation shares one address: open streams and reads each get the whole allowance.
+  const category = capability === "broadcasts" ? operation === "events" ? "broadcast-events" : "broadcast-read" : mutation ? "submission-mutation" : "submission-lookup"
   // Public workspace and broadcast IDs must not grant fresh per-client buckets.
   return hashRateLimitRequestSubject(request, ["platform", capability, category])
 }

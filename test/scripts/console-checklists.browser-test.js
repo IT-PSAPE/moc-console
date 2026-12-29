@@ -231,7 +231,12 @@ async (page) => {
   await page.goto(origin + '/checklists/' + run.id);
   const checkbox = page.getByRole('checkbox', { name: 'Mark Charge batteries complete' });
   const itemLabel = page.getByRole('button', { name: 'Edit Checklist item label: Charge batteries' });
+  // Positions are only final once the entrance animations have finished.
+  async function settleMotion() {
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => undefined))));
+  }
   async function assertCentered(control, label) {
+    await settleMotion();
     const [box, text] = await Promise.all([control.boundingBox(), label.boundingBox()]);
     if (!box || !text || Math.abs(box.y + box.height / 2 - text.y - text.height / 2) > 1) throw new Error('Checklist checkbox and label are misaligned');
   }

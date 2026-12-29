@@ -1,4 +1,3 @@
-import { Label } from "@moc/ui/components/display/text";
 import { Popover } from "@moc/ui/components/overlays/popover";
 import { Modal } from "@moc/ui/components/overlays/modal";
 import { useIsLandscape } from "@moc/ui/hooks/use-is-landscape";
@@ -23,7 +22,7 @@ export function MemberPicker({ children, placement = 'bottom-end', ...props }: M
                     <Modal.Positioner>
                         <Modal.Panel>
                             <Modal.Header>
-                                <Label.md>{props.assignedLabel ?? (props.onAdd ? "Assign member" : "Assigned members")}</Label.md>
+                                {props.assignedLabel ?? (props.onAdd ? "Assign member" : "Assigned members")}
                             </Modal.Header>
                             <Modal.Content className="p-0">
                                 {panel}

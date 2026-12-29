@@ -1,7 +1,7 @@
 import { isIP } from "node:net"
-import { isAuthMethodAllowed, isGoogleSignInBody, parseEmailSignInBody } from "../../../packages/backend/src/auth/routes.js"
-import { getAuthConfiguration } from "../../../packages/backend/src/auth/configuration.js"
-import { dispatchAuth, type AuthHandler } from "../../../packages/backend/src/auth/session.js"
+import { isAuthMethodAllowed, isGoogleSignInBody, parseEmailSignInBody } from "@moc/backend/auth/routes"
+import { getAuthConfiguration } from "@moc/backend/auth/configuration"
+import { dispatchAuth, lookUpAuthSession, type AuthHandler } from "@moc/backend/auth/session"
 import type { ApiRequest } from "./http.js"
 import { headerValue } from "./http.js"
 import { consumeRateLimit, hashRateLimitSubject, hashRateLimitRequestSubject, RATE_LIMIT_POLICIES, writeRateLimitExceeded, writeRateLimitUnavailable } from "./rate-limit.js"
@@ -146,7 +146,7 @@ export default async function handler(request: ApiRequest, response: AuthProxyRe
 
 export function createAuthSessionResolver(options: AuthProxyOptions): (cookie: string, origin?: string, clientAddress?: string) => Promise<unknown> {
   const trustedOrigins = normalizeAuthOrigins(options.trustedOrigins)
-  const dispatch = options.dispatch ?? dispatchAuth
+  const dispatch = options.dispatch ?? lookUpAuthSession
 
   return async function resolveSession(cookie: string, requestedOrigin?: string, clientAddress?: string): Promise<unknown> {
     const origin = trustedRequestOrigin({ headers: { origin: requestedOrigin } }, options.canonicalOrigin, trustedOrigins)

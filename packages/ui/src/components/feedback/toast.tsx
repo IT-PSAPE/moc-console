@@ -36,6 +36,7 @@ export function Toast({ toast }: ToastProps) {
     const { close } = BaseToast.useToastManager<ToastData>()
     const variant = toast.data?.variant ?? 'info'
     const dismissible = toast.data?.dismissible ?? true
+    const isSingleLine = !toast.description && !toast.data?.action && !toast.actionProps
     const actionPending = toast.data?.actionPending ?? false
 
     function dismissToastOnEscape(event: ReactKeyboardEvent<HTMLDivElement>): void {
@@ -60,12 +61,13 @@ export function Toast({ toast }: ToastProps) {
             swipeDirection={dismissible ? ['right', 'left'] : []}
             className={cn(
                 'pointer-events-auto relative w-full shrink-0 rounded-xl border border-secondary bg-primary shadow-lg outline-none',
-                '[transform:translateX(var(--toast-swipe-movement-x))] transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none',
-                'data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0',
+                '[transform:translateX(var(--toast-swipe-movement-x))] transition-[transform,translate,scale,opacity] duration-slow ease-enter data-[swiping]:duration-0',
+                'data-[starting-style]:translate-y-4 data-[starting-style]:scale-96 data-[starting-style]:opacity-0',
+                'data-[ending-style]:scale-96 data-[ending-style]:opacity-0 data-[ending-style]:duration-fast data-[ending-style]:ease-exit',
             )}
         >
-            <BaseToast.Content className="flex items-start gap-3 p-3">
-                <span className={cn('mt-0.5 shrink-0', variantIconColorMap[variant])}>{variantIcons[variant]}</span>
+            <BaseToast.Content className={cn('flex gap-3 p-3', isSingleLine ? 'items-center' : 'items-start')}>
+                <span className={cn('shrink-0', !isSingleLine && 'mt-0.5', variantIconColorMap[variant])}>{variantIcons[variant]}</span>
                 <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                     <BaseToast.Title render={<Label.sm className="text-primary" />} />
                     {toast.description ? <BaseToast.Description render={<Paragraph.sm className="mt-0.5 text-tertiary" />} /> : null}
@@ -76,7 +78,7 @@ export function Toast({ toast }: ToastProps) {
                     ) : null}
                 </div>
                 {dismissible ? (
-                    <BaseToast.Close aria-hidden={false} render={<Button.Icon aria-label="Dismiss" icon={<Xmark />} variant="ghost" size="sm" className="mt-0.5" />} />
+                    <BaseToast.Close aria-hidden={false} render={<Button.Icon aria-label="Dismiss" icon={<Xmark />} variant="ghost" size="sm" />} />
                 ) : null}
             </BaseToast.Content>
         </BaseToast.Root>

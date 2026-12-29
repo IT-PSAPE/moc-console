@@ -242,7 +242,7 @@ async (page) => {
   await next.press('Enter')
   await waitForFocus('aria-label', 'Review request')
   await submit.click()
-  await page.getByRole('alert').filter({ hasText: 'Submission failed' }).waitFor()
+  await page.getByRole('alert').filter({ hasText: /Couldn't send (request|booking)/ }).waitFor()
   if (!(await page.getByText(title, { exact: true }).isVisible())) throw new Error('Submission error discarded the review')
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
     throw new Error('Request review overflows horizontally on a phone')
@@ -302,7 +302,7 @@ async (page) => {
     await seedSubmissionDraft({ kind, step, data })
     await page.goto(origin + '/' + kind)
     await submit.click()
-    await page.getByRole('alert').filter({ hasText: 'Submission failed' }).waitFor()
+    await page.getByRole('alert').filter({ hasText: /Couldn't send (request|booking)/ }).waitFor()
     await submit.click({ timeout: 5000 })
     await assertConfirmationFocus()
     const entries = bookingAttempts[operation]
@@ -377,7 +377,7 @@ async (page) => {
     if (await field.inputValue() !== typed) throw new Error('The failed exit save lost the draft')
     if (await save.isEnabled()) throw new Error('A stale editor allowed another save before refresh')
     await refresh.click()
-    await page.getByText('Could not load the latest details. Your edits are kept. Check your connection and try again.', { exact: true }).waitFor()
+    await page.getByText("Couldn't load the latest details. Your edits are kept. Check your connection and try again.", { exact: true }).waitFor()
     if (await field.inputValue() !== typed) throw new Error('Failed tracking refresh discarded edits')
     await refresh.click()
     const comparison = page.getByRole('region', { name: 'Resolve conflicting edits', exact: true })

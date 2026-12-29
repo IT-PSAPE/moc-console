@@ -6,7 +6,7 @@ import { Hash as Hashtag, Cube as Box, User, Calendar, FlagCheckered as WhiteFla
 import { formatVenueRecurrenceEndLabel, formatVenueRecurrenceLabel, venueBookingPublicPhaseLabel, venueBookingPhaseColor } from '@moc/types/venues'
 import type { VenueBookingPhase } from '@moc/types/venues'
 import { STATUS_LABELS, STATUS_COLORS } from '../constants'
-import { formatDate, formatDateTime } from '@/lib/utils'
+import { formatDate, formatDateTime } from '@moc/utils/date-format'
 import type { TrackingResult as TrackingResultType } from '@/types/tracking'
 import type { TrackingBookingItem } from '@/types/booking'
 import { RequestedEquipmentSummary } from './requested-equipment-summary'
@@ -38,11 +38,11 @@ export function TrackingResult({ data }: { data: TrackingResultType }) {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
+    <div className="flex min-w-0 flex-col gap-4 sequence [overflow-wrap:anywhere]">
       <section className="flex flex-col gap-3">
         <Label.xs className="text-tertiary uppercase tracking-wider">{trackingTypeLabels[data.type]}</Label.xs>
         {data.title && <Title.h5 className="min-w-0 [overflow-wrap:anywhere]">{data.title}</Title.h5>}
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 sequence">
           <MetaRow icon={<Hashtag />} label="Tracking code">
             <span className="font-mono">{data.trackingCode}</span>
           </MetaRow>
@@ -101,10 +101,10 @@ export function TrackingResult({ data }: { data: TrackingResultType }) {
               )}
               <MetaRow icon={<Target />} label="Event">{data.eventName ?? data.eventOther ?? data.title}</MetaRow>
               {data.startsAt && (
-                <MetaRow icon={<Calendar />} label="Starts">{formatDateTime(data.startsAt, data.timeZone)}</MetaRow>
+                <MetaRow icon={<Calendar />} label="Starts">{formatDateTime(data.startsAt, { timeZone: data.timeZone, showZone: true })}</MetaRow>
               )}
               {data.endsAt && (
-                <MetaRow icon={<CalendarCheck />} label="Ends">{formatDateTime(data.endsAt, data.timeZone)}</MetaRow>
+                <MetaRow icon={<CalendarCheck />} label="Ends">{formatDateTime(data.endsAt, { timeZone: data.timeZone, showZone: true })}</MetaRow>
               )}
               <MetaRow icon={<Repeat />} label="Repeats">
                 <div className="flex flex-col">

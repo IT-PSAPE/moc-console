@@ -57,7 +57,7 @@ export function BroadcastPlaylistItem({ isLocked, item, kind, canRemove = true, 
           {status && !hasFailed ? <ListItemCard.MetaItem aria-live="polite" role="status">{status}</ListItemCard.MetaItem> : null}
         </ListItemCard.Meta>
       </ListItemCard.Content>
-      {onRemove || canEditCaptions ? <ListItemCard.Trailing className="gap-0.5 @max-[36rem]/row:basis-auto @max-[36rem]/row:justify-end">
+      {onRemove || canEditCaptions ? <ListItemCard.Accessory className="gap-0.5">
         {canEditCaptions ? (
           <>
             <Input aria-label={`Caption file for ${title}`} ref={captionInput} type="file" accept=".vtt,text/vtt" className="hidden" disabled={isLocked} onChange={selectCaptions} />
@@ -66,7 +66,7 @@ export function BroadcastPlaylistItem({ isLocked, item, kind, canRemove = true, 
           </>
         ) : null}
         {onRemove ? <Button.Icon aria-label={`Remove ${title}`} variant="ghost" icon={<Xmark />} disabled={isLocked || !canRemove} onClick={handleRemove} className="opacity-0 transition-opacity group-hover/playlist-item:opacity-100 group-focus-within/playlist-item:opacity-100 [@media(hover:none)]:opacity-100" /> : null}
-      </ListItemCard.Trailing> : null}
+      </ListItemCard.Accessory> : null}
     </ListItemCard.Root>
   )
 }

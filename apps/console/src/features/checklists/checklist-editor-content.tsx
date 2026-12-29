@@ -34,7 +34,7 @@ export function ChecklistEditorContent({ checklist, onUpdate, addRequest, onAddR
         <RequestLinkField kind="checklist" id={checklist.id} />
         <ChecklistAssignees.Members />
       </div>
-      <Divider className="my-0" />
+      <Divider />
       {content}
     </div>
   );

@@ -1,10 +1,11 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 import { routes } from './screens/console-routes'
-import { Spinner } from '@moc/ui/components/feedback/spinner'
+import { HomeScreen } from './screens/home-screen'
+import { RequestBootScreen } from './screens/request-boot-screen'
 import { useSystemTheme } from '@moc/ui/hooks/use-system-theme'
 
-const HomeScreen = lazy(() => import('@/screens/home-screen').then((module) => ({ default: module.HomeScreen })))
+// Home is where nearly every visit starts, so it ships with the app instead of one more round trip later.
 const RequestScreen = lazy(() => import('@/screens/request-screen').then((module) => ({ default: module.RequestScreen })))
 const BookingScreen = lazy(() => import('@/screens/booking-screen').then((module) => ({ default: module.BookingScreen })))
 const VenueScreen = lazy(() => import('@/screens/venue-screen').then((module) => ({ default: module.VenueScreen })))
@@ -30,7 +31,7 @@ function App() {
     useSystemTheme()
 
     return (
-        <Suspense fallback={<main className="flex min-h-dvh items-center justify-center"><Spinner size="lg" /></main>}>
+        <Suspense fallback={<RequestBootScreen />}>
             <RouterProvider router={router} />
         </Suspense>
     )

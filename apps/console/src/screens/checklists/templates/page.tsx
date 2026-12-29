@@ -29,17 +29,14 @@ export function ChecklistTemplatesScreen() {
                 <Page.Heading>
                     <Page.Title>Checklist templates</Page.Title>
                 </Page.Heading>
-                <Page.Actions>
+                <Page.Controls>
+                    <Input aria-label="Search checklist templates" name="checklist-template-search" autoComplete="off" icon={<Search />} placeholder="Search templates…" value={state.search} onChange={handleSearchChange} />
                     {meta.canCreate && <CollapsingActionButton label="New template" icon={<Plus />} onClick={actions.openCreate} />}
-                </Page.Actions>
+                </Page.Controls>
             </Page.Header>
 
-            <Page.Toolbar>
-                <Input aria-label="Search checklist templates" name="checklist-template-search" autoComplete="off" icon={<Search />} placeholder="Search checklist templates…" className="w-64 max-w-full" value={state.search} onChange={handleSearchChange} />
-            </Page.Toolbar>
-
             <Page.Content>
-                {meta.isInitialLoading ? <Page.ContentLoading /> : meta.error ? <ResourceLoadError title="Couldn't load checklist templates" error={meta.error} onRetry={actions.retry} /> : <Decision value={meta.templates}>
+                {meta.isInitialLoading ? <Page.CollectionLoading label="Loading checklist templates" /> : meta.error ? <ResourceLoadError title="Couldn't load checklist templates" error={meta.error} onRetry={actions.retry} /> : <Decision value={meta.templates}>
                     <Decision.Empty>
                         <EmptyState
                             icon={<TaskList />}

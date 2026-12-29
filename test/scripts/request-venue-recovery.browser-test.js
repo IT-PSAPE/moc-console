@@ -110,18 +110,24 @@ async (page) => {
     ), { label, pressed })
   }
 
+  // Positions are only final once the entrance animations have finished.
+  async function settleMotion() {
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => undefined))))
+  }
+
   await page.goto(origin)
   await openReview(false)
   const loadingError = recoveryAlert("Availability couldn't be loaded")
   await loadingError.waitFor({ timeout: 20000 })
   const review = page.getByRole('group', { name: 'Review venue booking' })
-  await review.getByText('3 April 2027 at 21:30 GMT-5', { exact: true }).waitFor()
-  await review.getByText('3 April 2027 at 21:00 GMT-6', { exact: true }).waitFor()
+  await review.getByText('Sat 3 Apr, 21:30 GMT-5', { exact: true }).waitFor()
+  await review.getByText('Sat 3 Apr, 21:00 GMT-6', { exact: true }).waitFor()
   await submitButton().click()
   await recoveryAlert('Check this step').waitFor()
   if (submitted.length !== 0) throw new Error('An unsent draft could submit with no slot data')
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 })
+    await settleMotion()
     const errorBounds = await loadingError.boundingBox()
     const buttonBounds = await submitButton().boundingBox()
     if (!errorBounds || !buttonBounds || buttonBounds.y - errorBounds.y - errorBounds.height > 24) throw new Error('Review recovery is detached from Submit at ' + width)
@@ -168,8 +174,8 @@ async (page) => {
   await page.getByRole('textbox', { name: 'Tracking code' }).fill(trackingCode)
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   const savedWindow = page.getByRole('group', { name: 'Submission details' })
-  await savedWindow.getByText('3 April 2027 at 21:30 GMT-5', { exact: true }).waitFor()
-  await savedWindow.getByText('3 April 2027 at 21:00 GMT-6', { exact: true }).waitFor()
+  await savedWindow.getByText('Sat 3 Apr, 21:30 GMT-5', { exact: true }).waitFor()
+  await savedWindow.getByText('Sat 3 Apr, 21:00 GMT-6', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Edit details', exact: true }).click()
   await assertSlot('21:30 GMT-5', true)
   await page.getByRole('button', { name: '21:00', exact: true }).click()

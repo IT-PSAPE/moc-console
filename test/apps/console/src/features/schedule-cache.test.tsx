@@ -87,7 +87,7 @@ test('mobile display summary retains work type, calendar view, and active filter
 
   const result = readSchedule('view=agenda&types=request&categories=photo')
 
-  expect(result.state.displayOptionsSummary).toBe('Requests · Agenda view · 1 filter')
+  expect(result.state.displayOptionsSummary).toBe('Requests · Agenda · 1 filter')
   expect(result.state.hasActiveFilters).toBe(true)
   expect(result.state.activeFilterCount).toBe(1)
 })

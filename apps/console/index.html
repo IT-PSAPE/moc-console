@@ -46,11 +46,13 @@
   <link rel="apple-touch-startup-image" href="/icons/splash/apple-splash-2388x1668.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" />
   <link rel="apple-touch-startup-image" href="/icons/splash/apple-splash-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
   <link rel="apple-touch-startup-image" href="/icons/splash/apple-splash-2732x2048.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" />
+  <link rel="preload" href="../../packages/ui/src/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
   <title>MOC Console</title>
 </head>
 
 <body>
-  <div id="root"></div>
+  <!-- Shown until the script runs; test/apps/boot-shell.test.tsx keeps it equal to the React boot screen. -->
+  <div id="root"><main class="flex min-h-dvh items-center justify-center bg-primary"><span class="inline-flex shrink-0 overflow-hidden bg-brand_solid size-12 rounded-xl"><img src="/logo.svg" alt="" width="32" height="32" class="size-full" /></span><span role="status" class="sr-only">Loading MOC Console</span></main></div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 

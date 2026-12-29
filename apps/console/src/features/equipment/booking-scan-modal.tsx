@@ -1,6 +1,6 @@
 import { Button } from "@moc/ui/components/controls/button";
 import { EmptyState } from "@moc/ui/components/feedback/empty-state";
-import { Label, Paragraph } from "@moc/ui/components/display/text";
+import { Paragraph } from "@moc/ui/components/display/text";
 import { Badge } from "@moc/ui/components/display/badge";
 import { Notification } from "@moc/ui/components/feedback/notification";
 import { Input } from "@moc/ui/components/form/input";
@@ -59,9 +59,9 @@ export function BookingScanModal({
       <Modal.Portal>
         <Modal.Backdrop />
         <Modal.Positioner>
-          <Modal.FullScreenPanel className="overflow-hidden max-w-lg landscape:max-w-none">
+          <Modal.Panel className="overflow-hidden max-w-lg">
             <Modal.Header>
-              <Label.md>Scan booking items</Label.md>
+              Scan booking items
             </Modal.Header>
 
             <Modal.Content>
@@ -117,7 +117,7 @@ export function BookingScanModal({
                 Close
               </Button>
             </Modal.Footer>
-          </Modal.FullScreenPanel>
+          </Modal.Panel>
         </Modal.Positioner>
       </Modal.Portal>
     </Modal>

@@ -1,7 +1,10 @@
 import { useCallback, useMemo, useState } from "react"
+import type { AppliedFilter } from "@moc/ui/components/layout/applied-filters"
 import { useCurrentTime } from "@moc/ui/hooks/use-current-time"
 import type { ZoomMeeting, ZoomRecurrenceType } from "@moc/types/streams/zoom"
+import { zoomRecurrenceLabel } from "@moc/types/streams/zoom-constants"
 import { isWithinCalendarDateRange } from "@moc/utils/calendar-date-range"
+import { describeDateRange, describeSelection } from "@/utils/describe-filter"
 
 export type ZoomMeetingSortField = "topic" | "startTime" | "createdAt" | "duration"
 export type SortDirection = "asc" | "desc"
@@ -102,15 +105,22 @@ export function useZoomMeetingFilters(meetings: ZoomMeeting[]) {
     setFilters(defaultFilters)
   }, [])
 
-  const hasDateRange = filters.dateRange.start !== "" || filters.dateRange.end !== ""
-  const activeFilterCount = filters.recurrenceTypes.size + (hasDateRange ? 1 : 0) + (filters.showPast ? 1 : 0)
-  const hasActiveFilters = activeFilterCount > 0
+  function clearRecurrenceTypes() { setFilters((f) => ({ ...f, recurrenceTypes: defaultFilters.recurrenceTypes })) }
+  function clearDateRange() { setDateRange("", "") }
+  function clearShowPast() { setShowPast(false) }
+
+  const applied: AppliedFilter[] = []
+  const dateRangeLabel = describeDateRange(filters.dateRange, "Meetings")
+  if (filters.recurrenceTypes.size > 0) applied.push({ label: describeSelection(filters.recurrenceTypes, zoomRecurrenceLabel, "recurrences"), onRemove: clearRecurrenceTypes })
+  if (dateRangeLabel) applied.push({ label: dateRangeLabel, onRemove: clearDateRange })
+  if (filters.showPast) applied.push({ label: "Past meetings included", onRemove: clearShowPast })
+  const hasChanges = applied.length > 0 || filters.sortField !== defaultFilters.sortField || filters.sortDirection !== defaultFilters.sortDirection
 
   return {
     filters,
     filtered: results,
-    hasActiveFilters,
-    activeFilterCount,
+    applied,
+    hasChanges,
     setSearch,
     toggleRecurrenceType,
     setDateRange,

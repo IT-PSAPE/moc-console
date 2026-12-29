@@ -2,6 +2,7 @@ import { calendarHourHeight, formatCalendarHour, formatCalendarTime } from '@moc
 import { cn } from '@moc/utils/cn'
 import type { ReactNode } from 'react'
 import { useCalendarRange } from '../../hooks/use-calendar-range'
+import { usePeriodMotion } from '../../hooks/use-period-motion'
 import { CalendarEventContent } from './calendar-event'
 import type { CalendarEvent, CalendarRenderEvent } from './calendar-types'
 
@@ -16,6 +17,7 @@ const timeSlots = Array.from({ length: 48 }, (_, slot) => {
 
 export function CalendarRange<T = unknown>({ date, events = [], days, renderEvent, currentTimeScrollRequest }: CalendarRangeProps<T> & { days: number }) {
     const { state, meta: { viewportRef } } = useCalendarRange(date, events, days, currentTimeScrollRequest)
+    usePeriodMotion(viewportRef, '[data-calendar-range-column]', state.dates[0].date.getTime())
     const gridClass = days === 7 ? 'grid-cols-[4rem_repeat(7,minmax(0,1fr))]' : 'grid-cols-[4rem_minmax(0,1fr)]'
     function renderItem(event: CalendarEvent<T>, index: number): ReactNode {
         return renderEvent ? renderEvent(event, index) : <CalendarEventContent color={event.color} title={event.label} time={event.allDay ? undefined : formatCalendarTime(event.date)}>{event.label}</CalendarEventContent>
@@ -46,7 +48,7 @@ export function CalendarRange<T = unknown>({ date, events = [], days, renderEven
             // Keep keyboard focus visible inside the clipping boundary.
             return <div key={event.id ?? index} className="absolute min-w-0 overflow-hidden [&>:focus-visible]:-outline-offset-2 [&_[data-calendar-event]]:h-full [&_[data-calendar-event]]:flex-col [&_[data-calendar-event]]:items-start [&_[data-calendar-event]]:gap-0.5 [&_[data-calendar-event]>span:first-child]:flex-none [&_[data-calendar-event-title]]:line-clamp-2 [&_[data-calendar-event-title]]:whitespace-normal [&[data-compact]_[data-calendar-event-title]]:line-clamp-1 [&[data-compact]_[data-calendar-event]>span:last-child:not(:first-child)]:hidden" style={style} data-calendar-timed-item="" data-calendar-past={(isPast && !event.overdue) || undefined} data-compact={endMinute - startMinute < 60 || undefined} title={`${event.label}, ${formatCalendarTime(event.date)}`} aria-label={`${event.label}, ${formatCalendarTime(event.date)}`}>{renderItem(event, index)}</div>
         }
-        return <section key={day.key} aria-label={`Hourly items on ${day.fullLabel}`} style={{ height: dayHeight }} className="relative min-w-0 overflow-hidden border-l border-secondary">
+        return <section key={day.key} data-calendar-range-column="" aria-label={`Hourly items on ${day.fullLabel}`} style={{ height: dayHeight }} className="relative min-w-0 overflow-hidden border-l border-secondary">
             <div aria-hidden="true">{timeSlots.map(renderTimeLine)}</div>
             {day.timedEvents.map(renderTimedItem)}
             {day.key === state.todayKey && <div aria-label="Current time today" className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-brand" style={{ top: state.currentMinute * minuteHeight }}><span className="absolute -left-1 -top-1 size-1.5 rounded-full bg-brand_solid" /></div>}

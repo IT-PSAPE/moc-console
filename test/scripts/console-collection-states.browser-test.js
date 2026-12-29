@@ -92,11 +92,23 @@ async (previousPage) => {
       await checkbox.and(page.locator(`[aria-checked=${toggled}]`)).waitFor();
     }
     if (range) {
-      await drawer.getByLabel(`${range.label} timeline start date`, { exact: true }).fill(range.start);
-      await drawer.getByLabel(`${range.label} timeline end date`, { exact: true }).fill(range.end);
+      const dates = drawer.getByRole('group', { name: range.label, exact: true });
+      await dates.getByLabel('From', { exact: true }).fill(range.start);
+      await dates.getByLabel('To', { exact: true }).fill(range.end);
     }
-    await drawer.getByRole('button', { name: 'Done', exact: true }).click();
+    await closeOptions();
+  }
+  // Phones end the sheet with Done; the desktop menu closes with Escape.
+  async function closeOptions() {
+    const drawer = page.getByRole('dialog', { name: 'Options', exact: true });
+    if (page.viewportSize().width < 768) await drawer.getByRole('button', { name: 'Done', exact: true }).click();
+    else await page.keyboard.press('Escape');
     await drawer.waitFor({ state: 'hidden' });
+  }
+  async function chooseOption(trigger, name) {
+    await button(trigger).click();
+    await page.getByRole('dialog', { name: 'Options', exact: true }).getByRole('button', { name, exact: true }).click();
+    await closeOptions();
   }
   async function resetFilters() { await button('Reset filters').click(); }
   async function retryOnce(test) {
@@ -231,8 +243,7 @@ async (previousPage) => {
         const control = page.getByRole('dialog').getByRole('checkbox', { name, exact: true });
         await control.and(page.locator(`[aria-checked="${checked}"]`)).waitFor();
       }
-      await button('Done').click();
-      await page.getByRole('dialog').waitFor({ state: 'hidden' });
+      await closeOptions();
     } else {
       const panel = page.getByRole('region', { name: test.panel, exact: true });
       await enterWithKeyboard();
@@ -259,21 +270,21 @@ async (previousPage) => {
     }
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await verifyEmptyList({ key: 'equipment.list', path: '/equipment?view=list', trigger: 'Filter equipment', statuses: ['Available', 'Booked', 'Maintenance'], row: equipment.name, filtered: 'No equipment matches your filters', empty: 'No equipment yet', image: 'equipment-filtered-390' });
-    await verifyEmptyList({ key: 'bookings.list', path: '/bookings?view=list', trigger: 'Filter bookings', statuses: ['Booked', 'Checked out', 'Returned'], row: booking.title, filtered: 'No bookings match your filters', empty: 'No bookings yet', image: 'bookings-filtered-390' });
+    await verifyEmptyList({ key: 'equipment.list', path: '/equipment?view=list', trigger: 'Equipment options', statuses: ['Available', 'Booked', 'Maintenance'], row: equipment.name, filtered: 'No equipment matches your filters', empty: 'No equipment yet', image: 'equipment-filtered-390' });
+    await verifyEmptyList({ key: 'bookings.list', path: '/bookings?view=list', trigger: 'Booking options', statuses: ['Booked', 'Checked out', 'Returned'], row: booking.title, filtered: 'No bookings match your filters', empty: 'No bookings yet', image: 'bookings-filtered-390' });
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await navigate('/bookings?view=calendar');
     await record(booking.title).waitFor();
-    await changeFilters('Filter bookings', ['Booked', 'Checked out', 'Returned']);
+    await changeFilters('Booking options', ['Booked', 'Checked out', 'Returned']);
     await record(booking.title).waitFor({ state: 'hidden' });
     await heading('No bookings match your filters').waitFor();
-    await button('Board').click();
+    await chooseOption('Booking options', 'Board');
     await page.waitForURL(url => url.searchParams.get('view') === 'kanban');
     await heading('No bookings match your filters').waitFor();
     await resetFilters();
     await record(booking.title).waitFor();
-    await button('List').click();
+    await chooseOption('Booking options', 'List');
     await record(booking.title).waitFor();
     results.push('1440px Equipment Bookings: legacy Calendar URL opens List, filter persists across List and Board');
 
@@ -283,14 +294,14 @@ async (previousPage) => {
     let releaseArchive;
     archiveResponse = new Promise(resolve => { releaseArchive = resolve; });
     try {
-      await changeFilters('Filter requests', ['Not started', 'In progress', 'Archived']);
+      await changeFilters('Request options', ['Not started', 'In progress', 'Archived']);
     } finally {
       releaseArchive();
       archiveResponse = undefined;
     }
     await record(archivedRequest.title).waitFor();
     await record(request.title).waitFor({ state: 'hidden' });
-    await changeFilters('Filter requests', [], { label: 'Request', start: '2026-11-20', end: '2026-11-20' });
+    await changeFilters('Request options', [], { label: 'Due date', start: '2026-11-20', end: '2026-11-20' });
     await heading('No requests match your filters').waitFor();
     await record(archivedRequest.title).waitFor({ state: 'hidden' });
     await resetFilters();
@@ -299,10 +310,10 @@ async (previousPage) => {
 
     await navigate('/venues?view=calendar');
     await record(venue.title).waitFor();
-    await changeFilters('Filter venue bookings', [], { label: 'Booking', start: '2026-11-18', end: '2026-11-18' });
+    await changeFilters('Venue booking options', [], { label: 'Booking date', start: '2026-11-18', end: '2026-11-18' });
     await heading('No venue bookings match your filters').waitFor();
     await record(venue.title).waitFor({ state: 'hidden' });
-    await changeFilters('Filter venue bookings', [], { label: 'Booking', start: '2026-11-17', end: '2026-11-17' });
+    await changeFilters('Venue booking options', [], { label: 'Booking date', start: '2026-11-17', end: '2026-11-17' });
     await record(venue.title).waitFor();
     await capture('venue-occurrence-filtered-1440');
     results.push('1440px Venue Bookings: legacy Calendar URL opens List, date filter matches recurring occurrences');
@@ -312,12 +323,12 @@ async (previousPage) => {
     await page.getByText('Booked', { exact: true }).waitFor();
     await record(venue.title).waitFor();
     if (await page.getByRole('button', { name: 'Approve Studio venue series', exact: true }).count()) throw new Error('Read-only venue row exposed an approval action');
-    await button('Attention').click();
+    await chooseOption('Venue booking options', 'Attention');
     await page.waitForURL(url => url.searchParams.get('workView') === 'attention');
     await record(venue.title).waitFor();
     await navigate('/bookings?view=list');
     await record(booking.title).waitFor();
-    await button('Attention').click();
+    await chooseOption('Booking options', 'Attention');
     await page.waitForURL(url => url.searchParams.get('workView') === 'attention');
     await heading('No bookings match your filters').waitFor();
     await resetFilters();
@@ -327,10 +338,10 @@ async (previousPage) => {
 
     includeDetailFixtures = true;
     const detailCases = [
-      { path: '/equipment', trigger: 'Filter equipment', statuses: ['Available', 'Booked', 'Booked out'], checked: [], unfiltered: equipment.name, title: maintenance.name, panel: 'Equipment details' },
-      { path: '/requests', trigger: 'Filter requests', statuses: ['Not started', 'In progress', 'Completed'], unfiltered: request.title, title: completed.title, panel: 'Request details' },
-      { path: '/bookings', trigger: 'Filter bookings', statuses: ['Booked', 'Checked out', 'Returned'], unfiltered: booking.title, title: returned.title, panel: 'Booking details' },
-      { path: '/venues', trigger: 'Filter venue bookings', statuses: ['Booked', 'In progress', 'Rejected'], unfiltered: venue.title, title: rejected.title, panel: 'Booking details' },
+      { path: '/equipment', trigger: 'Equipment options', statuses: ['Available', 'Booked', 'Booked out'], checked: [], unfiltered: equipment.name, title: maintenance.name, panel: 'Equipment details' },
+      { path: '/requests', trigger: 'Request options', statuses: ['Not started', 'In progress', 'Completed'], unfiltered: request.title, title: completed.title, panel: 'Request details' },
+      { path: '/bookings', trigger: 'Booking options', statuses: ['Booked', 'Checked out', 'Returned'], unfiltered: booking.title, title: returned.title, panel: 'Booking details' },
+      { path: '/venues', trigger: 'Venue booking options', statuses: ['Booked', 'In progress', 'Rejected'], unfiltered: venue.title, title: rejected.title, panel: 'Booking details' },
     ];
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 844 });
@@ -355,7 +366,7 @@ async (previousPage) => {
 
     await navigate('/equipment');
     await record(equipment.name).waitFor();
-    await changeFilters('Filter equipment', ['Available', 'Booked', 'Booked out', 'Maintenance']);
+    await changeFilters('Equipment options', ['Available', 'Booked', 'Booked out', 'Maintenance']);
     await heading('No equipment matches your filters').waitFor();
     await page.reload({ waitUntil: 'commit' });
     await heading('No equipment matches your filters').waitFor();

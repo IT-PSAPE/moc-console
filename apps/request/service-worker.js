@@ -7,6 +7,8 @@
 // - Hashed /assets/<name>: cache first. A name changes whenever its content does.
 // - Other same-origin files (icons, illustrations): cached copy first, refreshed
 //   in the background.
+// - /tg (the Telegram Mini App) is left to the browser too: it has its own headers,
+//   and Telegram must be able to frame it.
 // - /api/* and anything cross-origin is left to the browser, never cached.
 //
 // The cache name carries the build, and activation removes every earlier build's
@@ -19,6 +21,7 @@ const CACHE_PREFIX = 'moc-request-'
 const CACHE_NAME = `${CACHE_PREFIX}${BUILD_ID}`
 const SHELL_URL = '/'
 const SHELL_FILES = [SHELL_URL, '/theme-init.js', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png']
+const MINI_APP = /^\/tg(?:\/|$)/
 const HASHED_ASSET = /^\/assets\/[^/]+$/
 const NAVIGATION_TIMEOUT_MS = 4000
 
@@ -39,7 +42,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
   const url = new URL(request.url)
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || MINI_APP.test(url.pathname)) return
 
   if (request.mode === 'navigate') event.respondWith(respondToNavigation(request))
   else if (HASHED_ASSET.test(url.pathname)) event.respondWith(respondFromCacheFirst(request))

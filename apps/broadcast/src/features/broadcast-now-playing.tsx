@@ -38,7 +38,7 @@ export function BroadcastNowPlaying({ secondaryAction, trailingAction }: Broadca
       <div className="col-span-full flex min-w-0 items-center justify-between gap-3">
         <div className="min-w-0">
           <Paragraph.xs className="text-quaternary group-[:fullscreen]/video:hidden">{statusLabel}</Paragraph.xs>
-          <Title.h1 className="title-h6 [overflow-wrap:anywhere] group-[:fullscreen]/video:truncate" aria-live="polite">{display?.title ?? statusLabel}</Title.h1>
+          <Title.h1 className="title-h6 [overflow-wrap:anywhere] group-[:fullscreen]/video:truncate" aria-live="polite"><span key={activeItem?.id} className="block animate-slide-in">{display?.title ?? statusLabel}</span></Title.h1>
           {display?.artist ? <Paragraph.sm className="mt-0.5 [overflow-wrap:anywhere] text-tertiary group-[:fullscreen]/video:truncate">{display.artist}</Paragraph.sm> : null}
         </div>
         <Button

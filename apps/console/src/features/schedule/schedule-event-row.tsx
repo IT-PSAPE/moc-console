@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { PrefetchLink } from '@/components/routing/prefetch-link'
 import { InteractiveSurface } from '@moc/ui/components/controls/interactive-surface'
 import { ListItemCard } from '@moc/ui/components/display/list-item-card'
 import { Clock } from '@moc/ui/icons'
@@ -9,7 +9,7 @@ import { scheduleItemIcons } from './schedule-item-icons'
 // sits on the detail instead of a leading tile, so every list row has the same shape.
 export function ScheduleEventRow({ item, returnTo }: { item: ScheduleAgendaItem; returnTo: string }) {
   const KindIcon = scheduleItemIcons[item.kind]
-  return <InteractiveSurface.CardLink render={<Link to={item.href} state={{ returnTo }} />} aria-label={item.accessibleLabel} className="block min-w-0">
+  return <InteractiveSurface.CardLink render={<PrefetchLink to={item.href} state={{ returnTo }} />} aria-label={item.accessibleLabel} className="block min-w-0">
     <ListItemCard.Root>
       <ListItemCard.Content>
         <ListItemCard.TitleRow>
