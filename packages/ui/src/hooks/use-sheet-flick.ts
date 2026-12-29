@@ -29,7 +29,9 @@ export function useSheetFlick(enabled: boolean, close: () => void): RefCallback<
         // Heard before Base UI hears it, so the sheet is still where the previous move put it.
         function recordPreviousMove(): void {
             const travel = parseFloat(element.style.getPropertyValue('--drawer-swipe-movement-y')) || 0
-            samples = [...samples.filter(({ time }) => movedAt - time < flickWindowMs), { travel, time: movedAt }]
+            // A busy phone can merge moves into one longer than the window, so the one before it always counts.
+            const recent = samples.filter(({ time }, index) => movedAt - time < flickWindowMs || index === samples.length - 1)
+            samples = [...recent, { travel, time: movedAt }]
         }
 
         function handleTouchStart({ timeStamp }: TouchEvent): void {

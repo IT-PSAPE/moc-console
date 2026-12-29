@@ -48,6 +48,10 @@ test('closes on a flick even when the finger started slowly, once', () => {
     expect(drag(slowStartThenFlick, 470)).toHaveBeenCalledOnce()
 })
 
+test('closes on a flick that a busy phone merged into one long move', () => {
+    expect(drag([[0, 0], [2, 60], [44, 124]], 130)).toHaveBeenCalledOnce()
+})
+
 test.each<[string, Step[], number]>([
     ['the finger rested before lifting', slowStartThenFlick, 900],
     ['the finger paused briefly before lifting', slowStartThenFlick, 550],

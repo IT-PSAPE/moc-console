@@ -1,7 +1,7 @@
 // Run with Playwright CLI against an isolated loopback Console build.
 // Every API call is intercepted; this script performs no live writes.
-async (page) => {
-  const origin = new URL(page.url()).origin;
+async (initialPage) => {
+  const origin = new URL(initialPage.url()).origin;
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error('Use a loopback preview.');
   const now = '2026-11-18T12:00:00Z';
   const workspaceId = 'surface-workspace';
@@ -25,10 +25,11 @@ async (page) => {
   const errors = [];
   const missing = new Set();
   const evidence = [];
+  // Earlier checks can leave a fake clock on the shared page, which would overwrite the times of the touches below.
+  const context = await initialPage.context().browser().newContext();
+  const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
-  page.removeAllListeners('dialog');
   page.on('dialog', dialog => dialog.accept());
-  await page.unroute('**/api/**');
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/auth/get-session') return route.fulfill({ json: { session: { id: 'surface-session', userId: user.id, expiresAt: '2099-01-01T00:00:00Z' }, user } });
@@ -441,5 +442,6 @@ async (page) => {
   await verifySystemTheme('dark');
   if (errors.length) throw new Error(`Browser exceptions: ${errors.join('; ')}`);
   if (missing.size) throw new Error(`Missing API fixtures: ${[...missing].join(', ')}`);
+  await context.close();
   return { evidence, missing: [...missing] };
 }
